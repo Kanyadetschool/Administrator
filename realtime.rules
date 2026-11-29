@@ -133,9 +133,10 @@
       ]
     },
     "messages": {
-      ".read": "auth != null",
-      ".write": "auth != null",
+      ".read": "root.child('staff').child(auth.uid).val() === 'admin'",
       "$chatId": {
+        ".read": "auth != null && $chatId.contains(auth.uid)",
+        ".write": "auth != null && $chatId.contains(auth.uid)",
         ".indexOn": [
           "ts"
         ]
@@ -271,18 +272,47 @@
 },
 
     "contactSubmissions": {
-  ".read": "auth != null && (root.child('staff').child(auth.uid).val() == 'staff' || root.child('staff').child(auth.uid).val() == 'admin')",
-  "$uid": {
-    ".read": "auth != null && auth.uid === $uid",
-    "$asm": {
-      ".write": "auth != null && (root.child('staff').child(auth.uid).val() == 'staff' || root.child('staff').child(auth.uid).val() == 'admin' || (auth.uid === $uid && newData.child('status').val() === 'pending'))"
-    }
-  }
-},
+      ".read": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$asm": {
+          ".write": "auth != null && ((root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff') || (auth.uid === $uid && newData.child('status').val() === 'pending'))",
+          ".validate": "newData.hasChildren(['asm','status','submittedAt','parentUid']) && newData.child('parentUid').val() === $uid && newData.child('status').isString() && newData.child('status').val().matches(/^(pending|approved|rejected)$/)"
+        }
+      }
+    },
 
-    
+    "parentView": {
+      ".read": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+      }
+    },
+
+    "contactSyncRequests": {
+      ".read": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
+      "$uid": {
+        ".write": "auth != null && (auth.uid === $uid || (root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff'))",
+        "$asm": {
+          ".validate": "newData.hasChildren(['asm','at']) && newData.child('asm').isString() && newData.child('asm').val().length < 40 && newData.child('at').isNumber()"
+        }
+      }
+    },
+
+    "reportAcks": {
+      ".read": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        "$ack": {
+          ".validate": "newData.hasChildren(['asm','examLabel','ackAt','parentUid']) && newData.child('parentUid').val() === $uid && newData.child('ackAt').isNumber() && (!newData.child('comment').exists() || (newData.child('comment').isString() && newData.child('comment').val().length <= 200))"
+        }
+      }
+    },
+
     "admissionRequests": {
-      ".read": "auth != null",
+      ".read": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
       ".write": "auth != null",
       ".indexOn": [
         "status",
