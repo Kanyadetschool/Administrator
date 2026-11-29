@@ -11,7 +11,7 @@
 // precached file, or returning users will keep seeing the old version.
 // ══════════════════════════════════════════════════════════════
 
-const CACHE_VERSION = 'v5'; // reminder deep links (?qe=) + cache only clean page URLs
+const CACHE_VERSION = 'v6'; // update banner, home-contacts/announcement caching, notification sounds
 const SHELL_CACHE = `kanyadet-shell-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `kanyadet-runtime-${CACHE_VERSION}`;
 

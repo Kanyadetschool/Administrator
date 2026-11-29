@@ -44,9 +44,23 @@ window._perfTime('⏱ TOTAL: page load → app ready');
 <script>
 // ── Service Worker registration (offline app-shell caching) ──────────────
 if ('serviceWorker' in navigator) {
+  // Update banner: when a new sw.js (bumped CACHE_VERSION) takes over a page that was already
+  // controlled, tell the user to refresh. First-ever install (no previous controller) stays silent.
+  const _swHadController = !!navigator.serviceWorker.controller;
+  let _swUpdShown = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!_swHadController || _swUpdShown) return;
+    _swUpdShown = true;
+    const show = () => notify('🔄 <strong>New version available.</strong> Refresh to get the latest update. <button class="btn btn-sm btn-green" style="margin-left:8px" onclick="location.reload()">Refresh</button>', 'info', 0);
+    try { show(); } catch (e) { setTimeout(() => { try { show(); } catch (_) {} }, 2000); }
+  });
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js')
-      .then((reg) => console.log('[SW] registered, scope:', reg.scope))
+      .then((reg) => {
+        console.log('[SW] registered, scope:', reg.scope);
+        // Long-open tabs: look for a new sw.js whenever the tab regains focus.
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+      })
       .catch((err) => console.warn('[SW] registration failed:', err));
   });
 }
@@ -4104,11 +4118,11 @@ setInterval(_rotateAuthTip, 5000);
                 </span>
                 <span class="settings-tile-arrow">›</span>
               </button>
-              <button class="settings-tile" data-target="portal-settings-section" data-kw="portal settings theme dark mode refresh photos" onclick="openSettingsModal('portal-settings-section','🎨 Appearance &amp; Preferences')">
+              <button class="settings-tile" data-target="portal-settings-section" data-kw="portal settings theme dark mode refresh photos sound volume mute notification" onclick="openSettingsModal('portal-settings-section','🎨 Appearance &amp; Preferences')">
                 <span class="settings-tile-icon">🎨</span>
                 <span class="settings-tile-body">
                   <span class="settings-tile-title">Appearance &amp; Preferences</span>
-                  <span class="settings-tile-desc">Theme, auto-refresh, photos</span>
+                  <span class="settings-tile-desc">Theme, auto-refresh, photos, sound</span>
                 </span>
                 <span class="settings-tile-arrow">›</span>
               </button>
@@ -4431,6 +4445,24 @@ setInterval(_rotateAuthTip, 5000);
                 <p>Display student photos in report cards and directory</p>
               </div>
               <div class="toggle-sw on" id="toggle-photos" onclick="this.classList.toggle('on');toggleStudentPhotos(this)"></div>
+            </div>
+            <div class="setting-row">
+              <div class="setting-info">
+                <h4>Notification Sounds</h4>
+                <p>Play a sound for notifications, announcements and messages (this device)</p>
+              </div>
+              <div class="toggle-sw on" id="toggle-sound" onclick="kssSoundToggle()"></div>
+            </div>
+            <div class="setting-row" id="sound-opts">
+              <div class="setting-info">
+                <h4>Sound options</h4>
+                <p>Which alerts make a sound, and how loud</p>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+                <select id="sound-scope" onchange="kssSoundSet('scope',this.value)" style="padding:6px 8px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text);font-size:12px;font-family:inherit"><option value="all">All notifications</option><option value="important">Announcements, warnings &amp; errors</option></select>
+                <select id="sound-vol" onchange="kssSoundSet('vol',this.value)" style="padding:6px 8px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text);font-size:12px;font-family:inherit"><option value="low">Low</option><option value="med">Medium</option><option value="high">High</option></select>
+                <button type="button" class="btn btn-outline btn-sm" onclick="kssSoundTest()">▶ Test</button>
+              </div>
             </div>
           </div>
 
@@ -6438,6 +6470,29 @@ const NOTIF_ICONS = {
   warn:    '<svg viewBox="0 0 16 16" fill="none"><path d="M8 1.7l7 12.1H1L8 1.7z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M8 6.5v3M8 11.5v.01" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
 };
 
+/* ── Shared per-user cache (localStorage) — instant paint, then refresh from Firebase ──
+   _kssCacheGet(name[,maxAgeMs]) / _kssCachePut(name,value) / _kssCacheClear().
+   Keys are tied to the signed-in uid and wiped on sign-out (see _clearCache). Only cache what the
+   signed-in user is already allowed to read, and never data that triggers writes. */
+const KSS_CACHE_PREFIX = 'kss_c_';
+function _kssCacheKey(n){ const u = window._currentUser && window._currentUser.uid; return u ? KSS_CACHE_PREFIX+n+'_'+u : null; }
+function _kssCacheGet(n, maxAgeMs){
+  try{
+    const k=_kssCacheKey(n); const raw=k&&localStorage.getItem(k); if(!raw) return null;
+    const o=JSON.parse(raw);
+    if(maxAgeMs && navigator.onLine && Date.now()-(o.t||0)>maxAgeMs) return null;   // offline: stale beats blank
+    return o.v===undefined?null:o.v;
+  }catch(e){ return null; }
+}
+function _kssCachePut(n, v){
+  const k=_kssCacheKey(n); if(!k) return false;
+  try{ localStorage.setItem(k, JSON.stringify({t:Date.now(), v})); return true; }catch(e){ return false; }
+}
+function _kssCacheClear(){
+  try{ Object.keys(localStorage).filter(k=>k.indexOf(KSS_CACHE_PREFIX)===0||k.indexOf('kss_hc_cache_')===0).forEach(k=>localStorage.removeItem(k)); }catch(e){}
+}
+window._kssCacheGet=_kssCacheGet; window._kssCachePut=_kssCachePut; window._kssCacheClear=_kssCacheClear;
+
 /* ── Audio unlock: browsers only allow sound after a real tap/click/keypress. Create + resume the
    shared AudioContext only on an ACTIVATING gesture (no console warning), then stop listening. ── */
 window._audioUnlocked = false;
@@ -6462,17 +6517,41 @@ window._audioUnlocked = false;
 /* ── Notification sound (default ON). Reuses the AudioContext warmed on first tap/click.
    Mute: localStorage.setItem('kss_sound_off','1'). Throttled so bulk toasts don't stack. ── */
 let _notifSoundAt = 0;
-function _playNotifSound(kind){
+const KSS_SOUND_KEY = 'kss_sound', KSS_VOL = { low:.45, med:1, high:1.7 };
+function _kssSoundPrefs(){
+  let p = {}; try{ p = JSON.parse(localStorage.getItem(KSS_SOUND_KEY)||'{}') || {}; }catch(e){}
+  const legacyOff = (()=>{ try{ return localStorage.getItem('kss_sound_off')==='1'; }catch(e){ return false; } })();
+  return { on: p.on===undefined ? !legacyOff : p.on!==false, scope: p.scope==='important'?'important':'all', vol: KSS_VOL[p.vol]?p.vol:'med' };
+}
+function _kssSoundSave(patch){ try{ localStorage.setItem(KSS_SOUND_KEY, JSON.stringify(Object.assign(_kssSoundPrefs(), patch))); }catch(e){} }
+function _kssSoundSyncUI(){
+  const p = _kssSoundPrefs(), $ = id => document.getElementById(id);
+  const t=$('toggle-sound'); if(t) t.classList.toggle('on', p.on);
+  const sc=$('sound-scope'); if(sc) sc.value=p.scope;
+  const v=$('sound-vol'); if(v) v.value=p.vol;
+  const o=$('sound-opts'); if(o) o.style.opacity = p.on ? '' : '.5';
+}
+function kssSoundToggle(){ _kssSoundSave({ on: !_kssSoundPrefs().on }); _kssSoundSyncUI(); if(_kssSoundPrefs().on) _playNotifSound('announce', true); }
+function kssSoundSet(k, v){ _kssSoundSave({ [k]: v }); _kssSoundSyncUI(); _playNotifSound('announce', true); }
+function kssSoundTest(){ _playNotifSound('announce', true); }
+window.kssSoundToggle=kssSoundToggle; window.kssSoundSet=kssSoundSet; window.kssSoundTest=kssSoundTest;
+function _playNotifSound(kind, force){
   try{
-    if(localStorage.getItem('kss_sound_off')==='1') return;
-    const now = Date.now(); if(now - _notifSoundAt < 600) return; _notifSoundAt = now;
-    if(!window._audioUnlocked) return;   // no gesture yet — stay silent instead of triggering the browser warning
-    const ctx = window._msgAudioCtx;
+    const pr = _kssSoundPrefs();
+    if(!force){
+      if(!pr.on) return;
+      if(pr.scope==='important' && !['announce','warn','error'].includes(kind)) return;
+      const now = Date.now(); if(now - _notifSoundAt < 600) return; _notifSoundAt = now;
+      if(!window._audioUnlocked) return;   // no gesture yet — stay silent instead of triggering the browser warning
+    }else if(!window._msgAudioCtx){
+      window._msgAudioCtx = new (window.AudioContext || window.webkitAudioContext)();   // forced calls come from a tap (Test / toggle)
+    }
+    const ctx = window._msgAudioCtx, vol = KSS_VOL[pr.vol] || 1;
     const tones = { announce:[784,988,1319], success:[880,1175], info:[880,1100], warn:[700,520], error:[400,300] }[kind] || [880,1100];
     const play = () => {
       const g = ctx.createGain(); g.connect(ctx.destination);
       const t = ctx.currentTime, step = kind==='announce' ? .14 : .11;
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(kind==='announce'?.4:.3, t+.01);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(Math.min(.9, (kind==='announce'?.4:.3) * vol), t+.01);
       g.gain.exponentialRampToValueAtTime(.001, t + step*tones.length + .35);
       tones.forEach((f,i)=>{ const o=ctx.createOscillator(); o.type='sine'; o.frequency.setValueAtTime(f, t+i*step); o.connect(g); o.start(t+i*step); o.stop(t+i*step+.3); });
     };
@@ -6480,6 +6559,7 @@ function _playNotifSound(kind){
   }catch(e){}
 }
 window._playNotifSound = _playNotifSound;
+_kssSoundSyncUI();
 
 function notify(html, type='info', dur=4500, sound){
   const a = document.getElementById('notif-area');
@@ -10305,10 +10385,11 @@ window._arpTogglePasskeyOffer = async function(uid, name, on){
  *  undefined (any other role → leave untouched). Single source of truth. */
 window._staffValueFor = function(u){
   if(!u) return undefined;
-  var role = String(u.role || '').toLowerCase();
+  var role = String(u.role || '').trim().toLowerCase();
   if(u.disabled === true) return null;
   if(u.Advancedadmin === true) return 'admin';
   if(role === 'teacher' || role === 'admin') return 'staff';
+  if(/teacher/.test(role) || (Array.isArray(u.classTeacherGrades) && u.classTeacherGrades.length)) return 'staff';   // class teachers need /staff to read Home Contacts
   return undefined;
 };
 
@@ -11894,7 +11975,7 @@ function _loadCache() {
 
 function _clearCache() {
   try {
-    Object.keys(localStorage).filter(k=>k.indexOf('kss_hc_cache_')===0).forEach(k=>localStorage.removeItem(k));
+    _kssCacheClear();
     localStorage.removeItem(CACHE_KEY);
     localStorage.removeItem(CACHE_TS_KEY);
   } catch(e) {}
@@ -18441,6 +18522,8 @@ async function msgInit(){
 
   // Load users from Firestore
   if(!_msgInitDone){
+    const _mc = !_msgUsers.length && _kssCacheGet('msgUsers');
+    if(_mc && _mc.length){ _msgUsers = _mc; _msgFiltered = [..._msgUsers]; _msgRenderUserList(); }   // instant list; fresh fetch below
     try{
       const { collection, getDocs } = window._fb;
       const snap = await getDocs(collection(firestoreDb, 'users'));
@@ -18451,6 +18534,7 @@ async function msgInit(){
         }
       });
       _msgUsers.sort((a,b) => (a.name||'').localeCompare(b.name||''));
+      _kssCachePut('msgUsers', _msgUsers.map(u=>({uid:u.uid,name:u.name||'',email:u.email||'',photoURL:u.photoURL||''})));
       _msgInitDone = true;
       // Start watching all peers for incoming message notifications
       setTimeout(msgWatchAllPeers, 300);
@@ -18865,12 +18949,13 @@ function msgShowNotifBanner(senderName, senderPhoto, text, senderUid){
   // AudioContext must be resumed after a user gesture; we use a lazy singleton.
   try {
     if(!window._audioUnlocked) throw new Error('audio locked');   // caught below — no warning before first gesture
+    const _sp = _kssSoundPrefs(); if(!_sp.on) throw new Error('sound off');
     const ctx = window._msgAudioCtx;
     const play = () => {
       const gain = ctx.createGain();
       gain.connect(ctx.destination);
       gain.gain.setValueAtTime(0, ctx.currentTime);
-      gain.gain.linearRampToValueAtTime(0.35, ctx.currentTime + 0.01);
+      gain.gain.linearRampToValueAtTime(Math.min(.9, 0.35 * (KSS_VOL[_sp.vol]||1)), ctx.currentTime + 0.01);
       gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
       [880, 1100].forEach((freq, i) => {
         const osc = ctx.createOscillator();
@@ -19578,6 +19663,8 @@ function _annEsc(s){
 function _annWatchAll(){
   if(_annUnsub){ try{ _annUnsub(); }catch(e){} _annUnsub = null; }
   _annKnownKeys = null;
+  const _annCached = _kssCacheGet('ann');
+  if(_annCached && !Object.keys(_announcements||{}).length){ _announcements = _annCached; try{ renderAnnouncements(); }catch(e){} }   // instant paint; live snapshot replaces it
   const { ref: fref, onValue: fonValue } = window._fb || {};
   if(!fref || !fonValue || !db) return;
   _annUnsub = fonValue(fref(db, ANNOUNCEMENTS_PATH), (snap)=>{
@@ -19607,6 +19694,7 @@ function _annWatchAll(){
     }
 
     _announcements = raw;
+    _kssCachePut('ann', raw);
     renderAnnouncements();
   });
 }
@@ -27639,15 +27727,11 @@ let _hcReqs = [], _hcMirrors = [], _hcAcks = [];
    Per-user localStorage copy of studentContacts + parent-portal lists. Cleared on sign-out
    (see _clearCache). Request queue (_hcReqs) is deliberately NOT cached — it triggers writes. */
 let _hcBgBusy = false;
-function _hcCacheKey(n){ const u = window._currentUser && window._currentUser.uid; return u ? 'kss_hc_cache_'+n+'_'+u : null; }
-function _hcCacheGet(n){ try{ const k=_hcCacheKey(n); const raw=k&&localStorage.getItem(k); return raw?JSON.parse(raw):null; }catch(e){ return null; } }
+function _hcCacheGet(n){ return _kssCacheGet('hc_'+n); }
 function _hcCachePut(n,v){
-  const k=_hcCacheKey(n); if(!k) return;
-  try{ localStorage.setItem(k, JSON.stringify(v)); }
-  catch(e){
-    if(n!=='map') return;
-    try{ const slim={}; Object.keys(v||{}).forEach(a=>{ const c=Object.assign({},v[a]); delete c.changeHistory; slim[a]=c; }); localStorage.setItem(k, JSON.stringify(slim)); }catch(e2){}
-  }
+  if(_kssCachePut('hc_'+n, v) || n!=='map') return;
+  const slim={}; Object.keys(v||{}).forEach(a=>{ const c=Object.assign({},v[a]); delete c.changeHistory; slim[a]=c; });   // quota fallback
+  _kssCachePut('hc_map', slim);
 }
 function _hcSeedFromCache(){
   const m=_hcCacheGet('map'); if(!m) return false;
