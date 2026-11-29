@@ -2026,6 +2026,24 @@ async function bulk(kind) {
     sel.clear(); render();
   }
 }
+async function deleteResolvedClaim(report) {
+  if (!isAdv || !report || statusOf(report) !== 'resolved') return;
+  if (!confirm('Permanently delete resolved claim ' + prettyRef(report.id) + '? This also removes its public tracking status and cannot be undone.')) return;
+  try {
+    const batch = writeBatch(db);
+    batch.delete(doc(db, 'cardReports', report.id));
+    batch.delete(doc(db, 'reportStatus', report.id));
+    await batch.commit();
+    reports = reports.filter(item => item.id !== report.id);
+    sel.delete(report.id);
+    if (selected === report.id) selected = null;
+    toast('Resolved claim deleted.');
+    render();
+  } catch (e) {
+    console.error('Resolved claim deletion failed:', e);
+    toast('Couldn’t delete the resolved claim: ' + (e && e.message || e));
+  }
+}
 function reportsView() {
   const split = E('div', 'split'); const left = E('div', 'card');
   const head = E('div', 'dh'); head.append(E('h2', '', 'Reports'));
@@ -2085,6 +2103,11 @@ function detailCard(r) {
   const c = E('div', 'card'); const [ic, lab] = CATS[r.category] || CATS.other; const stt = statusOf(r);
   if (isMobile()) { const bk = E('button', 'b line mobback', '← All reports'); bk.type = 'button'; bk.onclick = () => { selected = null; render(); }; c.append(bk); }
   const dh = E('div', 'dh'); const h = E('div'); h.append(E('h2', '', ic + ' ' + lab), E('small', '', prettyRef(r.id) + ' · ' + fmt(r.at, true) + ' · via ' + (r.via === 'whatsapp' ? 'WhatsApp' : 'page'))); dh.append(h, E('span', 'ist ' + stt, STATUS[stt])); c.append(dh);
+  if (isAdv && stt === 'resolved') {
+    const actions = E('div', 'row2'); actions.style.justifyContent = 'flex-end';
+    const del = E('button', 'b red sm', '🗑 Delete resolved claim'); del.type = 'button'; del.onclick = () => deleteResolvedClaim(r);
+    actions.append(del); c.append(actions);
+  }
   if (overdue(r)) { const o = E('p', 'sla', '⏰ Waiting ' + (ageH(r) >= 48 ? Math.round(ageH(r) / 24) + ' days' : Math.round(ageH(r)) + ' hours') + ' without an answer.'); c.append(o); }
   const sa = E('div', 'assignment'); sa.append(E('h3', '', 'Assign to class teacher / mark-sheet holder'));
   const teacherSelect = E('select', 'in'); teacherSelect.append(new Option('Choose a teacher…', ''));

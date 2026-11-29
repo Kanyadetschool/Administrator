@@ -2748,6 +2748,8 @@ body, #login-screen{
 .hc-more{margin-top:10px;padding-top:10px;border-top:1px dashed var(--border);display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
 .hc-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:9px 11px;font-size:12px;color:var(--text2)}
 .hc-card h5{margin:0 0 6px;font-size:11px;letter-spacing:.4px;color:var(--text3)}
+.hc-editable-contact{cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.hc-editable-contact:hover,.hc-editable-contact:focus{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue-glow);outline:none}
 .hc-kv{display:flex;align-items:center;gap:6px;justify-content:space-between;margin-top:4px}
 .hc-kv code{font-size:12px;color:var(--text)}
 .hc-q{display:flex;align-items:center;gap:8px;padding:7px 9px;border-bottom:1px solid var(--border);font-size:12px;color:var(--text)}
@@ -2758,6 +2760,7 @@ body, #login-screen{
 .hc-ph.ini{display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--blue);font-size:15px;cursor:default}
 .hc-chip.fam{background:rgba(142,68,173,.15);color:var(--purple);cursor:pointer}
 .hc-note{font-size:11px;color:var(--text2);margin-top:4px;font-style:italic}
+.hc-hide{display:none!important}
 </style>
 </head>
 <body>
@@ -3175,7 +3178,7 @@ setInterval(_rotateAuthTip, 5000);
         <span class="nav-badge" id="nav-count">—</span>
       </div>
       <div class="nav-item" id="nav-homecontacts" onclick="navTo('homecontacts',this)" data-label="Home Contacts" style="display:none">
-        <span class="nav-icon">🏠</span><span class="nav-label">Home Contacts</span>
+        <span class="nav-icon">🏠</span><span class="nav-label">Home Contacts</span><span class="nav-badge" id="nav-hc-sub-badge" style="display:none">0</span>
       </div>
 
 
@@ -4990,9 +4993,11 @@ setInterval(_rotateAuthTip, 5000);
       <div class="sec-hdr">
         <h2>🏠 Home Contacts</h2>
         <div class="actions-row">
-          <button class="btn btn-green btn-sm" onclick="hcOpenBroadcast()" title="Send a personalised WhatsApp message to selected (or all filtered) learners' parents">💬 WhatsApp Broadcast</button>
+          <button class="btn btn-green btn-sm" onclick="hcOpenBroadcast()" title="Send a Parent Portal notification (or WhatsApp) to selected / shown learners' parents">📣 Send to Parents</button>
           <button class="btn btn-outline btn-sm" onclick="hcCopyNumbers()" title="Copy numbers of selected / filtered learners">📋 Copy Numbers</button>
           <button class="btn btn-outline btn-sm" onclick="hcDownloadVcf()" title="Save parents to your phone contacts (.vcf)">📇 Save to Phone</button>
+          <button class="btn btn-outline btn-sm" onclick="hcDownloadPickupPdf()" title="Gate sheet: learners with photos and the people allowed to collect them">🚸 Pick-up Sheet</button>
+          <button class="btn btn-outline btn-sm" onclick="hcCompletenessPdf()" title="Per-class completeness report for the head / admin">📊 Completeness Report</button>
           <button class="btn btn-outline btn-sm" onclick="hcDownloadPdf()" title="Download a class contact list PDF in the report card format (no ID numbers)">📄 Download PDF</button>
           <button class="btn btn-outline btn-sm" onclick="scDownloadSheet()">⬇️ Excel Sheet</button>
           <button class="btn btn-outline btn-sm" onclick="document.getElementById('sc-import-input').click()">📤 Import</button>
@@ -5000,13 +5005,16 @@ setInterval(_rotateAuthTip, 5000);
       </div>
       <div class="hc-stats" id="hc-stats"></div>
       <div id="hc-followups"></div>
+      <div id="hc-inbox"></div>
+      <div id="hc-verify-panel"></div>
+      <div id="hc-ack-panel"></div>
       <div class="hc-compose">
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-          <div class="s-label" style="margin:0">✍️ WhatsApp / SMS message (used by the 💬 and ✉️ buttons)</div>
+          <div class="s-label" style="margin:0">✍️ Message (used for 🔔 portal notices, 💬 WhatsApp and ✉️ SMS)</div>
           <select class="sel" id="hc-tpl" onchange="hcApplyTemplate()"></select>
         </div>
         <textarea id="hc-msg" placeholder="Type a message… use {parent} {learner} {grade} {school}"></textarea>
-        <div style="font-size:10px;color:var(--text3);margin-top:4px">{parent} · {learner} · {grade} · {school} &nbsp;|&nbsp; results: {mean} · {level} · {position} · {total} · {term} <b>(🔒 results are sensitive — sent per learner, flagged numbers skipped, every send is audit-logged)</b></div>
+        <div style="font-size:10px;color:var(--text3);margin-top:4px">{parent} · {learner} · {grade} · {school} · {phone} (number being messaged) · {link} (Parent Portal page) &nbsp;|&nbsp; results: {mean} · {level} · {position} · {total} · {term} <b>(🔒 results are sensitive — sent per learner, flagged numbers skipped, every send is audit-logged)</b></div>
       </div>
       <div class="filter-row">
         <div class="search-input-wrap">
@@ -5022,10 +5030,34 @@ setInterval(_rotateAuthTip, 5000);
           <option value="noid">Missing parent/guardian ID</option>
           <option value="nocontact">Not contacted yet</option>
           <option value="due">⏰ Follow-up due</option>
+          <option value="confirmdue">🔁 Contact confirmation due (30 days)</option>
+          <option value="unverified">Not yet verified</option>
+          <option value="pending">⏳ Verification sent, awaiting reply</option>
+          <option value="verified">✅ Verified by parent</option>
+          <option value="nopickup">No authorised pick-up person</option>
+          <option value="hassub">📥 Parent submission waiting</option>
+          <option value="noack">📖 Report not acknowledged</option>
+          <option value="acked">📖 Report acknowledged</option>
         </select>
       </div>
       <div class="hc-bulk" id="hc-bulkbar" style="display:none"></div>
       <div id="hc-list"><div style="padding:30px;text-align:center;color:var(--text3);font-size:13px">Loading…</div></div>
+    </div>
+
+    <!-- Authorised pick-up person -->
+    <div class="modal-overlay" id="hc-pk-modal" onclick="if(event.target===this)hcPickupClose()">
+      <div class="modal-box" style="max-width:460px">
+        <div class="modal-hdr"><h3 id="hcp-title">🚸 Authorised pick-up person</h3><button class="modal-close" onclick="hcPickupClose()">✕</button></div>
+        <div class="modal-body">
+          <div class="form-grid">
+            <div class="form-group form-full"><label>FULL NAME</label><input type="text" id="hcp-name" autocomplete="off"></div>
+            <div class="form-group"><label>RELATIONSHIP</label><input type="text" id="hcp-rel" list="hcp-rels" autocomplete="off" placeholder="e.g. Grandparent"><datalist id="hcp-rels"></datalist></div>
+            <div class="form-group"><label>PHONE</label><input type="tel" id="hcp-phone" autocomplete="off"></div>
+            <div class="form-group form-full"><label>NATIONAL ID NO (checked at the gate)</label><input type="text" id="hcp-nid" autocomplete="off"></div>
+          </div>
+        </div>
+        <div class="modal-footer"><button class="btn btn-outline btn-sm" onclick="hcPickupClose()">Cancel</button><button class="btn btn-green btn-sm" onclick="hcPickupSave()">💾 Save</button></div>
+      </div>
     </div>
 
     <!-- Log a contact / set a follow-up -->
@@ -5042,6 +5074,7 @@ setInterval(_rotateAuthTip, 5000);
             <div class="form-group form-full"><label>FOLLOW-UP DATE (optional)</label><input type="date" id="hcl-date"></div>
           </div>
           <label style="display:flex;gap:8px;align-items:center;font-size:12px;color:var(--text2);margin-top:8px"><input type="checkbox" id="hcl-bad"> 🚫 Mark this number as wrong / unreachable (skipped in broadcasts)</label>
+          <label style="display:flex;gap:8px;align-items:center;font-size:12px;color:var(--text2);margin-top:6px"><input type="checkbox" id="hcl-ver"> ✅ Parent confirmed these details (mark verified)</label>
           <label id="hcl-clear-wrap" style="display:none;gap:8px;align-items:center;font-size:12px;color:var(--text2);margin-top:6px"><input type="checkbox" id="hcl-clear" checked> ✓ Close the existing follow-up</label>
         </div>
         <div class="modal-footer"><button class="btn btn-outline btn-sm" onclick="hcLogClose()">Cancel</button><button class="btn btn-green btn-sm" onclick="hcLogSave()">💾 Save</button></div>
@@ -5051,9 +5084,17 @@ setInterval(_rotateAuthTip, 5000);
     <!-- WhatsApp broadcast queue -->
     <div class="modal-overlay" id="hc-bc-modal" onclick="if(event.target===this)hcCloseBroadcast()">
       <div class="modal-box" style="max-width:640px">
-        <div class="modal-hdr"><h3>💬 WhatsApp Broadcast</h3><button class="modal-close" onclick="hcCloseBroadcast()">✕</button></div>
+        <div class="modal-hdr"><h3>📣 Send to parents</h3><button class="modal-close" onclick="hcCloseBroadcast()">✕</button></div>
         <div class="modal-body">
-          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+            <div class="s-label" style="margin:0">Send via</div>
+            <select class="sel" id="hc-bc-channel" onchange="hcBcChannelChanged()">
+              <option value="portal">🔔 Parent Portal notification (recommended)</option>
+              <option value="wa">💬 WhatsApp (second option)</option>
+            </select>
+          </div>
+          <div data-hcportal="1" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><div class="s-label" style="margin:0">Title</div><input type="text" id="hc-bc-title" maxlength="80" oninput="hcPortalSummary()" style="flex:1;min-width:180px;padding:7px 9px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text);font-size:12px"></div>
+          <div data-hcwa="1" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
             <div class="s-label" style="margin:0">Send to</div>
             <select class="sel" id="hc-bc-mode" onchange="hcBuildQueue()">
               <option value="primary">Primary contact only</option>
@@ -5065,15 +5106,19 @@ setInterval(_rotateAuthTip, 5000);
             <label style="font-size:12px;color:var(--text2);display:flex;gap:6px;align-items:center"><input type="checkbox" id="hc-bc-dedupe" checked onchange="hcBuildQueue(true)"> One message per family</label>
             <div id="hc-bc-count" style="font-size:12px;font-weight:700;color:var(--text2)"></div>
           </div>
-          <textarea id="hc-bc-msg" oninput="document.getElementById('hc-msg').value=this.value;hcBuildQueue(true)" style="width:100%;min-height:80px;padding:9px 10px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text);font-size:12px;font-family:inherit;box-sizing:border-box"></textarea>
+          <textarea id="hc-bc-msg" oninput="document.getElementById('hc-msg').value=this.value;hcBcInput()" style="width:100%;min-height:80px;padding:9px 10px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text);font-size:12px;font-family:inherit;box-sizing:border-box"></textarea>
           <div id="hc-bc-warn" style="display:none;font-size:11px;line-height:1.5;margin:6px 0;padding:8px 10px;border-radius:8px;border:1px solid var(--orange);background:rgba(230,126,34,.12);color:var(--text)"></div>
-          <div style="font-size:11px;color:var(--text3);margin:6px 0 10px;line-height:1.5">WhatsApp only lets one chat open per tap, so tap <b>Send</b> on each row (or <b>Next ▶</b>) — the message opens pre-filled and personalised; press send in WhatsApp, then come back here.</div>
-          <div id="hc-bc-list" style="max-height:300px;overflow:auto;border:1px solid var(--border);border-radius:10px"></div>
-          <div id="hc-bc-skip" style="font-size:11px;color:var(--text3);margin-top:8px"></div>
+          <div id="hc-bc-pwarn" data-hcportal="1" style="display:none;font-size:11px;line-height:1.5;margin:6px 0;padding:8px 10px;border-radius:8px;border:1px solid var(--orange);background:rgba(230,126,34,.12);color:var(--text)"></div>
+          <div id="hc-bc-prev" data-hcportal="1" style="font-size:12px;line-height:1.5;margin:8px 0;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface2);color:var(--text)"></div>
+          <div id="hc-bc-psum" data-hcportal="1" style="font-size:11px;color:var(--text3);line-height:1.5;margin-bottom:6px"></div>
+          <div data-hcwa="1" style="font-size:11px;color:var(--text3);margin:6px 0 10px;line-height:1.5">WhatsApp only lets one chat open per tap, so tap <b>Send</b> on each row (or <b>Next ▶</b>) — the message opens pre-filled and personalised; press send in WhatsApp, then come back here.</div>
+          <div data-hcwa="1" id="hc-bc-list" style="max-height:300px;overflow:auto;border:1px solid var(--border);border-radius:10px"></div>
+          <div data-hcwa="1" id="hc-bc-skip" style="font-size:11px;color:var(--text3);margin-top:8px"></div>
         </div>
         <div class="modal-footer">
           <button class="btn btn-outline btn-sm" onclick="hcCloseBroadcast()">Close</button>
-          <button class="btn btn-green btn-sm" onclick="hcBcNext()">Next ▶</button>
+          <button class="btn btn-green btn-sm" id="hc-bc-post" onclick="hcPostPortal()">🔔 Post to Parent Portal</button>
+          <button class="btn btn-green btn-sm hc-hide" id="hc-bc-next" onclick="hcBcNext()">Next ▶</button>
         </div>
       </div>
     </div>
@@ -5162,6 +5207,12 @@ setInterval(_rotateAuthTip, 5000);
         <div class="form-group"><label>GUARDIAN — PHONE</label><input type="tel" id="sc-gp" autocomplete="off"></div>
         <div class="form-group form-full"><label>PRIMARY CONTACT</label>
           <select id="sc-primary"><option value="">Select</option><option value="Father">Father</option><option value="Mother">Mother</option><option value="Guardian">Guardian</option><option value="Home">Home contact</option></select>
+        </div>
+        <div class="form-group"><label>PREFERRED CONTACT METHOD</label>
+          <select id="sc-preferredMethod"><option value="">Not specified</option><option value="Call">Call</option><option value="SMS">SMS</option><option value="WhatsApp">WhatsApp</option></select>
+        </div>
+        <div class="form-group"><label>PREFERRED CONTACT TIME</label>
+          <select id="sc-preferredTime"><option value="">Not specified</option><option value="Anytime">Anytime</option><option value="Morning">Morning</option><option value="Afternoon">Afternoon</option><option value="Evening">Evening</option></select>
         </div>
         <div class="form-group form-full"><label>NOTES (e.g. best time to call, alternative contact)</label><textarea id="sc-note" rows="2" maxlength="300" style="width:100%;padding:9px 10px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text);font-size:13px;font-family:inherit;box-sizing:border-box;resize:vertical"></textarea></div>
       </div>
@@ -6387,7 +6438,50 @@ const NOTIF_ICONS = {
   warn:    '<svg viewBox="0 0 16 16" fill="none"><path d="M8 1.7l7 12.1H1L8 1.7z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M8 6.5v3M8 11.5v.01" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
 };
 
-function notify(html, type='info', dur=4500){
+/* ── Audio unlock: browsers only allow sound after a real tap/click/keypress. Create + resume the
+   shared AudioContext only on an ACTIVATING gesture (no console warning), then stop listening. ── */
+window._audioUnlocked = false;
+(function(){
+  const evs = ['pointerdown','pointerup','touchend','mousedown','click','keydown'];
+  const unlock = () => {
+    try{
+      if(window._audioUnlocked) return;
+      if(navigator.userActivation && !navigator.userActivation.isActive) return; // not a real gesture yet (e.g. touchstart / scroll)
+      const A = window.AudioContext || window.webkitAudioContext; if(!A) return;
+      if(!window._msgAudioCtx) window._msgAudioCtx = new A();
+      const ctx = window._msgAudioCtx;
+      const done = () => { if(ctx.state === 'running'){ window._audioUnlocked = true; evs.forEach(e => document.removeEventListener(e, unlock, true)); } };
+      const src = ctx.createBufferSource(); src.buffer = ctx.createBuffer(1,1,22050); src.connect(ctx.destination); src.start(0); // silent blip — iOS needs real playback inside the gesture
+      ctx.resume().then(done).catch(()=>{});
+      done();
+    }catch(e){}
+  };
+  evs.forEach(e => document.addEventListener(e, unlock, true));
+})();
+
+/* ── Notification sound (default ON). Reuses the AudioContext warmed on first tap/click.
+   Mute: localStorage.setItem('kss_sound_off','1'). Throttled so bulk toasts don't stack. ── */
+let _notifSoundAt = 0;
+function _playNotifSound(kind){
+  try{
+    if(localStorage.getItem('kss_sound_off')==='1') return;
+    const now = Date.now(); if(now - _notifSoundAt < 600) return; _notifSoundAt = now;
+    if(!window._audioUnlocked) return;   // no gesture yet — stay silent instead of triggering the browser warning
+    const ctx = window._msgAudioCtx;
+    const tones = { announce:[784,988,1319], success:[880,1175], info:[880,1100], warn:[700,520], error:[400,300] }[kind] || [880,1100];
+    const play = () => {
+      const g = ctx.createGain(); g.connect(ctx.destination);
+      const t = ctx.currentTime, step = kind==='announce' ? .14 : .11;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(kind==='announce'?.4:.3, t+.01);
+      g.gain.exponentialRampToValueAtTime(.001, t + step*tones.length + .35);
+      tones.forEach((f,i)=>{ const o=ctx.createOscillator(); o.type='sine'; o.frequency.setValueAtTime(f, t+i*step); o.connect(g); o.start(t+i*step); o.stop(t+i*step+.3); });
+    };
+    if(ctx.state==='suspended') ctx.resume().then(play).catch(()=>{}); else play();
+  }catch(e){}
+}
+window._playNotifSound = _playNotifSound;
+
+function notify(html, type='info', dur=4500, sound){
   const a = document.getElementById('notif-area');
   const d = document.createElement('div');
   d.className = `notif ${type}`;
@@ -6422,6 +6516,7 @@ function notify(html, type='info', dur=4500){
   a.appendChild(d);
   if (dur > 0) timeoutId = setTimeout(dismiss, dur);
   d._dismiss = dismiss;
+  if(sound !== false) _playNotifSound(sound || type);
   return d;
 }
 window.notify = notify;
@@ -11799,6 +11894,7 @@ function _loadCache() {
 
 function _clearCache() {
   try {
+    Object.keys(localStorage).filter(k=>k.indexOf('kss_hc_cache_')===0).forEach(k=>localStorage.removeItem(k));
     localStorage.removeItem(CACHE_KEY);
     localStorage.removeItem(CACHE_TS_KEY);
   } catch(e) {}
@@ -18768,9 +18864,7 @@ function msgShowNotifBanner(senderName, senderPhoto, text, senderUid){
   // ── Play notification sound via Web Audio API ──
   // AudioContext must be resumed after a user gesture; we use a lazy singleton.
   try {
-    if(!window._msgAudioCtx){
-      window._msgAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    }
+    if(!window._audioUnlocked) throw new Error('audio locked');   // caught below — no warning before first gesture
     const ctx = window._msgAudioCtx;
     const play = () => {
       const gain = ctx.createGain();
@@ -18843,21 +18937,7 @@ function msgWatchAllPeers(){
 }
 window.msgWatchAllPeers = msgWatchAllPeers;
 
-/* ── Warm up AudioContext on first user interaction so sound is ready ── */
-(function(){
-  const warm = () => {
-    try {
-      if(!window._msgAudioCtx){
-        window._msgAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      }
-      if(window._msgAudioCtx.state === 'suspended'){
-        window._msgAudioCtx.resume().catch(()=>{});
-      }
-    } catch(e){}
-    ['click','keydown','touchstart'].forEach(e => document.removeEventListener(e, warm));
-  };
-  ['click','keydown','touchstart'].forEach(e => document.addEventListener(e, warm, {once:true, passive:true}));
-})();
+/* (AudioContext warm-up now handled by the shared unlock near notify()) */
 
 /* Reset mobile slide state on desktop resize */
 window.addEventListener('resize', () => {
@@ -19517,9 +19597,9 @@ function _annWatchAll(){
         _annKnownKeys.set(k, stamp);
         if(a.createdByUid === myUid || a.updatedByUid === myUid) return; // never toast yourself
         if(isNew){
-          notify(`📢 <strong>New announcement:</strong> ${_annEsc(a.title)}`, a.type==='warn'?'warn':(a.type==='success'?'success':'info'), 6000);
+          notify(`📢 <strong>New announcement:</strong> ${_annEsc(a.title)}`, a.type==='warn'?'warn':(a.type==='success'?'success':'info'), 6000, 'announce');
         }else if(isChanged){
-          notify(`📢 <strong>Announcement updated:</strong> ${_annEsc(a.title)}`, 'info', 5000);
+          notify(`📢 <strong>Announcement updated:</strong> ${_annEsc(a.title)}`, 'info', 5000, 'announce');
         }
       });
       // Handle deletions quietly (no toast) — just drop from the baseline map.
@@ -26433,8 +26513,12 @@ window.maRender=maRender;
    Audit log records WHO edited WHOM, never the ID/birth-cert values.
    ══════════════════════════════════════════════════════════════════════════ */
 const SC_PATH = 'studentContacts';
-const SC_FIELDS = ['bc','home','fn','fid','fp','mn','mid','mp','gn','gid','gp','primary','note'];
+const SC_FIELDS = ['bc','home','fn','fid','fp','mn','mid','mp','gn','gid','gp','primary','preferredMethod','preferredTime','note'];
 let _scMap = null, _scLoading = null, _scCur = null;
+let _scModalFields = null, _scModalContact = {}, _scModalToken = 0, _scModalReady = false;
+const SC_CARD_FIELDS = {father:['fn','fid','fp'],mother:['mn','mid','mp'],guardian:['gn','gid','gp'],home:['bc','home'],preferences:['primary','preferredMethod','preferredTime','note']};
+const SC_HISTORY_LIMIT = 20, SC_CONFIRMATION_DAYS = 30;
+const SC_PREFERRED_METHODS = ['Call','SMS','WhatsApp'], SC_PREFERRED_TIMES = ['Anytime','Morning','Afternoon','Evening'];
 
 function _scKey(asm){ return String(asm||'').trim().replace(/[.#$\/\[\]\s]/g,'_'); }
 function _scLatestRec(rec){ return getLatestStudentRecord(rec['Official Student Name'], rec.id) || rec; }
@@ -26449,6 +26533,7 @@ async function _scLoadAll(force){
       const { ref, get } = window._fb;
       const s = await get(ref(db, SC_PATH));
       _scMap = s.exists() ? s.val() : {};
+      _hcCachePut('map', _scMap);
     } finally { _scLoading = null; }
     return _scMap;
   })();
@@ -26467,7 +26552,24 @@ function _scScope(){
   return [...best.values()].filter(r => _isClassTeacherOfGrade(gShort(r['Grade']||'')));
 }
 
-function _scHasAny(c){ return !!c && SC_FIELDS.some(k => k!=='primary' && k!=='note' && String(c[k]||'').trim()); }
+function _scHasAny(c){ return !!c && SC_FIELDS.some(k => !['primary','preferredMethod','preferredTime','note'].includes(k) && String(c[k]||'').trim()); }
+function _scConfirmationDue(c,now=Date.now()){
+  const v=c&&c.verify||{}, last=v.status==='verified'?v.at:v.sentAt;
+  return !last || now-Number(last)>=SC_CONFIRMATION_DAYS*86400000;
+}
+function _scSnapshotFields(c){
+  const fields={}; SC_FIELDS.forEach(k=>fields[k]=String(c&&c[k]||'')); return fields;
+}
+function _scHistoryWithRevision(current,action){
+  const history=Object.assign({},current&&current.changeHistory||{}), now=Date.now();
+  const fields=_scSnapshotFields(current);
+  const id='v'+now.toString(36)+'_'+Math.random().toString(36).slice(2,8);
+  history[id]={at:now,by:(window._currentUser&&window._currentUser.uid)||'',byName:currentAdminName||'',action,fields};
+  Object.keys(history).sort((a,b)=>(Number(history[a].at)||0)-(Number(history[b].at)||0))
+    .slice(0,Math.max(0,Object.keys(history).length-SC_HISTORY_LIMIT))
+    .forEach(old=>delete history[old]);
+  return history;
+}
 function _scNormPhone(v){
   let s = String(v==null?'':v).trim().replace(/[\s\-()]/g,'');
   if(/^[71]\d{8}$/.test(s)) s = '0'+s;            // Excel dropped the leading zero
@@ -26483,9 +26585,11 @@ function _scValid(c){
     const v = String(c[k]||'').trim();
     if(v && !/^\+?\d{9,13}$/.test(v)) return k;
   }
+  if(c.preferredMethod&&!SC_PREFERRED_METHODS.includes(c.preferredMethod)) return 'preferredMethod';
+  if(c.preferredTime&&!SC_PREFERRED_TIMES.includes(c.preferredTime)) return 'preferredTime';
   return null;
 }
-const _SC_LABEL = {bc:'Birth Cert No',home:'Home Contact',fn:'Father name',fid:'Father ID',fp:'Father phone',mn:'Mother name',mid:'Mother ID',mp:'Mother phone',gn:'Guardian name',gid:'Guardian ID',gp:'Guardian phone'};
+const _SC_LABEL = {bc:'Birth Cert No',home:'Home Contact',fn:'Father name',fid:'Father ID',fp:'Father phone',mn:'Mother name',mid:'Mother ID',mp:'Mother phone',gn:'Guardian name',gid:'Guardian ID',gp:'Guardian phone',primary:'Primary contact',preferredMethod:'Preferred Contact Method',preferredTime:'Preferred Contact Time',note:'Notes'};
 
 function scAttachToProfile(rec){
   const btn = document.getElementById('modal-contacts-btn');
@@ -26495,52 +26599,90 @@ function scAttachToProfile(rec){
   btn.onclick = ()=>scOpenModal(rec);
 }
 
-async function scOpenModal(rec){
+function _scApplyModalFieldScope(){
+  SC_FIELDS.forEach(k=>{
+    const el=document.getElementById(k==='primary'?'sc-primary':'sc-'+k);
+    const group=el&&el.closest('.form-group');
+    if(group) group.style.display=!_scModalFields||_scModalFields.includes(k)?'':'none';
+  });
+}
+
+async function scOpenModal(rec,fields=null){
   if(!_scCan(rec)){ notify('🔒 Only the class teacher or an Advanced Admin can open home contacts.','error',5000); return; }
   const asm = String(rec['Assessment No']||'').trim();
   if(!asm){ notify('This learner has no Assessment No — add it first.','error',5000); return; }
   _scCur = { asm, name: rec['Official Student Name']||'' };
-  document.getElementById('sc-title').textContent = '🏠 Home Contacts — ' + _scCur.name;
+  const token=++_scModalToken, key=_scKey(asm);
+  _scModalFields=Array.isArray(fields)?fields.filter(k=>SC_FIELDS.includes(k)):null;
+  _scModalContact=Object.assign({},_scMap&&_scMap[key]||{});
+  _scModalReady=false;
+  const cardKey=_scModalFields&&Object.keys(SC_CARD_FIELDS).find(k=>SC_CARD_FIELDS[k].join('|')===_scModalFields.join('|'));
+  const cardTitle={father:'Father',mother:'Mother',guardian:'Guardian',home:'Home contact',preferences:'Contact preferences'};
+  document.getElementById('sc-title').textContent = '🏠 Home Contacts' + (cardKey?' — '+cardTitle[cardKey]:'') + ' — ' + _scCur.name;
   SC_FIELDS.forEach(k=>{ const el=document.getElementById(k==='primary'?'sc-primary':'sc-'+k); if(el) el.value=''; });
+  _scApplyModalFieldScope();
+  document.getElementById('sc-save-btn').disabled=true;
   document.getElementById('contacts-modal').classList.add('on');
   _scLoadPhoto(rec);
   try{
     const { ref, get } = window._fb;
-    const s = await get(ref(db, SC_PATH+'/'+_scKey(asm)));
-    const c = s.exists() ? s.val() : {};
+    const s = await get(ref(db, SC_PATH+'/'+key));
+    if(token!==_scModalToken) return;
+    const c = s.exists() ? s.val()||{} : {};
+    _scModalContact=Object.assign({},c||{});
+    if(!_scMap) _scMap={};
+    Object.assign(_scMap[key]||(_scMap[key]={}),_scModalContact);
     SC_FIELDS.forEach(k=>{ const el=document.getElementById(k==='primary'?'sc-primary':'sc-'+k); if(el) el.value = c[k]||''; });
+    _scModalReady=true;
+    document.getElementById('sc-save-btn').disabled=false;
   }catch(e){
+    if(token!==_scModalToken) return;
     notify('⚠️ Could not load contacts: '+(e&&e.message||e)+' — check the studentContacts database rule.','error',7000);
   }
 }
-function scCloseModal(){ document.getElementById('contacts-modal').classList.remove('on'); _scCur=null; }
+function scCloseModal(){
+  _scModalToken++;
+  document.getElementById('contacts-modal').classList.remove('on');
+  _scCur=null; _scModalFields=null; _scModalContact={}; _scModalReady=false;
+  _scApplyModalFieldScope();
+  document.getElementById('sc-save-btn').disabled=false;
+}
 
 async function scSave(){
-  if(!_scCur) return;
+  if(!_scCur||!_scModalReady) return;
+  const cardEdit=!!_scModalFields;
+  const fields=_scModalFields||SC_FIELDS;
   const c = {};
-  SC_FIELDS.forEach(k=>{ const el=document.getElementById(k==='primary'?'sc-primary':'sc-'+k); c[k]=String(el.value||'').trim(); });
-  ['home','fp','mp','gp'].forEach(k=>{ c[k]=_scNormPhone(c[k]); document.getElementById('sc-'+k).value=c[k]; });
+  fields.forEach(k=>{ const el=document.getElementById(k==='primary'?'sc-primary':'sc-'+k); c[k]=String(el.value||'').trim(); });
+  ['home','fp','mp','gp'].filter(k=>fields.includes(k)).forEach(k=>{ c[k]=_scNormPhone(c[k]); document.getElementById('sc-'+k).value=c[k]; });
   const bad = _scValid(c);
   if(bad){ notify('⚠️ Check '+_SC_LABEL[bad]+' — it does not look valid.','error',5000); return; }
+  const changed=fields.some(k=>String(c[k]||'')!==String(_scModalContact[k]||''));
   const btn = document.getElementById('sc-save-btn'); btn.disabled = true;
   try{
     const { ref, update } = window._fb;
+    const key=_scKey(_scCur.asm);
     c.updatedAt = Date.now();
     c.updatedBy = (window._currentUser && window._currentUser.uid) || '';
     c.updatedByName = currentAdminName || '';
-    await update(ref(db, SC_PATH+'/'+_scKey(_scCur.asm)), c);
-    if(_scMap) _scMap[_scKey(_scCur.asm)] = Object.assign({}, _scMap[_scKey(_scCur.asm)]||{}, c);
+    if(changed) c.changeHistory=_scHistoryWithRevision(_scModalContact,'staff edit');
+    await update(ref(db, SC_PATH+'/'+key), c);
+    if(!_scMap) _scMap={};
+    Object.assign(_scMap[key]||(_scMap[key]={}),c);
+    _scModalContact=Object.assign({},_scModalContact,c);
+    _hcSyncMirror(_scCur.asm);
     logActivity('🏠 Updated home contacts — '+_scCur.name, 'act-blue', currentAdminName, { category:'edit', targetId:_scCur.asm, targetName:_scCur.name, extra:'Home contacts (values not logged)' });
     notify('✅ Home contacts saved','success',3000);
     scCloseModal();
     _scRefreshBadge();
+    if(cardEdit) hcRender();
   }catch(e){
     notify('❌ Could not save: '+(e&&e.message||e),'error',7000);
   }finally{ btn.disabled = false; }
 }
 
-const _SC_HEAD = ['Assessment No','Student Name','Grade','Birth Cert No','Home Contact','Father Name','Father ID No','Father Phone','Mother Name','Mother ID No','Mother Phone','Guardian Name','Guardian ID No','Guardian Phone','Primary Contact','Notes'];
-const _SC_COLS = [null,null,null,'bc','home','fn','fid','fp','mn','mid','mp','gn','gid','gp','primary','note'];
+const _SC_HEAD = ['Assessment No','Student Name','Grade','Birth Cert No','Home Contact','Father Name','Father ID No','Father Phone','Mother Name','Mother ID No','Mother Phone','Guardian Name','Guardian ID No','Guardian Phone','Primary Contact','Preferred Contact Method','Preferred Contact Time','Notes'];
+const _SC_COLS = [null,null,null,'bc','home','fn','fid','fp','mn','mid','mp','gn','gid','gp','primary','preferredMethod','preferredTime','note'];
 
 async function scDownloadSheet(){
   if(!_scAnyAccess()){ notify('🔒 Class teachers and Advanced Admins only.','error',4000); return; }
@@ -26569,10 +26711,10 @@ async function scImportFile(file){
     const wb = window.XLSX.read(await file.arrayBuffer(), {type:'array'});
     const raw = window.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {defval:'', raw:false});
     const norm = s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
-    const headMap = {assessmentno:'asm',birthcertno:'bc',birthcertificateno:'bc',homecontact:'home',homephone:'home',fathername:'fn',fatheridno:'fid',fatherid:'fid',fatherphone:'fp',mothername:'mn',motheridno:'mid',motherid:'mid',motherphone:'mp',guardianname:'gn',guardianidno:'gid',guardianid:'gid',guardianphone:'gp',primarycontact:'primary',notes:'note',note:'note'};
+    const headMap = {assessmentno:'asm',birthcertno:'bc',birthcertificateno:'bc',homecontact:'home',homephone:'home',fathername:'fn',fatheridno:'fid',fatherid:'fid',fatherphone:'fp',mothername:'mn',motheridno:'mid',motherid:'mid',motherphone:'mp',guardianname:'gn',guardianidno:'gid',guardianid:'gid',guardianphone:'gp',primarycontact:'primary',preferredcontactmethod:'preferredMethod',preferredmethod:'preferredMethod',preferredcontacttime:'preferredTime',preferredtime:'preferredTime',notes:'note',note:'note'};
     await _scLoadAll();
     const scope = new Map(_scScope().map(r=>[String(r['Assessment No']).trim(), r]));
-    const updates = {}; let changed=0, skippedScope=0, invalid=[], unchanged=0;
+    const updates = {}; const changedAsm = []; let changed=0, skippedScope=0, invalid=[], unchanged=0;
     raw.forEach((row,i)=>{
       const o = {};
       Object.keys(row).forEach(h=>{ const k=headMap[norm(h)]; if(k) o[k]=String(row[h]==null?'':row[h]).trim(); });
@@ -26581,6 +26723,8 @@ async function scImportFile(file){
       if(!rec){ skippedScope++; return; }
       ['home','fp','mp','gp'].forEach(k=>{ if(o[k]) o[k]=_scNormPhone(o[k]); });
       if(o.primary){ const m = {father:'Father',mother:'Mother',guardian:'Guardian',home:'Home','home contact':'Home'}[o.primary.toLowerCase()]; o.primary = m||''; }
+      if(o.preferredMethod){ const m={call:'Call',phone:'Call',sms:'SMS',whatsapp:'WhatsApp'}[o.preferredMethod.toLowerCase()]; if(m) o.preferredMethod=m; }
+      if(o.preferredTime){ const t={anytime:'Anytime','any time':'Anytime',morning:'Morning',afternoon:'Afternoon',evening:'Evening'}[o.preferredTime.toLowerCase()]; if(t) o.preferredTime=t; }
       const key = _scKey(o.asm);
       const existing = _scMap[key] || {};
       const merged = Object.assign({}, existing);
@@ -26589,8 +26733,9 @@ async function scImportFile(file){
       if(!diff){ unchanged++; return; }
       const bad = _scValid(merged);
       if(bad){ invalid.push((rec['Official Student Name']||o.asm)+' ('+_SC_LABEL[bad]+')'); return; }
+      merged.changeHistory=_scHistoryWithRevision(existing,'import');
       merged.updatedAt = Date.now(); merged.updatedBy = (window._currentUser&&window._currentUser.uid)||''; merged.updatedByName = currentAdminName||'';
-      updates[key] = merged; changed++;
+      updates[key] = merged; changed++; changedAsm.push(o.asm);
     });
     if(changed){
       const { ref, update } = window._fb;
@@ -26600,6 +26745,7 @@ async function scImportFile(file){
         await update(ref(db, SC_PATH), chunk);
       }
       Object.assign(_scMap, updates);
+      changedAsm.slice(0,300).forEach(a=>_hcSyncMirror(a));
       logActivity('📥 Imported home contacts ('+changed+' learners)','act-blue',currentAdminName,{category:'import', extra:changed+' learners updated (values not logged)'});
     }
     _scRefreshBadge();
@@ -26634,18 +26780,28 @@ async function _scRefreshBadge(){
    Scope: learners of the user's class(es); Advanced Admins see all.
    ══════════════════════════════════════════════════════════════════════════ */
 const HC_SCHOOL = 'Kanyadet Primary & Junior School';
+const HC_PARENT_LINK = 'https://kanyadet-school-admin.web.app/#homecontacts';
+const HC_PARENT_LINK_GRADES = 'https://kanyadet-school-admin.web.app/#grades';   // opens the Grades page (report acknowledgement)   // Parent Portal page where parents submit their details
 const HC_TEMPLATES = {
-  general:{label:'General message', text:'Dear {parent}, greetings from {school}. Regarding {learner} ({grade}): '},
-  meeting:{label:"Parents meeting", text:"Dear {parent}, you are invited to a parents' meeting at {school} concerning {learner} ({grade}). Date: ____  Time: ____. Your attendance is important. Thank you."},
-  absent:{label:'Learner absent today', text:'Dear {parent}, {learner} ({grade}) was absent from school today. Kindly let the class teacher know the reason. Thank you. — {school}'},
-  results:{label:'Results ready (collect report)', text:"Dear {parent}, {learner}'s ({grade}) results are ready. Kindly collect the report card at school. Thank you. — {school}"},
-  resultsScore:{label:'📊 Results with scores', text:'Dear {parent}, {learner} ({grade}) — {term}: Mean {mean}% ({level}), Position {position}. Kindly collect the full report card at school. — {school}'},
-  general_sw:{label:'🇰🇪 Kiswahili: Ujumbe wa jumla', text:'Habari {parent}, salamu kutoka {school}. Kuhusu {learner} ({grade}): '},
-  meeting_sw:{label:'🇰🇪 Kiswahili: Mkutano wa wazazi', text:'Mzazi/Mlezi {parent}, unaalikwa kwenye mkutano wa wazazi katika {school} kuhusu {learner} ({grade}). Tarehe: ____  Saa: ____. Uwepo wako ni muhimu. Asante.'},
-  absent_sw:{label:'🇰🇪 Kiswahili: Mwanafunzi hakuhudhuria', text:'Habari {parent}, {learner} ({grade}) hakuhudhuria shule leo. Tafadhali mjulishe mwalimu wa darasa sababu. Asante. — {school}'},
-  results_sw:{label:'🇰🇪 Kiswahili: Matokeo tayari', text:'Habari {parent}, matokeo ya {learner} ({grade}) yako tayari. Tafadhali chukua kadi ya ripoti shuleni. Asante. — {school}'},
-  resultsScore_sw:{label:'🇰🇪 Kiswahili: Matokeo na alama', text:'Habari {parent}, matokeo ya {learner} ({grade}) — {term}: Wastani {mean}% ({level}), Nafasi {position}. Tafadhali chukua kadi kamili ya ripoti shuleni. — {school}'},
-  custom:{label:'Custom (blank)', text:''}
+  general:{label:'General message', title:'Message from the class teacher', text:'Dear {parent}, greetings from {school}. Regarding {learner} ({grade}): '},
+  meeting:{label:"Parents meeting", title:"Parents' meeting", text:"Dear {parent}, you are invited to a parents' meeting at {school} concerning {learner} ({grade}). Date: ____  Time: ____. Your attendance is important. Thank you."},
+  absent:{label:'Learner absent today', title:'Attendance notice', text:'Dear {parent}, {learner} ({grade}) was absent from school today. Kindly let the class teacher know the reason. Thank you. — {school}'},
+  results:{label:'Results ready (collect report)', title:'Results ready', text:"Dear {parent}, {learner}'s ({grade}) results are ready. Kindly collect the report card at school. Thank you. — {school}"},
+  resultsScore:{label:'📊 Results with scores (WhatsApp only)', title:'Results', text:'Dear {parent}, {learner} ({grade}) — {term}: Mean {mean}% ({level}), Position {position}. Kindly collect the full report card at school. — {school}'},
+  ack:{label:'📖 Ask parents to acknowledge report', title:'Report card ready — please acknowledge', text:"Dear {parent}, {learner}'s ({grade}) report card is ready. Please open the Parent Portal, review it and tap “I have seen this report”: {gradeslink}",
+       portal:"Dear Parent/Guardian, your child's ({grade}) report card is ready. Please open Grades in the menu, review it and tap “I have seen this report”."},
+  verify:{label:'✅ Verify details (asks parent to confirm)', title:'Please confirm your contact details', text:'Dear {parent}, {school} is updating its records. The number we have for {learner} ({grade}) is {phone}. Please reply YES to confirm, or send the correct number. You can also update online: {link}',
+       portal:'Dear Parent/Guardian, {school} is updating its records. Please open Home Contacts in the menu and confirm (or correct) your contact details for your child ({grade}). Thank you.'},
+  general_sw:{label:'🇰🇪 Kiswahili: Ujumbe wa jumla', title:'Ujumbe kutoka kwa mwalimu', text:'Habari {parent}, salamu kutoka {school}. Kuhusu {learner} ({grade}): '},
+  meeting_sw:{label:'🇰🇪 Kiswahili: Mkutano wa wazazi', title:'Mkutano wa wazazi', text:'Mzazi/Mlezi {parent}, unaalikwa kwenye mkutano wa wazazi katika {school} kuhusu {learner} ({grade}). Tarehe: ____  Saa: ____. Uwepo wako ni muhimu. Asante.'},
+  absent_sw:{label:'🇰🇪 Kiswahili: Mwanafunzi hakuhudhuria', title:'Taarifa ya mahudhurio', text:'Habari {parent}, {learner} ({grade}) hakuhudhuria shule leo. Tafadhali mjulishe mwalimu wa darasa sababu. Asante. — {school}'},
+  results_sw:{label:'🇰🇪 Kiswahili: Matokeo tayari', title:'Matokeo yako tayari', text:'Habari {parent}, matokeo ya {learner} ({grade}) yako tayari. Tafadhali chukua kadi ya ripoti shuleni. Asante. — {school}'},
+  resultsScore_sw:{label:'🇰🇪 Kiswahili: Matokeo na alama (WhatsApp tu)', title:'Matokeo', text:'Habari {parent}, matokeo ya {learner} ({grade}) — {term}: Wastani {mean}% ({level}), Nafasi {position}. Tafadhali chukua kadi kamili ya ripoti shuleni. — {school}'},
+  ack_sw:{label:'🇰🇪 Kiswahili: Thibitisha kuona ripoti', title:'Kadi ya ripoti iko tayari', text:'Habari {parent}, kadi ya ripoti ya {learner} ({grade}) iko tayari. Tafadhali fungua Parent Portal, ipitie kisha ubonyeze “I have seen this report”: {gradeslink}',
+       portal:'Habari Mzazi/Mlezi, kadi ya ripoti ya mwanafunzi wako ({grade}) iko tayari. Tafadhali fungua Grades kwenye menyu, ipitie kisha ubonyeze “I have seen this report”.'},
+  verify_sw:{label:'🇰🇪 Kiswahili: Thibitisha nambari', title:'Tafadhali thibitisha mawasiliano', text:'Habari {parent}, {school} inasasisha rekodi zake. Nambari tuliyonayo ya {learner} ({grade}) ni {phone}. Tafadhali jibu NDIYO kuthibitisha, au tuma nambari sahihi. Unaweza pia kusasisha mtandaoni: {link}',
+       portal:'Habari Mzazi/Mlezi, {school} inasasisha rekodi zake. Tafadhali fungua Home Contacts kwenye menyu na uthibitishe (au usahihishe) mawasiliano ya mwanafunzi wako ({grade}). Asante.'},
+  custom:{label:'Custom (blank)', title:'Message from the school', text:''}
 };
 let _hcRows = [], _hcView = [], _hcByDk = {}, _hcSel = new Set(), _hcOpen = new Set(), _hcShowIds = new Set(), _hcLimit = 60, _hcQueue = [], _hcLogged = new Set(), _hcT = null;
 
@@ -26695,6 +26851,9 @@ function _hcFill(tpl, row, num){
     .replace(/\{parent\}/g, (num && num.name) ? num.name : 'Parent/Guardian')
     .replace(/\{learner\}/g, row.name)
     .replace(/\{grade\}/g, row.grade)
+    .replace(/\{gradeslink\}/g, HC_PARENT_LINK_GRADES)
+    .replace(/\{link\}/g, HC_PARENT_LINK)
+    .replace(/\{phone\}/g, (num && num.phone) || '')
     .replace(/\{school\}/g, HC_SCHOOL);
 }
 function _hcMsgText(){ const el=document.getElementById('hc-msg'); return el ? el.value : ''; }
@@ -26707,6 +26866,7 @@ async function hcRender(){
     sel.innerHTML = Object.keys(HC_TEMPLATES).map(k=>'<option value="'+k+'">'+HC_TEMPLATES[k].label+'</option>').join('');
     document.getElementById('hc-msg').value = HC_TEMPLATES.general.text;
   }
+  if(!_scMap && _hcSeedFromCache()) _hcBackgroundSync();   // instant paint from cache; fresh data replaces it
   try{ await _scLoadAll(); }catch(e){ list.innerHTML = '<div style="padding:30px;text-align:center;color:var(--red)">⚠️ Could not load contacts: '+_hcEsc(e&&e.message||e)+'<br><small>Check the studentContacts database rule.</small></div>'; return; }
   _hcRows = _scScope().map(r=>{
     const asm = String(r['Assessment No']).trim();
@@ -26715,6 +26875,8 @@ async function hcRender(){
   }).sort((a,b)=> a.grade.localeCompare(b.grade,undefined,{numeric:true}) || a.name.localeCompare(b.name));
   _hcByDk = {}; _hcRows.forEach(r=>_hcByDk[r.dk]=r);
   _hcBuildFamilies();
+  await _hcLoadSubs();
+  await _hcProcessRequests();
 
   // grade filter options (keep selection)
   const gs = document.getElementById('hc-grade'), cur = gs.value;
@@ -26737,6 +26899,14 @@ async function hcRender(){
     if(st==='noid' && (c.fid||c.mid||c.gid)) return false;
     if(st==='nocontact' && c.lastContact) return false;
     if(st==='due' && !(c.followUp && c.followUp.date && c.followUp.date<=_hcToday())) return false;
+    if(st==='confirmdue' && !_hcConfirmationDue(c)) return false;
+    if(st==='unverified' && _hcVerStatus(c)==='verified') return false;
+    if(st==='pending' && _hcVerStatus(c)!=='pending') return false;
+    if(st==='verified' && _hcVerStatus(c)!=='verified') return false;
+    if(st==='nopickup' && _hcPickupList(c).length) return false;
+    if(st==='hassub' && !_hcPendingSub(r.asm)) return false;
+    if(st==='noack' && _hcAckFor(r)) return false;
+    if(st==='acked' && !_hcAckFor(r)) return false;
     if(q){
       const hay = (r.name+' '+r.asm+' '+(c.fn||'')+' '+(c.mn||'')+' '+(c.gn||'')).toLowerCase();
       const ph = [c.home,c.fp,c.mp,c.gp].map(x=>String(x||'').replace(/[\s\-+]/g,'')).join(' ');
@@ -26744,7 +26914,7 @@ async function hcRender(){
     }
     return true;
   });
-  _hcRenderStats(); _hcRenderBulk(); _hcRenderFollowUps();
+  _hcRenderStats(); _hcRenderBulk(); _hcRenderFollowUps(); _hcRenderInbox(); _hcRenderAck(); _hcRenderVerify();
   if(!_hcRows.length){ list.innerHTML = '<div style="padding:30px;text-align:center;color:var(--text3)">No learners found in your class.</div>'; return; }
   if(!_hcView.length){ list.innerHTML = '<div style="padding:30px;text-align:center;color:var(--text3)">No learners match this filter.</div>'; return; }
   const shown = _hcView.slice(0,_hcLimit);
@@ -26765,7 +26935,9 @@ function _hcRenderStats(){
     ['nophone', cnt(r=>!_hcNums(r.c,true).length), 'NO PHONE'],
     ['nobc', cnt(r=>!r.c.bc), 'NO BIRTH CERT'],
     ['noid', cnt(r=>!(r.c.fid||r.c.mid||r.c.gid)), 'NO PARENT ID'],
-    ['due', cnt(r=>r.c.followUp&&r.c.followUp.date&&r.c.followUp.date<=_hcToday()), 'FOLLOW-UPS DUE']
+    ['due', cnt(r=>r.c.followUp&&r.c.followUp.date&&r.c.followUp.date<=_hcToday()), 'FOLLOW-UPS DUE'],
+    ['confirmdue', cnt(r=>_hcConfirmationDue(r.c)), 'CONFIRMATION DUE'],
+    ['verified', cnt(r=>_hcVerStatus(r.c)==='verified'), 'VERIFIED']
   ];
   const cur = document.getElementById('hc-status').value;
   document.getElementById('hc-stats').innerHTML = cards.map(c=>'<div class="hc-stat'+(cur===c[0]?' on':'')+'" onclick="hcSetStatus(\''+c[0]+'\')"><b>'+c[1]+'</b><span>'+c[2]+'</span></div>').join('');
@@ -26795,8 +26967,15 @@ function _hcRowHtml(r){
   if(!(c.fid||c.mid||c.gid)) chips.push('<span class="hc-chip">No parent ID</span>');
   if(!chips.length) chips.push('<span class="hc-chip ok">Complete</span>');
   if(c.followUp && c.followUp.date){ const due=c.followUp.date<=_hcToday(); chips.push('<span class="hc-chip'+(due?'':' fam')+'" title="'+_hcEsc(c.followUp.note||'')+'">⏰ Follow-up '+_hcEsc(c.followUp.date)+(due?' (due)':'')+'</span>'); }
+  if(_hcConfirmationDue(c)) chips.push('<span class="hc-chip fam" title="No parent confirmation in the last 30 days">🔁 Contact confirmation due</span>');
   const fam = _hcFamOf(r);
   if(fam.length) chips.push('<span class="hc-chip fam" title="Shares a number with: '+_hcEsc(fam.map(x=>x.name).join(', '))+' — tap to see the family" onclick="hcFamily(\''+dk+'\')">👪 +'+fam.length+(fam.length>1?' siblings':' sibling')+'</span>');
+  { const vs=_hcVerStatus(c);
+    if(vs==='verified') chips.push('<span class="hc-chip ok" title="Parent confirmed these details">✅ Verified</span>');
+    else if(vs==='pending'){ const d=Math.floor((Date.now()-(c.verify.sentAt||Date.now()))/864e5); chips.push('<span class="hc-chip fam">⏳ Verification sent'+(d>0?' '+d+'d ago':'')+'</span>'); }
+    const pk=_hcPickupList(c).length; if(pk) chips.push('<span class="hc-chip ok">🚸 '+pk+' pick-up</span>'); }
+  { const ak=_hcAckFor(r); if(ak) chips.push('<span class="hc-chip ok" title="'+_hcEsc((ak.comment?'Parent comment: '+ak.comment:'Acknowledged by '+(ak.parentName||'parent')))+'">📖 Report seen</span>'); }
+  { const sb=_hcPendingSub(r.asm); if(sb) chips.push('<span class="hc-chip fam" title="A parent sent updated details — review in the inbox above">📥 Parent update waiting</span>'); }
   let main = badN.length ? '<span style="color:var(--red)">🚫 Number flagged wrong — please update</span>' : '<span style="color:var(--text3)">No number saved</span>', acts = '';
   if(pr){
     const intl = _hcIntl(pr.phone);
@@ -26805,28 +26984,38 @@ function _hcRowHtml(r){
             '<button class="hc-btn wa" title="WhatsApp" onclick="hcWA(\''+dk+'\',\''+pr.k+'\')">💬</button>'+
             '<button class="hc-btn sms" title="SMS" onclick="hcSMS(\''+dk+'\',\''+pr.k+'\')">✉️</button>';
   }
-  acts += '<button class="hc-btn" title="Log contact / set follow-up" onclick="hcLogOpen(\''+dk+'\')">📝</button>'+
-          '<button class="hc-btn" title="Details" onclick="hcToggleOpen(\''+dk+'\')">'+(open?'▴':'▾')+'</button>'+
-          '<button class="hc-btn" title="Edit contacts" onclick="hcEdit(\''+dk+'\')">✏️</button>';
+  acts += '<button class="hc-btn" title="Send a Parent Portal notification (uses the message box)" onclick="hcNotifyOne(\''+dk+'\')">🔔</button>'+
+          '<button class="hc-btn" title="Log contact / set follow-up" onclick="hcLogOpen(\''+dk+'\')">📝</button>'+
+          '<button class="hc-btn" title="Details" onclick="hcToggleOpen(\''+dk+'\')">'+(open?'▴':'▾')+'</button>';
   let more = '';
   if(open){
     const show = _hcShowIds.has(dk);
     const kv = (lab,val,sens)=> val ? '<div class="hc-kv"><span>'+lab+'</span><span><code>'+_hcEsc(sens&&!show?_hcMask(val):val)+'</code> <button class="hc-btn sm" title="Copy" onclick="hcCopy(this,\''+dk+'\',\''+(sens?'s':'p')+'\',\''+_hcEsc(lab)+'\')">📋</button></span></div>' : '<div class="hc-kv"><span>'+lab+'</span><span style="color:var(--text3)">—</span></div>';
     const person = (key,label,icon,nm,id,ph)=>{
       const intl=_hcIntl(ph);
-      return '<div class="hc-card"><h5>'+icon+' '+label.toUpperCase()+'</h5><div style="font-weight:700;color:var(--text)">'+_hcEsc(nm||'—')+'</div>'+
+      return '<div class="hc-card hc-editable-contact" role="group" tabindex="0" aria-label="'+label+' contact details. Click or press Enter to edit." onclick="hcEditContactCard(event,\''+dk+'\',\''+key+'\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();hcEditContactCard(event,\''+dk+'\',\''+key+'\')}"><h5>'+icon+' '+label.toUpperCase()+'</h5><div style="font-weight:700;color:var(--text)">'+_hcEsc(nm||'—')+'</div>'+
         kv('Phone',ph,false)+kv('National ID',id,true)+
         (c.bad&&c.bad[key]?'<div style="color:var(--red);font-size:11px;font-weight:700;margin-top:4px">🚫 Flagged wrong / unreachable</div>':'')+
         (ph?'<div style="display:flex;gap:6px;margin-top:8px"><a class="hc-btn sm call" href="tel:+'+intl+'" onclick="_hcStamp(\''+dk+'\',\'Call\')">📞 Call</a><button class="hc-btn sm wa" onclick="hcWA(\''+dk+'\',\''+key+'\')">💬 WhatsApp</button><button class="hc-btn sm sms" onclick="hcSMS(\''+dk+'\',\''+key+'\')">✉️</button><button class="hc-btn sm" onclick="hcToggleBad(\''+dk+'\',\''+key+'\')">'+(c.bad&&c.bad[key]?'✅ Restore':'🚫 Wrong no.')+'</button></div>':'')+'</div>';
     };
-    more = '<div class="hc-more">'+
-      person('father','Father','👨',c.fn,c.fid,c.fp)+person('mother','Mother','👩',c.mn,c.mid,c.mp)+person('guardian','Guardian','🧑',c.gn,c.gid,c.gp)+
-      '<div class="hc-card"><h5>🏠 LEARNER / HOME</h5>'+kv('Birth Cert No',c.bc,true)+kv('Home contact',c.home,false)+
+    const homeCard = '<div class="hc-card hc-editable-contact" role="group" tabindex="0" aria-label="Home contact details. Click or press Enter to edit." onclick="hcEditContactCard(event,\''+dk+'\',\'home\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();hcEditContactCard(event,\''+dk+'\',\'home\')}"><h5>🏠 LEARNER / HOME</h5>'+kv('Birth Cert No',c.bc,true)+kv('Home contact',c.home,false)+
         (c.home?'<div style="display:flex;gap:6px;margin-top:8px"><a class="hc-btn sm call" href="tel:+'+_hcIntl(c.home)+'" onclick="_hcStamp(\''+dk+'\',\'Call\')">📞 Call</a><button class="hc-btn sm wa" onclick="hcWA(\''+dk+'\',\'home\')">💬 WhatsApp</button><button class="hc-btn sm" onclick="hcToggleBad(\''+dk+'\',\'home\')">'+(c.bad&&c.bad.home?'✅ Restore':'🚫 Wrong no.')+'</button></div>':'')+
-        '<div style="margin-top:10px"><button class="hc-btn sm" onclick="hcToggleIds(\''+dk+'\')">'+(show?'🙈 Hide IDs':'👁 Show IDs')+'</button></div>'+
+        '<div style="margin-top:10px"><button class="hc-btn sm" onclick="hcToggleIds(\''+dk+'\')">'+(show?'🙈 Hide IDs':'👁 Show IDs')+'</button> '+_hcVerBtn(dk,c)+'</div>'+
         (c.updatedAt?'<div style="font-size:10px;color:var(--text3);margin-top:8px">Updated '+new Date(c.updatedAt).toLocaleDateString()+(c.updatedByName?' by '+_hcEsc(c.updatedByName):'')+'</div>':'')+
-      '</div>'+
-      _hcHistCard(c)+(fam.length?'<div class="hc-card"><h5>👪 FAMILY (SHARED NUMBER)</h5>'+fam.map(x=>'<div class="hc-kv"><span>'+_hcEsc(x.name)+'</span><span style="color:var(--text3)">'+_hcEsc(x.grade)+'</span></div>').join('')+'</div>':'')+
+      '</div>';
+    const preferencesCard = '<div class="hc-card hc-editable-contact" role="group" tabindex="0" aria-label="Contact preferences. Click or press Enter to edit." onclick="hcEditContactCard(event,\''+dk+'\',\'preferences\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();hcEditContactCard(event,\''+dk+'\',\'preferences\')}"><h5>⚙️ CONTACT PREFERENCES</h5>'+kv('Primary contact',c.primary,false)+kv('Preferred method',c.preferredMethod,false)+kv('Preferred time',c.preferredTime,false)+'<div style="margin-top:6px">Notes: '+(c.note?_hcEsc(c.note):'<span style="color:var(--text3)">—</span>')+'</div></div>';
+    const contactCards = person('father','Father','👨',c.fn,c.fid,c.fp)+person('mother','Mother','👩',c.mn,c.mid,c.mp)+person('guardian','Guardian','🧑',c.gn,c.gid,c.gp)+homeCard+preferencesCard;
+    const revisions=Object.entries(c.changeHistory||{}).filter(([,v])=>v&&v.at).sort((a,b)=>Number(b[1].at)-Number(a[1].at)).slice(0,5);
+    const historyCard='<div class="hc-card" style="grid-column:1/-1"><h5>🕘 CONTACT CHANGE HISTORY</h5>'+
+      (revisions.length?revisions.map(([id,v],index)=>{
+        const after=revisions[index-1]?revisions[index-1][1].fields:c;
+        const changed=SC_FIELDS.filter(k=>String(v.fields&&v.fields[k]||'')!==String(after&&after[k]||'')).map(k=>_SC_LABEL[k]||k);
+        const action={'staff edit':'Edit',import:'Import','parent submission':'Parent submission',restore:'Restore'}[v.action]||v.action||'Edit';
+        return '<div class="hc-kv" style="padding:6px 0;border-bottom:1px solid var(--border)"><span>'+new Date(v.at).toLocaleString()+' · '+_hcEsc(v.byName||'Staff')+' · '+_hcEsc(action)+(changed.length?' · changed: '+_hcEsc(changed.join(', ')):'')+'</span><button class="hc-btn sm" onclick="hcRestoreContactVersion(\''+dk+'\',\''+id+'\')">Restore</button></div>';
+      }).join(''):'<div style="color:var(--text3)">No contact changes recorded yet.</div>')+'</div>';
+    more = '<div class="hc-more">'+
+      '<div class="hc-card" style="grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>🏠 Home contact details</b><span style="color:var(--text3);font-size:11px">Select a contact card to edit its details</span></div>'+
+      contactCards+historyCard+_hcPickupCard(dk,c)+_hcHistCard(c)+(fam.length?'<div class="hc-card"><h5>👪 FAMILY (SHARED NUMBER)</h5>'+fam.map(x=>'<div class="hc-kv"><span>'+_hcEsc(x.name)+'</span><span style="color:var(--text3)">'+_hcEsc(x.grade)+'</span></div>').join('')+'</div>':'')+
       '</div>';
   }
   return '<div class="hc-row"><div class="hc-line">'+
@@ -26837,7 +27026,11 @@ function _hcRowHtml(r){
       (c.note?'<div class="hc-note">📝 '+_hcEsc(String(c.note).slice(0,90))+(String(c.note).length>90?'…':'')+'</div>':'')+'</div>'+
     '<div class="hc-main">'+main+'</div><div class="hc-acts">'+acts+'</div></div>'+more+'</div>';
 }
-function hcToggleOpen(dk){ _hcOpen.has(dk)?_hcOpen.delete(dk):_hcOpen.add(dk); hcRender(); }
+function hcToggleOpen(dk){
+  if(_hcOpen.has(dk)){ _hcOpen.delete(dk); }
+  else _hcOpen.add(dk);
+  hcRender();
+}
 function hcToggleIds(dk){
   if(_hcShowIds.has(dk)) _hcShowIds.delete(dk);
   else{
@@ -26846,7 +27039,35 @@ function hcToggleIds(dk){
   }
   hcRender();
 }
-function hcEdit(dk){ const r=_hcByDk[dk]; if(r) scOpenModal(r.rec); }
+function hcEditContactCard(event,dk,cardKey){
+  if(event.target.closest('button,a,input,select,textarea')) return;
+  const row=_hcByDk[dk];
+  if(!row || !SC_CARD_FIELDS[cardKey]) return;
+  scOpenModal(row.rec,SC_CARD_FIELDS[cardKey]);
+}
+async function hcRestoreContactVersion(dk,revisionId){
+  const row=_hcByDk[dk], revision=row&&row.c.changeHistory&&row.c.changeHistory[revisionId];
+  if(!row||!revision||!revision.fields) return;
+  if(!_scCan(row.rec)){ notify('🔒 You cannot edit contacts for this learner.','error',5000); return; }
+  if(!confirm('Restore the contact details saved on '+new Date(revision.at).toLocaleString()+' for '+row.name+'?')) return;
+  const fields={}; SC_FIELDS.forEach(k=>fields[k]=String(revision.fields[k]||''));
+  const invalid=_scValid(fields);
+  if(invalid){ notify('⚠️ This revision contains an invalid '+_SC_LABEL[invalid]+' and cannot be restored.','error',5000); return; }
+  if(!SC_FIELDS.some(k=>String(fields[k]||'')!==String(row.c[k]||''))){ notify('These contact details are already current.','info',3000); return; }
+  const now=Date.now();
+  const patch=Object.assign({},fields,{
+    updatedAt:now,
+    updatedBy:(window._currentUser&&window._currentUser.uid)||'',
+    updatedByName:currentAdminName||'',
+    changeHistory:_scHistoryWithRevision(row.c,'restore')
+  });
+  try{
+    await _hcDbPatch(dk,patch);
+    logActivity('↩ Restored previous home-contact details — '+row.name,'act-blue',currentAdminName,{category:'edit',targetId:row.asm,targetName:row.name,extra:'Contact values not logged'});
+    notify('✅ Previous contact details restored','success',3000);
+    hcRender();
+  }catch(error){ notify('❌ Could not restore contact details: '+(error&&error.message||error),'error',7000); }
+}
 
 function _hcNumFor(row,key){ return _hcNums(row.c).find(x=>x.k===key) || null; }
 function hcWA(dk,key){
@@ -26855,11 +27076,13 @@ function hcWA(dk,key){
   if(_hcHasResultTokens(_hcMsgText())) logActivity('📊 Results sent via WhatsApp — '+r.name,'act-blue',currentAdminName,{category:'system',targetId:r.asm,targetName:r.name,extra:'Learner results included (message text not logged)'});
   window.open('https://wa.me/'+_hcIntl(n.phone)+(txt?'?text='+encodeURIComponent(txt):''),'_blank','noopener');
   _hcStamp(dk,'WhatsApp');
+  if(document.getElementById('hc-tpl').value==='verify') _hcMarkSent(dk,key);
 }
 function hcSMS(dk,key){
   const r=_hcByDk[dk]; if(!r) return; const n=_hcNumFor(r,key); if(!n) return;
   const txt=_hcFill(_hcMsgText(), r, n);
   _hcStamp(dk,'SMS');
+  if(document.getElementById('hc-tpl').value==='verify') _hcMarkSent(dk,key);
   location.href = 'sms:+'+_hcIntl(n.phone)+(txt?'?body='+encodeURIComponent(txt):'');
 }
 async function hcCopy(btn,dk,kind,label){
@@ -26973,8 +27196,11 @@ async function hcDownloadPdf(){
 function hcOpenBroadcast(){
   const rows=_hcTarget(); if(!rows.length){ notify('No learners to message','info',3000); return; }
   document.getElementById('hc-bc-msg').value = _hcMsgText();
+  document.getElementById('hc-bc-channel').value = 'portal';                      // Parent Portal notification is the default channel
+  const k=document.getElementById('hc-tpl').value;
+  document.getElementById('hc-bc-title').value = (HC_TEMPLATES[k] && HC_TEMPLATES[k].title) || 'Message from the school';
   document.getElementById('hc-bc-modal').classList.add('on');
-  hcBuildQueue();
+  hcBcChannelChanged();
 }
 function hcCloseBroadcast(){ document.getElementById('hc-bc-modal').classList.remove('on'); }
 function _hcJoin(a){ a=[...new Set(a)]; return a.length<2 ? (a[0]||'') : a.slice(0,-1).join(', ')+' & '+a[a.length-1]; }
@@ -27018,6 +27244,7 @@ function hcBcSend(i){
   if(_hcHasResultTokens(_msg)) q.rows.forEach(x=>logActivity('📊 Results sent via WhatsApp — '+x.name,'act-blue',currentAdminName,{category:'system',targetId:x.asm,targetName:x.name,extra:'Learner results included (message text not logged)'}));
   window.open('https://wa.me/'+_hcIntl(q.num.phone)+(txt?'?text='+encodeURIComponent(txt):''),'_blank','noopener');
   q.rows.forEach(x=>_hcStamp(x.dk,'WhatsApp'));
+  if(document.getElementById('hc-tpl').value==='verify') q.rows.forEach(x=>_hcMarkSent(x.dk,q.num.k));
   if(!q.done){ q.done=true; const el=document.getElementById('hc-q-'+i); if(el){ el.classList.add('done'); el.querySelector('button').textContent='✓ Sent'; } }
   document.getElementById('hc-bc-count').textContent = _hcQueue.filter(x=>x.done).length+' / '+_hcQueue.length+' sent';
   if(_hcQueue.every(x=>x.done)) logActivity('💬 WhatsApp broadcast opened for '+_hcQueue.length+' contacts','act-blue',currentAdminName,{category:'system',extra:'Message text not logged'});
@@ -27102,6 +27329,7 @@ async function _hcDbPatch(dk, patch){
   if(!_scMap) _scMap={};
   _scMap[key]=_scMap[key]||{};
   Object.keys(patch).forEach(pth=>{ apply(_scMap[key],pth,patch[pth]); if(r.c!==_scMap[key]) apply(r.c,pth,patch[pth]); });
+  if(Object.keys(patch).some(k=>!/^(lastContact|history\/|followUp)/.test(k))) _hcSyncMirror(r.asm);
   return true;
 }
 async function _hcStamp(dk,via){
@@ -27128,7 +27356,7 @@ function hcLogOpen(dk, via){
   if(pr) document.getElementById('hcl-num').value=pr.k;
   document.getElementById('hcl-out').value='Reached';
   document.getElementById('hcl-note').value=''; document.getElementById('hcl-date').value=''; document.getElementById('hcl-date').min=_hcToday();
-  document.getElementById('hcl-bad').checked=false;
+  document.getElementById('hcl-bad').checked=false; document.getElementById('hcl-ver').checked=false;
   const hasF=!!(r.c.followUp&&r.c.followUp.date);
   document.getElementById('hcl-clear-wrap').style.display=hasF?'flex':'none'; document.getElementById('hcl-clear').checked=true;
   document.getElementById('hc-log-modal').classList.add('on');
@@ -27146,6 +27374,7 @@ async function hcLogSave(){
   if(date) patch.followUp={ date, note: note.slice(0,120) };
   else if(r.c.followUp && document.getElementById('hcl-clear').checked) patch.followUp=null;
   if(document.getElementById('hcl-bad').checked && k) patch['bad/'+k]={ at:now, by, reason:out };
+  if(document.getElementById('hcl-ver').checked) patch.verify={ status:'verified', at:now, by, sentAt:(r.c.verify&&r.c.verify.sentAt)||now };
   try{
     await _hcDbPatch(dk,patch);
     logActivity('📝 Logged contact — '+r.name+' ('+via+': '+out+')','act-blue',currentAdminName,{category:'edit',targetId:r.asm,targetName:r.name,extra:'Contact note (text not logged)'});
@@ -27183,10 +27412,552 @@ function _hcRenderFollowUps(){
   _hcLoadPhotos(shown);
 }
 
+
+/* ══════ VERIFICATION · AUTHORISED PICK-UP · PDF REPORTS ══════ */
+function _hcVerStatus(c){ const v=c&&c.verify; if(v&&v.status==='verified') return 'verified'; if(v&&v.sentAt) return 'pending'; return 'none'; }
+function _hcVerBtn(dk,c){
+  return _hcVerStatus(c)==='verified'
+    ? '<button class="hc-btn sm" onclick="hcVerify(\''+dk+'\',false)">↩ Unverify</button>'
+    : '<button class="hc-btn sm" onclick="hcVerify(\''+dk+'\',true)">✅ Mark verified</button>';
+}
+async function _hcMarkSent(dk,k){
+  const r=_hcByDk[dk]; if(!r) return false;
+  const old=r.c.verify||{};
+  try{
+    await _hcDbPatch(dk,{verify:{status:'pending',at:old.at||0,sentAt:Date.now(),via:(k==='portal'?'Portal':'WhatsApp'),num:k,by:currentAdminName||''}});
+    return true;
+  }catch(e){ notify('Could not save confirmation reminder status: '+(e&&e.message||e),'error',6000); return false; }
+}
+async function hcVerify(dk,on){
+  const r=_hcByDk[dk]; if(!r) return; const now=Date.now();
+  try{
+    await _hcDbPatch(dk,{verify: on ? {status:'verified',at:now,by:currentAdminName||'',sentAt:(r.c.verify&&r.c.verify.sentAt)||now} : null});
+    logActivity((on?'✅ Marked parent details verified — ':'↩ Cleared verification — ')+r.name,'act-blue',currentAdminName,{category:'edit',targetId:r.asm,targetName:r.name});
+    hcRender();
+  }catch(e){ notify('❌ '+(e&&e.message||e),'error',5000); }
+}
+function _hcRenderVerify(){
+  const box=document.getElementById('hc-verify-panel'); if(!box) return;
+  if(!_hcRows.length){ box.innerHTML=''; return; }
+  let v=0,p=0,n=0,due=0; _hcRows.forEach(r=>{ const s=_hcVerStatus(r.c); if(s==='verified') v++; else if(s==='pending') p++; else n++; if(_scConfirmationDue(r.c)) due++; });
+  const pct=Math.round(v*100/_hcRows.length);
+  box.innerHTML='<div class="hc-compose"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div class="s-label" style="margin:0">✅ PARENT VERIFICATION</div>'+
+    '<div style="flex:1;min-width:140px;height:8px;background:var(--surface);border-radius:6px;overflow:hidden"><div style="height:100%;width:'+pct+'%;background:var(--green)"></div></div>'+
+    '<b style="font-size:12px;color:var(--text)">'+v+' / '+_hcRows.length+' verified ('+pct+'%)</b></div>'+
+    '<div style="font-size:11px;color:var(--text3);margin:6px 0 8px">'+p+' awaiting a reply · '+n+' not asked yet · '+due+' confirmations due after '+SC_CONFIRMATION_DAYS+' days. Send manually and tick ✅ when the parent replies.</div>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-green btn-sm" onclick="hcStartVerification()">▶ Send verification ('+(p+n)+' to go)</button>'+
+    '<button class="btn btn-outline btn-sm" onclick="hcStartVerification(true)">🔁 Prepare '+due+' due reminders</button>'+
+    '<button class="btn btn-outline btn-sm" onclick="hcSetStatus(\'pending\')">⏳ Show awaiting reply</button></div></div>';
+}
+async function hcStartVerification(dueOnly=false){
+  document.getElementById('hc-search').value=''; document.getElementById('hc-status').value=dueOnly?'confirmdue':'unverified'; _hcLimit=60;
+  await hcRender();
+  _hcSel.clear(); _hcView.forEach(r=>_hcSel.add(r.dk));
+  document.getElementById('hc-tpl').value='verify'; hcApplyTemplate();
+  hcRender(); hcOpenBroadcast();
+}
+
+/* ── authorised pick-up ── */
+const HC_RELS=['Father','Mother','Guardian','Grandparent','Uncle','Aunt','Brother (18+)','Sister (18+)','Neighbour','Other'];
+let _hcPkDk=null, _hcPkId=null;
+function _hcPickupList(c){ return Object.entries((c&&c.pickup)||{}).map(([id,v])=>Object.assign({id},v)).sort((a,b)=>(a.at||0)-(b.at||0)); }
+function _hcPickupCard(dk,c){
+  const show=_hcShowIds.has(dk), list=_hcPickupList(c);
+  return '<div class="hc-card"><h5>🚸 AUTHORISED PICK-UP ('+list.length+')</h5>'+
+    (list.length ? list.map(p=>'<div style="padding:6px 0;border-bottom:1px dashed var(--border)"><div style="font-weight:700;color:var(--text)">'+_hcEsc(p.name)+' <span style="font-weight:500;color:var(--text3)">('+_hcEsc(p.rel)+')</span></div>'+
+      '<div style="font-size:12px">'+_hcEsc(p.phone)+(p.nid?' · ID <code>'+_hcEsc(show?p.nid:_hcMask(p.nid))+'</code>':'')+'</div>'+
+      '<div style="display:flex;gap:6px;margin-top:5px"><a class="hc-btn sm call" href="tel:+'+_hcIntl(p.phone)+'">📞</a><button class="hc-btn sm wa" onclick="hcPkWA(\''+dk+'\',\''+p.id+'\')">💬</button><button class="hc-btn sm" onclick="hcPickupOpen(\''+dk+'\',\''+p.id+'\')">✏️</button><button class="hc-btn sm" onclick="hcPickupDel(\''+dk+'\',\''+p.id+'\')">🗑</button></div></div>').join('')
+      : '<div style="color:var(--text3)">No one registered yet.</div>')+
+    (list.length<6 ? '<div style="margin-top:8px"><button class="hc-btn sm" onclick="hcPickupOpen(\''+dk+'\')">➕ Add person</button></div>' : '')+'</div>';
+}
+function hcPkWA(dk,id){
+  const r=_hcByDk[dk]; if(!r) return; const p=((r.c.pickup)||{})[id]; if(!p) return;
+  const txt=_hcFill(_hcMsgText(), r, {name:p.name,phone:p.phone});
+  window.open('https://wa.me/'+_hcIntl(p.phone)+(txt?'?text='+encodeURIComponent(txt):''),'_blank','noopener');
+}
+function hcPickupOpen(dk,id){
+  const r=_hcByDk[dk]; if(!r) return; _hcPkDk=dk; _hcPkId=id||null;
+  const p=id ? ((r.c.pickup||{})[id]||{}) : {};
+  document.getElementById('hcp-rels').innerHTML=HC_RELS.map(x=>'<option value="'+x+'">').join('');
+  document.getElementById('hcp-title').textContent='🚸 Pick-up person — '+r.name;
+  document.getElementById('hcp-name').value=p.name||''; document.getElementById('hcp-rel').value=p.rel||'';
+  document.getElementById('hcp-phone').value=p.phone||''; document.getElementById('hcp-nid').value=p.nid||'';
+  document.getElementById('hc-pk-modal').classList.add('on');
+}
+function hcPickupClose(){ document.getElementById('hc-pk-modal').classList.remove('on'); _hcPkDk=null; _hcPkId=null; }
+async function hcPickupSave(){
+  const dk=_hcPkDk, r=_hcByDk[dk]; if(!r) return;
+  const name=document.getElementById('hcp-name').value.trim(), rel=document.getElementById('hcp-rel').value.trim();
+  const phone=_scNormPhone(document.getElementById('hcp-phone').value), nid=document.getElementById('hcp-nid').value.trim();
+  if(!name){ notify('⚠️ Enter the person’s name','error',3500); return; }
+  if(!rel){ notify('⚠️ Enter the relationship','error',3500); return; }
+  if(!/^\+?\d{9,13}$/.test(phone)){ notify('⚠️ Check the phone number','error',3500); return; }
+  if(nid && !/^[A-Za-z0-9\/\-]{4,20}$/.test(nid)){ notify('⚠️ Check the National ID number','error',3500); return; }
+  const now=Date.now(), id=_hcPkId||('p'+now), old=(r.c.pickup||{})[id]||{};
+  try{
+    await _hcDbPatch(dk,{['pickup/'+id]:{name,rel,phone,nid,at:old.at||now,by:currentAdminName||''}});
+    logActivity('🚸 '+(_hcPkId?'Updated':'Added')+' authorised pick-up person — '+r.name,'act-blue',currentAdminName,{category:'edit',targetId:r.asm,targetName:r.name,extra:'Details not logged'});
+    hcPickupClose(); hcRender();
+  }catch(e){ notify('❌ '+(e&&e.message||e),'error',6000); }
+}
+async function hcPickupDel(dk,id){
+  const r=_hcByDk[dk]; if(!r) return; const p=(r.c.pickup||{})[id]; if(!p) return;
+  if(!confirm('Remove '+p.name+' from the authorised pick-up list for '+r.name+'?')) return;
+  try{
+    await _hcDbPatch(dk,{['pickup/'+id]:null});
+    logActivity('🗑 Removed authorised pick-up person — '+r.name,'act-blue',currentAdminName,{category:'edit',targetId:r.asm,targetName:r.name});
+    hcRender();
+  }catch(e){ notify('❌ '+(e&&e.message||e),'error',6000); }
+}
+
+/* ── shared PDF helpers (same band/footer/watermark as the report cards) ── */
+async function _hcPdfInit(){
+  if(!window.jspdf){ notify('PDF library not loaded. Please refresh the page.','error'); return null; }
+  const { jsPDF } = window.jspdf; const doc=new jsPDF('portrait');
+  let logo={loaded:false}; try{ logo=await loadLogo(); }catch(e){}
+  return { doc, pw:doc.internal.pageSize.width, ph:doc.internal.pageSize.height, logo, year:new Date().getFullYear() };
+}
+function _hcPdfHeader(P,title,sub){
+  const {doc,pw,logo}=P;
+  doc.setFillColor(41,128,185); doc.rect(0,0,pw,35,'F');
+  if(logo.loaded){ try{ doc.addImage(logo.img,'PNG',15,5,25,25); }catch(e){} }
+  doc.setTextColor(255,255,255);
+  doc.setFontSize(18); doc.setFont(undefined,'bold'); doc.text('KANYADET PRI & JUNIOR SCHOOL', pw/2, 10, {align:'center'});
+  doc.setFontSize(12); doc.text('P O BOX 45 40139 AKALA,KENYA', pw/2, 16, {align:'center'}); doc.text(title, pw/2, 22, {align:'center'});
+  doc.setFontSize(9); doc.setFont(undefined,'normal'); doc.text(sub, pw/2, 30, {align:'center'});
+  doc.setTextColor(0,0,0);
+}
+async function _hcPdfFinish(P){
+  const {doc,pw,ph}=P, pages=doc.getNumberOfPages();
+  for(let i=1;i<=pages;i++){
+    doc.setPage(i); doc.setFontSize(8); doc.setFont(undefined,'normal'); doc.setTextColor(120,120,120);
+    doc.text('CONFIDENTIAL — for school use only', 15, ph-8); doc.text('Page '+i+' of '+pages, pw-15, ph-8, {align:'right'});
+    doc.setTextColor(0,0,0);
+    try{ await addMinistryWatermark(doc); }catch(e){}
+  }
+}
+const _hcMaskPdf = v => { v=String(v||''); return v.length>4 ? '****'+v.slice(-4) : v; };
+const _hcTblBase = { margin:{ top:42, left:15, right:15, bottom:18 }, styles:{ fontSize:9, cellPadding:2, valign:'middle' }, headStyles:{ fillColor:[41,128,185], textColor:[255,255,255], fontStyle:'bold' }, alternateRowStyles:{ fillColor:[245,245,245] } };
+
+async function hcDownloadPickupPdf(){
+  const rows=_hcTarget(); if(!rows.length){ notify('Nothing to download','info',3000); return; }
+  const P=await _hcPdfInit(); if(!P) return; const {doc,pw}=P;
+  notify('📷 Preparing pick-up sheet…','info',3000);
+  try{ await _hcLoadPhotos(rows); }catch(e){}
+  try{
+    const byGrade={}; rows.forEach(r=>(byGrade[r.grade]=byGrade[r.grade]||[]).push(r));
+    const grades=Object.keys(byGrade).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+    grades.forEach((g,gi)=>{
+      if(gi>0) doc.addPage();
+      const list=byGrade[g], withPick=list.filter(r=>_hcPickupList(r.c).length).length;
+      const header=()=>_hcPdfHeader(P,'AUTHORISED PICK-UP LIST', g+'  |  Academic Year: '+P.year);
+      doc.setTextColor(0,0,0); doc.setFillColor(240,240,240); doc.rect(15,45,pw-30,28,'F');
+      doc.setFontSize(10); doc.setFont(undefined,'bold'); doc.text('CLASS INFORMATION',20,53);
+      doc.setFont(undefined,'normal'); doc.setFontSize(9);
+      doc.text('Class: '+g,20,61); doc.text('Learners: '+list.length,pw/2+5,61);
+      doc.text('Generated: '+new Date().toLocaleDateString(),20,68); doc.text('With authorised person(s): '+withPick,pw/2+5,68);
+      doc.setFont(undefined,'bold'); doc.setFontSize(10); doc.text('Check the National ID of every person before releasing a learner.',20,84);
+      const body=list.map((r,i)=>{
+        const pl=_hcPickupList(r.c);
+        return [String(i+1), {content:'',styles:{minCellHeight:17}}, r.name+'\nAssess. No '+r.asm,
+          pl.length ? pl.map(x=>x.name+' ('+x.rel+')').join('\n') : 'None registered',
+          pl.length ? pl.map(x=>x.phone+(x.nid?'  ID '+_hcMaskPdf(x.nid):'')).join('\n') : '—'];
+      });
+      doc.autoTable(Object.assign({}, _hcTblBase, {
+        head:[['#','Photo','Learner','Authorised persons','Phone / ID']], body, startY:88,
+        columnStyles:{ 0:{cellWidth:8}, 1:{cellWidth:17}, 2:{cellWidth:44}, 3:{cellWidth:56}, 4:{cellWidth:'auto'} },
+        didDrawCell:d=>{ if(d.section==='body' && d.column.index===1){ const r=list[d.row.index], im=r&&_hcPhImg[r.dk]; if(im){ try{ doc.addImage(im,'JPEG',d.cell.x+1.5,d.cell.y+1,13,15); }catch(e){} } } },
+        didDrawPage:header }));
+    });
+    await _hcPdfFinish(P);
+    const fname='Pickup_List_'+(grades.length===1?grades[0].replace(/\s+/g,'_'):'All_Classes')+'.pdf';
+    doc.save(fname); notify('📄 Downloaded '+fname,'success',3000);
+    logActivity('🚸 Downloaded authorised pick-up sheet ('+rows.length+' learners)','act-blue',currentAdminName,{category:'export',extra:'IDs masked'});
+  }catch(e){ console.error(e); notify('❌ Could not build the PDF: '+(e&&e.message||e),'error',6000); }
+}
+
+async function hcCompletenessPdf(){
+  const rows=_hcRows; if(!rows.length){ notify('No learners loaded','info',3000); return; }
+  const P=await _hcPdfInit(); if(!P) return; const {doc,pw,ph}=P;
+  try{
+    const byGrade={}; rows.forEach(r=>(byGrade[r.grade]=byGrade[r.grade]||[]).push(r));
+    const grades=Object.keys(byGrade).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+    const hasPid=r=>!!(r.c.fid||r.c.mid||r.c.gid), hasPh=r=>_hcNums(r.c,true).length>0;
+    const stat=l=>{ const f=fn=>l.filter(fn).length; return { n:l.length, phone:f(hasPh), bc:f(r=>!!r.c.bc), pid:f(hasPid), pick:f(r=>_hcPickupList(r.c).length>0), ver:f(r=>_hcVerStatus(r.c)==='verified'), full:f(r=>hasPh(r)&&r.c.bc&&hasPid(r)) }; };
+    const cell=(a,n)=>a+'/'+n+' ('+(n?Math.round(a*100/n):0)+'%)';
+    const all=stat(rows);
+    const header=()=>_hcPdfHeader(P,'HOME CONTACT COMPLETENESS REPORT',(grades.length===1?grades[0]:'All classes')+'  |  Academic Year: '+P.year);
+    doc.setTextColor(0,0,0); doc.setFillColor(240,240,240); doc.rect(15,45,pw-30,28,'F');
+    doc.setFontSize(10); doc.setFont(undefined,'bold'); doc.text('SUMMARY',20,53);
+    doc.setFont(undefined,'normal'); doc.setFontSize(9);
+    doc.text('Learners: '+all.n+'  |  Fully complete: '+cell(all.full,all.n),20,61);
+    doc.text('Parents verified: '+cell(all.ver,all.n),20,68);
+    doc.text('Generated: '+new Date().toLocaleDateString(),pw/2+5,61); doc.text('Prepared by: '+(currentAdminName||'—'),pw/2+5,68);
+    doc.setFont(undefined,'bold'); doc.setFontSize(11); doc.text('COMPLETENESS BY CLASS',20,84);
+    const body=grades.map(g=>{ const s=stat(byGrade[g]); return [g,String(s.n),cell(s.phone,s.n),cell(s.bc,s.n),cell(s.pid,s.n),cell(s.pick,s.n),cell(s.ver,s.n),cell(s.full,s.n)]; });
+    body.push(['TOTAL',String(all.n),cell(all.phone,all.n),cell(all.bc,all.n),cell(all.pid,all.n),cell(all.pick,all.n),cell(all.ver,all.n),cell(all.full,all.n)]);
+    doc.autoTable(Object.assign({}, _hcTblBase, {
+      head:[['Class','Learners','Phone','Birth cert','Parent ID','Pick-up','Verified','Complete']], body, startY:88,
+      styles:{ fontSize:8, cellPadding:2, valign:'middle' },
+      didParseCell:d=>{
+        if(d.section!=='body') return;
+        if(d.row.index===body.length-1) d.cell.styles.fontStyle='bold';
+        if(d.column.index>=2){ const m=String(d.cell.raw).match(/\((\d+)%\)/); if(m){ const v=+m[1]; d.cell.styles.textColor = v>=80?[39,174,96]:v>=50?[211,84,0]:[192,57,43]; } }
+      },
+      didDrawPage:header }));
+    const need=[];
+    grades.forEach(g=>byGrade[g].forEach(r=>{
+      const miss=[]; if(!hasPh(r)) miss.push(_hcNums(r.c).length?'Phone (flagged wrong)':'Phone'); if(!r.c.bc) miss.push('Birth cert'); if(!hasPid(r)) miss.push('Parent ID');
+      if(miss.length) need.push([g,r.name,r.asm,miss.join(', ')]);
+    }));
+    let y=doc.lastAutoTable.finalY+12;
+    if(y>ph-45){ doc.addPage(); y=45; }
+    doc.setTextColor(0,0,0); doc.setFontSize(11); doc.setFont(undefined,'bold'); doc.text('LEARNERS NEEDING ATTENTION ('+need.length+')',15,y);
+    if(need.length){
+      doc.autoTable(Object.assign({}, _hcTblBase, { head:[['Class','Learner','Assessment No','Missing']], body:need, startY:y+4,
+        columnStyles:{ 0:{cellWidth:24}, 1:{cellWidth:62}, 2:{cellWidth:30}, 3:{cellWidth:'auto'} }, didDrawPage:header }));
+    } else {
+      doc.setFont(undefined,'normal'); doc.setFontSize(9); doc.text('All learners have a phone number, birth certificate number and parent ID on file.',15,y+8); header();
+    }
+    await _hcPdfFinish(P);
+    const fname='Home_Contacts_Completeness_'+(grades.length===1?grades[0].replace(/\s+/g,'_'):'All_Classes')+'.pdf';
+    doc.save(fname); notify('📄 Downloaded '+fname,'success',3000);
+    logActivity('📊 Downloaded home contact completeness report','act-blue',currentAdminName,{category:'export',extra:'No ID numbers included'});
+  }catch(e){ console.error(e); notify('❌ Could not build the report: '+(e&&e.message||e),'error',6000); }
+}
+
+
+/* ══════ PARENT SUBMISSIONS INBOX (from the Parent Portal "Home Contacts" page) ══════
+   Parents write to contactSubmissions/{parentUid}/{assessmentKey}. Approving copies the
+   submitted fields into studentContacts, marks the learner verified and closes the item. */
+let _hcSubs = [], _hcSubsLoaded = false, _hcSubsTried = false, _hcSubsWarned = false;
+const _hcSubShow = new Set();
+const HC_SUB_LABELS = {bc:'Birth cert no',home:'Home phone',fn:'Father name',fid:'Father ID',fp:'Father phone',mn:'Mother name',mid:'Mother ID',mp:'Mother phone',gn:'Guardian name',gid:'Guardian ID',gp:'Guardian phone',primary:'Primary contact',preferredMethod:'Preferred contact method',preferredTime:'Preferred contact time',note:'Notes'};
+const HC_SENS = {bc:1,fid:1,mid:1,gid:1};
+let _hcReqs = [], _hcMirrors = [], _hcAcks = [];
+/* ── Home Contacts cache (instant paint, then silent refresh) ──
+   Per-user localStorage copy of studentContacts + parent-portal lists. Cleared on sign-out
+   (see _clearCache). Request queue (_hcReqs) is deliberately NOT cached — it triggers writes. */
+let _hcBgBusy = false;
+function _hcCacheKey(n){ const u = window._currentUser && window._currentUser.uid; return u ? 'kss_hc_cache_'+n+'_'+u : null; }
+function _hcCacheGet(n){ try{ const k=_hcCacheKey(n); const raw=k&&localStorage.getItem(k); return raw?JSON.parse(raw):null; }catch(e){ return null; } }
+function _hcCachePut(n,v){
+  const k=_hcCacheKey(n); if(!k) return;
+  try{ localStorage.setItem(k, JSON.stringify(v)); }
+  catch(e){
+    if(n!=='map') return;
+    try{ const slim={}; Object.keys(v||{}).forEach(a=>{ const c=Object.assign({},v[a]); delete c.changeHistory; slim[a]=c; }); localStorage.setItem(k, JSON.stringify(slim)); }catch(e2){}
+  }
+}
+function _hcSeedFromCache(){
+  const m=_hcCacheGet('map'); if(!m) return false;
+  _scMap=m;
+  if(!_hcSubsLoaded){ const x=_hcCacheGet('subs'); if(x){ _hcSubs=x.subs||[]; _hcMirrors=x.mirrors||[]; _hcAcks=x.acks||[]; _hcSubsLoaded=true; } }
+  return true;
+}
+function _hcBackgroundSync(){
+  if(_hcBgBusy) return; _hcBgBusy=true;
+  Promise.all([_scLoadAll(true), _hcLoadSubs(true)])
+    .then(()=>{ _hcUpdateSubBadge(); if(document.getElementById('view-homecontacts')?.classList.contains('active')) hcRender(); else _scRefreshBadge(); })
+    .catch(e=>console.warn('Home contacts sync failed', e))
+    .finally(()=>{ _hcBgBusy=false; });
+}
+async function _hcLoadSubs(force){
+  if(_hcSubsLoaded && !force) return;
+  const { ref, get } = window._fb;
+  const flat = async (path)=>{
+    try{
+      const s = await get(ref(db, path)); const out = [];
+      if(s.exists()){ const v=s.val(); Object.keys(v).forEach(uid=>Object.keys(v[uid]||{}).forEach(k=>out.push(Object.assign({}, v[uid][k], {uid,k})))); }
+      return out;
+    }catch(e){
+      if(!_hcSubsWarned){ _hcSubsWarned = true; console.warn('Parent-portal data not readable — add the contactSubmissions / parentView / contactSyncRequests / reportAcks database rules.', e); }
+      return [];
+    }
+  };
+  const r = await Promise.all([flat('contactSubmissions'), flat('contactSyncRequests'), flat('parentView'), flat('reportAcks')]);
+  _hcSubs = r[0]; _hcReqs = r[1]; _hcMirrors = r[2]; _hcAcks = r[3];
+  _hcSubsLoaded = true;
+  _hcCachePut('subs', { subs:_hcSubs, mirrors:_hcMirrors, acks:_hcAcks });
+}
+function _hcPendingSub(asm){ const a=String(asm).trim(); return _hcSubs.find(s=>String(s.asm).trim()===a && String(s.status||'pending')==='pending') || null; }
+function _hcUpdateSubBadge(){
+  const el=document.getElementById('nav-hc-sub-badge'); if(!el) return;
+  let n=0; try{ const set=new Set(_scScope().map(r=>String(r['Assessment No']).trim())); n=_hcSubs.filter(s=>String(s.status||'pending')==='pending' && set.has(String(s.asm).trim())).length; }catch(e){}
+  el.textContent=n; el.style.display = n ? '' : 'none';
+}
+async function hcSubsRefresh(){ await _hcLoadSubs(true); hcRender(); }
+function hcSubToggleIds(uid,k){ const key=uid+'|'+k; _hcSubShow.has(key)?_hcSubShow.delete(key):_hcSubShow.add(key); _hcRenderInbox(); }
+function _hcSubRow(s){ const a=String(s.asm).trim(); return _hcRows.find(r=>String(r.asm).trim()===a) || null; }
+function _hcRenderInbox(){
+  const box=document.getElementById('hc-inbox'); if(!box) return;
+  _hcUpdateSubBadge();
+  const pend=_hcSubs.filter(s=>String(s.status||'pending')==='pending' && _hcSubRow(s)).sort((a,b)=>(a.submittedAt||0)-(b.submittedAt||0));
+  if(!pend.length){ box.innerHTML=''; return; }
+  const shown=pend.slice(0,6); const conf=pend.filter(s=>s.confirmOnly);
+  box.innerHTML='<div class="hc-compose" style="border-color:var(--blue)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px"><div class="s-label" style="margin:0">📥 PARENT SUBMISSIONS ('+pend.length+')</div><div style="display:flex;gap:6px;flex-wrap:wrap">'+(conf.length>1?'<button class="hc-btn sm wa" onclick="hcSubApproveConfirms()">✅ Approve '+conf.length+' confirmations</button>':'')+'<button class="hc-btn sm" title="Refresh" onclick="hcSubsRefresh()">🔄</button></div></div>'+
+    shown.map(s=>{
+      const r=_hcSubRow(s), d=s.data||{}, id=s.uid+'|'+s.k, show=_hcSubShow.has(id), lines=[];
+      Object.keys(HC_SUB_LABELS).forEach(f=>{
+        const nv=String(d[f]||'').trim(); if(!nv) return; const ov=String(r.c[f]||''); if(nv===ov) return;
+        const fmt=x=>(HC_SENS[f]&&!show)?_hcMask(x):x;
+        lines.push('<div class="hc-kv"><span>'+HC_SUB_LABELS[f]+'</span><span><s style="color:var(--text3)">'+(ov?_hcEsc(fmt(ov)):'—')+'</s> → <b>'+_hcEsc(fmt(nv))+'</b></span></div>');
+      });
+      const pk=Object.keys(d.pickup||{}).length;
+      if(pk) lines.push('<div class="hc-kv"><span>Pick-up persons</span><span><b>'+pk+' submitted</b> (replaces '+_hcPickupList(r.c).length+' on file)</span></div>');
+      if(!lines.length) lines.push('<div style="color:var(--text3);font-size:12px">✔ The parent confirmed the details on file are still correct.</div>');
+      return '<div class="hc-card" style="margin-bottom:8px"><div style="display:flex;gap:10px;align-items:center;margin-bottom:6px">'+_hcAv(r,38)+'<div style="flex:1;min-width:0"><div style="font-weight:800;color:var(--text)">'+_hcEsc(r.name)+' <span style="font-weight:500;color:var(--text3)">'+_hcEsc(r.grade)+'</span></div>'+
+        '<div style="font-size:11px;color:var(--text3)">From '+_hcEsc(s.parentName||s.parentEmail||'parent')+' ('+_hcEsc(s.submittedAs||'')+') · '+(s.submittedAt?new Date(s.submittedAt).toLocaleDateString():'')+'</div></div></div>'+
+        lines.join('')+
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="hc-btn sm wa" onclick="hcSubApprove(\''+s.uid+'\',\''+s.k+'\')">✅ Approve &amp; apply</button><button class="hc-btn sm" onclick="hcSubReject(\''+s.uid+'\',\''+s.k+'\')">✖ Reject</button><button class="hc-btn sm" onclick="hcSubToggleIds(\''+s.uid+'\',\''+s.k+'\')">'+(show?'🙈 Hide IDs':'👁 Show IDs')+'</button></div></div>';
+    }).join('')+(pend.length>6?'<div style="font-size:11px;color:var(--text3)">+ '+(pend.length-6)+' more — use the "Parent submission waiting" filter</div>':'')+'</div>';
+  _hcLoadPhotos(shown.map(_hcSubRow));
+}
+async function hcSubApprove(uid,k,quiet){
+  const s=_hcSubs.find(x=>x.uid===uid && x.k===k); if(!s) return;
+  const r=_hcSubRow(s); if(!r){ notify('Learner not in your class','error',4000); return; }
+  const d=s.data||{}, now=Date.now(), patch={};
+  SC_FIELDS.forEach(f=>{ const v=String(d[f]||'').trim(); if(v && v!==String(r.c[f]||'')) patch[f]=v; });
+  const bad=_scValid(Object.assign({}, r.c, patch));
+  if(bad){ notify('⚠️ The submitted '+_SC_LABEL[bad]+' looks invalid — reject it or fix it in ✏️ first.','error',6000); return; }
+  [['fp','father'],['mp','mother'],['gp','guardian'],['home','home']].forEach(([f,kk])=>{ if(patch[f] && r.c.bad && r.c.bad[kk]) patch['bad/'+kk]=null; });
+  const pl=Object.values(d.pickup||{});
+  if(pl.length){ const o={}; pl.forEach((p,i)=>{ o['p'+now+i]={ name:p.name||'', rel:p.rel||'', phone:p.phone||'', nid:p.nid||'', at:now, by:'Parent portal' }; }); patch.pickup=o; }
+  patch.verify={ status:'verified', at:now, by:currentAdminName||'', sentAt:(r.c.verify&&r.c.verify.sentAt)||now, via:'Parent portal' };
+  patch.updatedAt=now; patch.updatedByName=(currentAdminName||'')+' (parent submission)';
+  if(SC_FIELDS.some(f=>Object.prototype.hasOwnProperty.call(patch,f)&&String(patch[f]||'')!==String(r.c[f]||''))) patch.changeHistory=_scHistoryWithRevision(r.c,'parent submission');
+  try{
+    await _hcDbPatch(r.dk, patch);
+    const { ref, update } = window._fb;
+    await update(ref(db,'contactSubmissions/'+uid+'/'+k), { status:'approved', reviewedAt:now, reviewedBy:currentAdminName||'', rejectReason:null });
+    s.status='approved'; s.reviewedAt=now;
+    logActivity('📥 Approved parent contact submission — '+r.name,'act-blue',currentAdminName,{category:'edit',targetId:r.asm,targetName:r.name,extra:'Details not logged'});
+    if(!quiet){ notify('✅ Applied and marked verified','success',3000); hcRender(); }
+  }catch(e){ notify('❌ '+(e&&e.message||e),'error',6000); }
+}
+async function hcSubReject(uid,k){
+  const s=_hcSubs.find(x=>x.uid===uid && x.k===k); if(!s) return;
+  const reason=prompt('Reason for rejecting (the parent will see this):','');
+  if(reason===null) return;
+  try{
+    const { ref, update } = window._fb; const now=Date.now();
+    await update(ref(db,'contactSubmissions/'+uid+'/'+k), { status:'rejected', reviewedAt:now, reviewedBy:currentAdminName||'', rejectReason:String(reason).trim().slice(0,200) });
+    s.status='rejected'; s.reviewedAt=now;
+    logActivity('✖ Rejected parent contact submission — '+(s.childName||s.asm),'act-blue',currentAdminName,{category:'edit',targetId:s.asm,targetName:s.childName||''});
+    hcRender();
+  }catch(e){ notify('❌ '+(e&&e.message||e),'error',6000); }
+}
+
+
+/* ══════ PARENT PORTAL LINK: masked "on file" copy, sync requests, report acknowledgements ══════
+   parentView/{parentUid}/{assessmentKey}  — masked copy parents can read (staff-written only)
+   contactSyncRequests/{parentUid}/{key}   — a parent asking "show me what the school has"
+   reportAcks/{parentUid}/{asmKey}__{exam} — "I have seen this report" + optional comment */
+const _hcMaskPh = p => { p=String(p||''); return p.length>7 ? p.slice(0,4)+' ••• '+p.slice(-3) : p; };
+const _hcMaskId = v => { v=String(v||''); return v.length>3 ? '••••'+v.slice(-3) : v; };
+function _hcBuildMirror(asm, c){
+  c = c || {};
+  const person = (n,ph,id)=> (n||ph||id) ? { name:n||'', phone:_hcMaskPh(ph), id:_hcMaskId(id) } : null;
+  const m = { asm:String(asm).trim(), updatedAt:Date.now(), verified:!!(c.verify&&c.verify.status==='verified') };
+  if(c.verify && c.verify.at) m.verifiedAt = c.verify.at;
+  const f=person(c.fn,c.fp,c.fid), mo=person(c.mn,c.mp,c.mid), g=person(c.gn,c.gp,c.gid);
+  if(f) m.father=f; if(mo) m.mother=mo; if(g) m.guardian=g;
+  if(c.home) m.home=_hcMaskPh(c.home);
+  if(c.bc) m.bc=_hcMaskId(c.bc);
+  if(c.primary) m.primary=({Father:'Father',Mother:'Mother',Guardian:'Guardian',Home:'Home number'})[c.primary]||c.primary;
+  const pk = Object.values(c.pickup||{}).map(p=>({ name:p.name||'', rel:p.rel||'', phone:_hcMaskPh(p.phone) }));
+  if(pk.length) m.pickup = pk;
+  m.empty = !(m.father||m.mother||m.guardian||m.home||m.bc||pk.length);
+  return m;
+}
+/** Re-publish the masked copy for every parent who has already linked/asked for this learner. */
+async function _hcSyncMirror(asm){
+  try{
+    await _hcLoadSubs();
+    const a=String(asm).trim(), key=_scKey(a), uids=new Set();
+    [..._hcMirrors, ..._hcSubs.filter(s=>String(s.status||'')==='approved')].forEach(x=>{ if(String(x.asm||'').trim()===a) uids.add(x.uid); });
+    if(!uids.size) return;
+    if(!_scMap) await _scLoadAll();
+    const m=_hcBuildMirror(a,_scMap[key]), { ref, update } = window._fb;
+    for(const uid of uids) await update(ref(db,'parentView/'+uid), { [key]: m });
+  }catch(e){ console.warn('Parent view sync failed', e); }
+}
+/** A parent may only be shown a learner's masked details if their (approved) parent account has that learner linked. */
+const _hcLinkCache = {};
+async function _hcParentLinked(uid, asm){
+  if(!(uid in _hcLinkCache)){
+    try{ const { doc, getDoc } = window._fb; const s = await getDoc(doc(firestoreDb,'parents',uid)); _hcLinkCache[uid] = s.exists() ? s.data() : null; }
+    catch(e){ _hcLinkCache[uid] = undefined; }          // this account cannot read parent accounts
+  }
+  const d = _hcLinkCache[uid];
+  if(d === undefined) return 'unknown';
+  if(!d || String(d.status||'') !== 'approved') return false;
+  const a = String(asm).trim();
+  return (d.linkedStudents||[]).some(x=>{ const r = x && allData.find(y=>y.id===x.key); return !!r && String(r['Assessment No']||'').trim()===a; });
+}
+/** Answer parents' "what do you have on file?" requests for learners this user may access. */
+async function _hcProcessRequests(){
+  try{
+    if(!_hcReqs.length) return;
+    const inScope=new Set(_scScope().map(r=>String(r['Assessment No']).trim()));
+    const mine=_hcReqs.filter(q=>inScope.has(String(q.asm||'').trim()));
+    if(!mine.length) return;
+    if(!_scMap) await _scLoadAll();
+    const { ref, update } = window._fb;
+    for(const q of mine){
+      const a=String(q.asm).trim(), key=_scKey(a);
+      const linked = await _hcParentLinked(q.uid, a);
+      if(linked === 'unknown') continue;          // this account can't verify the parent — leave it for an Advanced Admin
+      if(linked === false){ try{ await update(ref(db,'contactSyncRequests/'+q.uid), { [q.k]: null }); }catch(e){} continue; }   // not a linked parent of this learner
+      try{
+        await update(ref(db,'parentView/'+q.uid), { [key]: _hcBuildMirror(a,_scMap[key]) });
+        await update(ref(db,'contactSyncRequests/'+q.uid), { [q.k]: null });
+        _hcMirrors.push({ uid:q.uid, k:key, asm:a });
+      }catch(e){ console.warn('Could not answer a parent request', e); }
+    }
+    _hcReqs=_hcReqs.filter(q=>!mine.includes(q));
+  }catch(e){ console.warn(e); }
+}
+async function hcSubApproveConfirms(){
+  const list=_hcSubs.filter(s=>String(s.status||'pending')==='pending' && s.confirmOnly && _hcSubRow(s));
+  if(!list.length) return;
+  if(!confirm('Approve '+list.length+' parent confirmations? (No data changes — they just mark the learners verified.)')) return;
+  let n=0;
+  for(const s of list){ await hcSubApprove(s.uid,s.k,true); if(s.status==='approved') n++; }
+  notify('✅ '+n+' confirmations approved','success',3000); hcRender();
+}
+
+/* ── report acknowledgements ── */
+function _hcLatestLabel(r){ try{ return getRecordTerm(r.rec); }catch(e){ return ''; } }
+function _hcAckFor(r){
+  const a=String(r.asm).trim(), lab=_hcLatestLabel(r);
+  let best=null;
+  for(const x of _hcAcks){ if(String(x.asm).trim()===a && String(x.examLabel||'')===lab && (!best || (x.ackAt||0)>(best.ackAt||0))) best=x; }
+  return best;
+}
+function _hcRenderAck(){
+  const box=document.getElementById('hc-ack-panel'); if(!box) return;
+  if(!_hcRows.length){ box.innerHTML=''; return; }
+  let ok=0; const labels={}, cm=[];
+  _hcRows.forEach(r=>{ const l=_hcLatestLabel(r); labels[l]=(labels[l]||0)+1; const a=_hcAckFor(r); if(a){ ok++; if(a.comment) cm.push({r,a}); } });
+  const top=Object.keys(labels).sort((x,y)=>labels[y]-labels[x])[0]||'';
+  const pct=Math.round(ok*100/_hcRows.length);
+  cm.sort((x,y)=>(y.a.ackAt||0)-(x.a.ackAt||0));
+  box.innerHTML='<div class="hc-compose"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div class="s-label" style="margin:0">📖 REPORT ACKNOWLEDGEMENT</div>'+
+    '<div style="flex:1;min-width:140px;height:8px;background:var(--surface);border-radius:6px;overflow:hidden"><div style="height:100%;width:'+pct+'%;background:var(--blue)"></div></div>'+
+    '<b style="font-size:12px;color:var(--text)">'+ok+' / '+_hcRows.length+' parents have seen it ('+pct+'%)</b></div>'+
+    '<div style="font-size:11px;color:var(--text3);margin:6px 0 8px">Latest exam: '+_hcEsc(top)+' — parents tap “I have seen this report” in the Parent Portal.</div>'+
+    (cm.length?'<div style="margin-bottom:8px">'+cm.slice(0,3).map(x=>'<div class="hc-kv" style="align-items:flex-start"><span><b>'+_hcEsc(x.r.name)+'</b> <span style="color:var(--text3)">'+_hcEsc(x.r.grade)+'</span><br><i style="color:var(--text2)">“'+_hcEsc(x.a.comment)+'”</i></span><span style="color:var(--text3);font-size:10px;text-align:right">'+_hcEsc(x.a.parentName||'')+'</span></div>').join('')+(cm.length>3?'<div style="font-size:10px;color:var(--text3);margin-top:4px">+ '+(cm.length-3)+' more comments</div>':'')+'</div>':'')+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-green btn-sm" onclick="hcStartAckReminder()">▶ Remind parents who haven’t ('+(_hcRows.length-ok)+')</button>'+
+    '<button class="btn btn-outline btn-sm" onclick="hcSetStatus(\'noack\')">Show not acknowledged</button></div></div>';
+}
+async function hcStartAckReminder(){
+  document.getElementById('hc-search').value=''; document.getElementById('hc-status').value='noack'; _hcLimit=60;
+  await hcRender();
+  _hcSel.clear(); _hcView.forEach(r=>_hcSel.add(r.dk));
+  document.getElementById('hc-tpl').value='ack'; hcApplyTemplate();
+  hcRender(); hcOpenBroadcast();
+}
+
+
+/* ══════ PARENT PORTAL NOTIFICATIONS (default channel) ══════
+   Posts to the existing Firestore `announcements` collection that the Parent Portal already
+   reads (same one the Teachers Portal "Parent Announcements" uses). One post per class; when only
+   some of a class is targeted (e.g. "not yet verified"), the post carries targetAsm so only
+   those families see it. Posts are intentionally GENERIC ("your child") — that collection is
+   readable by every signed-in parent, so scores / names / phone numbers are never put in it. */
+function hcBcInput(){ if(document.getElementById('hc-bc-channel').value==='wa') hcBuildQueue(true); else hcPortalSummary(); }
+function hcBcChannelChanged(){
+  const ch=document.getElementById('hc-bc-channel').value;
+  document.querySelectorAll('[data-hcwa]').forEach(e=>e.classList.toggle('hc-hide', ch!=='wa'));
+  document.querySelectorAll('[data-hcportal]').forEach(e=>e.classList.toggle('hc-hide', ch!=='portal'));
+  document.getElementById('hc-bc-post').classList.toggle('hc-hide', ch!=='portal');
+  document.getElementById('hc-bc-next').classList.toggle('hc-hide', ch!=='wa');
+  if(ch==='wa'){ document.getElementById('hc-bc-pwarn').style.display='none'; hcBuildQueue(); }
+  else { document.getElementById('hc-bc-warn').style.display='none'; hcPortalSummary(); }
+}
+function _hcPortalSource(tpl){
+  const k=document.getElementById('hc-tpl').value, T=HC_TEMPLATES[k];
+  return (T && T.portal && String(tpl).trim()===String(T.text).trim()) ? T.portal : String(tpl||'');
+}
+function _hcPortalBlocked(tpl){
+  const s=_hcPortalSource(tpl);
+  if(/\{(mean|level|position|total|term)\}/.test(s)) return 'learner results';
+  if(/\{phone\}/.test(s)) return 'a phone number';
+  return '';
+}
+function _hcPortalMsg(tpl, grade){
+  let s=_hcPortalSource(tpl);
+  const sw=/Habari|Mzazi|Tafadhali|Asante|Nambari/.test(s);
+  return s.replace(/\s*(?:You can also update online|Unaweza pia kusasisha mtandaoni):\s*\{link\}/g,'')
+          .replace(/:\s*\{(?:gradeslink|link)\}/g,'.').replace(/\{(?:gradeslink|link)\}/g,'')
+          .replace(/\{learner\}'s/g, sw?'mwanafunzi wako':"your child's")
+          .replace(/\{learner\}/g, sw?'mwanafunzi wako':'your child')
+          .replace(/\{parent\}/g, sw?'Mzazi/Mlezi':'Parent/Guardian')
+          .replace(/\{grade\}/g, grade).replace(/\{school\}/g, HC_SCHOOL).trim();
+}
+function hcPortalSummary(){
+  const rows=_hcTarget(), tpl=document.getElementById('hc-bc-msg').value, title=document.getElementById('hc-bc-title').value.trim()||'Message from the school';
+  const warn=document.getElementById('hc-bc-pwarn'), post=document.getElementById('hc-bc-post');
+  const byGrade={}; rows.forEach(r=>(byGrade[r.grade]=byGrade[r.grade]||[]).push(r));
+  const gl=Object.keys(byGrade).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+  const blocked=_hcPortalBlocked(tpl);
+  let w='';
+  if(!tpl.trim()) w='Type a message first.';
+  else if(blocked) w='🔒 This message contains '+blocked+'. For privacy, scores and phone numbers are never put in portal notices — parents already see scores in Grades. Use “Results ready” here, or switch to WhatsApp.';
+  warn.style.display = w ? '' : 'none'; warn.innerHTML = w; post.disabled = !!w;
+  document.getElementById('hc-bc-prev').innerHTML = (gl[0] && !w) ? '<div style="font-size:10px;font-weight:700;color:var(--text3);margin-bottom:4px">PREVIEW — what parents will see</div><b>'+_hcEsc(title)+'</b><div style="margin-top:4px">'+_hcEsc(_hcPortalMsg(tpl,gl[0]))+'</div>' : '';
+  document.getElementById('hc-bc-psum').textContent = rows.length+' learner'+(rows.length>1?'s':'')+' in '+gl.length+' class'+(gl.length>1?'es':'')+' → '+
+    gl.map(g=>{ const all=_hcRows.filter(r=>r.grade===g).length; return g+(byGrade[g].length<all ? ' ('+byGrade[g].length+' of '+all+' — only these families will see it)' : ' (whole class)'); }).join(' · ');
+}
+async function _hcPortalPost(rows, tpl, title){
+  const { doc, collection, setDoc } = window._fb;
+  const byGrade={}; rows.forEach(r=>(byGrade[r.grade]=byGrade[r.grade]||[]).push(r));
+  const now=Date.now(); let posts=0;
+  for(const g of Object.keys(byGrade)){
+    const list=byGrade[g], all=_hcRows.filter(r=>r.grade===g).length;
+    const data={ title, message:_hcPortalMsg(tpl,g), classGrade:g, createdByName:currentAdminName||'', createdByUid:(window._currentUser&&window._currentUser.uid)||'', createdAt:now, source:'home-contacts' };
+    if(list.length<all) data.targetAsm=list.map(r=>String(r.asm).trim());
+    await setDoc(doc(collection(firestoreDb,'announcements')), data);
+    posts++;
+  }
+  return posts;
+}
+async function hcPostPortal(){
+  const rows=_hcTarget(), tpl=document.getElementById('hc-bc-msg').value;
+  const title=document.getElementById('hc-bc-title').value.trim()||'Message from the school';
+  if(!rows.length || !tpl.trim() || _hcPortalBlocked(tpl)) return;
+  if(!confirm('Post this notification to the Parent Portal for '+rows.length+' learner'+(rows.length>1?'s':'')+'?')) return;
+  const btn=document.getElementById('hc-bc-post'); btn.disabled=true;
+  try{
+    const posts=await _hcPortalPost(rows,tpl,title);
+    const k=document.getElementById('hc-tpl').value, T=HC_TEMPLATES[k];
+    const isVerify=k==='verify' && !!T;
+    (async()=>{ for(const r of rows){ await _hcStamp(r.dk,'Portal'); if(isVerify) await _hcMarkSent(r.dk,'portal'); } hcRender(); })();
+    logActivity('🔔 Posted parent portal notification — '+rows.length+' learners ('+posts+' post'+(posts>1?'s':'')+')','act-blue',currentAdminName,{category:'system',extra:'Message text not logged'});
+    notify('✅ Posted to the Parent Portal for '+rows.length+' learner'+(rows.length>1?'s':''),'success',4000);
+    hcCloseBroadcast();
+  }catch(e){
+    notify('❌ Could not post: '+(e&&e.message||e)+' — check the Firestore rule for announcements, or use WhatsApp.','error',9000);
+  }finally{ btn.disabled=false; }
+}
+async function hcNotifyOne(dk){
+  const r=_hcByDk[dk]; if(!r) return;
+  const tpl=_hcMsgText(); if(!tpl.trim()){ notify('Type or pick a message in the message box first','info',3500); return; }
+  const blocked=_hcPortalBlocked(tpl);
+  if(blocked){ notify('🔒 Portal notices never contain '+blocked+'. Use “Results ready”, or send this one by WhatsApp 💬.','error',6000); return; }
+  const k=document.getElementById('hc-tpl').value, title=(HC_TEMPLATES[k]&&HC_TEMPLATES[k].title)||'Message from the school';
+  const T=HC_TEMPLATES[k], isVerify=k==='verify'&&!!T;
+  if(!confirm('Send this notification to the Parent Portal for '+r.name+'’s parents?')) return;
+  try{ await _hcPortalPost([r],tpl,title); await _hcStamp(dk,'Portal'); if(isVerify&&!await _hcMarkSent(dk,'portal')) return; notify('✅ Notification posted','success',3000); }
+  catch(e){ notify('❌ Could not post: '+(e&&e.message||e),'error',7000); }
+}
+
 /* ── sidebar visibility ── */
 function _scApplyNav(){
   const el=document.getElementById('nav-homecontacts'); if(!el) return;
   const ok=_scAnyAccess(); const want = ok ? '' : 'none';
+  if(ok && !_hcSubsTried && typeof allData!=='undefined' && allData && allData.length){ _hcSubsTried=true; _hcLoadSubs().then(()=>{ _hcUpdateSubBadge(); _hcProcessRequests(); }); }
   if(el.style.display!==want) el.style.display=want;
 }
 setInterval(_scApplyNav, 1500);

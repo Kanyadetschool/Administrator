@@ -1,0 +1,597 @@
+{
+  "rules": {
+    "staff": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "root.child('staff').child(auth.uid).val() === 'admin'"
+      }
+    },
+    "students": {
+      ".read": true,
+      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
+      ".indexOn": [
+        "Assessment No",
+        "Grade"
+      ]
+    },
+    "teachers": {
+      ".read": true,
+      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
+      ".indexOn": [
+        "name",
+        "subject",
+        "employeeId"
+      ]
+    },
+    "subjects": {
+      ".read": true,
+      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
+      ".indexOn": [
+        "name"
+      ]
+    },
+    "submissions": {
+      ".read": "auth != null",
+      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
+      ".indexOn": [
+        "userId",
+        "status",
+        "subject",
+        "grade",
+        "timestamp",
+        "submittedDate"
+      ]
+    },
+    "teacherSubmissions": {
+      ".read": "auth != null",
+      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
+      ".indexOn": [
+        "userId",
+        "status",
+        "subject",
+        "grade",
+        "timestamp",
+        "submittedDate"
+      ]
+    },
+    "books": {
+      ".read": true,
+      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
+      ".indexOn": [
+        "title",
+        "author",
+        "isbn"
+      ]
+    },
+    "wishlists": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "reservations": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      ".indexOn": [
+        "studentId",
+        "requestedAt"
+      ]
+    },
+    "reservationsByStudent": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "issuance": {
+      ".read": true,
+      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
+      ".indexOn": [
+        "studentId",
+        "bookId",
+        "issueDate",
+        "returnDate",
+        "status"
+      ]
+    },
+    "issuances": {
+      ".read": true,
+      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
+      ".indexOn": [
+        "studentId",
+        "bookId",
+        "issueDate",
+        "returnDate"
+      ]
+    },
+    "lost_books": {
+      ".read": true,
+      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
+      ".indexOn": [
+        "studentId",
+        "bookId",
+        "lostDate"
+      ]
+    },
+    "fines": {
+      ".read": "auth != null",
+      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
+      ".indexOn": [
+        "studentId",
+        "status",
+        "issuanceId",
+        "createdAt"
+      ]
+    },
+    "fineSettings": {
+      ".read": "auth != null",
+      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+    },
+    "activities": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      ".indexOn": [
+        "timestamp",
+        "type",
+        "userId"
+      ]
+    },
+    "messages": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      "$chatId": {
+        ".indexOn": [
+          "ts"
+        ]
+      }
+    },
+    "unread": {
+      "$uid": {
+        ".read": "$uid === auth.uid",
+        ".write": "auth != null"
+      }
+    },
+    "message_threads": {
+      ".read": true,
+      ".write": "auth != null",
+      ".indexOn": [
+        "timestamp",
+        "userId",
+        "read"
+      ]
+    },
+    "artifacts": {
+      "$appId": {
+        "counters": {
+          ".read": "auth != null",
+          ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
+          ".indexOn": [
+            "studentCount"
+          ]
+        },
+        "students": {
+          ".read": "auth != null",
+          ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
+          ".indexOn": [
+            "Assessment No",
+            "Grade",
+            "Class",
+            "Official Student Name",
+            "updatedAt"
+          ]
+        },
+        "studentTombstones": {
+          ".read": "auth != null",
+          ".indexOn": [
+            "deletedAt"
+          ]
+        },
+        "studentPhotos": {
+          ".read": "auth != null",
+          ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+        },
+        "studentCerts": {
+          ".read": "auth != null",
+          ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+        },
+        "studentCertPresence": {
+          ".read": "auth != null",
+          ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+        },
+        "teachers": {
+          ".read": "auth != null",
+          ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
+          ".indexOn": [
+            "Email",
+            "Status"
+          ]
+        },
+        "reports": {
+          ".read": "auth != null",
+          ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+        },
+        "grades": {
+          ".read": "auth != null",
+          ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+        },
+        "attendance": {
+          ".read": "auth != null",
+          ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+        },
+        "AuditLog": {
+          ".read": "auth != null",
+          ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
+          ".indexOn": [
+            "changedAt",
+            "changedBy",
+            "field"
+          ],
+          "$studentId": {
+            "$entryId": {
+              ".validate": "newData.hasChildren(['field', 'oldVal', 'newVal', 'changedBy', 'changedAt'])"
+            }
+          }
+        },
+        "messages": {
+          ".read": "auth != null",
+          ".write": "auth != null"
+        },
+        "pendingEnrollments": {
+          ".read": "auth != null",
+          ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+        }
+      }
+    },
+    "Alumni": {
+      "$appId": {
+        "students": {
+          ".read": "auth != null",
+          ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
+          ".indexOn": [
+            "Assessment No",
+            "Grade"
+          ]
+        }
+      }
+    },
+    "Results": {
+      "$appId": {
+        "students": {
+          ".read": true,
+          ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
+          ".indexOn": [
+            "Assessment No",
+            "Grade"
+          ]
+        }
+      }
+    },
+
+
+    
+    "studentContacts": {
+  ".read":  "auth != null && (root.child('staff').child(auth.uid).val() == 'staff' || root.child('staff').child(auth.uid).val() == 'admin')",
+  ".write": "auth != null && (root.child('staff').child(auth.uid).val() == 'staff' || root.child('staff').child(auth.uid).val() == 'admin')"
+},
+
+    "contactSubmissions": {
+  ".read": "auth != null && (root.child('staff').child(auth.uid).val() == 'staff' || root.child('staff').child(auth.uid).val() == 'admin')",
+  "$uid": {
+    ".read": "auth != null && auth.uid === $uid",
+    "$asm": {
+      ".write": "auth != null && (root.child('staff').child(auth.uid).val() == 'staff' || root.child('staff').child(auth.uid).val() == 'admin' || (auth.uid === $uid && newData.child('status').val() === 'pending'))"
+    }
+  }
+},
+
+    
+    "admissionRequests": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      ".indexOn": [
+        "status",
+        "submittedAt",
+        "email"
+      ]
+    },
+    "termLocks": {
+      ".read": "auth != null",
+      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+    },
+    "maintenance": {
+      ".read": true,
+      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+    },
+    "gradingScale": {
+      ".read": "auth != null",
+      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+    },
+    "pendingExams": {
+      ".read": "auth != null",
+      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+    },
+    "editScoreActive": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['uid','name','recordId','studentName','grade','startedAt'])",
+        "uid": {
+          ".validate": "newData.val() === $uid"
+        },
+        "name": {
+          ".validate": "newData.isString()"
+        },
+        "recordId": {
+          ".validate": "newData.isString()"
+        },
+        "studentName": {
+          ".validate": "newData.isString()"
+        },
+        "grade": {
+          ".validate": "newData.isString()"
+        },
+        "startedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "action": {
+          ".validate": "newData.isString()"
+        },
+        "currentField": {
+          ".validate": "newData.isString()"
+        },
+        "currentValue": {
+          ".validate": "newData.isString()"
+        },
+        "lastActivity": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "quickEntrySharedDrafts": {
+      ".read": "auth != null",
+      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+    },
+
+    
+    "qe_entry_log": {
+      "$exam": {
+        ".read": "root.child('staff').child(auth.uid).val() === 'admin'",
+        "$id": {
+          ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff') && !data.exists()",
+          ".validate": "newData.hasChildren(['s','sj','v','by','byUid','t']) && newData.child('byUid').val() === auth.uid && newData.child('t').isNumber() && newData.child('s').isString() && newData.child('sj').isString() && newData.child('v').isString() && newData.child('by').isString() && newData.child('s').val().length < 200 && newData.child('sj').val().length < 100 && newData.child('v').val().length < 20 && (!newData.child('p').exists() || (newData.child('p').isString() && newData.child('p').val().length < 20)) && (!newData.child('n').exists() || (newData.child('n').isString() && newData.child('n').val().length < 200))"
+        }
+      }
+    },
+    
+    "quickEntryDrafts": {
+      ".read": "auth != null",
+      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+    },
+    "quickEntryRosterOverrides": {
+      ".read": "auth != null",
+      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+    },
+    "quickEntrySubjectMarking": {
+      ".read": "auth != null",
+      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+    },
+    "quickEntryActive": {
+      ".read": "auth != null",
+      "$compound": {
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.hasChildren(['name','uid','grade','compound','startedAt','lastActive'])",
+          "cell": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['studentKey','studentName','subject','value','updatedAt'])",
+            "studentKey": {
+              ".validate": "newData.isString() && newData.val().length < 200"
+            },
+            "studentName": {
+              ".validate": "newData.isString() && newData.val().length < 200"
+            },
+            "subject": {
+              ".validate": "newData.isString() && newData.val().length < 100"
+            },
+            "value": {
+              ".validate": "newData.isString() && newData.val().length < 20"
+            },
+            "updatedAt": {
+              ".validate": "newData.isNumber()"
+            }
+          }
+        }
+      }
+    },
+    "extraSubjects": {
+      ".read": "auth != null",
+      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+    },
+    "announcements": {
+      ".read": true,
+      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
+      ".indexOn": [
+        "createdAt",
+        "createdByUid"
+      ]
+    },
+    "attendance": {
+      ".read": "auth != null",
+      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+    },
+    "timetables": {
+      ".read": "auth != null",
+      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+    },
+    "teacherTimetables": {
+      ".read": "auth != null",
+      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+    },
+    "timetableTimes": {
+      ".read": "auth != null",
+      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+    },
+    "timetableStructure": {
+      ".read": "auth != null",
+      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+    },
+    "classTimetables": {
+      ".read": "auth != null",
+      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+    },
+    "examTimetableWeeks": {
+      ".read": "auth != null",
+      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+    },
+    "examTimetableStructure": {
+      ".read": "auth != null",
+      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+    },
+    "examTimetableTitles": {
+      ".read": "auth != null",
+      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+    },
+    "calendar": {
+      ".read": true,
+      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+    },
+    "JuniorSchoolResultsDatabase": {
+      "$appId": {
+        "students": {
+          ".read": "auth != null",
+          ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
+          ".indexOn": [
+            "Assessment No",
+            "Grade"
+          ]
+        }
+      }
+    },
+    "JuniorSchoolDeletedResults": {
+      "$appId": {
+        "artifacts": {
+          ".read": "auth != null",
+          ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+        }
+      }
+    },
+    "DeletedResults": {
+      "$appId": {
+        "artifacts": {
+          ".read": "auth != null",
+          ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+        }
+      }
+    },
+    "Deletedstudents": {
+      "$appId": {
+        "artifacts": {
+          ".read": "auth != null",
+          ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+        }
+      }
+    },
+    "audit_logs": {
+      ".read": "auth != null",
+      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
+      ".indexOn": [
+        "time",
+        "action",
+        "admin",
+        "category"
+      ],
+      "$logId": {
+        ".validate": "newData.hasChildren(['action','admin','category','time']) && newData.child('action').isString() && newData.child('admin').isString() && newData.child('category').isString() && newData.child('time').isNumber()"
+      }
+    },
+    "user_logs": {
+      ".read": "auth != null",
+      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
+      ".indexOn": [
+        "timestamp",
+        "action",
+        "userId"
+      ]
+    },
+    "notifications_queue": {
+      ".read": "auth != null",
+      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
+      ".indexOn": [
+        "timestamp",
+        "studentId",
+        "status"
+      ]
+    },
+    "admin_users": {
+      ".read": "auth != null",
+      ".write": false
+    },
+    "Kpsea-adminPortal": {
+      "assessments": {
+        ".read": true,
+        ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+      }
+    },
+    "adminPortal": {
+      "modifiedStudents": {
+        ".read": "auth != null",
+        ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+      },
+      "assessments": {
+        ".read": true,
+        ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+      },
+      "activityFeed": {
+        ".read": "auth != null",
+        ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+      }
+    },
+    "foodcost": {
+      "$uid": {
+        ".read": "$uid === auth.uid",
+        ".write": "$uid === auth.uid"
+      }
+    },
+    "lunch": {
+      ".read": "auth != null",
+      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+    },
+    "allowedEditors": {
+      ".read": "auth != null",
+      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+    },
+    "allowedViewers": {
+      ".read": "auth != null",
+      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+    },
+    "roles": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "root.child('staff').child(auth.uid).val() === 'admin'"
+      }
+    },
+    ".write": false,
+    "bookRequests": {
+      ".read": "auth != null",
+      ".write": "auth != null",
+      ".indexOn": [
+        "status",
+        "priority",
+        "studentId"
+      ]
+    },
+    "pendingEnrollments": {
+      ".read": "auth != null",
+      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+    },
+    "access_attempts": {
+      ".read": "root.child('staff').child(auth.uid).val() === 'admin'",
+      ".indexOn": [
+        "ts"
+      ],
+      "$id": {
+        ".write": "auth != null && !data.exists()",
+        ".validate": "newData.hasChildren(['uid','op','path','ts']) && newData.child('uid').val() === auth.uid && newData.child('path').isString() && newData.child('path').val().length < 300 && newData.child('ts').isNumber()"
+      }
+    }
+  }
+}

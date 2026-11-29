@@ -964,6 +964,7 @@ body.em-lock{overflow:hidden}
       <div class="s-label" style="margin-top:14px;">Connect</div>
       <div class="nav-item" data-view="messages" data-title="Messages" data-crumb="Chat with staff"><span class="nav-icon">💬</span>Messages<span class="nav-badge red" id="badge-messages" style="display:none;">0</span></div>
       <div class="nav-item" data-view="parentmsg" data-title="Parent Messages" data-crumb="Messages from parents"><span class="nav-icon">✉️</span>Parent Messages<span class="nav-badge red" id="badge-parentmsg" style="display:none;">0</span></div>
+      <div class="nav-item" data-view="homecontacts" data-title="Home Contacts" data-crumb="Read and update contacts for your class"><span class="nav-icon">🏠</span>Home Contacts</div>
       <div class="nav-item" data-view="announcements" data-title="Announcements" data-crumb="School-wide notices"><span class="nav-icon">📢</span>Announcements<span class="nav-badge" id="badge-ann" style="display:none;">0</span></div>
       <div class="nav-item" data-view="resources" data-title="Resources" data-crumb="Shared teaching materials"><span class="nav-icon">📚</span>Resources</div>
 
@@ -1048,6 +1049,7 @@ import {
 import {
   getMessaging, getToken as getFcmToken, onMessage as onFcmMessage, isSupported as isFcmSupported
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
+import { mountHomeContacts } from "./js/home-contacts-view.js?v=20261129-3";
 
 /* ══════════════════════════════════════════
    CONFIG — same Firebase project as the Results Portal / KSS,
@@ -1729,6 +1731,8 @@ function enterApp(){
   closeEmailModal(true);
   document.getElementById('auth-screen').style.display = 'none';
   document.getElementById('app-shell').classList.add('active');
+  const contactsNav = document.querySelector('.nav-item[data-view="homecontacts"]');
+  if(contactsNav) contactsNav.style.display = canAccessHomeContacts() ? '' : 'none';
   window.dispatchEvent(new CustomEvent('ktp:ready'));
   startClaimAssignmentListener();
   // Load real staff photos in the background (initials render instantly
@@ -1828,6 +1832,10 @@ function myGrades(){
   return p.assignedGrade ? [p.assignedGrade] : [];
 }
 function isAdmin(){ return !!me().Advancedadmin; }
+function canAccessHomeContacts(){
+  const p = me();
+  return !!p.Advancedadmin || (Array.isArray(p.classTeacherGrades) && p.classTeacherGrades.length > 0);
+}
 function esc(s){ return (s==null?'':String(s)).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function fmtDate(d){ return new Date(d).toISOString().slice(0,10); }
 function todayStr(){ return fmtDate(new Date()); }
@@ -1982,6 +1990,10 @@ let currentViewCleanup = null;
 
 function navTo(view){
   if(currentViewCleanup){ try{ currentViewCleanup(); }catch(e){} currentViewCleanup = null; }
+  if(view === 'homecontacts' && !canAccessHomeContacts()){
+    toast('Home Contacts is available to class teachers and Advanced Admins only.', 'error');
+    view = 'dashboard';
+  }
   currentView = view;
   document.querySelectorAll('.nav-item').forEach(n=>n.classList.toggle('active', n.dataset.view===view));
   const navEl = document.querySelector(`.nav-item[data-view="${view}"]`);
@@ -2882,7 +2894,7 @@ async function fetchRoster(grade, snapOverride){
       if(g.toLowerCase() !== String(grade).toLowerCase()) return;
       const header = String((rec && rec['Grade']) || '').trim();
       if(latestHeader !== null && header !== latestHeader) return;
-      out.push({ key, name: rec['Official Student Name']||'—', gender: rec['Gender']||'', assessmentNo: rec['Assessment No']||rec['ULI']||key, ULI: rec['ULI']||'' });
+      out.push({ key, name: rec['Official Student Name']||'—', gender: rec['Gender']||'', assessmentNo: rec['Assessment No']||rec['ULI']||key, contactAssessmentNo: rec['Assessment No']||'', ULI: rec['ULI']||'' });
     });
   }
   out.sort((a,b)=> (a.name||'').localeCompare(b.name||''));
@@ -2892,6 +2904,65 @@ async function fetchRoster(grade, snapOverride){
   return dedup;
 }
 window._KTP_fetchRoster = fetchRoster;
+
+window._VIEW_RENDERERS['homecontacts'] = async function(area){
+  const profile = me();
+  const admin = isAdmin();
+  const grades = admin
+    ? ALL_GRADES
+    : (Array.isArray(profile.classTeacherGrades) ? profile.classTeacherGrades : []);
+  if(!admin && !grades.length){
+    area.innerHTML = '<div class="empty-state"><div class="es-icon">🔒</div><div class="es-title">Home Contacts unavailable</div><div class="es-sub">Only class teachers and Advanced Admins can access learner home contacts.</div></div>';
+    return;
+  }
+  const students = (await Promise.all(grades.map(async grade =>
+    (await fetchRoster(grade)).map(student => ({...student, assessmentNo:student.contactAssessmentNo, grade}))
+  ))).flat();
+  await mountHomeContacts(area, {
+    db: rtdb2,
+    ref,
+    get: rtGet,
+    update: rtUpdate,
+    students,
+    loadPhoto: loadStudentPhoto,
+    allowedGrades: grades,
+    admin,
+    user: window._currentUser ? {
+      uid: window._currentUser.uid,
+      displayName: profile.name,
+      email: window._currentUser.email
+    } : null,
+    onActivity: async (action, student, extra) => {
+      const entry = {
+        action,
+        admin: profile.name || (window._currentUser && window._currentUser.email) || 'Teacher',
+        category: 'Students',
+        time: Date.now(),
+        extra: extra || ''
+      };
+      if(student){
+        entry.targetId = student.assessmentNo;
+        entry.targetName = student.name;
+      }
+      await rtSet(push(ref(rtdb2, 'audit_logs')), {
+        ...entry
+      });
+    },
+    postParentNotification: async ({student, title, message}) => {
+      await setDoc(doc(collection(fs, 'announcements')), {
+        title,
+        message,
+        classGrade: student.grade,
+        targetAsm: [student.assessmentNo],
+        createdByName: profile.name || (window._currentUser && window._currentUser.email) || 'Teacher',
+        createdByUid: window._currentUser && window._currentUser.uid || '',
+        createdAt: Date.now(),
+        source: 'home-contacts'
+      });
+    },
+    onMessage: (message, type) => toast(message, type)
+  });
+};
 
 /* ══════════════════════════════════════════
    CLASSES / ROSTER
