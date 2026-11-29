@@ -26613,13 +26613,14 @@ function _scLatestRec(rec){ return getLatestStudentRecord(rec['Official Student 
 function _scCan(rec){ return !!rec && _isClassTeacherOfGrade(gShort((_scLatestRec(rec))['Grade']||'')); }
 function _scAnyAccess(){ return isAdvancedAdmin || (currentClassTeacherGrades||[]).length > 0; }
 
+function _hcTimeout(p,ms,label){ return Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error((label||'Request')+' timed out — check your connection and retry')),ms))]); }
 async function _scLoadAll(force){
   if(_scMap && !force) return _scMap;
   if(_scLoading) return _scLoading;
   _scLoading = (async()=>{
     try{
       const { ref, get } = window._fb;
-      const s = await get(ref(db, SC_PATH));
+      const s = await _hcTimeout(get(ref(db, SC_PATH)),25000,'Loading contacts');
       _scMap = s.exists() ? s.val() : {};
       _hcCachePut('map', _scMap);
     } finally { _scLoading = null; }
@@ -26963,8 +26964,11 @@ async function hcRender(){
   }).sort((a,b)=> a.grade.localeCompare(b.grade,undefined,{numeric:true}) || a.name.localeCompare(b.name));
   _hcByDk = {}; _hcRows.forEach(r=>_hcByDk[r.dk]=r);
   _hcBuildFamilies();
-  await _hcLoadSubs();
-  await _hcProcessRequests();
+  if(!_hcSubsLoaded){   // load parent-portal lists in the background; repaint when ready
+    if(!window._hcSubsInflight){ window._hcSubsInflight=_hcLoadSubs().then(()=>{ _hcUpdateSubBadge(); }).catch(()=>{}).finally(()=>{ window._hcSubsInflight=null; hcRender(); }); }
+  } else if(!window._hcReqBusy){
+    window._hcReqBusy=true; _hcProcessRequests().catch(()=>{}).finally(()=>{ window._hcReqBusy=false; _hcUpdateSubBadge(); });
+  }
 
   // grade filter options (keep selection)
   const gs = document.getElementById('hc-grade'), cur = gs.value;
@@ -27752,7 +27756,7 @@ async function _hcLoadSubs(force){
   const { ref, get } = window._fb;
   const flat = async (path)=>{
     try{
-      const s = await get(ref(db, path)); const out = [];
+      const s = await _hcTimeout(get(ref(db, path)),15000,path); const out = [];
       if(s.exists()){ const v=s.val(); Object.keys(v).forEach(uid=>Object.keys(v[uid]||{}).forEach(k=>out.push(Object.assign({}, v[uid][k], {uid,k})))); }
       return out;
     }catch(e){
@@ -28970,7 +28974,9 @@ function _microLine(d, x, y, w, tok) {
 // drawn on the report card. Class Teacher = whoever is ticked "Class Teacher"
 // for the student's grade in the Grade Assignment panel. Head Teacher = the
 // user whose role/title is "Head Teacher" (or has isHeadTeacher:true), else
-// window.RC_HEAD_TEACHER_NAME. Set window.RC_AUTO_SIGN = false to switch off.
+// window.RC_HEAD_TEACHER_NAME. Drawn only when the "Auto-sign" toggle is on (default off).
+function _rcAutoSignOn(){ try{ return window.RC_AUTO_SIGN !== false && localStorage.getItem('rc_auto_sign') === '1'; }catch(e){ return false; } }
+function _rcSetAutoSign(on){ try{ localStorage.setItem('rc_auto_sign', on ? '1' : '0'); }catch(e){} }
 let _sigFontReady = null;
 function _sigEnsureFont(){
     if (_sigFontReady) return _sigFontReady;
@@ -29261,7 +29267,7 @@ async function drawBottomSection(d, yPos, student, pageWidth, pageHeight) {
     d.text('Signature & Stamp', pageWidth / 2 + 20, SIG_Y + 8);
 
     // Auto-signatures (class teacher + head teacher)
-    if (window.RC_AUTO_SIGN !== false) {
+    if (_rcAutoSignOn()) {
         try {
             const _n = await _rcSignerNames(student);
             const [_ctSig, _htSig] = await Promise.all([_n.ctSig || _makeSignature(_n.ct), _n.htSig || _makeSignature(_n.ht)]);
@@ -31224,6 +31230,9 @@ function addReportCardControls() {
     `;
     
     reportControlsDiv.innerHTML = `
+    <label id="rc-autosign-wrap" title="Draw the class teacher and head teacher signatures on report cards" style="display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:8px;background:#fff;color:#222;border:1px solid #ccc;font-weight:600;font-size:13px;cursor:pointer;white-space:nowrap">
+        <input type="checkbox" id="rc-autosign-toggle" style="width:16px;height:16px;cursor:pointer"> ✍️ Auto-sign
+    </label>
     <button id="bulk-report-btn" style="
         padding: 10px 20px;
         background: #3498db;
@@ -31266,6 +31275,8 @@ function addReportCardControls() {
     
     controlsDiv.parentElement.insertBefore(reportControlsDiv, controlsDiv.nextSibling);
     
+    const _asT = document.getElementById('rc-autosign-toggle');
+    if (_asT) { _asT.checked = _rcAutoSignOn(); _asT.addEventListener('change', () => _rcSetAutoSign(_asT.checked)); }
     document.getElementById('bulk-report-btn').addEventListener('click', generateBulkReportCards);
     document.getElementById('class-report-btn').addEventListener('click', generateClassReportCards);
     document.getElementById('search-report-btn').addEventListener('click', generateSearchReportCards);
