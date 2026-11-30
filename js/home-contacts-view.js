@@ -3,6 +3,7 @@ const SCHOOL_NAME = 'Kanyadet Primary & Junior School';
 const PARENT_PORTAL_LINK = 'https://kanyadet-school-admin.web.app/#homecontacts';
 const CONTACT_FIELDS = [
   ['bc', 'Birth Certificate No'],
+  ['dob', 'Date of Birth'],
   ['home', 'Home Contact'],
   ['fn', 'Father Name'],
   ['fid', 'Father ID No'],
@@ -22,7 +23,7 @@ const CONTACT_CARD_FIELDS = {
   father: ['fn','fid','fp'],
   mother: ['mn','mid','mp'],
   guardian: ['gn','gid','gp'],
-  home: ['bc','home'],
+  home: ['bc','dob','home'],
   preferences: ['primary','preferredMethod','preferredTime','note']
 };
 const CONTACT_HISTORY_LIMIT = 20;
@@ -75,6 +76,42 @@ function gradeShort(value){
   return match ? match[0].replace(/\s+/g, ' ').trim() : '';
 }
 
+function normaliseDob(value){
+  const dob = String(value || '').trim();
+  let year, month, day, match;
+  if((match = dob.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/))){
+    year = Number(match[1]); month = Number(match[2]); day = Number(match[3]);
+  }else if((match = dob.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})$/))){
+    day = Number(match[1]); month = Number(match[2]); year = Number(match[3]);
+  }else{
+    return '';
+  }
+  const date = new Date(year, month - 1, day);
+  if(date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return '';
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+function learnerAge(dob, now = new Date()){
+  const normalized = normaliseDob(dob);
+  if(!normalized) return null;
+  const [year, month, day] = normalized.split('-').map(Number);
+  let years = now.getFullYear() - year;
+  let months = now.getMonth() - (month - 1);
+  if(now.getDate() < day) months--;
+  if(months < 0){ years--; months += 12; }
+  return years < 0 ? null : {years, months};
+}
+
+function dateOfBirthText(dob){
+  const normalized = normaliseDob(dob);
+  if(!normalized) return '';
+  const age = learnerAge(normalized);
+  const [year, month, day] = normalized.split('-').map(Number);
+  const date = new Date(year, month - 1, day)
+    .toLocaleDateString(undefined, {day:'numeric', month:'short', year:'numeric'});
+  return date + (age ? `  ·  ${age.years} yrs${age.months ? ` ${age.months} mths` : ''}` : '');
+}
+
 function learnerInitials(value){
   return String(value || 'Learner').trim().split(/\s+/).slice(0, 2)
     .map(part => part.charAt(0)).join('').toUpperCase() || 'L';
@@ -99,6 +136,10 @@ function internationalPhone(value){
 }
 
 function validateContact(contact){
+  if(contact.dob){
+    const age = learnerAge(contact.dob);
+    if(!normaliseDob(contact.dob) || !age || age.years > 25) return 'dob';
+  }
   for(const key of ['fid', 'mid', 'gid', 'bc']){
     const value = String(contact[key] || '').trim();
     if(value && !/^[A-Za-z0-9\/\-]{4,20}$/.test(value)) return key;
@@ -425,11 +466,13 @@ export async function mountHomeContacts(area, options){
     const idKey = {father:'fid',mother:'mid',guardian:'gid',home:'bc'}[item.key];
     const idValue = contact[idKey] || '';
     const isShown = showingIds.has(student.key);
+    const dobText = item.key === 'home' ? dateOfBirthText(contact.dob) : '';
     const label = `${item.label}${item.name ? ' · '+item.name : ''}`;
     const cardAttrs = `data-hc-edit-card data-student="${esc(student.key)}" data-contact-card="${item.key}" role="group" tabindex="0" aria-label="${esc(label)} contact details. Click or press Enter to edit."`;
     if(item.bad){
       return `<div class="hc-card hc-editable-contact" ${cardAttrs}>
         <h4>${item.icon} ${esc(item.label)}${item.name ? ' · '+esc(item.name) : ''}</h4>
+        ${item.key === 'home' ? `<p>Date of Birth: ${dobText ? esc(dobText) : '<span class="hc-muted">—</span>'}</p>` : ''}
         <p class="hc-status">🚫 ${esc(item.phone)} — marked wrong/unreachable</p>
         <button class="btn btn-outline btn-sm" type="button" data-hc-action="flag" data-student="${esc(student.key)}" data-number="${esc(item.key)}">✅ Restore number</button>
       </div>`;
@@ -439,6 +482,7 @@ export async function mountHomeContacts(area, options){
     return `<div class="hc-card hc-editable-contact" ${cardAttrs}>
       <h4>${item.icon} ${esc(item.label)}${item.name ? ' · '+recipient : ''}</h4>
       <p>Phone: ${item.phone ? `<b>${esc(item.phone)}</b>` : '<span class="hc-muted">No phone number saved</span>'}</p>
+      ${item.key === 'home' ? `<p>Date of Birth: ${dobText ? esc(dobText) : '<span class="hc-muted">—</span>'}</p>` : ''}
       ${idValue ? `<p>${idKey === 'bc' ? 'Birth Certificate' : 'National ID'}: <code>${esc(isShown ? idValue : maskId(idValue))}</code></p>` : ''}
       ${item.phone ? `<div class="hc-btn-row">
         <a class="btn btn-outline btn-sm" href="tel:+${esc(intl)}" data-hc-call data-student="${esc(student.key)}" data-number="${esc(item.key)}">📞 Call</a>
@@ -651,7 +695,7 @@ export async function mountHomeContacts(area, options){
     const contact = contacts[student.key] || {};
     const labels = Object.fromEntries(CONTACT_FIELDS);
     const html = keys.map(key => {
-      const value = esc(contact[key] || '');
+      const value = esc(key === 'dob' ? normaliseDob(contact[key]) : contact[key] || '');
       if(key === 'primary'){
         return `<label class="hc-field">${labels[key]}<select name="${key}">
           <option value="">Select</option>
@@ -666,6 +710,7 @@ export async function mountHomeContacts(area, options){
         </select></label>`;
       }
       if(key === 'note') return `<label class="hc-field">${labels[key]}<textarea name="${key}" rows="3" maxlength="300">${value}</textarea></label>`;
+      if(key === 'dob') return `<label class="hc-field">${labels[key]}<input name="${key}" type="date" value="${value}" autocomplete="off"></label>`;
       const type = ['home','fp','mp','gp'].includes(key) ? 'tel' : 'text';
       return `<label class="hc-field">${labels[key]}<input name="${key}" type="${type}" value="${value}"${type === 'tel' ? ' autocomplete="tel"' : ' autocomplete="off"'}></label>`;
     }).join('');

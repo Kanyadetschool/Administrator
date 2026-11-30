@@ -5223,10 +5223,11 @@ setInterval(_rotateAuthTip, 5000);
       <button class="modal-close" onclick="scCloseModal()">✕</button>
     </div>
     <div class="modal-body">
-      <div style="font-size:12px;color:var(--text2);margin-bottom:12px">Entered once per learner — carries over every term. <strong>Not shown on report cards or results.</strong> Visible to the class teacher and Advanced Admins only.</div>
+      <div style="font-size:12px;color:var(--text2);margin-bottom:12px">Entered once per learner — carries over every term. <strong>Not shown on report cards or results</strong> (except the learner's age, worked out from the date of birth). Visible to the class teacher and Advanced Admins only.</div>
       <img id="sc-photo" alt="" style="display:none;width:72px;height:84px;object-fit:cover;border-radius:10px;border:2px solid var(--border);margin-bottom:12px">
       <div class="form-grid">
         <div class="form-group"><label>LEARNER BIRTH CERT NO</label><input type="text" id="sc-bc" autocomplete="off"></div>
+        <div class="form-group"><label>DATE OF BIRTH</label><input type="date" id="sc-dob" autocomplete="off"></div>
         <div class="form-group"><label>HOME CONTACT (PHONE)</label><input type="tel" id="sc-home" placeholder="e.g. 0712 345 678" autocomplete="off"></div>
         <div class="form-group form-full"><label>FATHER — NAME</label><input type="text" id="sc-fn" autocomplete="off"></div>
         <div class="form-group"><label>FATHER — NATIONAL ID NO</label><input type="text" id="sc-fid" autocomplete="off"></div>
@@ -7384,23 +7385,14 @@ async function downloadSubjectProgressPDF(){
   const H = doc.internal.pageSize.height;
 
   const logoRes = (typeof loadLogo === 'function') ? await loadLogo() : null;
-  doc.setFillColor(26,82,118); doc.rect(0,0,W,26,'F');
-  if(logoRes && logoRes.loaded){
-    try{ doc.addImage(logoRes.img,'PNG',10,3,20,20); }catch(e){}
-  }
-  const textX = logoRes && logoRes.loaded ? (W/2)+10 : W/2;
-  doc.setTextColor(255,255,255); doc.setFontSize(15); doc.setFont(undefined,'bold');
-  doc.text('KANYADET PRIMARY & JUNIOR SCHOOL', textX, 10, {align:'center'});
-  doc.setFontSize(9); doc.setFont(undefined,'normal');
-  doc.text(KANYADET_ADDRESS, textX, 15.5, {align:'center'});
-  doc.setFontSize(10); doc.setFont(undefined,'bold');
-  doc.text('SUBJECT PROGRESS REPORT', textX, 21.5, {align:'center'});
+  _rcCompactHeader(doc, W, 26, { logo: (logoRes && logoRes.loaded) ? logoRes.img : null, logoX: 10, logoY: 3, logoS: 20,
+    nameY: 9.5, nameSize: 15, title: 'SUBJECT PROGRESS REPORT', titleY: 15.5, sub: KANYADET_ADDRESS, subY: 21, subSize: 8.5 });
 
   doc.setTextColor(12,30,51); doc.setFontSize(8.5); doc.setFont(undefined,'bold');
   const termsLine = `Term(s): ${data.terms.join(', ')}`;
   const termsWrapped = doc.splitTextToSize(termsLine, W-20);
   const bannerH = 12 + (termsWrapped.length*4.5);
-  doc.setFillColor(234,242,250); doc.rect(0,26,W,bannerH,'F');
+  doc.setFillColor(240,244,248); doc.rect(0,27,W,bannerH-1,'F');
   doc.text(`Class: ${data.grade}   ·   Subject: ${data.subject}`, 10, 32);
   doc.setFont(undefined,'normal');
   doc.text(`Students: ${data.rows.length}   ·   Generated: ${new Date().toLocaleDateString()}`, W-10, 32, {align:'right'});
@@ -7411,8 +7403,8 @@ async function downloadSubjectProgressPDF(){
   const body = data.rows.map(r=>keys.map(k=>String(r[k]??'')));
   doc.autoTable({
     head:[keys], body, startY: 26+bannerH+3, margin:{left:10,right:10},
-    styles:{fontSize:7,cellPadding:2.5}, headStyles:{fillColor:[26,82,118],textColor:[255,255,255],fontStyle:'bold'},
-    alternateRowStyles:{fillColor:[234,242,250]}
+    styles:{fontSize:7,cellPadding:2.5}, headStyles:{fillColor:[11,61,92],textColor:[255,255,255],fontStyle:'bold'},
+    alternateRowStyles:{fillColor:[245,245,245]}
   });
 
   const finalY = (doc.lastAutoTable && doc.lastAutoTable.finalY) ? doc.lastAutoTable.finalY : 60;
@@ -13461,32 +13453,24 @@ function setMovementThreshold(v){ movementThreshold=parseInt(v,10)||10; renderMo
 async function _pdfBanner(doc,title){
   const W=doc.internal.pageSize.width;
   const logoRes=(typeof loadLogo==='function')?await loadLogo():null;
-  doc.setFillColor(26,82,118); doc.rect(0,0,W,26,'F');
-  if(logoRes&&logoRes.loaded){ try{ doc.addImage(logoRes.img,'PNG',10,3,20,20); }catch(e){} }
-  const textX=logoRes&&logoRes.loaded?(W/2)+10:W/2;
-  doc.setTextColor(255,255,255); doc.setFontSize(15); doc.setFont(undefined,'bold');
-  doc.text('KANYADET PRIMARY & JUNIOR SCHOOL',textX,10,{align:'center'});
-  doc.setFontSize(9); doc.setFont(undefined,'normal');
-  doc.text(KANYADET_ADDRESS,textX,15.5,{align:'center'});
-  doc.setFontSize(10); doc.setFont(undefined,'bold');
-  doc.text(title,textX,21.5,{align:'center'});
+  _rcCertHeader(doc,logoRes||{loaded:false},W,[],title);
   return W;
 }
 function _pdfInfoBand(doc,left,right){
   const W=doc.internal.pageSize.width;
-  doc.setFillColor(234,242,250); doc.rect(0,26,W,12,'F');
-  doc.setTextColor(12,30,51); doc.setFontSize(8.5); doc.setFont(undefined,'bold');
-  doc.text(left,10,33);
-  doc.setFont(undefined,'normal');
-  doc.text(right,W-10,33,{align:'right'});
+  doc.setFillColor(240,244,248); doc.rect(10,37,W-20,11,'F');
+  doc.setTextColor(11,61,92); doc.setFontSize(8.5); doc.setFont(undefined,'bold');
+  doc.text(left,13,43.5);
+  doc.setFont(undefined,'normal'); doc.setTextColor(60,70,80);
+  doc.text(right,W-13,43.5,{align:'right'});
   doc.setTextColor(0,0,0);
-  return 42;
+  return 52;
 }
-const _PDF_TABLE_STYLE={ styles:{fontSize:7.5,cellPadding:2.5}, headStyles:{fillColor:[26,82,118],textColor:[255,255,255],fontStyle:'bold'}, alternateRowStyles:{fillColor:[234,242,250]} };
+const _PDF_TABLE_STYLE={ styles:{fontSize:7.5,cellPadding:2.5}, headStyles:{fillColor:[11,61,92],textColor:[255,255,255],fontStyle:'bold'}, alternateRowStyles:{fillColor:[245,245,245]} };
 function _pdfAscii(t){ return String(t||'').replace(/[^\x20-\x7E]/g,'').replace(/\s+/g,' ').trim(); }
 function _pdfFooters(doc){
   const n=doc.internal.getNumberOfPages(), W=doc.internal.pageSize.width, H=doc.internal.pageSize.height;
-  for(let i=1;i<=n;i++){ doc.setPage(i); doc.setFontSize(7.5); doc.setTextColor(120,120,120); doc.text(`Page ${i} of ${n}`,W-10,H-6,{align:'right'}); }
+  for(let i=1;i<=n;i++){ doc.setPage(i); doc.setFontSize(7.5); doc.setTextColor(120,120,120); doc.text(`Page ${i} of ${n}`,W/2,H-6,{align:'center'}); }
   doc.setTextColor(0,0,0);
 }
 
@@ -13536,8 +13520,8 @@ async function exportDashboardPDF(){
   const bw=(W-2*M-3*4)/4;
   kpis.forEach(([id,label],i)=>{
     const x=M+i*(bw+4);
-    doc.setFillColor(234,242,250); doc.setDrawColor(26,82,118); doc.roundedRect(x,y,bw,18,2,2,'FD');
-    doc.setTextColor(26,82,118); doc.setFont(undefined,'bold'); doc.setFontSize(13);
+    doc.setFillColor(240,244,248); doc.setDrawColor(11,61,92); doc.roundedRect(x,y,bw,18,2,2,'FD');
+    doc.setTextColor(11,61,92); doc.setFont(undefined,'bold'); doc.setFontSize(13);
     doc.text(_pdfAscii(document.getElementById(id)?.textContent)||'-',x+bw/2,y+9,{align:'center'});
     doc.setFont(undefined,'normal'); doc.setFontSize(7.5); doc.setTextColor(60,60,60);
     doc.text(label,x+bw/2,y+15,{align:'center'});
@@ -13564,7 +13548,7 @@ async function exportDashboardPDF(){
     if(y+rowH>H-14){ doc.addPage(); y=M+2; }
     pair.forEach((p,k)=>{
       const x=M+k*(colW+6);
-      doc.setFontSize(8.5); doc.setFont(undefined,'bold'); doc.setTextColor(26,82,118);
+      doc.setFontSize(8.5); doc.setFont(undefined,'bold'); doc.setTextColor(11,61,92);
       doc.text(p.title,x,y+3.5);
       try{ doc.addImage(p.img,'PNG',x,y+6,colW,p.h-2); }catch(e){}
     });
@@ -13572,7 +13556,7 @@ async function exportDashboardPDF(){
   }
 
   const tableGap=()=>(doc.lastAutoTable&&doc.lastAutoTable.finalY?doc.lastAutoTable.finalY:y)+8;
-  const heading=(t)=>{ if(y>H-40){ doc.addPage(); y=M+2; } doc.setFontSize(10); doc.setFont(undefined,'bold'); doc.setTextColor(26,82,118); doc.text(t,M,y); y+=3; doc.setTextColor(0,0,0); };
+  const heading=(t)=>{ if(y>H-40){ doc.addPage(); y=M+2; } doc.setFontSize(10); doc.setFont(undefined,'bold'); doc.setTextColor(11,61,92); doc.text(t,M,y); y+=3; doc.setTextColor(0,0,0); };
 
   // Term comparison (if a comparison term is chosen)
   const cmpTbl=document.querySelector('#dist-cmp table');
@@ -17422,20 +17406,15 @@ async function remindPendingExamTeachers(key){
 }
 window.remindPendingExamTeachers = remindPendingExamTeachers;
 
-function exportPendingExamReminderPDF(key){
+async function exportPendingExamReminderPDF(key){
   const data = window._peRemindCache?.[key];
   if(!data){ notify('Reminder data not available — reopen the reminder first.','error'); return; }
   const {jsPDF} = window.jspdf;
   const doc = new jsPDF('portrait');
   const W = doc.internal.pageSize.width;
-  let y = 20;
-  doc.setFontSize(14); doc.setFont(undefined,'bold');
-  doc.text('KANYADET PRI & JUNIOR SCHOOL', W/2, y, {align:'center'}); y+=7;
-  doc.setFontSize(11); doc.setFont(undefined,'normal');
-  doc.text(`Missing Quick Entry Scores — ${data.grade}`, W/2, y, {align:'center'}); y+=6;
-  doc.setFontSize(9); doc.setTextColor(120);
-  doc.text(`Exam: ${data.examLabel}`, W/2, y, {align:'center'}); y+=5;
-  doc.text(`Generated ${new Date().toLocaleString('en-KE',{dateStyle:'medium',timeStyle:'short'})}`, W/2, y, {align:'center'}); y+=10;
+  let _rl={loaded:false}; try{ _rl=await loadLogo(); }catch(e){}
+  _rcCertHeader(doc,_rl,W,[`Exam: ${data.examLabel}`,`Generated ${new Date().toLocaleString('en-KE',{dateStyle:'medium',timeStyle:'short'})}`],`MISSING QUICK ENTRY SCORES — ${String(data.grade).toUpperCase()}`);
+  let y = 48;
   doc.setTextColor(0);
 
   data.teachers.forEach(t=>{
@@ -19441,23 +19420,9 @@ async function dlStudentPDF(id){
   const st=calcStats(rec);
   const subjects=getSubjects(rec);
 
-  // Header banner
-  const bannerH=35;
-  doc.setFillColor(41,128,185);doc.rect(0,0,W,bannerH,'F');
-  // Logo
+  // Header (report-card theme)
   const logoData=await _loadLogoPDF();
-  const logoSize=26;
-  let textX=W/2;
-  if(logoData&&logoData.ok&&logoData.dataUrl){
-    try{doc.addImage(logoData.dataUrl,'PNG',5,(bannerH-logoSize)/2,logoSize,logoSize);}catch(e){}
-    textX=(W+logoSize+10)/2;
-  }
-  doc.setTextColor(255,255,255);doc.setFontSize(16);doc.setFont(undefined,'bold');
-  doc.text('KANYADET PRI & JUNIOR SCHOOL',textX,11,{align:'center'});
-  doc.setFontSize(10);doc.setFont(undefined,'normal');
-  doc.text('P.O. BOX 45-40139 AKALA, KENYA',textX,17,{align:'center'});
-  doc.text('STUDENT PERFORMANCE REPORT',textX,23,{align:'center'});
-  doc.setFontSize(7.5);doc.text(`${rec['Grade']||getRecordTerm(rec)||'N/A'}`,textX,30,{align:'center'});
+  _rcCertHeader(doc,{ok:!!(logoData&&logoData.ok&&logoData.dataUrl),img:logoData&&logoData.dataUrl},W,[`${rec['Grade']||getRecordTerm(rec)||'N/A'}`]);
 
   // Info box
   doc.setTextColor(0,0,0);doc.setFillColor(240,240,240);doc.rect(15,42,W-30,36,'F');
@@ -19477,19 +19442,14 @@ async function dlStudentPDF(id){
     body:tableData,
     startY:86,margin:{left:15,right:15},
     styles:{fontSize:8.5,cellPadding:4},
-    headStyles:{fillColor:[41,128,185],textColor:[255,255,255],fontStyle:'bold'},
+    headStyles:{fillColor:[11,61,92],textColor:[255,255,255],fontStyle:'bold'},
     alternateRowStyles:{fillColor:[245,245,245]},
   });
-  let y=doc.lastAutoTable.finalY+8;
-  doc.setFillColor(235,245,255);doc.rect(15,y,W-30,28,'F');
-  doc.setDrawColor(41,128,185);doc.rect(15,y,W-30,28);
-  doc.setFontSize(10);doc.setFont(undefined,'bold');doc.setTextColor(41,128,185);
-  doc.text('OVERALL SUMMARY',20,y+8);
-  doc.setFont(undefined,'normal');doc.setFontSize(8.5);doc.setTextColor(0,0,0);
-  doc.text(`Total: ${st.total}/${st.max} | Average: ${st.avg}% | Level: ${st.level} — ${st.label}`,20,y+16);
-  doc.text(`Subjects Assessed: ${st.assessed} | Points: ${st.pts}`,20,y+23);
+  const _rs=Object.assign({},rec,{Position:rec['Position']||(()=>{ try{ return getComputedPosition(rec); }catch(e){ return ''; } })()});
+  if(doc.lastAutoTable.finalY+50>doc.internal.pageSize.height-18){ doc.addPage(); doc.lastAutoTable.finalY=20; }
+  let y=drawSummary(doc,_rs,calculateStudentStats(rec));   // same summary box as the report card
   if(rec['Remarks']){
-    y=y+36;doc.setFontSize(9);doc.setFont(undefined,'bold');doc.text("Class Teacher's Remarks:",15,y);
+    y=y+10;doc.setFontSize(9);doc.setFont(undefined,'bold');doc.setTextColor(11,61,92);doc.text("Class Teacher's Remarks:",15,y);doc.setTextColor(0,0,0);
     doc.setFont(undefined,'italic');doc.setFontSize(8.5);
     const lines=doc.splitTextToSize(`"${rec['Remarks']}"`,W-30);
     doc.text(lines,15,y+6);
@@ -19523,24 +19483,12 @@ async function bulkGeneratePDF(){
   for(let i=0;i<recs.length;i++){
     if(i>0) doc.addPage();
     const rec=recs[i];const st=calcStats(rec);const subjects=getSubjects(rec);
-    const bannerH=30;
-    doc.setFillColor(41,128,185);doc.rect(0,0,W,bannerH,'F');
-    let textX=W/2;
-    if(logoData&&logoData.ok&&logoData.dataUrl){
-      try{doc.addImage(logoData.dataUrl,'PNG',4,(bannerH-logoSize)/2,logoSize,logoSize);}catch(e){}
-      textX=(W+logoSize+8)/2;
-    }
-    doc.setTextColor(255,255,255);doc.setFontSize(14);doc.setFont(undefined,'bold');
-    doc.text('KANYADET PRI & JUNIOR SCHOOL',textX,10,{align:'center'});
-    doc.setFontSize(9);doc.setFont(undefined,'normal');
-    doc.text(`STUDENT PERFORMANCE REPORT`,textX,17,{align:'center'});
-    doc.setFontSize(7);doc.text(`${rec['Official Student Name']||'N/A'} | ${rec['Grade']||'N/A'} | Assessment No ${rec['Assessment No']||'N/A'}`,textX,24,{align:'center'});
-    doc.setTextColor(0,0,0);
+    _rcCertHeader(doc,{ok:!!(logoData&&logoData.ok&&logoData.dataUrl),img:logoData&&logoData.dataUrl},W,[`${rec['Official Student Name']||'N/A'} | ${rec['Grade']||'N/A'} | Assessment No ${rec['Assessment No']||'N/A'}`]);
     const tableData=subjects.map(s=>{ const v=parseFloat(rec[s]);const g=gradeInfo(v);return[s,isNaN(v)?'N/A':v,g.pts,g.level]; });
-    doc.autoTable({head:[['Subject','Score','Pts','Level']],body:tableData,startY:35,margin:{left:10,right:10},styles:{fontSize:7.5,cellPadding:3},headStyles:{fillColor:[41,128,185],textColor:[255,255,255]},});
-    let y=doc.lastAutoTable.finalY+6;
-    doc.setFontSize(8.5);doc.setFont(undefined,'bold');doc.setTextColor(41,128,185);
-    doc.text(`Avg: ${st.avg}% | Level: ${st.level} | ${st.label} | Pos: ${rec['Position']||'N/A'}`,10,y);
+    doc.autoTable({head:[['Subject','Score','Pts','Level']],body:tableData,startY:40,margin:{left:10,right:10},styles:{fontSize:7.5,cellPadding:3},headStyles:{fillColor:[11,61,92],textColor:[255,255,255]},});
+    const _rs=Object.assign({},rec,{Position:rec['Position']||(()=>{ try{ return getComputedPosition(rec); }catch(e){ return ''; } })()});
+    if(doc.lastAutoTable.finalY+50>doc.internal.pageSize.height-18){ doc.addPage(); doc.lastAutoTable.finalY=20; }
+    drawSummary(doc,_rs,calculateStudentStats(rec));   // same summary box as the report card
   }
   const suffix=(grade||'AllGrades')+'_'+(term||'AllTerms');
   doc.save(`BulkReports_${suffix}_${new Date().toISOString().split('T')[0]}.pdf`);
@@ -20909,20 +20857,10 @@ async function generateEOTPDF(){
   if(!data.length){notify('No data for this selection.','warn');return;}
 
   // Cover
-  const bannerH=40;const logoSize=30;
-  doc.setFillColor(41,128,185);doc.rect(0,0,W,bannerH,'F');
-  const logoData=await _loadLogoPDF();
-  let textX=W/2;
-  if(logoData&&logoData.ok&&logoData.dataUrl){
-    try{doc.addImage(logoData.dataUrl,'PNG',5,(bannerH-logoSize)/2,logoSize,logoSize);}catch(e){}
-    textX=(W+logoSize+10)/2;
-  }
-  doc.setTextColor(255,255,255);doc.setFontSize(14);doc.setFont(undefined,'bold');
-  doc.text('KANYADET PRIMARY & JUNIOR SCHOOL',textX,14,{align:'center'});
-  doc.setFontSize(10);doc.setFont(undefined,'normal');
-  doc.text('END-OF-TERM CLASS PERFORMANCE REPORT',textX,22,{align:'center'});
-  doc.setFontSize(8);doc.text(`${grade} · ${term} · Generated: ${new Date().toLocaleDateString()}`,textX,30,{align:'center'});
-  doc.setTextColor(0,0,0);
+  const _eotLogoD=await _loadLogoPDF();
+  const _eotLogo={ ok:!!(_eotLogoD&&_eotLogoD.ok&&_eotLogoD.dataUrl), img:_eotLogoD&&_eotLogoD.dataUrl };
+  const _eotSub=`${grade} · ${term} · Generated: ${new Date().toLocaleDateString()}`;
+  _rcCertHeader(doc,_eotLogo,W,[_eotSub],'END-OF-TERM CLASS PERFORMANCE REPORT');
 
   // Stats
   const avgs=data.map(r=>parseFloat(calcStats(r).avg)).filter(x=>!isNaN(x));
@@ -20933,7 +20871,7 @@ async function generateEOTPDF(){
   // Table
   const sorted=data.sort((a,b)=>parseFloat(calcStats(b).avg)-parseFloat(calcStats(a).avg));
   const tableData=sorted.map((r,i)=>{const st=calcStats(r);return[i+1,r['Official Student Name']||'',r['Assessment No']||'',r['Grade']||'',st.avg+'%',st.level,getComputedPosition(r)];});
-  doc.autoTable({head:[['#','Student','Adm No','Grade','Average','Level','Position']],body:tableData,startY:52,margin:{left:10,right:10},styles:{fontSize:7,cellPadding:2.5},headStyles:{fillColor:[41,128,185],textColor:[255,255,255]},
+  doc.autoTable({head:[['#','Student','Adm No','Grade','Average','Level','Position']],body:tableData,startY:52,margin:{top:44,left:10,right:10},didDrawPage:(d)=>{ if(d.pageNumber>1) _rcCertHeader(doc,_eotLogo,W,[_eotSub],'END-OF-TERM CLASS PERFORMANCE REPORT'); },styles:{fontSize:7,cellPadding:2.5},headStyles:{fillColor:[11,61,92],textColor:[255,255,255]},
     didParseCell:(d)=>{if(d.column.index===4&&d.section==='body'){const v=parseFloat(d.cell.raw);d.cell.styles.textColor=v>=75?[39,174,96]:v>=41?[230,126,34]:[231,76,60];}}
   });
   doc.save(`ClassReport_${grade}_${term}.pdf`.replace(/\s+/g,'_'));
@@ -26601,10 +26539,10 @@ window.maRender=maRender;
    Audit log records WHO edited WHOM, never the ID/birth-cert values.
    ══════════════════════════════════════════════════════════════════════════ */
 const SC_PATH = 'studentContacts';
-const SC_FIELDS = ['bc','home','fn','fid','fp','mn','mid','mp','gn','gid','gp','primary','preferredMethod','preferredTime','note'];
+const SC_FIELDS = ['bc','dob','home','fn','fid','fp','mn','mid','mp','gn','gid','gp','primary','preferredMethod','preferredTime','note'];
 let _scMap = null, _scLoading = null, _scCur = null;
 let _scModalFields = null, _scModalContact = {}, _scModalToken = 0, _scModalReady = false;
-const SC_CARD_FIELDS = {father:['fn','fid','fp'],mother:['mn','mid','mp'],guardian:['gn','gid','gp'],home:['bc','home'],preferences:['primary','preferredMethod','preferredTime','note']};
+const SC_CARD_FIELDS = {father:['fn','fid','fp'],mother:['mn','mid','mp'],guardian:['gn','gid','gp'],home:['bc','dob','home'],preferences:['primary','preferredMethod','preferredTime','note']};
 const SC_HISTORY_LIMIT = 20, SC_CONFIRMATION_DAYS = 30;
 const SC_PREFERRED_METHODS = ['Call','SMS','WhatsApp'], SC_PREFERRED_TIMES = ['Anytime','Morning','Afternoon','Evening'];
 
@@ -26665,7 +26603,47 @@ function _scNormPhone(v){
   if(/^\+?254[71]\d{8}$/.test(s)) s = '0'+s.replace(/^\+?254/,'');
   return s;
 }
+/* ── Date of birth → age (auto-calculated, used on report cards) ── */
+function _scNormDob(v){
+  v=String(v||'').trim(); if(!v) return '';
+  let y,m,d,mt;
+  if((mt=v.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/))){ y=+mt[1]; m=+mt[2]; d=+mt[3]; }
+  else if((mt=v.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})$/))){ d=+mt[1]; m=+mt[2]; y=+mt[3]; }   // Kenyan day-first
+  else return '';
+  const dt=new Date(y,m-1,d);
+  if(dt.getFullYear()!==y||dt.getMonth()!==m-1||dt.getDate()!==d) return '';
+  return y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+}
+function _scAge(dob,now){
+  const n=_scNormDob(dob); if(!n) return null;
+  const t=now||new Date(), p=n.split('-').map(Number);
+  let yrs=t.getFullYear()-p[0], mon=t.getMonth()-(p[1]-1);
+  if(t.getDate()<p[2]) mon--;
+  if(mon<0){ yrs--; mon+=12; }
+  return yrs<0 ? null : { y:yrs, m:mon };
+}
+function _scDobText(dob){
+  const n=_scNormDob(dob); if(!n) return '';
+  const a=_scAge(n), p=n.split('-').map(Number);
+  const f=new Date(p[0],p[1]-1,p[2]).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
+  return f+(a?'  ·  '+a.y+' yrs'+(a.m?' '+a.m+' mths':''):'');
+}
+function _rcAgeText(student){
+  try{
+    const asm=String(student&&student['Assessment No']||'').trim();
+    const c=asm && _scMap && _scMap[_scKey(asm)];
+    const a=c && _scAge(c.dob);
+    return a ? a.y+' years' : 'N/A';
+  }catch(e){ return 'N/A'; }
+}
+let _rcContactsTry=0;
+async function _rcPreloadContacts(){
+  if(_scMap || Date.now()-_rcContactsTry<60000) return;
+  _rcContactsTry=Date.now();
+  try{ await _scLoadAll(); }catch(e){ console.warn('Age on report card: contacts not readable —', e&&e.message||e); }
+}
 function _scValid(c){
+  if(c.dob){ const n=_scNormDob(c.dob), a=n&&_scAge(n); if(!n||!a||a.y>25) return 'dob'; }
   for(const k of ['fid','mid','gid','bc']){
     const v = String(c[k]||'').trim();
     if(v && !/^[A-Za-z0-9\/\-]{4,20}$/.test(v)) return k;
@@ -26678,7 +26656,7 @@ function _scValid(c){
   if(c.preferredTime&&!SC_PREFERRED_TIMES.includes(c.preferredTime)) return 'preferredTime';
   return null;
 }
-const _SC_LABEL = {bc:'Birth Cert No',home:'Home Contact',fn:'Father name',fid:'Father ID',fp:'Father phone',mn:'Mother name',mid:'Mother ID',mp:'Mother phone',gn:'Guardian name',gid:'Guardian ID',gp:'Guardian phone',primary:'Primary contact',preferredMethod:'Preferred Contact Method',preferredTime:'Preferred Contact Time',note:'Notes'};
+const _SC_LABEL = {bc:'Birth Cert No',dob:'Date of Birth',home:'Home Contact',fn:'Father name',fid:'Father ID',fp:'Father phone',mn:'Mother name',mid:'Mother ID',mp:'Mother phone',gn:'Guardian name',gid:'Guardian ID',gp:'Guardian phone',primary:'Primary contact',preferredMethod:'Preferred Contact Method',preferredTime:'Preferred Contact Time',note:'Notes'};
 
 function scAttachToProfile(rec){
   const btn = document.getElementById('modal-contacts-btn');
@@ -26770,8 +26748,8 @@ async function scSave(){
   }finally{ btn.disabled = false; }
 }
 
-const _SC_HEAD = ['Assessment No','Student Name','Grade','Birth Cert No','Home Contact','Father Name','Father ID No','Father Phone','Mother Name','Mother ID No','Mother Phone','Guardian Name','Guardian ID No','Guardian Phone','Primary Contact','Preferred Contact Method','Preferred Contact Time','Notes'];
-const _SC_COLS = [null,null,null,'bc','home','fn','fid','fp','mn','mid','mp','gn','gid','gp','primary','preferredMethod','preferredTime','note'];
+const _SC_HEAD = ['Assessment No','Student Name','Grade','Birth Cert No','Date of Birth','Home Contact','Father Name','Father ID No','Father Phone','Mother Name','Mother ID No','Mother Phone','Guardian Name','Guardian ID No','Guardian Phone','Primary Contact','Preferred Contact Method','Preferred Contact Time','Notes'];
+const _SC_COLS = [null,null,null,'bc','dob','home','fn','fid','fp','mn','mid','mp','gn','gid','gp','primary','preferredMethod','preferredTime','note'];
 
 async function scDownloadSheet(){
   if(!_scAnyAccess()){ notify('🔒 Class teachers and Advanced Admins only.','error',4000); return; }
@@ -26800,7 +26778,7 @@ async function scImportFile(file){
     const wb = window.XLSX.read(await file.arrayBuffer(), {type:'array'});
     const raw = window.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {defval:'', raw:false});
     const norm = s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
-    const headMap = {assessmentno:'asm',birthcertno:'bc',birthcertificateno:'bc',homecontact:'home',homephone:'home',fathername:'fn',fatheridno:'fid',fatherid:'fid',fatherphone:'fp',mothername:'mn',motheridno:'mid',motherid:'mid',motherphone:'mp',guardianname:'gn',guardianidno:'gid',guardianid:'gid',guardianphone:'gp',primarycontact:'primary',preferredcontactmethod:'preferredMethod',preferredmethod:'preferredMethod',preferredcontacttime:'preferredTime',preferredtime:'preferredTime',notes:'note',note:'note'};
+    const headMap = {assessmentno:'asm',dateofbirth:'dob',dob:'dob',birthdate:'dob',birthcertno:'bc',birthcertificateno:'bc',homecontact:'home',homephone:'home',fathername:'fn',fatheridno:'fid',fatherid:'fid',fatherphone:'fp',mothername:'mn',motheridno:'mid',motherid:'mid',motherphone:'mp',guardianname:'gn',guardianidno:'gid',guardianid:'gid',guardianphone:'gp',primarycontact:'primary',preferredcontactmethod:'preferredMethod',preferredmethod:'preferredMethod',preferredcontacttime:'preferredTime',preferredtime:'preferredTime',notes:'note',note:'note'};
     await _scLoadAll();
     const scope = new Map(_scScope().map(r=>[String(r['Assessment No']).trim(), r]));
     const updates = {}; const changedAsm = []; let changed=0, skippedScope=0, invalid=[], unchanged=0;
@@ -26811,6 +26789,7 @@ async function scImportFile(file){
       const rec = scope.get(o.asm);
       if(!rec){ skippedScope++; return; }
       ['home','fp','mp','gp'].forEach(k=>{ if(o[k]) o[k]=_scNormPhone(o[k]); });
+      if(o.dob) o.dob=_scNormDob(o.dob);
       if(o.primary){ const m = {father:'Father',mother:'Mother',guardian:'Guardian',home:'Home','home contact':'Home'}[o.primary.toLowerCase()]; o.primary = m||''; }
       if(o.preferredMethod){ const m={call:'Call',phone:'Call',sms:'SMS',whatsapp:'WhatsApp'}[o.preferredMethod.toLowerCase()]; if(m) o.preferredMethod=m; }
       if(o.preferredTime){ const t={anytime:'Anytime','any time':'Anytime',morning:'Morning',afternoon:'Afternoon',evening:'Evening'}[o.preferredTime.toLowerCase()]; if(t) o.preferredTime=t; }
@@ -27090,7 +27069,7 @@ function _hcRowHtml(r){
         (c.bad&&c.bad[key]?'<div style="color:var(--red);font-size:11px;font-weight:700;margin-top:4px">🚫 Flagged wrong / unreachable</div>':'')+
         (ph?'<div style="display:flex;gap:6px;margin-top:8px"><a class="hc-btn sm call" href="tel:+'+intl+'" onclick="_hcStamp(\''+dk+'\',\'Call\')">📞 Call</a><button class="hc-btn sm wa" onclick="hcWA(\''+dk+'\',\''+key+'\')">💬 WhatsApp</button><button class="hc-btn sm sms" onclick="hcSMS(\''+dk+'\',\''+key+'\')">✉️</button><button class="hc-btn sm" onclick="hcToggleBad(\''+dk+'\',\''+key+'\')">'+(c.bad&&c.bad[key]?'✅ Restore':'🚫 Wrong no.')+'</button></div>':'')+'</div>';
     };
-    const homeCard = '<div class="hc-card hc-editable-contact" role="group" tabindex="0" aria-label="Home contact details. Click or press Enter to edit." onclick="hcEditContactCard(event,\''+dk+'\',\'home\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();hcEditContactCard(event,\''+dk+'\',\'home\')}"><h5>🏠 LEARNER / HOME</h5>'+kv('Birth Cert No',c.bc,true)+kv('Home contact',c.home,false)+
+    const homeCard = '<div class="hc-card hc-editable-contact" role="group" tabindex="0" aria-label="Home contact details. Click or press Enter to edit." onclick="hcEditContactCard(event,\''+dk+'\',\'home\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();hcEditContactCard(event,\''+dk+'\',\'home\')}"><h5>🏠 LEARNER / HOME</h5>'+kv('Birth Cert No',c.bc,true)+'<div class="hc-kv"><span>Date of Birth</span><span>'+(c.dob&&_scDobText(c.dob)?_hcEsc(_scDobText(c.dob)):'<span style="color:var(--text3)">—</span>')+'</span></div>'+kv('Home contact',c.home,false)+
         (c.home?'<div style="display:flex;gap:6px;margin-top:8px"><a class="hc-btn sm call" href="tel:+'+_hcIntl(c.home)+'" onclick="_hcStamp(\''+dk+'\',\'Call\')">📞 Call</a><button class="hc-btn sm wa" onclick="hcWA(\''+dk+'\',\'home\')">💬 WhatsApp</button><button class="hc-btn sm" onclick="hcToggleBad(\''+dk+'\',\'home\')">'+(c.bad&&c.bad.home?'✅ Restore':'🚫 Wrong no.')+'</button></div>':'')+
         '<div style="margin-top:10px"><button class="hc-btn sm" onclick="hcToggleIds(\''+dk+'\')">'+(show?'🙈 Hide IDs':'👁 Show IDs')+'</button> '+_hcVerBtn(dk,c)+'</div>'+
         (c.updatedAt?'<div style="font-size:10px;color:var(--text3);margin-top:8px">Updated '+new Date(c.updatedAt).toLocaleDateString()+(c.updatedByName?' by '+_hcEsc(c.updatedByName):'')+'</div>':'')+
@@ -27227,17 +27206,7 @@ async function hcDownloadPdf(){
     if(gi>0) doc.addPage();
     const list = byGrade[g];
     const header = ()=>{
-      doc.setFillColor(41,128,185); doc.rect(0,0,pw,35,'F');
-      if(logo.loaded){ try{ doc.addImage(logo.img,'PNG',15,5,25,25); }catch(e){} }
-      doc.setTextColor(255,255,255);
-      doc.setFontSize(18); doc.setFont(undefined,'bold');
-      doc.text('KANYADET PRI & JUNIOR SCHOOL', pw/2, 10, {align:'center'});
-      doc.setFontSize(12);
-      doc.text('P O BOX 45 40139 AKALA,KENYA', pw/2, 16, {align:'center'});
-      doc.text('HOME CONTACT LIST', pw/2, 22, {align:'center'});
-      doc.setFontSize(9); doc.setFont(undefined,'normal');
-      doc.text(g+'  |  Academic Year: '+year, pw/2, 30, {align:'center'});
-      doc.setTextColor(0,0,0);
+      _rcCertHeader(doc, logo, pw, [g+'  |  Academic Year: '+year], 'HOME CONTACT LIST');
     };
     const withPhone = list.filter(r=>_hcNums(r.c,true).length).length;
     doc.setTextColor(0,0,0); doc.setFillColor(240,240,240); doc.rect(15,45,pw-30,28,'F');
@@ -27257,7 +27226,7 @@ async function hcDownloadPdf(){
       startY: 88,
       margin:{ top:42, left:15, right:15, bottom:18 },
       styles:{ fontSize:9, cellPadding:2, valign:'middle' },
-      headStyles:{ fillColor:[41,128,185], textColor:[255,255,255], fontStyle:'bold' },
+      headStyles:{ fillColor:[11,61,92], textColor:[255,255,255], fontStyle:'bold' },
       alternateRowStyles:{ fillColor:[245,245,245] },
       columnStyles:{ 0:{cellWidth:8}, 1:{cellWidth:17}, 2:{cellWidth:42}, 3:{cellWidth:26}, 4:{cellWidth:46}, 5:{cellWidth:'auto'} },
       didDrawCell: d=>{
@@ -27274,7 +27243,7 @@ async function hcDownloadPdf(){
     doc.setPage(i);
     doc.setFontSize(8); doc.setFont(undefined,'normal'); doc.setTextColor(120,120,120);
     doc.text('CONFIDENTIAL — for school use only', 15, ph-8);
-    doc.text('Page '+i+' of '+pages, pw-15, ph-8, {align:'right'});
+    doc.text('Page '+i+' of '+pages, pw/2, ph-8, {align:'center'});
     doc.setTextColor(0,0,0);
     try{ await addMinistryWatermark(doc); }catch(e){}
   }
@@ -27612,25 +27581,19 @@ async function _hcPdfInit(){
 }
 function _hcPdfHeader(P,title,sub){
   const {doc,pw,logo}=P;
-  doc.setFillColor(41,128,185); doc.rect(0,0,pw,35,'F');
-  if(logo.loaded){ try{ doc.addImage(logo.img,'PNG',15,5,25,25); }catch(e){} }
-  doc.setTextColor(255,255,255);
-  doc.setFontSize(18); doc.setFont(undefined,'bold'); doc.text('KANYADET PRI & JUNIOR SCHOOL', pw/2, 10, {align:'center'});
-  doc.setFontSize(12); doc.text('P O BOX 45 40139 AKALA,KENYA', pw/2, 16, {align:'center'}); doc.text(title, pw/2, 22, {align:'center'});
-  doc.setFontSize(9); doc.setFont(undefined,'normal'); doc.text(sub, pw/2, 30, {align:'center'});
-  doc.setTextColor(0,0,0);
+  _rcCertHeader(doc, logo, pw, [sub], title);
 }
 async function _hcPdfFinish(P){
   const {doc,pw,ph}=P, pages=doc.getNumberOfPages();
   for(let i=1;i<=pages;i++){
     doc.setPage(i); doc.setFontSize(8); doc.setFont(undefined,'normal'); doc.setTextColor(120,120,120);
-    doc.text('CONFIDENTIAL — for school use only', 15, ph-8); doc.text('Page '+i+' of '+pages, pw-15, ph-8, {align:'right'});
+    doc.text('CONFIDENTIAL — for school use only', 15, ph-8); doc.text('Page '+i+' of '+pages, pw/2, ph-8, {align:'center'});
     doc.setTextColor(0,0,0);
     try{ await addMinistryWatermark(doc); }catch(e){}
   }
 }
 const _hcMaskPdf = v => { v=String(v||''); return v.length>4 ? '****'+v.slice(-4) : v; };
-const _hcTblBase = { margin:{ top:42, left:15, right:15, bottom:18 }, styles:{ fontSize:9, cellPadding:2, valign:'middle' }, headStyles:{ fillColor:[41,128,185], textColor:[255,255,255], fontStyle:'bold' }, alternateRowStyles:{ fillColor:[245,245,245] } };
+const _hcTblBase = { margin:{ top:42, left:15, right:15, bottom:18 }, styles:{ fontSize:9, cellPadding:2, valign:'middle' }, headStyles:{ fillColor:[11,61,92], textColor:[255,255,255], fontStyle:'bold' }, alternateRowStyles:{ fillColor:[245,245,245] } };
 
 async function hcDownloadPickupPdf(){
   const rows=_hcTarget(); if(!rows.length){ notify('Nothing to download','info',3000); return; }
@@ -27725,7 +27688,7 @@ async function hcCompletenessPdf(){
    submitted fields into studentContacts, marks the learner verified and closes the item. */
 let _hcSubs = [], _hcSubsLoaded = false, _hcSubsTried = false, _hcSubsWarned = false;
 const _hcSubShow = new Set();
-const HC_SUB_LABELS = {bc:'Birth cert no',home:'Home phone',fn:'Father name',fid:'Father ID',fp:'Father phone',mn:'Mother name',mid:'Mother ID',mp:'Mother phone',gn:'Guardian name',gid:'Guardian ID',gp:'Guardian phone',primary:'Primary contact',preferredMethod:'Preferred contact method',preferredTime:'Preferred contact time',note:'Notes'};
+const HC_SUB_LABELS = {bc:'Birth cert no',dob:'Date of birth',home:'Home phone',fn:'Father name',fid:'Father ID',fp:'Father phone',mn:'Mother name',mid:'Mother ID',mp:'Mother phone',gn:'Guardian name',gid:'Guardian ID',gp:'Guardian phone',primary:'Primary contact',preferredMethod:'Preferred contact method',preferredTime:'Preferred contact time',note:'Notes'};
 const HC_SENS = {bc:1,fid:1,mid:1,gid:1};
 let _hcReqs = [], _hcMirrors = [], _hcAcks = [];
 /* ── Home Contacts cache (instant paint, then silent refresh) ──
@@ -27853,10 +27816,11 @@ function _hcBuildMirror(asm, c){
   if(f) m.father=f; if(mo) m.mother=mo; if(g) m.guardian=g;
   if(c.home) m.home=_hcMaskPh(c.home);
   if(c.bc) m.bc=_hcMaskId(c.bc);
+  if(c.dob && _scNormDob(c.dob)) m.dob=_scNormDob(c.dob);
   if(c.primary) m.primary=({Father:'Father',Mother:'Mother',Guardian:'Guardian',Home:'Home number'})[c.primary]||c.primary;
   const pk = Object.values(c.pickup||{}).map(p=>({ name:p.name||'', rel:p.rel||'', phone:_hcMaskPh(p.phone) }));
   if(pk.length) m.pickup = pk;
-  m.empty = !(m.father||m.mother||m.guardian||m.home||m.bc||pk.length);
+  m.empty = !(m.father||m.mother||m.guardian||m.home||m.bc||m.dob||pk.length);
   return m;
 }
 /** Re-publish the masked copy for every parent who has already linked/asked for this learner. */
@@ -28570,7 +28534,7 @@ function drawSummary(doc, student, stats) {
     // background + border
     doc.setFillColor(240, 248, 255);
     doc.rect(15, yPos, pageWidth - 30, BOX_H, 'F');
-    doc.setDrawColor(41, 128, 185);
+    doc.setDrawColor(11, 61, 92);
     doc.setLineWidth(0.4);
     doc.rect(15, yPos, pageWidth - 30, BOX_H);
 
@@ -28581,7 +28545,7 @@ function drawSummary(doc, student, stats) {
     // --- TITLE ---
     doc.setFontSize(8.5);
     doc.setFont(undefined, 'bold');
-    doc.setTextColor(41, 128, 185);
+    doc.setTextColor(11, 61, 92);
     doc.text('OVERALL PERFORMANCE SUMMARY', 22, yPos + 5);
 
     // divider line
@@ -28684,7 +28648,7 @@ function drawSummary(doc, student, stats) {
     });
 
     doc.setTextColor(0, 0, 0);
-    doc.setDrawColor(41, 128, 185);
+    doc.setDrawColor(11, 61, 92);
     doc.setLineWidth(0.4);
 
     return yPos + BOX_H; // caller uses this to know where box ends
@@ -28939,22 +28903,17 @@ async function addQrCode(doc, tok, x, y, size) {
 
 // Vertical CODE128 of the serial, kept inside the printable margin (x ≥ 5 mm).
 function addBarcode(doc, tok, pageHeight) {
+    // Decorative "music bar" strip, left edge. Bar lengths come from the card serial,
+    // so every card gets its own pattern (the scannable proof of the card is the QR code).
     try {
-        if (!tok || typeof JsBarcode === 'undefined') return;
-        const cvs = document.createElement('canvas');
-        JsBarcode(cvs, tok.serial, {
-            format: 'CODE128', width: 2, height: 40, displayValue: false,
-            background: '#ffffff', lineColor: '#000000',
-            marginLeft: 8, marginRight: 8, marginTop: 3, marginBottom: 3,
-        });
-        const rot = document.createElement('canvas');
-        rot.width = cvs.height; rot.height = cvs.width;
-        const ctx = rot.getContext('2d');
-        ctx.translate(rot.width / 2, rot.height / 2);
-        ctx.rotate(Math.PI / 2);
-        ctx.drawImage(cvs, -cvs.width / 2, -cvs.height / 2);
-        const bcW = 8, bcH = 56, bcX = 5, bcY = pageHeight / 2 - bcH / 2;
-        doc.addImage(rot.toDataURL('image/png'), 'PNG', bcX, bcY, bcW, bcH);
+        if (!tok) return;
+        const seed = String(tok.serial || '');
+        let h = 2166136261;
+        for (let k = 0; k < seed.length; k++) { h ^= seed.charCodeAt(k); h = Math.imul(h, 16777619) >>> 0; }
+        const rnd = () => { h ^= h << 13; h >>>= 0; h ^= h >>> 17; h ^= h << 5; h >>>= 0; return h / 4294967296; };
+        const n = 28, pitch = 2, barH = 1.1, x0 = 5, y0 = pageHeight / 2 - (n * pitch) / 2;
+        doc.setFillColor(0, 0, 0);
+        for (let i = 0; i < n; i++) doc.rect(x0, y0 + i * pitch, 2.5 + rnd() * 5, barH, 'F');
     } catch (e) { console.warn('Barcode add failed:', e); }
 }
 
@@ -29288,10 +29247,135 @@ async function drawBottomSection(d, yPos, student, pageWidth, pageHeight) {
     addBarcode(d, _tok, pageHeight);
 }
 
+// ═══ CERTIFICATE-STYLE REPORT THEME (navy / teal hexagons) ═══
+const _RC_NAVY = [11, 61, 92], _RC_NAVY2 = [24, 104, 146], _RC_TEAL = [0, 178, 166], _RC_TEAL2 = [110, 226, 212];
+function _rcPoly(doc, pts, style) {
+    const rel = [];
+    for (let i = 1; i < pts.length; i++) rel.push([pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]]);
+    doc.lines(rel, pts[0][0], pts[0][1], [1, 1], style, true);
+}
+function _rcHex(cx, cy, r) {
+    const p = [];
+    for (let i = 0; i < 6; i++) { const a = Math.PI / 3 * i; p.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); }
+    return p;
+}
+function _rcGradPoly(doc, pts, c1, c2) {
+    const ys = pts.map(p => p[1]), xs = pts.map(p => p[0]);
+    const y0 = Math.min(...ys), y1 = Math.max(...ys), x0 = Math.min(...xs) - 1, x1 = Math.max(...xs) + 1, n = 24, h = (y1 - y0) / n;
+    try {
+        doc.saveGraphicsState();
+        doc.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < pts.length; i++) doc.lineTo(pts[i][0], pts[i][1]);
+        doc.close(); doc.clip(); doc.discardPath();
+        for (let i = 0; i < n; i++) {
+            const t = i / (n - 1);
+            doc.setFillColor(...c1.map((v, k) => Math.round(v + (c2[k] - v) * t)));
+            doc.rect(x0, y0 + i * h, x1 - x0, h + 0.3, 'F');
+        }
+        doc.restoreGraphicsState();
+    } catch (e) {
+        try { doc.restoreGraphicsState(); } catch (_) {}
+        doc.setFillColor(...c1); _rcPoly(doc, pts, 'F');
+    }
+}
+
+// ── Geometric edge decoration, full colour (navy / yellow / orange squares, dots, arcs, diagonals) ──
+const _RC_YEL = [247, 190, 22], _RC_ORG = [240, 138, 30];
+function _rcDots(doc, x, y, cols, rows, pitch, col) {
+    doc.setFillColor(...col);
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) doc.circle(x + c * pitch, y + r * pitch, 0.32, 'F');
+}
+function _rcArc(doc, cx, cy, r, a0, a1, col, lw) {
+    const pts = [];
+    for (let a = a0; a <= a1; a += 10) pts.push([cx + r * Math.cos(a * Math.PI / 180), cy + r * Math.sin(a * Math.PI / 180)]);
+    const rel = [];
+    for (let i = 1; i < pts.length; i++) rel.push([pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]]);
+    doc.setDrawColor(...col); doc.setLineWidth(lw);
+    doc.lines(rel, pts[0][0], pts[0][1], [1, 1], 'S', false);
+}
+function _rcEdgeWatermark(doc, pw, ph) {
+    const N = _RC_NAVY, Y = _RC_YEL, O = _RC_ORG;
+    const sq = (x, y, w, h, c) => { doc.setFillColor(...c); doc.rect(x, y, w, h, 'F'); };
+    const box = (x, y, w, h, c, lw) => { doc.setDrawColor(...c); doc.setLineWidth(lw || 0.9); doc.rect(x, y, w, h, 'S'); };
+    const dot = (x, y, r, c) => { doc.setFillColor(...c); doc.circle(x, y, r, 'F'); };
+    const ln = (x1, y1, x2, y2, c, lw) => { doc.setDrawColor(...c); doc.setLineWidth(lw || 0.9); doc.line(x1, y1, x2, y2); };
+    doc.saveGraphicsState();
+    // top band
+    sq(0, 0, 12, 11, N); _rcDots(doc, 3, 16, 4, 4, 2.3, N); ln(2, 42, 11, 31, Y);
+    _rcDots(doc, 52, 1.4, 6, 2, 2.2, N); sq(100, 1.2, 2.6, 2.6, O);
+    dot(176, 7, 0.9, N); sq(206.5, 40, 3.5, 3.5, O); sq(203, 46, 7, 7, N);
+    // left edge
+    dot(6.5, 98, 3.4, Y); _rcArc(doc, 9, 109, 5, 100, 260, N, 0.9); dot(10.5, 115, 1.6, O);
+    sq(0, 221, 10, 10, Y); _rcDots(doc, 3, 236, 4, 2, 2.3, N);
+    sq(0, 287, 9, 10, N); box(11, 289, 12, 6, Y, 0.9); dot(27, 293, 0.9, N);
+    // right edge
+    sq(199.5, 62, 10.5, 10.5, Y); dot(205, 84, 1.8, O); _rcArc(doc, 206, 102, 6, 120, 300, N, 0.9);
+    ln(199, 124, 209, 114, Y);
+    _rcDots(doc, 199, 178, 4, 3, 2.3, N); sq(201, 196, 9, 9, N); box(198.5, 216, 11, 7, Y, 0.9);
+    ln(198, 247, 208, 233, Y); sq(204, 252, 6, 6, N); sq(199, 259, 2.8, 2.8, O);
+    doc.restoreGraphicsState();
+}
+function _rcCertTheme(doc, pw, ph) {
+    _rcEdgeWatermark(doc, pw, ph);
+    doc.saveGraphicsState();
+    // soft grey hexagons (depth)
+    _rcGradPoly(doc, _rcHex(pw + 4, 32, 18), [244, 246, 249], [221, 226, 232]);
+    _rcGradPoly(doc, _rcHex(-6, 198, 16), [244, 246, 249], [221, 226, 232]);
+    // navy tab, top
+    doc.setFillColor(..._RC_NAVY);
+    _rcPoly(doc, [[120, 0], [172, 0], [168, 4.6], [124, 4.6]], 'F');
+    // teal outlined hexagon, top-right
+    doc.setDrawColor(..._RC_TEAL); doc.setLineWidth(0.9);
+    _rcPoly(doc, _rcHex(189, 19, 8.5), 'S');
+    // navy gradient hexagon, left edge (upper)
+    _rcGradPoly(doc, _rcHex(-8, 66, 19), _RC_NAVY, _RC_NAVY2);
+    // teal gradient hexagon, left edge (lower)
+    _rcGradPoly(doc, _rcHex(-8, 262, 20), _RC_TEAL, _RC_TEAL2);
+    // navy outlined hexagon, right edge
+    doc.setDrawColor(..._RC_NAVY); doc.setLineWidth(1.3);
+    _rcPoly(doc, _rcHex(pw + 6, 150, 20), 'S');
+    // teal trapezoid, bottom-right corner
+    _rcGradPoly(doc, [[178, ph], [185, ph - 8.5], [pw, ph - 8.5], [pw, ph]], _RC_TEAL, _RC_TEAL2);
+    doc.restoreGraphicsState();
+}
+// Compact version of the same look for dense landscape tables (white band, navy name, teal title, navy+teal rule)
+function _rcCompactHeader(doc, pw, h, o) {
+    doc.setFillColor(..._RC_NAVY);
+    _rcPoly(doc, [[pw / 2 - 26, 0], [pw / 2 + 26, 0], [pw / 2 + 23, 2], [pw / 2 - 23, 2]], 'F');
+    if (o.logo) { try { doc.addImage(o.logo, 'PNG', o.logoX, o.logoY, o.logoS, o.logoS); } catch (e) {} }
+    const cx = o.nameX == null ? pw / 2 : o.nameX, al = o.nameX == null ? { align: 'center' } : {};
+    doc.setFont(undefined, 'bold'); doc.setFontSize(o.nameSize || 15); doc.setTextColor(..._RC_NAVY);
+    doc.text('KANYADET PRI & JUNIOR SCHOOL', cx, o.nameY, al);
+    if (o.title) { doc.setFontSize(10); doc.setTextColor(0, 140, 130); doc.text(o.title, cx, o.titleY, al); }
+    if (o.sub) { doc.setFont(undefined, 'normal'); doc.setFontSize(o.subSize || 7.5); doc.setTextColor(95, 105, 115); doc.text(o.sub, cx, o.subY, al); }
+    if (o.right) { doc.setFont(undefined, 'normal'); doc.setFontSize(8.5); doc.setTextColor(70, 80, 90); o.right.forEach((t, i) => doc.text(t, pw - 14, 6 + i * 6, { align: 'right' })); }
+    doc.setLineWidth(0.3); doc.setDrawColor(..._RC_TEAL); doc.line(5, h, pw - 5, h);
+    doc.setLineWidth(1); doc.setDrawColor(..._RC_NAVY); doc.line(5, h, 45, h);
+    doc.setTextColor(0, 0, 0); doc.setFont(undefined, 'normal'); doc.setLineWidth(0.2); doc.setDrawColor(0, 0, 0);
+}
+function _rcCertHeader(doc, logoRes, pw, termLines, title) {
+    _rcCertTheme(doc, pw, doc.internal.pageSize.height);
+    if (logoRes && (logoRes.loaded || logoRes.ok)) { try { doc.addImage(logoRes.img, 'PNG', 15, 5, 25, 25); } catch (e) {} }
+    doc.setFont(undefined, 'bold'); doc.setFontSize(17); doc.setTextColor(..._RC_NAVY);
+    doc.text('KANYADET PRI & JUNIOR SCHOOL', pw / 2, 11, { align: 'center' });
+    doc.setFont(undefined, 'normal'); doc.setFontSize(9); doc.setTextColor(95, 105, 115);
+    doc.text('P O BOX 45 40139 AKALA, KENYA', pw / 2, 16.5, { align: 'center' });
+    doc.setFont(undefined, 'bold'); doc.setFontSize(12); doc.setTextColor(0, 140, 130);
+    doc.text(title || 'STUDENT PERFORMANCE REPORT', pw / 2, 23, { align: 'center' });
+    doc.setFont(undefined, 'normal'); doc.setFontSize(8.5); doc.setTextColor(95, 105, 115);
+    const L = termLines || [];
+    L.forEach((t, i) => doc.text(t, pw / 2, 29.5 + i * 5, { align: 'center' }));
+    const ry = 29.5 + Math.max(L.length - 1, 0) * 5 + 3.6;
+    doc.setLineWidth(0.4); doc.setDrawColor(..._RC_TEAL); doc.line(15, ry, pw - 15, ry);
+    doc.setLineWidth(1.3); doc.setDrawColor(..._RC_NAVY); doc.line(15, ry, 55, ry);
+    doc.setTextColor(0, 0, 0); doc.setFont(undefined, 'normal'); doc.setLineWidth(0.2); doc.setDrawColor(0, 0, 0);
+}
+
 // ═══════════════════════════════════════════════════════════
 //  SINGLE REPORT CARD — COMPACT ONE-PAGE LAYOUT
 // ═══════════════════════════════════════════════════════════
 async function generateStudentReportCard(student, includeWatermark = true) {
+    await _rcPreloadContacts();
     if (!window.jspdf) {
         notify('PDF library not loaded. Please refresh the page.','error');
         return null;
@@ -29307,22 +29391,9 @@ async function generateStudentReportCard(student, includeWatermark = true) {
         loadStudentImage(student['Official Student Name'], student['Grade'], student.id||'')
     ]);
 
-    // Header
-    doc.setFillColor(41, 128, 185);
-    doc.rect(0, 0, pageWidth, 35, 'F');
-    if (logoRes.loaded) {
-        try { doc.addImage(logoRes.img, 'PNG', 15, 5, 25, 25); } catch(e) {}
-    }
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(18); doc.setFont(undefined, 'bold');
-    doc.text('KANYADET PRI & JUNIOR SCHOOL', pageWidth / 2, 10, { align: 'center' });
-    doc.setFontSize(12);
-    doc.text('P O BOX 45 40139 AKALA,KENYA', pageWidth / 2, 16, { align: 'center' });
-    doc.text('STUDENT PERFORMANCE REPORT', pageWidth / 2, 22, { align: 'center' });
-    doc.setFontSize(9); doc.setFont(undefined, 'normal');
+    // Header (certificate-style theme)
     const _termLabel1 = [...selectedGrades].join(' + ');
-    doc.text(`${_termLabel1}  |  Academic Year: ${new Date().getFullYear()}`,
-        pageWidth / 2, 30, { align: 'center' });
+    _rcCertHeader(doc, logoRes, pageWidth, [`${_termLabel1}  |  Academic Year: ${new Date().getFullYear()}`]);
 
     // Student info section
     let yPos = 45;
@@ -29343,7 +29414,7 @@ async function generateStudentReportCard(student, includeWatermark = true) {
     const studentInfo = [
         [`Name: ${student['Official Student Name'] || 'N/A'}`, `Assessment No: ${student['Assessment No'] || 'N/A'}`],
         [`ULI: ${student['ULI'] || 'N/A'}`, `${student['Grade'] || 'N/A'}`],
-        [`Gender: ${student['Gender'] || 'N/A'}`, `Class: ${student['Class'] || 'N/A'}`]
+        [`Gender: ${student['Gender'] || 'N/A'}`, `Age: ${_rcAgeText(student)}`]
     ];
     let infoY = yPos + 16;
     studentInfo.forEach(([left, right]) => {
@@ -29382,7 +29453,7 @@ async function generateStudentReportCard(student, includeWatermark = true) {
         startY: yPos + 5,
         margin: { left: 15, right: 15 },
         styles: { fontSize: 9, cellPadding: 2 },
-        headStyles: { fillColor: [41,128,185], textColor: [255,255,255], fontStyle: 'bold' },
+        headStyles: { fillColor: [11,61,92], textColor: [255,255,255], fontStyle: 'bold' },
         alternateRowStyles: { fillColor: [245,245,245] },
         columnStyles: { 0:{cellWidth:60}, 1:{cellWidth:30}, 2:{cellWidth:30}, 3:{cellWidth:60} }
     });
@@ -29417,24 +29488,11 @@ async function _drawMultiTermReportPage(doc, mergedStudent, logoRes, studentImag
     const gradeLabels = gradeList.map(g => g);   // exact DB string
     const termHeader  = gradeLabels.join('  |  ');
 
-    // ── HEADER ──────────────────────────────────────────────
-    doc.setFillColor(41, 128, 185);
-    doc.rect(0, 0, pageWidth, 38, 'F');
-    if (logoRes && logoRes.loaded) {
-        try { doc.addImage(logoRes.img, 'PNG', 15, 5, 25, 25); } catch(e) {}
-    }
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(17); doc.setFont(undefined, 'bold');
-    doc.text('KANYADET PRI & JUNIOR SCHOOL', pageWidth / 2, 10, { align: 'center' });
-    doc.setFontSize(11);
-    doc.text('P O BOX 45 40139 AKALA, KENYA', pageWidth / 2, 17, { align: 'center' });
-    doc.text('STUDENT PERFORMANCE REPORT', pageWidth / 2, 23, { align: 'center' });
-    // Show each selected DB grade on its own line if needed
-    doc.setFontSize(7); doc.setFont(undefined, 'normal');
+    // ── HEADER (certificate-style theme) ────────────────────
     const hLines = gradeLabels.length > 2
         ? [gradeLabels.slice(0,2).join('  |  '), gradeLabels[2] + `  |  ${new Date().getFullYear()}`]
         : [termHeader + `  |  ${new Date().getFullYear()}`];
-    hLines.forEach((line, i) => doc.text(line, pageWidth / 2, 30 + i * 5, { align: 'center' }));
+    _rcCertHeader(doc, logoRes, pageWidth, hLines);
 
     // ── STUDENT INFO ─────────────────────────────────────────
     let yPos = 38 + hLines.length * 2;
@@ -29456,7 +29514,7 @@ async function _drawMultiTermReportPage(doc, mergedStudent, logoRes, studentImag
     const infoRows = [
         [`Name: ${mergedStudent['Official Student Name'] || 'N/A'}`,   `Assessment No: ${mergedStudent['Assessment No'] || 'N/A'}`],
         [`ULI:  ${mergedStudent['ULI'] || 'N/A'}`,                     `Gender: ${mergedStudent['Gender'] || 'N/A'}`],
-        [`Class: ${baseRec['Class'] || mergedStudent['Class'] || 'N/A'}`, ``],
+        [`Age: ${_rcAgeText(mergedStudent)}`, ``],
     ];
     let iy = yPos + 14;
     infoRows.forEach(([l, r]) => {
@@ -29530,7 +29588,7 @@ async function _drawMultiTermReportPage(doc, mergedStudent, logoRes, studentImag
         startY: yPos + 2,
         margin: { left: 15, right: 15 },
         styles: { fontSize: 7.5, cellPadding: 1.8, overflow: 'linebreak' },
-        headStyles: { fillColor: [41,128,185], textColor: [255,255,255], fontStyle: 'bold', fontSize: 6.5, halign: 'center' },
+        headStyles: { fillColor: [11,61,92], textColor: [255,255,255], fontStyle: 'bold', fontSize: 6.5, halign: 'center' },
         alternateRowStyles: { fillColor: [245,245,245] },
         columnStyles: colStyles,
         didParseCell(data) {
@@ -29633,7 +29691,7 @@ function _drawPerformanceChart(doc, mergedStudent, allSubjects, gradeList, start
     doc.roundedRect(CHART_L - 4, startY, CHART_W + 8, CHART_H + LEGEND_H + 2, 1.2, 1.2);
 
     // ── title with accent bar ─────────────────────────────────
-    doc.setFillColor(41,128,185);
+    doc.setFillColor(11,61,92);
     doc.roundedRect(CHART_L - 2.6, startY + 1.5, 1, 3.4, 0.4, 0.4, 'F');
     doc.setFontSize(7.5); doc.setFont(undefined, 'bold');
     doc.setTextColor(30,70,120);
@@ -29875,6 +29933,7 @@ function _drawMultiTermSummary(doc, mergedStudent, tableEndY, pageWidth) {
 //  BULK REPORT CARDS — multi-term merged layout
 // ═══════════════════════════════════════════════════════════
 async function generateBulkReportCards() {
+    await _rcPreloadContacts();
     if (selectedGrades.size < 1) {
         NotificationManager.warning(
             '⚠️ Please select <strong>at least 1 grade</strong> in the Grade Selector above before generating report cards.',
@@ -30015,22 +30074,9 @@ async function generateBulkReportCards() {
 //  Returns after autoTable so caller can run drawSummary / drawBottomSection
 // ═══════════════════════════════════════════════════════════
 function _drawCompactReportPage(doc, student, stats, studentImageData, logoRes, pageWidth, pageHeight) {
-    // ── HEADER ──
-    doc.setFillColor(41, 128, 185);
-    doc.rect(0, 0, pageWidth, 35, 'F');
-    if (logoRes && logoRes.loaded) {
-        try { doc.addImage(logoRes.img, 'PNG', 15, 5, 25, 25); } catch(e) {}
-    }
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(18); doc.setFont(undefined, 'bold');
-    doc.text('KANYADET PRI & JUNIOR SCHOOL', pageWidth / 2, 10, { align: 'center' });
-    doc.setFontSize(12);
-    doc.text('P O BOX 45 40139 AKALA,KENYA', pageWidth / 2, 16, { align: 'center' });
-    doc.text('STUDENT PERFORMANCE REPORT', pageWidth / 2, 22, { align: 'center' });
-    doc.setFontSize(9); doc.setFont(undefined, 'normal');
+    // ── HEADER (certificate-style theme) ──
     const _termLabel2 = [...selectedGrades].join(' + ');
-    doc.text(`${_termLabel2}  |  Academic Year: ${new Date().getFullYear()}`,
-        pageWidth / 2, 30, { align: 'center' });
+    _rcCertHeader(doc, logoRes, pageWidth, [`${_termLabel2}  |  Academic Year: ${new Date().getFullYear()}`]);
 
     // ── STUDENT INFO ──
     let yPos = 45;
@@ -30051,7 +30097,7 @@ function _drawCompactReportPage(doc, student, stats, studentImageData, logoRes, 
     const studentInfo = [
         [`Name: ${student['Official Student Name'] || 'N/A'}`, `Assessment No: ${student['Assessment No'] || 'N/A'}`],
         [`ULI: ${student['ULI'] || 'N/A'}`, ` ${student['Grade'] || 'N/A'}`],
-        [`Gender: ${student['Gender'] || 'N/A'}`, `Class: ${student['Class'] || 'N/A'}`]
+        [`Gender: ${student['Gender'] || 'N/A'}`, `Age: ${_rcAgeText(student)}`]
     ];
     let infoY = yPos + 16;
     studentInfo.forEach(([left, right]) => {
@@ -30090,7 +30136,7 @@ function _drawCompactReportPage(doc, student, stats, studentImageData, logoRes, 
         startY: yPos + 5,
         margin: { left: 15, right: 15 },
         styles: { fontSize: 9, cellPadding: 2 },
-        headStyles: { fillColor: [41,128,185], textColor: [255,255,255], fontStyle: 'bold' },
+        headStyles: { fillColor: [11,61,92], textColor: [255,255,255], fontStyle: 'bold' },
         alternateRowStyles: { fillColor: [245,245,245] },
         columnStyles: { 0:{cellWidth:50}, 1:{cellWidth:30}, 2:{cellWidth:30}, 3:{cellWidth:70} }
     });
@@ -30506,6 +30552,7 @@ function goToPage(page) {
 
 
 async function generateSearchReportCards() {
+    await _rcPreloadContacts();
     if (!searchQuery) {
         NotificationManager.warning('No active search query');
         return;
@@ -31284,6 +31331,7 @@ function addReportCardControls() {
 
 
 async function generateClassReportCards() {
+    await _rcPreloadContacts();
     if (selectedGrades.size < 1) {
         NotificationManager.warning('⚠️ Please select <strong>at least 1 grade</strong> in the Grade Selector above before generating report cards.', 4000);
         return;
@@ -31566,47 +31614,13 @@ async function exportMissingDataToPdf() {
             console.warn('Ministry watermark skipped:', e);
         }
 
-        doc.setFillColor(41, 128, 185);
-        doc.rect(0, 0, pageWidth, 22, 'F');
-        
-        if (logoImg && logoImg.complete && logoImg.naturalHeight !== 0) {
-            try {
-                doc.addImage(logoImg, 'PNG', 14, 2.5, 15, 15);
-            } catch (e) {
-                console.warn('Could not add logo to PDF:', e);
-            }
-        }
-        
-        doc.setTextColor(255, 255, 255);
-        doc.setFontSize(16);
-        doc.setFont(undefined, 'bold');
-        doc.text('KANYADET PRI & JUNIOR SCHOOL', 34, 9);
-        
-        doc.setFontSize(11);
-        doc.text(title, 34, 15);
-
-        // Term label line — only say "Averaged across" when multiple terms are selected
-        doc.setFontSize(7.5);
-        doc.setFont(undefined, 'normal');
-        const termLineText = selectedGrades.size > 1
-            ? `Averaged across: ${termLabel}`
-            : `Term: ${termLabel}`;
-        doc.text(termLineText, 34, 21);
-        
-        doc.setFontSize(9);
-        const dateText = `Date: ${new Date().toLocaleDateString()}`;
-        doc.text(dateText, pageWidth - 14, 6, { align: 'right' });
-        doc.text(gradeInfo, pageWidth - 14, 12, { align: 'right' });
-        doc.text(`Total Students: ${totalStudents}`, pageWidth - 14, 18, { align: 'right' });
-        
-        if (searchQuery) {
-            doc.setFontSize(7.5);
-            doc.text(`Search: "${searchQuery}"`, pageWidth - 14, 24, { align: 'right' });
-        }
-        
-        doc.setDrawColor(41, 128, 185);
-        doc.setLineWidth(0.5);
-        doc.line(0, 22, pageWidth, 22);
+        const _termLineText = selectedGrades.size > 1 ? `Averaged across: ${termLabel}` : `Term: ${termLabel}`;
+        const _logoOk = logoImg && logoImg.complete && logoImg.naturalHeight !== 0;
+        _rcCompactHeader(doc, pageWidth, 22, {
+            logo: _logoOk ? logoImg : null, logoX: 14, logoY: 2.5, logoS: 15,
+            nameX: 34, nameY: 8.5, nameSize: 16, title: title, titleY: 14, sub: _termLineText, subY: 19.3,
+            right: [`Date: ${new Date().toLocaleDateString()}`, gradeInfo, `Total Students: ${totalStudents}`].concat(searchQuery ? [`Search: "${searchQuery}"`] : [])
+        });
     };
 
     const addFooter = (data, totalPages) => {
@@ -31617,7 +31631,7 @@ async function exportMissingDataToPdf() {
         doc.setFillColor(245, 245, 245);
         doc.rect(0, footerY - 5, pageWidth, 20, 'F');
         
-        doc.setDrawColor(41, 128, 185);
+        doc.setDrawColor(11, 61, 92);
         doc.setLineWidth(0.3);
         doc.line(0, footerY - 5, pageWidth, footerY - 5);
         
@@ -31644,7 +31658,7 @@ async function exportMissingDataToPdf() {
         doc.setFontSize(7);
         doc.text('Signature & Stamp', pageWidth - 14, footerY + 8, { align: 'right' });
         
-        doc.setDrawColor(41, 128, 185);
+        doc.setDrawColor(11, 61, 92);
         doc.setLineWidth(0.2);
         doc.rect(pageWidth - 85, footerY - 3, 28, 10);
         doc.setFontSize(6);
@@ -31671,7 +31685,7 @@ async function exportMissingDataToPdf() {
             4: { cellWidth: 14 },  // Gender
         },
         headStyles: { 
-            fillColor: [41, 128, 185], 
+            fillColor: [11, 61, 92], 
             textColor: [255, 255, 255],
             fontStyle: 'bold',
             fontSize: 7
@@ -31793,15 +31807,9 @@ async function generateLeagueTable() {
     const logoRes    = await loadLogo();
 
     const drawPageHeader = () => {
-        doc.setFillColor(41, 128, 185);
-        doc.rect(0, 0, pageWidth, 18, 'F');
-        if (logoRes.ok) { try { doc.addImage(logoRes.img, 'PNG', 5, 2, 14, 14); } catch(e) {} }
-        doc.setTextColor(255,255,255);
-        doc.setFontSize(13); doc.setFont(undefined, 'bold');
-        doc.text('KANYADET PRI & JUNIOR SCHOOL', pageWidth/2, 8, { align: 'center' });
-        doc.setFontSize(9); doc.setFont(undefined, 'normal');
         const gradeLabel = selectedGrade ? `Grade: ${selectedGrade}` : 'All Grades';
-        doc.text(`CLASS LEAGUE TABLE  —  ${gradeLabel}  |  ${termLabel}  |  ${new Date().toLocaleDateString()}`, pageWidth/2, 14, { align: 'center' });
+        _rcCompactHeader(doc, pageWidth, 18, { logo: logoRes.ok ? logoRes.img : null, logoX: 5, logoY: 2, logoS: 14,
+            nameY: 7.5, nameSize: 13, title: `CLASS LEAGUE TABLE  —  ${gradeLabel}  |  ${termLabel}  |  ${new Date().toLocaleDateString()}`, titleY: 13.5 });
     };
 
     const dynamicSubjects = [...new Set(ranked.flatMap(({s}) => getSubjects_rc(s)))];
@@ -31823,7 +31831,7 @@ async function generateLeagueTable() {
         head: headers, body,
         startY: 22,
         styles: { fontSize: 7, cellPadding: 2 },
-        headStyles: { fillColor: [41,128,185], textColor: [255,255,255], fontStyle: 'bold' },
+        headStyles: { fillColor: [11,61,92], textColor: [255,255,255], fontStyle: 'bold' },
         columnStyles: { 0:{cellWidth:8}, 1:{cellWidth:38}, 2:{cellWidth:20}, 3:{cellWidth:12} },
         alternateRowStyles: { fillColor: [245,245,245] },
         margin: { left: 5, right: 5, top: 22, bottom: 12 },
@@ -31880,15 +31888,9 @@ async function generateSubjectAnalysis() {
     const doc = new jsPDF('portrait');
     const pageWidth = doc.internal.pageSize.width;
 
-    doc.setFillColor(41,128,185);
-    doc.rect(0,0,pageWidth,20,'F');
-    if (logoRes.ok) { try { doc.addImage(logoRes.img,'PNG',5,3,14,14); } catch(e) {} }
-    doc.setTextColor(255,255,255);
-    doc.setFontSize(13); doc.setFont(undefined,'bold');
-    doc.text('SUBJECT ANALYSIS REPORT', pageWidth/2, 9, { align:'center' });
-    doc.setFontSize(9); doc.setFont(undefined,'normal');
     const gradeLabel = selectedGrade || 'All Grades';
-    doc.text(`${gradeLabel}  |  ${termLabel}  |  ${pool.length} students  |  ${new Date().toLocaleDateString()}`, pageWidth/2, 16, { align:'center' });
+    const _saSub = `${gradeLabel}  |  ${termLabel}  |  ${pool.length} students  |  ${new Date().toLocaleDateString()}`;
+    _rcCertHeader(doc, logoRes, pageWidth, [_saSub], 'SUBJECT ANALYSIS REPORT');
 
     const tableData = allSubjects.map(subj => {
         const scores = pool.map(s => parseFloat(s[subj])).filter(v => !isNaN(v));
@@ -31910,15 +31912,16 @@ async function generateSubjectAnalysis() {
     doc.autoTable({
         head: [['Learning Area','Assessed','Avg','Highest','Lowest','Pass Rate','Band Distribution']],
         body: tableData,
-        startY: 24,
+        startY: 44,
         styles: { fontSize: 8, cellPadding: 3 },
-        headStyles: { fillColor:[41,128,185], textColor:[255,255,255], fontStyle:'bold' },
+        headStyles: { fillColor:[11,61,92], textColor:[255,255,255], fontStyle:'bold' },
         columnStyles: {
             0:{cellWidth:55}, 1:{cellWidth:18}, 2:{cellWidth:15},
             3:{cellWidth:18}, 4:{cellWidth:15}, 5:{cellWidth:20}, 6:{cellWidth:45}
         },
         alternateRowStyles: { fillColor:[245,245,245] },
-        margin: { left:10, right:10 },
+        margin: { top:44, left:10, right:10 },
+        didDrawPage: (d) => { if (d.pageNumber > 1) _rcCertHeader(doc, logoRes, pageWidth, [_saSub], 'SUBJECT ANALYSIS REPORT'); },
         didParseCell: (data) => {
             if (data.section === 'body' && data.column.index === 5) {
                 const v = parseInt(data.cell.raw);
