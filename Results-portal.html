@@ -19410,54 +19410,32 @@ window._startAbsoluteSessionTimer = _startAbsoluteSessionTimer;
 /* ══════════════════════════════════════════
    PDF DOWNLOAD
 ══════════════════════════════════════════ */
+/* Records-view PDF = the real report card (same generator as the Report Card page) */
+function _legacyToCardStudent(rec){
+  let st=null;
+  try{ if(typeof studentsData!=='undefined') st=studentsData.find(s=>s.id===rec.id); }catch(e){}
+  st=st||Object.assign({},rec);
+  if(!st['Position']){ try{ const pos=getComputedPosition(st); if(pos) st=Object.assign({},st,{Position:pos}); }catch(e){} }
+  return st;
+}
 async function dlStudentPDF(id){
   if(!window.jspdf){notify('PDF library loading…','info');return;}
   const rec=allData.find(r=>r.id===id);
   if(!rec){notify('Record not found.','error');return;}
-  const{jsPDF}=window.jspdf;
-  const doc=new jsPDF('portrait','mm','a4');
-  const W=doc.internal.pageSize.width;
-  const st=calcStats(rec);
-  const subjects=getSubjects(rec);
-
-  // Header (report-card theme)
-  const logoData=await _loadLogoPDF();
-  _rcCertHeader(doc,{ok:!!(logoData&&logoData.ok&&logoData.dataUrl),img:logoData&&logoData.dataUrl},W,[`${rec['Grade']||getRecordTerm(rec)||'N/A'}`]);
-
-  // Info box
-  doc.setTextColor(0,0,0);doc.setFillColor(240,240,240);doc.rect(15,42,W-30,36,'F');
-  doc.setFontSize(10);doc.setFont(undefined,'bold');doc.text('STUDENT INFORMATION',20,51);
-  doc.setFont(undefined,'normal');doc.setFontSize(8.5);
-  const info=[
-    [`Name: ${rec['Official Student Name']||'N/A'}`,`Assessment No: ${rec['Assessment No']||'N/A'}`],
-    [`ULI: ${rec['ULI']||'N/A'}`,`${rec['Grade']||'N/A'}`],
-    [`Gender: ${rec['Gender']||'N/A'}`,`Position: ${rec['Position']||'N/A'}`],
-  ];
-  let iy=58;info.forEach(([l,r])=>{doc.text(l,20,iy);doc.text(r,W/2,iy);iy+=7;});
-
-  // Table
-  const tableData=subjects.map(s=>{ const v=parseFloat(rec[s]);const g=gradeInfo(v);return[s,isNaN(v)?'N/A':v,g.pts,g.level]; });
-  doc.autoTable({
-    head:[['Learning Area','Score','Points','Level']],
-    body:tableData,
-    startY:86,margin:{left:15,right:15},
-    styles:{fontSize:8.5,cellPadding:4},
-    headStyles:{fillColor:[11,61,92],textColor:[255,255,255],fontStyle:'bold'},
-    alternateRowStyles:{fillColor:[245,245,245]},
-  });
-  const _rs=Object.assign({},rec,{Position:rec['Position']||(()=>{ try{ return getComputedPosition(rec); }catch(e){ return ''; } })()});
-  if(doc.lastAutoTable.finalY+50>doc.internal.pageSize.height-18){ doc.addPage(); doc.lastAutoTable.finalY=20; }
-  let y=drawSummary(doc,_rs,calculateStudentStats(rec));   // same summary box as the report card
-  if(rec['Remarks']){
-    y=y+10;doc.setFontSize(9);doc.setFont(undefined,'bold');doc.setTextColor(11,61,92);doc.text("Class Teacher's Remarks:",15,y);doc.setTextColor(0,0,0);
-    doc.setFont(undefined,'italic');doc.setFontSize(8.5);
-    const lines=doc.splitTextToSize(`"${rec['Remarks']}"`,W-30);
-    doc.text(lines,15,y+6);
-  }
-  const name=(rec['Official Student Name']||'Student').replace(/\s+/g,'_');
-  doc.save(`Report_${name}_${getRecordTerm(rec).replace(/\s+/g,'_')}.pdf`);
-  notify('📄 PDF downloaded!','success');
-  logActivity(`📄 Downloaded PDF for ${rec['Official Student Name']}`,'act-orange',currentAdminName);
+  const student=_legacyToCardStudent(rec);
+  const _prevSel=selectedGrades;
+  selectedGrades=new Set([student['Grade']||rec['Grade']||'']);
+  try{
+    const doc=await generateStudentReportCard(student,true);
+    if(!doc) return;
+    const name=(rec['Official Student Name']||'Student').replace(/\s+/g,'_');
+    doc.save(`Report_Card_${name}_${getRecordTerm(rec).replace(/\s+/g,'_')}.pdf`);
+    notify('📄 PDF downloaded!','success');
+    logActivity(`📄 Downloaded PDF for ${rec['Official Student Name']}`,'act-orange',currentAdminName);
+  }catch(e){
+    console.error('Report card PDF failed:',e);
+    notify('Could not generate the report card: '+(e&&e.message||e),'error');
+  }finally{ selectedGrades=_prevSel; }
 }
 window.dlStudentPDF=dlStudentPDF;
 
@@ -19475,26 +19453,35 @@ async function bulkGeneratePDF(){
   });
   if(!recs.length){notify('No matching records.','warn');return;}
   notify(`⏳ Generating ${recs.length} report card(s)…`,'info',0);
-  const{jsPDF}=window.jspdf;
-  const doc=new jsPDF('portrait','mm','a4');
-  const W=doc.internal.pageSize.width;
-  const logoData=await _loadLogoPDF();
-  const logoSize=22;
-  for(let i=0;i<recs.length;i++){
-    if(i>0) doc.addPage();
-    const rec=recs[i];const st=calcStats(rec);const subjects=getSubjects(rec);
-    _rcCertHeader(doc,{ok:!!(logoData&&logoData.ok&&logoData.dataUrl),img:logoData&&logoData.dataUrl},W,[`${rec['Official Student Name']||'N/A'} | ${rec['Grade']||'N/A'} | Assessment No ${rec['Assessment No']||'N/A'}`]);
-    const tableData=subjects.map(s=>{ const v=parseFloat(rec[s]);const g=gradeInfo(v);return[s,isNaN(v)?'N/A':v,g.pts,g.level]; });
-    doc.autoTable({head:[['Subject','Score','Pts','Level']],body:tableData,startY:40,margin:{left:10,right:10},styles:{fontSize:7.5,cellPadding:3},headStyles:{fillColor:[11,61,92],textColor:[255,255,255]},});
-    const _rs=Object.assign({},rec,{Position:rec['Position']||(()=>{ try{ return getComputedPosition(rec); }catch(e){ return ''; } })()});
-    if(doc.lastAutoTable.finalY+50>doc.internal.pageSize.height-18){ doc.addPage(); doc.lastAutoTable.finalY=20; }
-    drawSummary(doc,_rs,calculateStudentStats(rec));   // same summary box as the report card
-  }
-  const suffix=(grade||'AllGrades')+'_'+(term||'AllTerms');
-  doc.save(`BulkReports_${suffix}_${new Date().toISOString().split('T')[0]}.pdf`);
-  clearNotifications();
-  notify(`.${recs.length} report cards exported!`,'success');
-  logActivity(`📄 Bulk PDF: ${recs.length} records`,'act-orange',currentAdminName);
+  const _prevSel=selectedGrades;
+  try{
+    await _rcPreloadContacts();
+    const{jsPDF}=window.jspdf;
+    const doc=new jsPDF('portrait');
+    const pw=doc.internal.pageSize.width, ph=doc.internal.pageSize.height;
+    const logoRes=await loadLogo();
+    for(let i=0;i<recs.length;i++){
+      if(i>0) doc.addPage();
+      const student=_legacyToCardStudent(recs[i]);
+      selectedGrades=new Set([student['Grade']||recs[i]['Grade']||'']);
+      const img=await loadStudentImage(student['Official Student Name'],student['Grade'],student.id||'');
+      const stats=calculateStudentStats(student);
+      _drawCompactReportPage(doc,student,stats,img,logoRes,pw,ph);
+      const bottom=drawSummary(doc,student,stats);
+      await drawBottomSection(doc,bottom+4,student,pw,ph);
+      await addMinistryWatermark(doc);
+      await new Promise(r=>setTimeout(r,20));
+    }
+    const suffix=(grade||'AllGrades')+'_'+(term||'AllTerms');
+    doc.save(`Report_Cards_${suffix}_${new Date().toISOString().split('T')[0]}.pdf`);
+    clearNotifications();
+    notify(`${recs.length} report cards exported!`,'success');
+    logActivity(`📄 Bulk PDF: ${recs.length} records`,'act-orange',currentAdminName);
+  }catch(e){
+    console.error('Bulk report cards failed:',e);
+    clearNotifications();
+    notify('Could not generate the report cards: '+(e&&e.message||e),'error');
+  }finally{ selectedGrades=_prevSel; }
 }
 window.bulkGeneratePDF=bulkGeneratePDF;
 

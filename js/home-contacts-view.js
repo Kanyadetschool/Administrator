@@ -291,6 +291,11 @@ export async function mountHomeContacts(area, options){
         <div class="hc-toolbar">
           <input type="search" data-hc-search placeholder="Search learner, assessment no, parent or phone">
           <select data-hc-grade><option value="">All assigned grades</option></select>
+          <select data-hc-dob-filter aria-label="Filter by date of birth">
+            <option value="">All date-of-birth records</option>
+            <option value="missing">Missing date of birth</option>
+            <option value="recorded">Date of birth recorded</option>
+          </select>
           <span class="hc-summary" data-hc-summary>Loading contacts…</span>
         </div>
         <div class="hc-composer">
@@ -349,6 +354,7 @@ export async function mountHomeContacts(area, options){
   const list = root.querySelector('[data-hc-list]');
   const search = root.querySelector('[data-hc-search]');
   const gradeSelect = root.querySelector('[data-hc-grade]');
+  const dobFilter = root.querySelector('[data-hc-dob-filter]');
   const summary = root.querySelector('[data-hc-summary]');
   const pagination = root.querySelector('[data-hc-pagination]');
   const messageInput = root.querySelector('[data-hc-message]');
@@ -375,6 +381,7 @@ export async function mountHomeContacts(area, options){
   let pageSize = 25;
   let currentPage = 1;
   const photoCache = new Map();
+  const pdfPhotoCache = new Map();
   const photoPending = new Set();
 
   const byName = user && (user.displayName || user.name || user.email) || '';
@@ -449,9 +456,13 @@ export async function mountHomeContacts(area, options){
   function visibleRows(){
     const query = search.value.trim().toLowerCase();
     const grade = gradeSelect.value;
+    const dobStatus = dobFilter.value;
     return [...roster.values()].filter(student => {
       if(grade && student.grade !== grade) return false;
       const contact = contacts[student.key] || {};
+      const hasDob = !!normaliseDob(contact.dob);
+      if(dobStatus === 'missing' && hasDob) return false;
+      if(dobStatus === 'recorded' && !hasDob) return false;
       const haystack = [
         student.name, student.assessmentNo, student.grade,
         contact.fn, contact.mn, contact.gn, contact.home,
@@ -608,6 +619,18 @@ export async function mountHomeContacts(area, options){
 
   function render(){
     const rows = visibleRows();
+    const query = search.value.trim().toLowerCase();
+    const grade = gradeSelect.value;
+    const missingDobCount = [...roster.values()].filter(student => {
+      if(grade && student.grade !== grade) return false;
+      const contact = contacts[student.key] || {};
+      const haystack = [
+        student.name, student.assessmentNo, student.grade,
+        contact.fn, contact.mn, contact.gn, contact.home,
+        contact.fp, contact.mp, contact.gp
+      ].join(' ').toLowerCase();
+      return (!query || haystack.includes(query)) && !normaliseDob(contact.dob);
+    }).length;
     const complete = [...roster.values()].filter(student =>
       phoneList(contacts[student.key] || {}).some(item => !item.bad)
     ).length;
@@ -615,7 +638,7 @@ export async function mountHomeContacts(area, options){
     const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
     if(currentPage > pageCount) currentPage = pageCount;
     const pageRows = rows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-    summary.textContent = `${rows.length} matching · ${complete} of ${roster.size} learners have a reachable number · ${dueCount} confirmations due`;
+    summary.textContent = `${rows.length} matching · ${missingDobCount} missing date of birth · ${complete} of ${roster.size} learners have a reachable number · ${dueCount} confirmations due`;
     pagination.innerHTML = `<span class="hc-muted">${rows.length ? `Page ${currentPage} of ${pageCount} · ${rows.length} learners` : 'No learners to show'}</span>
       <button class="btn btn-outline btn-sm" type="button" data-hc-page="previous"${currentPage <= 1 ? ' disabled' : ''}>‹ Previous</button>
       <button class="btn btn-outline btn-sm" type="button" data-hc-page="next"${currentPage >= pageCount ? ' disabled' : ''}>Next ›</button>
@@ -641,7 +664,7 @@ export async function mountHomeContacts(area, options){
         return `<tr>
           <td><div class="hc-student-cell">
             <div class="hc-avatar" data-hc-avatar="${esc(student.key)}" aria-label="${esc(student.name)} photo">${esc(learnerInitials(student.name))}</div>
-            <div><div class="hc-student">${esc(student.name)}</div><span class="hc-muted">${esc(student.assessmentNo)}</span></div>
+            <div><div class="hc-student">${esc(student.name)}${normaliseDob((contacts[student.key] || {}).dob) ? '' : ' <span class="hc-status">⚠️ Missing DOB</span>'}</div><span class="hc-muted">${esc(student.assessmentNo)}</span></div>
           </div></td>
           <td>${esc(student.grade)}</td>
           <td>${primaryHtml}</td>
@@ -940,7 +963,38 @@ export async function mountHomeContacts(area, options){
     return visibleRows();
   }
 
-  function downloadPdf(){
+  function pdfPhotoDataUrl(src){
+    if(!src) return Promise.resolve(null);
+    if(pdfPhotoCache.has(src)) return pdfPhotoCache.get(src);
+    const pending = new Promise(resolve => {
+      const image = new Image();
+      image.crossOrigin = 'anonymous';
+      image.onload = () => {
+        try{
+          const width = image.naturalWidth || image.width;
+          const height = image.naturalHeight || image.height;
+          const side = Math.min(width, height);
+          if(!side){ resolve(null); return; }
+          const canvas = document.createElement('canvas');
+          canvas.width = 160;
+          canvas.height = 160;
+          const context = canvas.getContext('2d');
+          if(!context){ resolve(null); return; }
+          context.drawImage(image, (width-side)/2, (height-side)/2, side, side, 0, 0, 160, 160);
+          resolve(canvas.toDataURL('image/png'));
+        }catch(error){
+          console.warn('Could not prepare learner photo for Home Contacts PDF:', error);
+          resolve(null);
+        }
+      };
+      image.onerror = () => resolve(null);
+      image.src = src;
+    });
+    pdfPhotoCache.set(src, pending);
+    return pending;
+  }
+
+  async function downloadPdf(){
     const rows = selectedRows().sort((a,b) =>
       a.grade.localeCompare(b.grade, undefined, {numeric:true}) ||
       a.name.localeCompare(b.name)
@@ -954,6 +1008,23 @@ export async function mountHomeContacts(area, options){
       return;
     }
     try{
+      const photos = new Map();
+      for(let start = 0; start < rows.length; start += 8){
+        await Promise.all(rows.slice(start, start + 8).map(async student => {
+          if(!loadPhoto) return;
+          try{
+            const src = photoCache.has(student.key)
+              ? photoCache.get(student.key)
+              : await loadPhoto(student.name, student.grade);
+            if(src) photoCache.set(student.key, src);
+            photos.set(student.key, await pdfPhotoDataUrl(src));
+          }catch(error){
+            console.warn(`Could not load photo for ${student.name}:`, error);
+            photos.set(student.key, null);
+          }
+        }));
+      }
+
       const {jsPDF} = window.jspdf;
       const doc = new jsPDF({orientation:'landscape', unit:'mm', format:'a4'});
       if(typeof doc.autoTable !== 'function'){
@@ -978,8 +1049,13 @@ export async function mountHomeContacts(area, options){
 
       const body = rows.map((student, index) => {
         const contact = contacts[student.key] || {};
-        const numbers = phoneList(contact).map(item =>
-          `${item.name ? `${item.name} - ` : ''}${item.label}: ${item.phone}${item.bad ? ' (wrong/unreachable)' : ''}`
+        const contactsByRole = [
+          ['Father', contact.fn, contact.fp, 'father'],
+          ['Mother', contact.mn, contact.mp, 'mother'],
+          ['Guardian', contact.gn, contact.gp, 'guardian'],
+          ['Home', '', contact.home, 'home']
+        ].filter(([, name, phone]) => name || phone).map(([role, name, phone, key]) =>
+          `${role}${name ? ` — ${name}` : ''}: ${phone || 'No phone recorded'}${contact.bad && contact.bad[key] ? ' (wrong/unreachable)' : ''}`
         );
         const pickups = pickupList(contact).map(person =>
           `${person.name || 'Unnamed'} (${person.rel || 'Relationship not set'}) - ${person.phone || 'No phone'}`
@@ -991,15 +1067,16 @@ export async function mountHomeContacts(area, options){
         ].filter(Boolean).join('\n');
         return [
           index + 1,
+          '',
           `${student.name}\nAssessment No: ${student.assessmentNo}`,
           student.grade,
-          numbers.join('\n') || 'No phone numbers recorded',
+          contactsByRole.join('\n') || 'No parent / home contacts recorded',
           pickups.join('\n') || 'None registered',
           status
         ];
       });
       doc.autoTable({
-        head: [['#', 'Learner', 'Grade', 'Parent / home contacts', 'Authorised pick-up persons', 'Contact status']],
+        head: [['#', 'Photo', 'Learner', 'Grade', 'Contacts (Father, Mother, Guardian, Home)', 'Authorised pick-up persons', 'Contact status']],
         body,
         startY: 33,
         margin: {left:12, right:12, top:27, bottom:13},
@@ -1008,11 +1085,31 @@ export async function mountHomeContacts(area, options){
         alternateRowStyles: {fillColor:[245,247,250]},
         columnStyles: {
           0:{cellWidth:8},
-          1:{cellWidth:47},
-          2:{cellWidth:20},
-          3:{cellWidth:63},
-          4:{cellWidth:63},
-          5:{cellWidth:'auto'}
+          1:{cellWidth:19, minCellHeight:19, halign:'center'},
+          2:{cellWidth:43},
+          3:{cellWidth:18},
+          4:{cellWidth:77},
+          5:{cellWidth:59},
+          6:{cellWidth:'auto'}
+        },
+        didDrawCell: data => {
+          if(data.section !== 'body' || data.column.index !== 1) return;
+          const student = rows[data.row.index];
+          if(!student) return;
+          const size = Math.min(15, data.cell.width - 4, data.cell.height - 4);
+          const x = data.cell.x + (data.cell.width - size) / 2;
+          const y = data.cell.y + (data.cell.height - size) / 2;
+          const photo = photos.get(student.key);
+          if(photo){
+            doc.addImage(photo, 'PNG', x, y, size, size);
+            return;
+          }
+          doc.setFillColor(226, 238, 247);
+          doc.roundedRect(x, y, size, size, 2, 2, 'F');
+          doc.setFont(undefined, 'bold');
+          doc.setFontSize(7);
+          doc.setTextColor(35, 91, 135);
+          doc.text(learnerInitials(student.name), x + size / 2, y + size / 2 + 2, {align:'center'});
         },
         didDrawPage: () => {
           doc.setFontSize(7);
@@ -1035,6 +1132,7 @@ export async function mountHomeContacts(area, options){
 
   search.addEventListener('input', () => { currentPage = 1; render(); });
   gradeSelect.addEventListener('change', () => { currentPage = 1; render(); });
+  dobFilter.addEventListener('change', () => { currentPage = 1; render(); });
   pagination.addEventListener('click', event => {
     const button = event.target.closest('[data-hc-page]');
     if(!button || button.disabled) return;

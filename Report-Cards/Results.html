@@ -5972,9 +5972,8 @@ const exportToPdf = async () => {
     const subtitle = `${selectedGrade || 'All Grades'}${termLabel && termLabel !== 'N/A' && !String(selectedGrade || '').includes(termLabel) ? ' | ' + termLabel : ''} | Academic Year: ${new Date().getFullYear()}`;
     const totalStudents = dataToExport.length;
     
-    // Load and process logo image to make it completely white
+    // Load the original transparent school logo for the white report header
     const logoImg = new Image();
-    logoImg.src = '../images/logo.png';
     logoImg.crossOrigin = 'anonymous';
     
     // Load Kenya Ministry of Education logo for background
@@ -5982,26 +5981,10 @@ const exportToPdf = async () => {
     ministryLogoImg.src = '../images/kenya_ministry_education.png';
     ministryLogoImg.crossOrigin = 'anonymous';
     
-    // Wait for logo to load and apply 100% white filter
     await new Promise((resolve, reject) => {
-        logoImg.onload = () => {
-            const canvas = document.createElement('canvas');
-            const ctx = canvas.getContext('2d');
-            canvas.width = logoImg.width;
-            canvas.height = logoImg.height;
-            ctx.drawImage(logoImg, 0, 0);
-            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-            const data = imageData.data;
-            for (let i = 0; i < data.length; i += 4) {
-                if (data[i + 3] > 0) {
-                    data[i] = 255; data[i + 1] = 255; data[i + 2] = 255;
-                }
-            }
-            ctx.putImageData(imageData, 0, 0);
-            logoImg.src = canvas.toDataURL();
-            resolve();
-        };
+        logoImg.onload = resolve;
         logoImg.onerror = reject;
+        logoImg.src = '../images/logo.png';
     });
     
     // Wait for ministry logo to load (no filter needed)
@@ -6131,109 +6114,211 @@ const exportToPdf = async () => {
         columnStyles[i] = { cellWidth: FIXED_WIDTHS[h] || subjectWidth };
     });
 
-    // Premium Header Function
-    const addHeader = (data) => {
+    const addEdgeDecorations = (pageWidth, pageHeight) => {
+        return; // background decorations disabled
+        const navy = [11, 61, 92], yellow = [247, 190, 22], orange = [240, 138, 30];
+        const square = (x, y, w, h, color) => { doc.setFillColor(...color); doc.rect(x, y, w, h, 'F'); };
+        const outline = (x, y, w, h, color) => { doc.setDrawColor(...color); doc.setLineWidth(0.8); doc.rect(x, y, w, h, 'S'); };
+        const circle = (x, y, r, color) => { doc.setFillColor(...color); doc.circle(x, y, r, 'F'); };
+        const dots = (x, y, cols, rows, pitch, color) => {
+            doc.setFillColor(...color);
+            for (let row = 0; row < rows; row++) {
+                for (let col = 0; col < cols; col++) doc.circle(x + col * pitch, y + row * pitch, 0.32, 'F');
+            }
+        };
+        const line = (x1, y1, x2, y2, color, width) => {
+            doc.setDrawColor(...color); doc.setLineWidth(width || 0.8); doc.line(x1, y1, x2, y2);
+        };
+        const arc = (cx, cy, radius, start, end, color) => {
+            const points = [];
+            for (let angle = start; angle <= end; angle += 10) {
+                const radians = angle * Math.PI / 180;
+                points.push([cx + radius * Math.cos(radians), cy + radius * Math.sin(radians)]);
+            }
+            const segments = [];
+            for (let i = 1; i < points.length; i++) {
+                segments.push([points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]]);
+            }
+            doc.setDrawColor(...color); doc.setLineWidth(0.8);
+            doc.lines(segments, points[0][0], points[0][1], [1, 1], 'S', false);
+        };
+        const polygon = (points, style) => {
+            const segments = [];
+            for (let i = 1; i < points.length; i++) {
+                segments.push([points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]]);
+            }
+            doc.lines(segments, points[0][0], points[0][1], [1, 1], style, true);
+        };
+        const hexagon = (cx, cy, radius) => Array.from({ length: 6 }, (_, i) => {
+            const angle = Math.PI / 3 * i;
+            return [cx + radius * Math.cos(angle), cy + radius * Math.sin(angle)];
+        });
+        const gradientPolygon = (points, startColor, endColor) => {
+            const ys = points.map(point => point[1]);
+            const xs = points.map(point => point[0]);
+            const y0 = Math.min(...ys), y1 = Math.max(...ys);
+            const x0 = Math.min(...xs) - 1, x1 = Math.max(...xs) + 1;
+            const steps = 24, stripeHeight = (y1 - y0) / steps;
+            try {
+                doc.saveGraphicsState();
+                doc.moveTo(points[0][0], points[0][1]);
+                for (let i = 1; i < points.length; i++) doc.lineTo(points[i][0], points[i][1]);
+                doc.close(); doc.clip(); doc.discardPath();
+                for (let i = 0; i < steps; i++) {
+                    const t = i / (steps - 1);
+                    const color = startColor.map((value, j) => Math.round(value + (endColor[j] - value) * t));
+                    doc.setFillColor(...color);
+                    doc.rect(x0, y0 + i * stripeHeight, x1 - x0, stripeHeight + 0.3, 'F');
+                }
+                doc.restoreGraphicsState();
+            } catch (e) {
+                try { doc.restoreGraphicsState(); } catch (_) {}
+                doc.setFillColor(...startColor);
+                polygon(points, 'F');
+            }
+        };
+
+        doc.saveGraphicsState();
+        const W = pageWidth, H = pageHeight;
+        const salmon = [255, 168, 148], sage = [125, 203, 168], olive = [205, 205, 166];
+        // Thick rounded-pipe style (sparse, pastel, kept clear of header/footer text)
+        const arcPts = (cx, cy, r, a0, a1) => {
+            const n = Math.max(2, Math.ceil(Math.abs(a1 - a0) / 6)), out = [];
+            for (let i = 0; i <= n; i++) {
+                const a = (a0 + (a1 - a0) * i / n) * Math.PI / 180;
+                out.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
+            }
+            return out;
+        };
+        const pipe = (points, color, width) => {
+            const seg = [];
+            for (let i = 1; i < points.length; i++) seg.push([points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]]);
+            doc.setDrawColor(...color); doc.setLineWidth(width || 5);
+            doc.lines(seg, points[0][0], points[0][1], [1, 1], 'S', false);
+        };
+        const ringShape = (x, y, r, color, width) => { doc.setDrawColor(...color); doc.setLineWidth(width); doc.circle(x, y, r, 'S'); };
+
+        // TOP-RIGHT: salmon U hanging from the top edge
+        pipe([[W - 73, -2], ...arcPts(W - 59, 26, 14, 180, 0), [W - 45, -2]], salmon);
+        // RIGHT: sage half-arc bulging in from the edge, navy ring, salmon quarter
+        pipe(arcPts(W, 62, 26, 90, 270), sage);
+        ringShape(W - 24, 104, 5, navy, 3.5);
+        pipe(arcPts(W + 2, 140, 20, 180, 270), salmon);
+        // RIGHT-BOTTOM: olive arch
+        pipe(arcPts(W - 35, 168, 12, 180, 360), olive);
+        // LEFT: sage half-arc, salmon quarter
+        pipe(arcPts(-2, 60, 16, -90, 90), sage);
+        pipe(arcPts(-2, 100, 14, 0, 90), salmon);
+        // LEFT-BOTTOM: navy ring + salmon quarter
+        ringShape(20, 140, 5, navy, 3.5);
+        pipe(arcPts(-2, H - 30, 24, 270, 360), salmon);
+        circle(30, H - 36, 1.8, navy);
+        circle(W - 52, 100, 1.8, navy);
+        doc.restoreGraphicsState();
+    };
+
+    // Report-card style header shared by every PDF page
+    const addHeader = (data, skipDecor) => {
         const hPageWidth = doc.internal.pageSize.width;
-        
-        // Add Kenya Ministry of Education logo as watermark background (centered on page)
         const pageHeight = doc.internal.pageSize.height;
+        if (!skipDecor) addEdgeDecorations(hPageWidth, pageHeight);
         try {
             if (ministryLogoImg.complete && ministryLogoImg.naturalHeight !== 0) {
-                const watermarkSize = 80;
+                const watermarkSize = 90;
                 const watermarkX = (hPageWidth - watermarkSize) / 2;
                 const watermarkY = (pageHeight - watermarkSize) / 2;
                 doc.saveGraphicsState();
-                doc.setGState(new doc.GState({ opacity: 0.08 }));
+                doc.setGState(new doc.GState({ opacity: 0.055 }));
                 doc.addImage(ministryLogoImg, 'PNG', watermarkX, watermarkY, watermarkSize, watermarkSize);
                 doc.restoreGraphicsState();
             }
-        } catch (e) {
-            console.log('Ministry logo not available for watermark');
-        }
-        
-        doc.setFillColor(41, 128, 185);
-        doc.rect(0, 0, hPageWidth, 20, 'F');
-        
-        const logoWidth = 15;
-        const logoHeight = 15;
-        const logoX = 14;
-        const logoY = 2.5;
-        doc.addImage(logoImg, 'PNG', logoX, logoY, logoWidth, logoHeight);
-        
-        doc.setTextColor(255, 255, 255);
-        doc.setFontSize(16);
+        } catch (e) { console.warn('[PDF Export] Ministry watermark skipped:', e); }
+
+        const navy = [11, 61, 92];
+        const teal = [0, 178, 166];
+        try { doc.addImage(logoImg, 'PNG', 10, 3.3, 18, 16.4); }
+        catch (e) { console.warn('[PDF Export] School logo skipped:', e); }
+
+        doc.setTextColor(...navy);
+        doc.setFontSize(15);
         doc.setFont(undefined, 'bold');
-        doc.text('KANYADET PRI & JUNIOR SCHOOL', logoX + logoWidth + 5, 10);
-        
-        doc.setFontSize(12);
-        doc.text(title, logoX + logoWidth + 5, 16);
-        
+        doc.text('KANYADET PRI & JUNIOR SCHOOL', hPageWidth / 2, 8.5, { align: 'center' });
+        doc.setTextColor(...teal);
+        doc.setFontSize(10);
+        doc.text('CLASS RESULTS REPORT', hPageWidth / 2, 14.5, { align: 'center' });
+
+        doc.setTextColor(95, 105, 115);
         doc.setFontSize(9);
         doc.setFont(undefined, 'normal');
-        const dateText = `Date: ${pdfDate()}`;
-        const gradeText = subtitle;
-        const studentCount = `Assessment Outcome: Total Students: ${totalStudents}`;
-        doc.text(dateText, hPageWidth - 14, 8, { align: 'right' });
-        doc.text(gradeText, hPageWidth - 14, 13, { align: 'right' });
-        doc.text(studentCount, hPageWidth - 14, 18, { align: 'right' });
-        
-        doc.setDrawColor(41, 128, 185);
-        doc.setLineWidth(0.5);
-        doc.line(0, 20, hPageWidth, 20);
+        doc.setFontSize(7.5);
+        doc.text(title, hPageWidth / 2, 20, { align: 'center' });
+        doc.setFontSize(7);
+        doc.text(`Date: ${pdfDate()}`, hPageWidth - 10, 7, { align: 'right' });
+        doc.text(subtitle, hPageWidth - 10, 12, { align: 'right' });
+        doc.text(`Learners: ${totalStudents}`, hPageWidth - 10, 17, { align: 'right' });
+
+        doc.setDrawColor(...teal);
+        doc.setLineWidth(0.35);
+        doc.line(10, 23, hPageWidth - 10, 23);
+        doc.setDrawColor(...navy);
+        doc.setLineWidth(1);
+        doc.line(10, 23, 48, 23);
+        doc.setTextColor(0, 0, 0);
+        doc.setFont(undefined, 'normal');
     };
 
-    // Premium Footer Function (now accepts totalPages parameter)
+    // Report-card style footer with page count and verification space
     const addFooter = (data, totalPages) => {
         const pageWidth = doc.internal.pageSize.width;
         const pageHeight = doc.internal.pageSize.height;
         const footerY = pageHeight - 15;
-        
-        // Footer background (light gray)
-        doc.setFillColor(245, 245, 245);
-        doc.rect(0, footerY - 5, pageWidth, 20, 'F');
-        
-        // Top border line
-        doc.setDrawColor(41, 128, 185);
-        doc.setLineWidth(0.3);
-        doc.line(0, footerY - 5, pageWidth, footerY - 5);
-        
-        doc.setTextColor(60, 60, 60);
+        doc.saveGraphicsState();
+        doc.setGState(new doc.GState({ opacity: 0.88 }));
+        doc.setFillColor(247, 249, 251);
+        doc.rect(10, footerY - 5, pageWidth - 20, 20, 'F');
+        doc.restoreGraphicsState();
+
+        doc.setDrawColor(0, 178, 166);
+        doc.setLineWidth(0.35);
+        doc.line(10, footerY - 5, pageWidth - 10, footerY - 5);
+        doc.setDrawColor(11, 61, 92);
+        doc.setLineWidth(1);
+        doc.line(10, footerY - 5, 48, footerY - 5);
+
+        doc.setTextColor(60, 70, 80);
         doc.setFontSize(8);
-        
-        // Left section - Prepared by
         doc.setFont(undefined, 'bold');
-        doc.text('Prepared by:', 14, footerY);
+        doc.text('Prepared by:', 10, footerY);
         doc.setFont(undefined, 'normal');
-        doc.text('Automated Online School System ', 14, footerY + 4);
-        doc.setFontSize(7);
-        doc.text('Ict Dept - Digital Signature ©️2025', 14, footerY + 8);
-        
-        // Center section - Page number (now with correct total)
-        doc.setFontSize(9);
-        doc.setFont(undefined, 'normal');
+        doc.text('Kanyadet Pri & Junior School', 10, footerY + 4);
+
         const pageText = `Page ${data.pageNumber} of ${totalPages}`;
         doc.text(pageText, pageWidth / 2, footerY + 2, { align: 'center' });
-        
-        // Right section - Verified stamp
+
         doc.setFontSize(8);
         doc.setFont(undefined, 'bold');
-        doc.text('Verified by:', pageWidth - 14, footerY, { align: 'right' });
+        doc.text("Class Teacher's Signature:", pageWidth - 10, footerY, { align: 'right' });
         doc.setFont(undefined, 'normal');
-        doc.text('_________________', pageWidth - 14, footerY + 4, { align: 'right' });
-        doc.setFontSize(7);
-        doc.text('Signature & Stamp', pageWidth - 14, footerY + 8, { align: 'right' });
-        
-        // Stamp box outline (right side)
-        doc.setDrawColor(41, 128, 185);
+        doc.text('________________________', pageWidth - 10, footerY + 5, { align: 'right' });
+        doc.setDrawColor(0, 140, 130);
         doc.setLineWidth(0.2);
-        doc.rect(pageWidth - 85, footerY - 3, 28, 10);
-        doc.setFontSize(6);
-        doc.setTextColor(150, 150, 150);
-        doc.text('OFFICIAL', pageWidth - 71, footerY + 2, { align: 'center' });
-        doc.text('STAMP', pageWidth - 71, footerY + 5, { align: 'center' });
+        doc.rect(pageWidth - 68, footerY - 3, 18, 10);
+        doc.setFontSize(6.5);
+        doc.setTextColor(95, 105, 115);
+        doc.text('SCHOOL STAMP', pageWidth - 59, footerY + 2.5, { align: 'center' });
+        const corner = [
+            [pageWidth - 30, pageHeight], [pageWidth - 22, pageHeight - 8.5],
+            [pageWidth, pageHeight - 8.5], [pageWidth, pageHeight]
+        ];
+        doc.setFillColor(0, 178, 166);
+        doc.lines(corner.slice(1).map((point, i) => [
+            point[0] - corner[i][0], point[1] - corner[i][1]
+        ]), corner[0][0], corner[0][1], [1, 1], 'F', true);
+        doc.setTextColor(0, 0, 0);
     };
 
     // Generate table with header and footer on each page
+    const decorPages = new Set();
     doc.autoTable({
         head: [headers],
         body: [...body, summaryRow],
@@ -6247,7 +6332,7 @@ const exportToPdf = async () => {
 
         },
         headStyles: { 
-            fillColor: [41, 128, 185], 
+            fillColor: [11, 61, 92], 
             textColor: [255, 255, 255],
             fontStyle: 'bold',
             fontSize: 7,
@@ -6260,7 +6345,7 @@ const exportToPdf = async () => {
         didParseCell: function(data) {
             // Style the summary row distinctly
             if (data.row.index === body.length) {
-                data.cell.styles.fillColor = [41, 128, 185];
+                data.cell.styles.fillColor = [11, 61, 92];
                 data.cell.styles.textColor = [255, 255, 255];
                 data.cell.styles.fontStyle = 'bold';
                 data.cell.styles.fontSize = 7;
@@ -6278,6 +6363,33 @@ const exportToPdf = async () => {
             } else {
                 data.cell.styles.halign = 'center';
             }
+            // Let the background shapes show through body rows (fill is drawn translucent in willDrawCell)
+            if (data.section === 'body' && data.row.index < body.length && origKey !== 'Level') {
+                const f = data.cell.styles.fillColor;
+                if (Array.isArray(f) || typeof f === 'number') {
+                    data.cell._tint = Array.isArray(f) ? f : [f, f, f];
+                    data.cell.styles.fillColor = false;
+                }
+            }
+        },
+        willDrawCell: function(data) {
+            // This autoTable version has no willDrawPage hook: draw the background shapes
+            // once per page, just before the first cell, so the table sits on top of them.
+            const pg = doc.internal.getCurrentPageInfo().pageNumber;
+            if (!decorPages.has(pg)) {
+                decorPages.add(pg);
+                addEdgeDecorations(doc.internal.pageSize.width, doc.internal.pageSize.height);
+                const hf = data.cell.styles.fillColor;   // restore the cell's own fill colour
+                if (Array.isArray(hf)) doc.setFillColor(hf[0], hf[1], hf[2]);
+                else if (typeof hf === 'number') doc.setFillColor(hf, hf, hf);
+            }
+            const t = data.cell._tint;
+            if (!t) return;
+            doc.saveGraphicsState();
+            doc.setGState(new doc.GState({ opacity: 0.88 }));
+            doc.setFillColor(t[0], t[1], t[2]);
+            doc.rect(data.cell.x, data.cell.y, data.cell.width, data.cell.height, 'F');
+            doc.restoreGraphicsState();
         },
         didDrawCell: function(data) {
             // Render student photo in the Photo column (body rows only, not header/summary)
@@ -6296,7 +6408,7 @@ const exportToPdf = async () => {
             } catch(e) { /* skip if image fails */ }
         },
         didDrawPage: function(data) {
-            addHeader(data);
+            addHeader(data, true);
         }
     });
 
@@ -6305,7 +6417,7 @@ const exportToPdf = async () => {
         const A = computeAnalysis(exportRows, subjectCols);
         if (!A.overall.n) return;
         const apW = doc.internal.pageSize.width;
-        const BLUE = [41, 128, 185];
+        const BLUE = [11, 61, 92];
         const drawn = new Set();
         const headerOnce = () => {
             const p = doc.internal.getCurrentPageInfo().pageNumber;
@@ -6524,7 +6636,7 @@ const exportToPdf = async () => {
                 if (b.count) { doc.setTextColor(50, 50, 50); doc.text(String(b.count), hx + i * bwid + bwid / 2, hb - bh - 1.5, { align: 'center' }); }
                 doc.setTextColor(120, 120, 120); doc.text(`${b.lo}-${b.hi}`, hx + i * bwid + bwid / 2, hb + 4, { align: 'center' });
             });
-            [['Mean', AV.hist.mean, [41, 128, 185]], ['Median', AV.hist.median, [142, 68, 173]]].sort((a, b) => a[1] - b[1]).forEach(([lab, v, c], k) => {
+            [['Mean', AV.hist.mean, [11, 61, 92]], ['Median', AV.hist.median, [142, 68, 173]]].sort((a, b) => a[1] - b[1]).forEach(([lab, v, c], k) => {
                 const lx = hx + v / 100 * hw;
                 doc.setDrawColor(c[0], c[1], c[2]); doc.setLineWidth(0.5); doc.line(lx, hb - hh - 6, lx, hb);
                 doc.setFontSize(7); doc.setTextColor(c[0], c[1], c[2]);
@@ -6549,7 +6661,7 @@ const exportToPdf = async () => {
                 doc.setFontSize(7); doc.setTextColor(50, 50, 50); doc.text(advShort(s), hmX + lblW - 2, 47 + i * cell + cell / 2 + 1, { align: 'right' });
                 subjectCols.forEach((t, j) => {
                     const r = AV.corr[i][j], cx = hmX + lblW + j * cell, cy = 47 + i * cell;
-                    const a = r === null ? 0 : Math.min(1, Math.abs(r)), c = r !== null && r < 0 ? [192, 57, 43] : [41, 128, 185];
+                    const a = r === null ? 0 : Math.min(1, Math.abs(r)), c = r !== null && r < 0 ? [192, 57, 43] : [11, 61, 92];
                     doc.setFillColor(Math.round(255 - (255 - c[0]) * a), Math.round(255 - (255 - c[1]) * a), Math.round(255 - (255 - c[2]) * a));
                     doc.rect(cx, cy, cell - 0.6, cell - 0.6, 'F');
                     doc.setFontSize(7); doc.setTextColor(a > 0.55 ? 255 : 50, a > 0.55 ? 255 : 50, a > 0.55 ? 255 : 50);
@@ -6701,9 +6813,9 @@ const exportToPdf = async () => {
             doc.addPage(); headerOnce();
             sectionTitle(`TREND  |  ${T.prevLabel}  vs  ${T.curLabel}`, 10, 30);
             const cards = [
-                ['Learners compared', String(T.matched.length), [41, 128, 185]],
-                ['Previous mean', fmt(O.prevMean) + '%', [41, 128, 185]],
-                ['Mean now', fmt(O.nowMean) + '%', [41, 128, 185]],
+                ['Learners compared', String(T.matched.length), [11, 61, 92]],
+                ['Previous mean', fmt(O.prevMean) + '%', [11, 61, 92]],
+                ['Mean now', fmt(O.nowMean) + '%', [11, 61, 92]],
                 ['Change', sg(O.change) + ' pts', tone(O.change)],
                 ['Improved (' + TREND_STEADY + '+ pts)', `${O.improved} (${fmt(O.improved / T.matched.length * 100, 0)}%)`, GREEN],
                 ['Declined (' + TREND_STEADY + '+ pts)', `${O.declined} (${fmt(O.declined / T.matched.length * 100, 0)}%)`, RED]
@@ -6877,14 +6989,14 @@ const exportToPdf = async () => {
             const px = (i) => cx0 + 8 + i * ((cx1 - cx0 - 16) / Math.max(1, pts.length - 1)), py = (v) => cy1 - (v - vmin) / (vmax - vmin) * (cy1 - cy0);
             doc.setDrawColor(220, 220, 220); doc.setLineWidth(0.2); doc.setFontSize(6.5); doc.setTextColor(140, 140, 140);
             for (let k = 0; k <= 3; k++) { const v = vmin + (vmax - vmin) * k / 3, y = py(v); doc.line(cx0, y, cx1, y); doc.text(v.toFixed(0) + '%', cx0 - 2, y + 1, { align: 'right' }); }
-            doc.setDrawColor(41, 128, 185); doc.setLineWidth(0.7);
+            doc.setDrawColor(11, 61, 92); doc.setLineWidth(0.7);
             for (let i = 1; i < pts.length; i++) {
                 if (pts[i].fc) doc.setLineDash([1.5, 1.5], 0);
                 doc.line(px(i - 1), py(pts[i - 1].v), px(i), py(pts[i].v));
                 doc.setLineDash([], 0);
             }
             pts.forEach((p, i) => {
-                doc.setFillColor(p.fc ? 243 : 41, p.fc ? 156 : 128, p.fc ? 18 : 185); doc.circle(px(i), py(p.v), 1.6, 'F');
+                doc.setFillColor(p.fc ? 243 : 11, p.fc ? 156 : 61, p.fc ? 18 : 92); doc.circle(px(i), py(p.v), 1.6, 'F');
                 doc.setFontSize(7); doc.setFont(undefined, 'bold'); doc.setTextColor(50, 50, 50); doc.text(p.v.toFixed(1), px(i), py(p.v) - 3, { align: 'center' });
                 doc.setFont(undefined, 'normal'); doc.setFontSize(6); doc.setTextColor(110, 110, 110);
                 doc.text(doc.splitTextToSize(p.label, 24), px(i), cy1 + 4, { align: 'center' });
@@ -6976,16 +7088,16 @@ const exportToPdf = async () => {
     // Page section heading
     doc.setFontSize(13);
     doc.setFont(undefined, 'bold');
-    doc.setTextColor(41, 128, 185);
+    doc.setTextColor(11, 61, 92);
     doc.text('ASSESSMENT RUBRIC / PERFORMANCE LEVELS', pW / 2, legendY - 6, { align: 'center' });
 
     // Decorative underline
-    doc.setDrawColor(41, 128, 185);
+    doc.setDrawColor(11, 61, 92);
     doc.setLineWidth(0.5);
     doc.line(startX, legendY - 3, startX + tableW, legendY - 3);
 
     // Header row
-    doc.setFillColor(41, 128, 185);
+    doc.setFillColor(11, 61, 92);
     doc.rect(startX, legendY, tableW, rowH, 'F');
     doc.setTextColor(255, 255, 255);
     doc.setFontSize(9);
