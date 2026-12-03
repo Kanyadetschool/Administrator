@@ -3191,10 +3191,6 @@ setInterval(_rotateAuthTip, 5000);
         <span class="nav-icon">👨‍🎓</span> Students Records
         <span class="nav-badge" id="nav-count">—</span>
       </div>
-      <div class="nav-item" id="nav-enrollment" onclick="navTo('enrollment',this)" data-label="Enrollment" style="display:none">
-        <span class="nav-icon">🗂️</span> Enrollment
-        <span class="nav-badge" id="enrollment-review-count" style="display:none;background:var(--orange)">0</span>
-      </div>
       <div class="nav-item" id="nav-homecontacts" onclick="navTo('homecontacts',this)" data-label="Home Contacts" style="display:none">
         <span class="nav-icon">🏠</span><span class="nav-label">Home Contacts</span><span class="nav-badge" id="nav-hc-sub-badge" style="display:none">0</span>
       </div>
@@ -3647,40 +3643,6 @@ setInterval(_rotateAuthTip, 5000);
           </div>
           <div style="padding:14px 16px">
             <div class="pagination" id="students-pagination"></div>
-          </div>
-        </div>
-      </div>
-
-      <div class="view" id="view-enrollment">
-        <div class="sec-hdr">
-          <h2>Student Enrollment</h2>
-          <div class="actions-row">
-            <button class="btn btn-outline btn-sm" onclick="renderEnrollment()">↻ Refresh</button>
-            <button class="btn btn-green btn-sm" id="enrollment-backfill-btn" onclick="backfillScoredEnrollments()" style="display:none">Import learners for review</button>
-          </div>
-        </div>
-        <div class="card" style="padding:14px 16px;margin-bottom:14px">
-          <div style="font-weight:700;margin-bottom:5px">Enrollment is separate from exam scores</div>
-          <div style="font-size:13px;color:var(--text3)">Learners found in existing Results records are marked <strong>Needs review</strong> until an administrator confirms their current enrollment grade. Exam terms and grades are not enrollment data. Departure reasons and history are stored in a staff-restricted database branch; result rows are never changed by enrollment actions.</div>
-          <div id="enrollment-summary" style="font-size:12px;color:var(--text3);margin-top:8px"></div>
-        </div>
-        <div class="filter-row">
-          <div class="search-input-wrap">
-            <input class="search-input" id="enrollment-search" placeholder="Search name or Assessment No…" oninput="renderEnrollment()">
-          </div>
-          <select class="sel" id="enrollment-status-filter" onchange="renderEnrollment()">
-            <option value="">All statuses</option>
-            <option value="active">Active</option>
-            <option value="needs_review">Needs review</option>
-            <option value="inactive">Inactive</option>
-          </select>
-        </div>
-        <div class="card" style="padding:0">
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead><tr><th>#</th><th>Student</th><th>ULI</th><th>Assessment No</th><th>Enrollment grade</th><th>Enrollment status</th><th>Departure date</th><th>Actions</th></tr></thead>
-              <tbody id="enrollment-tbody"><tr><td colspan="8" style="text-align:center;padding:24px;color:var(--text3)">Loading enrollment records…</td></tr></tbody>
-            </table>
           </div>
         </div>
       </div>
@@ -4362,7 +4324,9 @@ setInterval(_rotateAuthTip, 5000);
             <div class="setting-row" style="display:block"><div class="setting-info" style="margin-bottom:8px"><h4>Restore results from a backup file</h4><p>Use a file made by “Data Backup”. Tip: turn on Maintenance Mode first so nobody saves during the restore. A safety backup of the current data downloads automatically before anything changes.</p></div>
               <input class="cc-in" id="bk-file" type="file" accept=".json,application/json" onchange="bkLoad(this.files[0])"></div>
             <div id="bk-report"></div>
-            <div class="setting-row" style="gap:8px;flex-wrap:wrap"><select class="cc-in" id="bk-mode" style="width:auto" onchange="bkAnalyse()"><option value="merge">Merge — add missing, update changed</option><option value="replace">Replace — also remove records not in the file</option></select><button class="btn btn-red btn-sm" id="bk-apply" disabled onclick="bkApply()">♻️ Restore now</button></div>
+            <div class="setting-row" style="gap:8px;flex-wrap:wrap"><select class="cc-in" id="bk-mode" style="width:auto" onchange="bkAnalyse()"><option value="merge">Merge — add missing, update changed</option><option value="replace">Replace — also remove records not in the file</option></select><select class="cc-in" id="bk-lock" style="width:auto" onchange="bkAnalyse()"><option value="skip">Skip locked terms</option><option value="include">Include locked terms</option></select></div>
+            <div class="setting-row" style="display:block;line-height:2"><label><input type="checkbox" id="bk-nodes" onchange="bkAnalyse()"> Also restore settings &amp; access data (grading scale, term locks, extra subjects, contacts, staff access list…)</label><br><label><input type="checkbox" id="bk-users" onchange="bkAnalyse()"> Also restore staff profile fields (roles, grades, permissions — never passwords, 2-step data or sign-in times)</label></div>
+            <div class="setting-row" style="gap:8px;flex-wrap:wrap"><button class="btn btn-blue btn-sm" onclick="bkVerify()">🔍 Verify file (no changes)</button><button class="btn btn-red btn-sm" id="bk-apply" disabled onclick="bkApply()">♻️ Restore now</button><button class="btn btn-sm" id="bk-undo" disabled onclick="bkRollback()">↩️ Undo last restore</button></div>
           </div>
           <div class="settings-section" id="grade-scale-section">
             <h3 class="settings-section-title">Grading Scale</h3>
@@ -4427,8 +4391,9 @@ setInterval(_rotateAuthTip, 5000);
           </div>
           <div class="settings-section" id="backup-section">
             <h3 class="settings-section-title">Data Backup</h3>
-            <div class="setting-row"><div class="setting-info"><h4>Download a full backup</h4><p>Student results plus staff accounts in one JSON file. Store it somewhere safe.</p></div><button class="btn btn-blue btn-sm" id="bk-btn" onclick="ccBackupNow()">⬇️ Backup now</button></div>
-            <div class="setting-row"><div class="setting-info"><h4>Last backup from this device</h4><p id="bk-last">Never</p></div></div>
+            <div class="setting-row"><div class="setting-info"><h4>Download a full backup</h4><p>Student results, enrollment registry, settings &amp; access data and staff profiles in one checksummed JSON file. Store it somewhere safe, off this device too.</p></div><button class="btn btn-blue btn-sm" id="bk-btn" onclick="ccBackupNow()">⬇️ Backup now</button></div>
+            <div class="setting-row"><div class="setting-info"><h4>Last backup from this device</h4><p id="bk-last">Never</p><p id="bk-stale" style="display:none;color:#e67e22"></p></div></div>
+            <div class="setting-row"><div class="setting-info"><h4>Automatic backup on this device</h4><p>While an Advanced Admin has the portal open, a backup is made automatically once the last one is older than this. The newest 3 copies also stay in this browser. Fully unattended server-side scheduling needs Firebase Cloud Functions.</p></div><select class="cc-in" id="bk-auto" style="width:auto" onchange="bkSetAuto(this.value)"><option value="off">Off</option><option value="daily">Daily</option><option value="weekly">Weekly</option></select></div>
           </div>
           <div class="settings-section" id="maint-section">
             <h3 class="settings-section-title">Maintenance Mode</h3>
@@ -6410,36 +6375,15 @@ const FB_CONFIG = {
                                                           
 }
 const DB_PATH = 'Results/default-app-id/students';
+// Enrollment registry lives under the students node (written by the Admin Portal).
+// It is READ-ONLY here: used to build Quick Entry rosters and kept out of Results data.
 const ENROLLMENT_NODE = '__enrollment_registry_v1__';
 const ENROLLMENT_PATH = `${DB_PATH}/${ENROLLMENT_NODE}`;
-const ENROLLMENT_PRIVATE_PATH = 'enrollmentPrivate';
 function isEnrollmentOnlyResultRecord(record){
   return !!record && !!(
     record.recordType === 'enrollment' ||
     (record.enrolledFromAdmissionKey && !String(record.Term || '').trim())
   );
-}
-function enrollmentGradeAccessMap(grades, studentRoot){
-  const assignedGrades = new Set((grades || []).map(gShort).filter(grade => grade && grade !== 'N/A'));
-  const gradeAccess = {};
-  const studentAccess = {};
-  assignedGrades.forEach(grade => { gradeAccess[grade] = true; });
-  const addProfile = (record, storageKey) => {
-    if(!isEnrollmentOnlyResultRecord(record)) return;
-    const grade = gShort(record.Grade || record.Class);
-    if(!assignedGrades.has(grade)) return;
-    const assessmentNo = String(record['Assessment No'] || storageKey || '').trim();
-    if(assessmentNo) studentAccess[_enrollmentKey(assessmentNo)] = true;
-    if(storageKey) studentAccess[storageKey] = true;
-  };
-  Object.entries(studentRoot || {}).forEach(([key, record]) => {
-    if(key !== ENROLLMENT_NODE) addProfile(record, key);
-  });
-  const registry = studentRoot && studentRoot[ENROLLMENT_NODE];
-  Object.entries(registry && typeof registry === 'object' ? registry : {}).forEach(([key, record]) => {
-    addProfile(record, key);
-  });
-  return { grades: gradeAccess, students: studentAccess };
 }
 const AUDIT_PATH = 'audit_logs';
 const LOCK_PATH  = 'termLocks'; // {encodedTermKey: {locked:true, lockedBy, lockedAt, label}}
@@ -6522,8 +6466,6 @@ const GRADE_SCALE = [
 ══════════════════════════════════════════ */
 let db, allData = [], filteredStudents = [], filteredResults = [];
 let _legacyEnrollmentProfiles = [];
-let _enrollmentRegistry = {};
-let _enrollmentUnsubscribe = null;
 let currentPage = 1, resultsPage = 1;
 const PAGE_SIZE = 10;
 let dupPage = 1;
@@ -9257,7 +9199,6 @@ function _applyTeacherProfile(data, uid){
   }
   window._teacherProfileResolved = true; // first call = we now know isAdvancedAdmin/classTeacherGrades for real
   const importNav    = document.querySelector('.nav-item[data-label="Import Data"]');
-  const enrollmentNav = document.querySelector('.nav-item[data-label="Enrollment"]');
   const qlinksSection = document.querySelector('.qlinks-section');
   const reportsNav   = document.querySelector('.nav-item[data-label="Report Cards"]');
   const auditNav     = document.querySelector('.nav-item[data-label="Audit Log"]');
@@ -9295,7 +9236,6 @@ function _applyTeacherProfile(data, uid){
     if(importNav)    importNav.style.display = 'flex';
     if(qlinksSection) qlinksSection.style.display = 'block';
     if(reportsNav)   reportsNav.style.display = '';
-    if(enrollmentNav) enrollmentNav.style.display = 'flex';
     if(auditNav)     auditNav.style.display  = '';
     console.log('[AdvancedAdmin] Advanced access granted — all grades visible.');
     _renderGradeAssignmentPanel();
@@ -9347,12 +9287,6 @@ function _applyTeacherProfile(data, uid){
       // one of their assigned grades.
       const isClassTeacherOfAny = currentClassTeacherGrades.length > 0;
       if(reportsNav)  reportsNav.style.display = isClassTeacherOfAny ? '' : 'none';
-      if(enrollmentNav) enrollmentNav.style.display = isClassTeacherOfAny ? 'flex' : 'none';
-      const activeEnrollmentView = document.getElementById('view-enrollment')?.classList.contains('active');
-      if(!isClassTeacherOfAny && activeEnrollmentView){
-        notify('⛔ Enrollment management is only available to class teachers.','error',6000);
-        navTo('dashboard', document.querySelector('.nav-item[data-label="Dashboard"]'));
-      }
       // Add Student: same authority as delete — Class Teacher of at least
       // one grade (or Advanced Admin, who reaches this branch too since
       // isAdvancedAdmin bypasses classTeacherGrades checks everywhere else).
@@ -9384,7 +9318,7 @@ function _applyTeacherProfile(data, uid){
         _showGradeScopeBanner();
         // If they were locked to profile (previously unassigned), send them to dashboard
         const activeView = document.querySelector('.view.active');
-        const blockedViews = ['reports', 'enrollment'];
+        const blockedViews = ['reports'];
         if(activeView && (activeView.id === 'view-profile' || blockedViews.some(v => activeView.id === 'view-'+v))){
           navTo('dashboard', document.querySelector('.nav-item[data-label="Dashboard"]'));
         }
@@ -9467,363 +9401,6 @@ function _isClassTeacherOfGrade(grade){
   if(!grade) return false;
   const g = gShort ? gShort(grade) : grade;
   return (currentClassTeacherGrades||[]).some(cg => (gShort ? gShort(cg) : cg) === g);
-}
-
-function _enrollmentAssessmentNo(record){
-  return String(record && (
-    record['Assessment No'] || record.AssessmentNo || record.assessmentNo || record.assessmentNumber || ''
-  )).trim();
-}
-
-function _enrollmentKey(value){
-  return encodeURIComponent(String(value || '').trim()).replace(/[.!'()*]/g, char =>
-    '%' + char.charCodeAt(0).toString(16).toUpperCase()
-  );
-}
-
-function _enrollmentEscape(value){
-  return String(value == null ? '' : value).replace(/[&<>"']/g, char => ({
-    '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
-  }[char]));
-}
-
-function _enrollmentData(){
-  const rows = new Map();
-  const addStored = (record, storage, storageKey) => {
-    const assessmentNo = _enrollmentAssessmentNo(record) || String(storageKey || '').trim();
-    const key = _enrollmentKey(assessmentNo);
-    if(!key) return;
-    rows.set(key, {
-      ...record,
-      id: key,
-      key,
-      'Assessment No': assessmentNo,
-      _storage: storage,
-      _storageKey: storageKey,
-      _pendingBackfill: false
-    });
-  };
-
-  Object.entries(_legacyEnrollmentProfiles || {}).forEach(([index, record]) => {
-    if(record) addStored(record, 'legacy', record.id || index);
-  });
-  Object.entries(_enrollmentRegistry || {}).forEach(([key, record]) => {
-    if(record && typeof record === 'object') addStored(record, 'registry', key);
-  });
-
-  const scoreProfiles = new Map();
-  let missingAssessmentNo = 0;
-  (allData || []).forEach(record => {
-    const assessmentNo = _enrollmentAssessmentNo(record);
-    if(!assessmentNo){
-      missingAssessmentNo++;
-      return;
-    }
-    const key = _enrollmentKey(assessmentNo);
-    if(!key) return;
-    let profile = scoreProfiles.get(key);
-    if(!profile){
-      profile = {
-        key,
-        'Assessment No': assessmentNo,
-        _pendingBackfill: true,
-        recordType: 'enrollment',
-        enrollmentStatus: 'needs_review'
-      };
-      scoreProfiles.set(key, profile);
-    }
-    if(!profile['Official Student Name']){
-      profile['Official Student Name'] = record['Official Student Name'] || record.Name || '';
-    }
-    if(!profile.ULI && record.ULI) profile.ULI = record.ULI;
-  });
-
-  scoreProfiles.forEach((profile, key) => {
-    if(!rows.has(key)){
-      profile.id = key;
-      rows.set(key, profile);
-    }
-  });
-
-  return { rows: Array.from(rows.values()), missingAssessmentNo };
-}
-
-function renderEnrollment(){
-  const body = document.getElementById('enrollment-tbody');
-  if(!body) return;
-  const { rows, missingAssessmentNo } = _enrollmentData();
-  const canManage = isAdvancedAdmin || (currentClassTeacherGrades || []).length > 0;
-  const scopedRows = rows.filter(row => isAdvancedAdmin || _isClassTeacherOfGrade(row.Grade || row.Class));
-  const visibleRows = scopedRows.filter(row => {
-    const status = row.enrollmentStatus || (row._pendingBackfill ? 'needs_review' : 'active');
-    const statusFilter = document.getElementById('enrollment-status-filter')?.value || '';
-    const queryText = (document.getElementById('enrollment-search')?.value || '').trim().toLowerCase();
-    const name = String(row['Official Student Name'] || row.Name || '').toLowerCase();
-    const assessmentNo = String(row['Assessment No'] || '').toLowerCase();
-    return (!statusFilter || status === statusFilter) &&
-      (!queryText || name.includes(queryText) || assessmentNo.includes(queryText));
-  }).sort((a, b) => String(a['Official Student Name'] || a.Name || '').localeCompare(String(b['Official Student Name'] || b.Name || '')));
-
-  const backfillCandidates = rows.filter(row => row._pendingBackfill);
-  const backfillButton = document.getElementById('enrollment-backfill-btn');
-  if(backfillButton){
-    backfillButton.style.display = isAdvancedAdmin ? '' : 'none';
-    backfillButton.textContent = `Import ${backfillCandidates.length} learner${backfillCandidates.length === 1 ? '' : 's'} for review`;
-    backfillButton.disabled = !backfillCandidates.length;
-  }
-  const needsReview = scopedRows.filter(row => (row.enrollmentStatus || (row._pendingBackfill ? 'needs_review' : 'active')) === 'needs_review').length;
-  const reviewBadge = document.getElementById('enrollment-review-count');
-  if(reviewBadge){
-    reviewBadge.textContent = String(needsReview);
-    reviewBadge.style.display = needsReview ? '' : 'none';
-  }
-  const summary = document.getElementById('enrollment-summary');
-  if(summary){
-    summary.textContent = `${scopedRows.length} enrollment records · ${needsReview} need review` +
-      (isAdvancedAdmin ? ` · ${missingAssessmentNo} scored record(s) without an Assessment No cannot be backfilled.` : '.');
-  }
-
-  if(!canManage){
-    body.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--text3)">Enrollment management is available to administrators and class teachers.</td></tr>';
-    return;
-  }
-  if(!visibleRows.length){
-    body.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:24px;color:var(--text3)">No enrollment records match these filters.</td></tr>';
-    return;
-  }
-
-  const formatDate = value => {
-    if(!value) return '—';
-    const date = typeof value === 'number' ? new Date(value) : new Date(String(value));
-    return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString();
-  };
-  body.innerHTML = visibleRows.map((row, index) => {
-    const name = row['Official Student Name'] || row.Name || 'Unnamed student';
-    const status = row.enrollmentStatus || (row._pendingBackfill ? 'needs_review' : 'active');
-    const statusLabel = status === 'needs_review' ? 'Needs review' : status === 'inactive' ? 'Inactive' : 'Active';
-    const historyButton = `<button class="btn btn-outline btn-sm" data-enrollment-index="${index}" data-enrollment-action="history">View history</button>`;
-    const action = row._pendingBackfill
-      ? '<span style="color:var(--text3)">Backfill required</span>'
-      : status === 'needs_review'
-        ? `<button class="btn btn-green btn-sm" data-enrollment-index="${index}" data-enrollment-action="activate">Confirm active</button> ${historyButton}`
-        : status === 'active'
-            ? `<button class="btn btn-outline btn-sm" data-enrollment-index="${index}" data-enrollment-action="leave">Record departure</button> ${historyButton}`
-            : `${historyButton}${isAdvancedAdmin ? ` <button class="btn btn-outline btn-sm" data-enrollment-index="${index}" data-enrollment-action="reinstate">Reinstate</button>` : ''}`;
-    return `<tr>
-      <td>${index + 1}</td>
-      <td>${_enrollmentEscape(name)}</td>
-      <td>${_enrollmentEscape(row.ULI || '—')}</td>
-      <td>${_enrollmentEscape(row['Assessment No'] || '—')}</td>
-      <td>${_enrollmentEscape(row.enrollmentProfileConfirmed === true ? row.Grade || row.Class || '—' : 'Needs confirmation')}</td>
-      <td>${_enrollmentEscape(statusLabel)}</td>
-      <td>${_enrollmentEscape(formatDate(row.exitAt))}</td>
-      <td>${action}</td>
-    </tr>`;
-  }).join('');
-
-  body.querySelectorAll('[data-enrollment-action]').forEach((button, index) => {
-    const row = visibleRows[Number(button.dataset.enrollmentIndex)];
-    button.addEventListener('click', () => _enrollmentHandleAction(row, button.dataset.enrollmentAction));
-  });
-}
-
-async function backfillScoredEnrollments(){
-  if(!isAdvancedAdmin){
-    notify('Only an Advanced Admin can import learners for review.','error');
-    return;
-  }
-  const { ref, runTransaction } = window._fb;
-  const candidates = _enrollmentData().rows.filter(row => row._pendingBackfill);
-  if(!candidates.length){
-    notify('There are no unregistered learners to import.','info');
-    return;
-  }
-  const skipped = _enrollmentData().missingAssessmentNo;
-  const confirmation = await Swal.fire({
-    icon: 'warning',
-    title: 'Import learners for review?',
-    text: `${candidates.length} learner(s) found in existing Results records will be added as Needs review. Only identity fields are copied; exam terms and grades are not. An administrator must enter and confirm each learner's current enrollment grade. Existing profiles and result rows will not be overwritten. ${skipped} record(s) without an Assessment No cannot be matched.`,
-    showCancelButton: true,
-    confirmButtonText: 'Import for review',
-    cancelButtonText: 'Cancel'
-  });
-  if(!confirmation.isConfirmed) return;
-
-  const now = Date.now();
-  const createdKeys = [];
-  const failed = [];
-  try{
-    for(const row of candidates){
-      try{
-        const result = await runTransaction(ref(db, `${ENROLLMENT_PATH}/${row.key}`), current => {
-          if(current !== null) return;
-          return {
-          recordType: 'enrollment',
-          'Assessment No': row['Assessment No'],
-          'Official Student Name': row['Official Student Name'] || row.Name || '',
-          Grade: '',
-          enrollmentGrade: '',
-          Class: '',
-          ULI: row.ULI || '',
-          enrollmentStatus: 'needs_review',
-          enrollmentProfileConfirmed: false,
-          reviewRequired: true,
-          profileSource: 'results_discovery',
-          backfilledAt: now
-         };
-       }, { applyLocally: false });
-       if(result.committed) createdKeys.push(row.key);
-     }catch(error){
-       failed.push(`${row['Assessment No']}: ${error.message}`);
-     }
-    }
-    if(failed.length){
-     notify(`${createdKeys.length} learner(s) imported; ${failed.length} failed. First error: ${failed[0]}`, 'error', 8000);
-    }else{
-     notify(`${createdKeys.length} learner(s) imported as Needs review. Their current grades still need confirmation; Results records were left unchanged.`, 'success', 7000);
-    }
-    renderEnrollment();
-  }catch(error){
-    notify('Enrollment backfill failed: ' + error.message, 'error', 8000);
-  }
-}
-
-async function _enrollmentHandleAction(row, action){
-  if(!row || (!isAdvancedAdmin && !_isClassTeacherOfGrade(row.Grade || row.Class))){
-    notify('You can only manage enrollment for a class you teach.','error');
-    return;
-  }
-  if(row._pendingBackfill){
-    notify('An administrator must first import this learner to the enrollment registry for review.','warn');
-    return;
-  }
-  if(action === 'activate' && row.enrollmentProfileConfirmed !== true){
-    notify('An administrator must complete and confirm the enrollment profile, including current grade, in the Admin Portal before this learner can be confirmed active.','warn');
-    return;
-  }
-  if(action === 'history'){
-    await _enrollmentShowHistory(row);
-    return;
-  }
-  let category = '';
-  let details = '';
-  if(action === 'leave' || action === 'reinstate'){
-    const isReinstate = action === 'reinstate';
-    const result = await Swal.fire({
-      title: isReinstate ? 'Reinstate student?' : 'Record student departure',
-      html: isReinstate
-        ? '<label for="enrollment-action-details" style="display:block;text-align:left;margin:12px 0 5px">Correction / reinstatement reason</label><textarea id="enrollment-action-details" class="swal2-textarea" maxlength="500" placeholder="Required explanation (max 500 characters)"></textarea>'
-        : '<label for="enrollment-exit-category" style="display:block;text-align:left;margin:12px 0 5px">Departure category</label><select id="enrollment-exit-category" class="swal2-select"><option value="">Select a category</option><option value="transfer">Transfer</option><option value="death">Death</option><option value="withdrawal">Withdrawal</option><option value="other">Other</option></select><label for="enrollment-action-details" style="display:block;text-align:left;margin:12px 0 5px">Reason / details</label><textarea id="enrollment-action-details" class="swal2-textarea" maxlength="500" placeholder="Required explanation (max 500 characters)"></textarea>',
-      showCancelButton: true,
-      confirmButtonText: isReinstate ? 'Reinstate' : 'Record departure',
-      confirmButtonColor: isReinstate ? undefined : '#c0392b',
-      preConfirm: () => {
-        details = String(document.getElementById('enrollment-action-details')?.value || '').trim();
-        category = isReinstate ? 'reinstatement' : String(document.getElementById('enrollment-exit-category')?.value || '');
-        if(!isReinstate && !category){
-          Swal.showValidationMessage('Choose a departure category.');
-          return false;
-        }
-
-        if(!details){
-          Swal.showValidationMessage('Enter the reason or details.');
-          return false;
-        }
-        return true;
-      }
-    });
-    if(!result.isConfirmed) return;
-  }else if(action === 'activate'){
-    const result = await Swal.fire({
-      icon: 'question',
-      title: 'Confirm active enrollment?',
-      text: `Confirm that ${row['Official Student Name'] || row.Name || 'this student'} is currently enrolled.`,
-      showCancelButton: true,
-      confirmButtonText: 'Confirm active'
-    });
-    if(!result.isConfirmed) return;
-    category = 'enrollment_review';
-    details = 'Enrollment confirmed active by authorized staff.';
-  }else{
-    return;
-  }
-
-  const expectedStatus = action === 'activate' ? 'needs_review' : action === 'leave' ? 'active' : 'inactive';
-  const nextStatus = action === 'activate' || action === 'reinstate' ? 'active' : 'inactive';
-  const profilePath = row._storage === 'legacy'
-    ? `${DB_PATH}/${row._storageKey}`
-    : `${ENROLLMENT_PATH}/${row._storageKey || row.key}`;
-  const privateKey = _enrollmentKey(row['Assessment No']);
-  const now = Date.now();
-  const actor = currentAdminName || window._currentUser?.displayName || 'Staff';
-  const actorUid = window._currentUser?.uid || '';
-  const eventId = window._fb.push(window._fb.ref(db, `${ENROLLMENT_PRIVATE_PATH}/${privateKey}/events`)).key;
-  const event = {
-    action: nextStatus === 'inactive' ? 'departure' : action === 'activate' ? 'review_confirmed' : 'reinstated',
-    category,
-    details,
-    recordedAt: now,
-    recordedBy: actor,
-    recordedByUid: actorUid,
-    grade: row.Grade || row.Class || '',
-    assessmentNo: row['Assessment No']
-  };
-
-  try{
-    const currentSnap = await window._fb.get(window._fb.ref(db, profilePath));
-    const current = currentSnap.val();
-    if(!current || typeof current !== 'object') throw new Error('The enrollment record no longer exists. Refresh and try again.');
-    const currentStatus = current.enrollmentStatus || 'active';
-    if(currentStatus !== expectedStatus) throw new Error(`This record is now ${currentStatus}. Refresh before changing it.`);
-    const currentGrade = current.Grade || current.Class || row.Grade || row.Class;
-    if(!isAdvancedAdmin && !_isClassTeacherOfGrade(currentGrade)){
-      throw new Error('Your class-teacher assignment does not include this student’s grade.');
-    }
-
-    const updates = {
-      [`${profilePath}/enrollmentStatus`]: nextStatus,
-      [`${profilePath}/statusUpdatedAt`]: now,
-      [`${ENROLLMENT_PRIVATE_PATH}/${privateKey}/events/${eventId}`]: event
-    };
-    if(nextStatus === 'inactive'){
-      updates[`${profilePath}/exitAt`] = now;
-    }else if(action === 'activate'){
-      updates[`${profilePath}/reviewedAt`] = now;
-    }else{
-      updates[`${profilePath}/exitAt`] = null;
-    }
-    await window._fb.update(window._fb.ref(db), updates);
-    notify(nextStatus === 'inactive' ? 'Departure recorded. The reason is stored in restricted enrollment history.' : 'Enrollment status updated.', 'success', 6000);
-    renderEnrollment();
-  }catch(error){
-    notify('Could not update enrollment: ' + error.message, 'error', 8000);
-  }
-}
-
-async function _enrollmentShowHistory(row){
-  const key = _enrollmentKey(row['Assessment No']);
-  try{
-    const snapshot = await window._fb.get(window._fb.ref(db, `${ENROLLMENT_PRIVATE_PATH}/${key}/events`));
-    const events = Object.values(snapshot.val() || {}).sort((a, b) => Number(b.recordedAt || 0) - Number(a.recordedAt || 0));
-    if(!events.length){
-      await Swal.fire({ title: 'Enrollment history', text: 'No restricted history entries were found for this student.', confirmButtonText: 'Close' });
-      return;
-    }
-    const formatDate = value => {
-      const date = new Date(Number(value) || String(value));
-      return Number.isNaN(date.getTime()) ? 'Unknown date' : date.toLocaleString();
-    };
-    const html = events.map(event => `
-      <div style="text-align:left;border-bottom:1px solid #ddd;padding:10px 0">
-        <strong>${_enrollmentEscape(String(event.action || 'Enrollment update').replace(/_/g, ' '))}</strong>
-        <div>${_enrollmentEscape(event.category || '')} · ${_enrollmentEscape(formatDate(event.recordedAt))}</div>
-        <div>${_enrollmentEscape(event.details || '')}</div>
-        <small>${_enrollmentEscape(event.recordedBy || 'Unknown staff member')}</small>
-      </div>`).join('');
-    await Swal.fire({ title: 'Restricted enrollment history', html, confirmButtonText: 'Close', width: 620 });
-  }catch(error){
-    notify('Could not load restricted enrollment history: ' + error.message, 'error', 8000);
-  }
 }
 
 /* ─── Banner telling teacher which grade(s) they see (auto-dismisses) ────── */
@@ -10822,6 +10399,42 @@ window._staffValueFor = function(u){
   return undefined;
 };
 
+/** What enrollmentGradeAccess/<uid>/grades should hold for a user profile: { "Grade 7": true, ... } for each
+ *  grade they are CLASS TEACHER of, or null (nothing / disabled). The database rules for enrollmentProfiles
+ *  and enrollmentPrivate read this node and compare it to the learner's registry grade, so without it a class
+ *  teacher is denied. Keys are the canonical "Grade N" form (what the admin portal stores as enrollmentGrade)
+ *  plus the raw value when it is a legal database key (what the registry's Grade field may hold). */
+window._gradeAccessFor = function(u){
+  if(!u || u.disabled === true || !Array.isArray(u.classTeacherGrades)) return null;
+  var out = {}, any = false;
+  u.classTeacherGrades.forEach(function(g){
+    var rawG = String(g == null ? '' : g).trim();
+    if(!rawG) return;
+    var short = ''; try{ short = String(gShort(rawG) || ''); }catch(_e){}
+    var m = rawG.match(/\bGrade\s*\d+\b/i) || short.match(/\bGrade\s*\d+\b/i);
+    if(m){ out[m[0].replace(/\s+/g,' ').trim()] = true; any = true; }
+    if(!/[.#$\/\[\]]/.test(rawG)){ out[rawG] = true; any = true; }
+  });
+  return any ? out : null;
+};
+
+/** Writes ONE user's enrollmentGradeAccess/<uid>/grades from their class-teacher grades. Only touches the
+ *  /grades child (per-learner /students flags are left alone). Never throws — returns { ok, error? }. */
+window._syncGradeAccess = async function(uid, profile){
+  try{
+    var p = profile;
+    if(!p){
+      var snap = await window._fb.getDoc(window._fb.doc(firestoreDb, 'users', uid));
+      p = snap.exists() ? snap.data() : null;
+    }
+    await window._fb.set(window._fb.ref(db, 'enrollmentGradeAccess/' + uid + '/grades'), window._gradeAccessFor(p));
+    return { ok: true };
+  } catch(e){
+    console.warn('[GradeAccessSync] Could not update enrollmentGradeAccess/' + uid + ':', e && e.message);
+    return { ok: false, error: e };
+  }
+};
+
 /** Writes ONE user's /staff entry from their current Firestore profile (or removes it
  *  with {removed:true}). Needs the signed-in account to be 'admin' under /staff.
  *  Never throws — returns { ok, value?, skipped?, error? } so callers can warn and carry on. */
@@ -10849,7 +10462,7 @@ window._syncStaffEntry = async function(uid, opts){
  *  to be 'admin' (set once in the Firebase console). */
 window._arpSyncStaff = async function(){
   var out = document.getElementById('arp-access-out');
-  var ok = await showConfirm('Sync staff access', 'Add all active Advanced Admins and Teachers to the database staff list, and remove disabled users?', 'Sync', 'Sync staff', 'btn-orange');
+  var ok = await showConfirm('Sync staff access', "Add all active Advanced Admins and Teachers to the database staff list, remove disabled users, and refresh class teachers' contact access?", 'Sync', 'Sync staff', 'btn-orange');
   if(!ok) return;
   try{
     var snap = await window._fb.getDocs(window._fb.collection(firestoreDb, 'users'));
@@ -10859,6 +10472,7 @@ window._arpSyncStaff = async function(){
       if(v === null){ updates['staff/' + d.id] = null; nRemoved++; }
       else if(v === 'admin'){ updates['staff/' + d.id] = 'admin'; nAdmin++; }
       else if(v === 'staff'){ updates['staff/' + d.id] = 'staff'; nStaff++; }
+      if(v !== undefined){ updates['enrollmentGradeAccess/' + d.id + '/grades'] = window._gradeAccessFor(d.data()); }
     });
     await window._fb.update(window._fb.ref(db), updates);
     var msg = nAdmin + ' admin, ' + nStaff + ' staff added; ' + nRemoved + ' removed.';
@@ -11696,7 +11310,6 @@ function _renderGradeAssignmentPanel(){
     <div class="sec-hdr" style="margin-bottom:14px">
       <h3 style="font-size:15px;font-weight:800">🎓 Teacher Grade Assignments</h3>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn btn-outline btn-sm" onclick="syncEnrollmentGradeAccess()">🔒 Sync rule access</button>
         <button class="btn btn-outline btn-sm" onclick="loadGradeAssignments()">🔄 Refresh</button>
       </div>
     </div>
@@ -11714,44 +11327,6 @@ function _renderGradeAssignmentPanel(){
 }
 
 /* ─── Load all users from Firestore and render multi-grade checkboxes ─── */
-window.syncEnrollmentGradeAccess = async function(){
-  if(!isAdvancedAdmin){
-    notify('Only an Advanced Admin can synchronize enrollment rule access.','error');
-    return;
-  }
-  try{
-    const {collection, getDocs, ref: rtRef, get: rtGet, update: rtUpdate} = window._fb;
-    const [usersSnapshot, resultsSnapshot, accessSnapshot] = await Promise.all([
-      getDocs(collection(firestoreDb,'users')),
-      rtGet(rtRef(db, DB_PATH)),
-      rtGet(rtRef(db, 'enrollmentGradeAccess'))
-    ]);
-    const studentRoot = resultsSnapshot.val() || {};
-    const existingAccess = accessSnapshot.val() || {};
-    const updates = {};
-    const currentUids = new Set();
-    let syncedTeachers = 0;
-    usersSnapshot.forEach(userDoc => {
-      const uid = userDoc.id;
-      const profile = userDoc.data() || {};
-      currentUids.add(uid);
-      const grades = profile.disabled || profile.Advancedadmin === true
-        ? []
-        : (Array.isArray(profile.classTeacherGrades) ? profile.classTeacherGrades : []);
-      const access = enrollmentGradeAccessMap(grades, studentRoot);
-      updates[`enrollmentGradeAccess/${uid}`] = Object.keys(access.grades).length ? access : null;
-      if(Object.keys(access.grades).length) syncedTeachers++;
-    });
-    Object.keys(existingAccess).forEach(uid => {
-      if(!currentUids.has(uid)) updates[`enrollmentGradeAccess/${uid}`] = null;
-    });
-    if(Object.keys(updates).length) await rtUpdate(rtRef(db), updates);
-    notify(`Synchronized Realtime Database enrollment access for ${syncedTeachers} class teacher(s).`,'success',7000);
-  }catch(error){
-    notify('Could not synchronize enrollment rule access: ' + error.message,'error',8000);
-  }
-};
-
 window.loadGradeAssignments = async function(){
   const container = document.getElementById('grade-assignments-list');
   if(!container) return;
@@ -12039,39 +11614,20 @@ window.saveGradeAssignment = async function(uid){
   });
 
   try{
-    const {
-      doc, getDoc, updateDoc,
-      ref: rtRef, get: rtGet, set: rtSet, remove: rtRemove
-    } = window._fb;
+    const { doc, getDoc, updateDoc } = window._fb;
     const updatePayload = { assignedGrades: checked, assignedGrade: checked[0] || '', assignedSubjects, classTeacherGrades };
-    const mirrorRef = rtRef(db, `enrollmentGradeAccess/${uid}`);
-    const [resultsSnapshot, previousMirror] = await Promise.all([
-      rtGet(rtRef(db, DB_PATH)),
-      rtGet(mirrorRef)
-    ]);
-    const nextMirror = enrollmentGradeAccessMap(classTeacherGrades, resultsSnapshot.val() || {});
-    let mirrorWriteAttempted = false;
-    try{
-      mirrorWriteAttempted = true;
-      await rtSet(mirrorRef, Object.keys(nextMirror.grades).length ? nextMirror : null);
-      if(typeof updateDoc === 'function'){
-        await updateDoc(doc(firestoreDb,'users',uid), updatePayload);
-      } else {
-        const snap = await getDoc(doc(firestoreDb,'users',uid));
-        const existing = snap.exists() ? snap.data() : {};
-        await window._fb.setDoc(doc(firestoreDb,'users',uid), {...existing, ...updatePayload});
-      }
-    }catch(saveError){
-      if(mirrorWriteAttempted){
-        try{
-          if(previousMirror.exists()) await rtSet(mirrorRef, previousMirror.val());
-          else await rtRemove(mirrorRef);
-        }catch(rollbackError){
-          throw new Error(`Grade assignment sync failed (${saveError.message}) and Realtime Database access rollback failed (${rollbackError.message}). Contact an Advanced Admin to reconcile.`);
-        }
-      }
-      throw saveError;
+    if(typeof updateDoc === 'function'){
+      await updateDoc(doc(firestoreDb,'users',uid), updatePayload);
+    } else {
+      const snap = await getDoc(doc(firestoreDb,'users',uid));
+      const existing = snap.exists() ? snap.data() : {};
+      await window._fb.setDoc(doc(firestoreDb,'users',uid), {...existing, ...updatePayload});
     }
+    // Mirror class-teacher grades into the database so the enrollmentProfiles / enrollmentPrivate rules let them in.
+    try{
+      const _ga = await window._syncGradeAccess(uid, { classTeacherGrades, disabled: false });
+      if(!_ga.ok) notify('Saved, but the database contact-access list could not be updated — run "Sync staff access" from an Advanced Admin account.','warning',9000);
+    }catch(_e){}
     const label = checked.length ? checked.join(', ') : 'Unassigned';
     const subjLabel = Object.keys(assignedSubjects).length
       ? Object.entries(assignedSubjects).map(([g,ss])=>`${g}: ${ss.join('/')}`).join('; ')
@@ -12488,15 +12044,6 @@ function loadAllData(){
     const detailEl3 = document.getElementById('ldp-d3');
     const{ref,onValue}=window._fb;
     const dbRef = ref(db, DB_PATH);
-    if(_enrollmentUnsubscribe){
-      try{ _enrollmentUnsubscribe(); }catch(e){}
-      _enrollmentUnsubscribe = null;
-    }
-    _enrollmentUnsubscribe = onValue(ref(db, ENROLLMENT_PATH), snap => {
-      _enrollmentRegistry = snap.val() || {};
-      renderEnrollment();
-    }, err => notify('Enrollment registry listener error: ' + err.message, 'error'));
-
     // ── Phase 1: render from localStorage cache instantly (~10ms) ────────────
     const cached = _loadCache();
     const cachedResultRows = Array.isArray(cached)
@@ -12550,7 +12097,6 @@ function loadAllData(){
           _saveCache([]);
           _scheduleRenderAll();
         }
-        renderEnrollment();
         _firstLoad = false;
         return;
       }
@@ -12558,7 +12104,6 @@ function loadAllData(){
       const changed = fresh.length !== allData.length;
       allData = fresh;
       _saveCache(fresh); // persist for next session
-      renderEnrollment();
       const wasFirstLoad = _firstLoad;
       if(_firstLoad){
         SetupProgress.step(3,'done', allData.length + ' records loaded','✓');
@@ -18278,7 +17823,8 @@ function openSettingsModal(elId, title){
   document.getElementById('settings-item-modal-title').textContent = title;
   try{ ccTrackUse(elId); }catch(_e){}
   if(elId==='bulk-perms-section') ccBulkLoad();
-  if(elId==='backup-section'){ try{ document.getElementById('bk-last').textContent=localStorage.getItem('kps_last_backup')||'Never'; }catch(_e){} }
+  if(elId==='backup-section'){ try{ _bkPaintLast(); document.getElementById('bk-auto').value=_bkAutoCfg(); }catch(_e){} }
+  if(elId==='restore-section'){ try{ _bkUndoState(); }catch(_e){} }
   if(elId==='maint-section') _ccMaintStart();
   if(elId==='term-wizard-section'){ var _y=document.getElementById('tw-year'); if(_y&&!_y.value) _y.value=new Date().getFullYear(); twPreview(); }
   if(elId==='term-auto-section') taRender();
@@ -18382,32 +17928,82 @@ function _ccGateTiles(){
   });
 }
 setInterval(_ccGateTiles,2000);
-/* ── Data Backup ── */
-async function ccBackupNow(){
+/* ── Data Backup (format v2: SHA-256 checksum, counts, settings nodes, staff profiles, device copies, auto-backup) ── */
+var BK_FORMAT='kanyadet-results-backup', BK_VERSION=2, BK_USER_SKIP=/pass|cred|secret|mfa|totp|token/i, BK_USER_VOLATILE=/last|seen|login|session|heartbeat|online|presence|activity|device|updated/i;
+var BK_NODES=['gradingScale','termLocks','pendingExams','extraSubjects','announcements','enrollmentProfiles','studentContacts','quickEntrySubjectMarking','quickEntryRosterOverrides','dashboardSettings/targetMean','staff'];
+var _bkBusy=false, _bkMem={}, _bkLastTry=0;
+function _bkEsc(s){ return String(s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function _bkNorm(o){ return JSON.parse(JSON.stringify(o)); }
+function _bkObj(o){ return (o&&typeof o==='object'&&!Array.isArray(o))?o:{}; }
+function _bkIsTs(v){ return !!v&&typeof v==='object'&&'seconds' in v&&'nanoseconds' in v; }
+function _bkUserDoc(id,o){ var c={uid:id}; Object.keys(o).forEach(function(k){ if(BK_USER_SKIP.test(k)) return; try{ var v=JSON.stringify(o[k]); if(v!==undefined) c[k]=JSON.parse(v); }catch(e){} }); return c; }
+async function _bkSha(str){ try{ if(!(window.crypto&&crypto.subtle)) return null; var buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(str)); return Array.from(new Uint8Array(buf)).map(function(b){ return ('0'+b.toString(16)).slice(-2); }).join(''); }catch(e){ return null; } }
+/* ── Copies kept in this browser (IndexedDB, newest 3 of each kind: manual / auto / safety) ── */
+function _bkIdb(){ return new Promise(function(res,rej){ try{ var r=indexedDB.open('kps_backups',1); r.onupgradeneeded=function(){ r.result.createObjectStore('snaps',{keyPath:'id'}); }; r.onsuccess=function(){ res(r.result); }; r.onerror=function(){ rej(r.error); }; }catch(e){ rej(e); } }); }
+function _bkReq(r){ return new Promise(function(res,rej){ r.onsuccess=function(){ res(r.result); }; r.onerror=function(){ rej(r.error); }; }); }
+async function _bkKeys(d,kind){ return (await _bkReq(d.transaction('snaps').objectStore('snaps').getAllKeys())).filter(function(k){ return String(k).indexOf(kind+'|')===0; }).sort(); }
+async function _bkSave(kind,obj,scope){
+  var rec={id:kind+'|'+String(Date.now()),kind:kind,scope:scope||null,at:obj.createdAt,data:obj}; _bkMem[kind]=rec;
+  try{ var d=await _bkIdb(), t=d.transaction('snaps','readwrite'); t.objectStore('snaps').put(rec);
+    await new Promise(function(res,rej){ t.oncomplete=res; t.onerror=function(){ rej(t.error); }; t.onabort=function(){ rej(t.error); }; });
+    var keys=await _bkKeys(d,kind);
+    if(keys.length>3){ var t2=d.transaction('snaps','readwrite'); keys.slice(0,keys.length-3).forEach(function(k){ t2.objectStore('snaps').delete(k); }); }
+    return true; }catch(e){ return false; }
+}
+async function _bkGetLatest(kind){
+  try{ var d=await _bkIdb(), keys=await _bkKeys(d,kind); if(keys.length) return await _bkReq(d.transaction('snaps').objectStore('snaps').get(keys[keys.length-1])); }catch(e){}
+  return _bkMem[kind]||null;
+}
+async function _bkHasSafety(){ try{ var d=await _bkIdb(), keys=await _bkKeys(d,'safety'); if(keys.length) return +String(keys[keys.length-1]).split('|')[1]; }catch(e){} return _bkMem.safety?Date.parse(_bkMem.safety.at):0; }
+/* ── Build a v2 backup from the live data ── */
+async function _bkBuild(){
+  var F=window._fb, snap=await F.get(F.ref(db,DB_PATH)), students=snap.exists()?snap.val():{}, nodes={}, nodeErrors={}, users=[];
+  for(var i=0;i<BK_NODES.length;i++){ var p=BK_NODES[i]; try{ var s=await F.get(F.ref(db,p)); nodes[p]=s.exists()?s.val():null; }catch(e){ nodeErrors[p]=String(e.message||e); } }
+  var us=await F.getDocs(F.collection(firestoreDb,'users')); us.forEach(function(d){ users.push(_bkUserDoc(d.id,d.data())); });
+  var core=_bkNorm({students:students,nodes:nodes,users:users}), reg=_bkObj(core.students[ENROLLMENT_NODE]);
+  return {format:BK_FORMAT,version:BK_VERSION,app:'Kanyadet Results Portal',createdAt:new Date().toISOString(),createdBy:currentAdminName||'Admin',dbPath:DB_PATH,
+    counts:{students:Object.keys(core.students).filter(function(k){ return k!==ENROLLMENT_NODE; }).length,registry:Object.keys(reg).length,users:core.users.length,nodes:Object.keys(core.nodes).length},
+    nodeErrors:nodeErrors,checksumAlgo:'SHA-256',checksum:await _bkSha(_ccStable(core)),students:core.students,nodes:core.nodes,users:core.users};
+}
+async function ccBackupNow(kind,scope){
   if(!_ccAdv()) return false;
-  var _bkOk=false;
-  var btn=document.getElementById('bk-btn'); btn.disabled=true; btn.textContent='Preparing…';
+  kind=(kind==='safety'||kind==='auto')?kind:'manual';
+  var _bkOk=false, btn=document.getElementById('bk-btn'); if(btn){ btn.disabled=true; btn.textContent='Preparing…'; }
   try{
-    var F=window._fb, out={app:'Kanyadet Results Portal',createdAt:new Date().toISOString(),createdBy:currentAdminName||'Admin'};
-    var snap=await F.get(F.ref(db,DB_PATH)); out.students=snap.exists()?snap.val():{};
-    var us=await F.getDocs(F.collection(firestoreDb,'users')); out.users=[];
-    us.forEach(function(d){ var o=d.data(), c={uid:d.id};
-      Object.keys(o).forEach(function(k){ if(!/pass|cred|secret|mfa|totp|token/i.test(k)) c[k]=o[k]; });
-      out.users.push(c); });
-    var blob=new Blob([JSON.stringify(out,null,2)],{type:'application/json'});
-    var a=document.createElement('a'); a.href=URL.createObjectURL(blob);
-    a.download='results-backup-'+new Date().toISOString().slice(0,10)+'.json';
-    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){URL.revokeObjectURL(a.href);},4000);
-    var stamp=new Date().toLocaleString(); try{localStorage.setItem('kps_last_backup',stamp);}catch(e){}
-    document.getElementById('bk-last').textContent=stamp;
-    notify('Backup downloaded ('+Object.keys(out.students).length+' student records, '+out.users.length+' staff accounts).','success',6000);
-    logActivity('Data backup downloaded','act-blue',currentAdminName,{category:'system'});
+    var out=await _bkBuild(), json=JSON.stringify(out,null,2), d=new Date(), a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([json],{type:'application/json'}));
+    a.download=(kind==='safety'?'results-SAFETY-before-restore-'+d.toISOString().replace(/[:.]/g,'-').slice(0,19):(kind==='auto'?'results-autobackup-':'results-backup-')+d.toISOString().slice(0,10))+'.json';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(a.href); },4000);
+    var saved=await _bkSave(kind,out,scope);
+    try{ if(navigator.storage&&navigator.storage.persist) navigator.storage.persist(); }catch(e){}
+    try{ localStorage.setItem('kps_last_backup',new Date().toLocaleString()); localStorage.setItem('kps_last_backup_ts',String(Date.now())); }catch(e){}
+    _bkPaintLast();
+    var ne=Object.keys(out.nodeErrors||{}).length;
+    notify((kind==='safety'?'Safety copy':'Backup')+' downloaded ('+out.counts.students+' student records, '+out.counts.registry+' registry entries, '+out.counts.users+' staff accounts, '+out.counts.nodes+' settings nodes'+(saved?'; a copy is also kept on this device':'')+').'+(ne?' ⚠️ '+ne+' settings node(s) could not be read.':''),ne?'warn':'success',7000);
+    logActivity((kind==='safety'?'Safety backup':'Data backup')+' downloaded','act-blue',currentAdminName,{category:'system'});
     _bkOk=true;
   }catch(e){ notify('Backup failed: '+e.message,'error'); }
-  btn.disabled=false; btn.textContent='⬇️ Backup now';
+  if(btn){ btn.disabled=false; btn.textContent='⬇️ Backup now'; }
   return _bkOk;
 }
 window.ccBackupNow=ccBackupNow;
+/* ── Last-backup display, stale reminder, automatic backup ── */
+function _bkAgeDays(){ var t=0; try{ t=+localStorage.getItem('kps_last_backup_ts')||0; }catch(e){} return t?(Date.now()-t)/864e5:Infinity; }
+function _bkPaintLast(){
+  var el=document.getElementById('bk-last'), st=document.getElementById('bk-stale'), s='Never'; try{ s=localStorage.getItem('kps_last_backup')||'Never'; }catch(e){}
+  if(el) el.textContent=s; var age=_bkAgeDays();
+  if(st){ if(age>7){ st.style.display=''; st.textContent=s==='Never'?'⚠️ No backup has been made from this device yet. Back up now.':(age===Infinity?'⚠️ The age of your last backup is unknown. Back up now.':'⚠️ Your last backup is '+Math.floor(age)+' days old. Back up now.'); } else st.style.display='none'; }
+}
+function _bkAutoCfg(){ try{ return localStorage.getItem('kps_auto_backup')||'off'; }catch(e){ return 'off'; } }
+function bkSetAuto(v){ try{ localStorage.setItem('kps_auto_backup',v); }catch(e){} notify(v==='off'?'Automatic backup turned off on this device.':'Automatic backup set to '+v+' on this device.','success'); }
+async function _bkTick(){
+  if(!_ccAdv()||_bkBusy||!window.db||!firestoreDb) return; if(Date.now()-_bkLastTry<6*36e5) return;
+  var need={daily:1,weekly:7}[_bkAutoCfg()], age=_bkAgeDays();
+  if(need&&age>=need){ _bkLastTry=Date.now(); _bkBusy=true; try{ await ccBackupNow('auto'); }finally{ _bkBusy=false; } }
+  else if(age>7){ _bkLastTry=Date.now(); notify('⚠️ '+(age===Infinity?'No backup has been made from this device yet.':'Your last backup is '+Math.floor(age)+' days old.')+' Open Settings → Data Backup.','warn',12000); }
+}
+setInterval(_bkTick,60000);
+window.bkSetAuto=bkSetAuto;
 /* ── Maintenance Mode ──
    Single source of truth: Realtime Database /maintenance {on,message,from,until,updatedBy,updatedAt}.
    The database rules read this same node: from <= now < until  ⇒ teachers' saves are rejected server-side.
@@ -18783,37 +18379,147 @@ async function _ccBatchUpdate(updates){ var F=window._fb, k=Object.keys(updates)
 /* ── Backup Restore ── */
 var _bk=null;
 function bkReset(){ _bk=null; var r=document.getElementById('bk-report'); if(r) r.innerHTML=''; var a=document.getElementById('bk-apply'); if(a) a.disabled=true; var f=document.getElementById('bk-file'); if(f) f.value=''; }
-async function bkLoad(file){
-  if(!file) return; var rep=document.getElementById('bk-report');
-  try{ var d=JSON.parse(await file.text()); if(!d||typeof d.students!=='object'||d.students===null||Array.isArray(d.students)) throw new Error('This is not a Data Backup file (no student results found).');
-    _bk=d; bkAnalyse(); }
-  catch(e){ _bk=null; rep.innerHTML='<p class="cc-empty">⚠️ '+String(e.message).replace(/</g,'&lt;')+'</p>'; document.getElementById('bk-apply').disabled=true; }
+function _bkScope(){ var n=document.getElementById('bk-nodes'), u=document.getElementById('bk-users'); return {nodes:!!(n&&n.checked),users:!!(u&&u.checked)}; }
+/* Integrity check: structure, database path, counts and SHA-256 checksum */
+async function _bkValidate(d){
+  var msgs=[], level='ok'; function bad(m){ msgs.push('❌ '+m); level='bad'; } function warn(m){ msgs.push('⚠️ '+m); if(level==='ok') level='warn'; }
+  if(!d||typeof d!=='object'||!d.students||typeof d.students!=='object'||Array.isArray(d.students)){ bad('This is not a Data Backup file (no student results found).'); return {level:level,msgs:msgs}; }
+  if(d.dbPath&&d.dbPath!==DB_PATH) bad('This backup is for a different database path ('+d.dbPath+').');
+  if(d.version>=2){
+    if(d.format!==BK_FORMAT) bad('Unrecognised backup format.');
+    var sum=await _bkSha(_ccStable({students:d.students,nodes:d.nodes||{},users:d.users||[]}));
+    if(!d.checksum) bad('The checksum is missing — the file may have been edited.');
+    else if(!sum) warn('This browser cannot compute SHA-256 here, so the checksum was not verified.');
+    else if(sum!==d.checksum) bad('Checksum mismatch — the file is corrupted or was edited, so it will not be restored.');
+    var c=d.counts||{}, n=Object.keys(d.students).filter(function(k){ return k!==ENROLLMENT_NODE; }).length;
+    if(c.students!==undefined&&c.students!==n) bad('Record count does not match ('+n+' in the file, '+c.students+' expected).');
+    if(c.users!==undefined&&c.users!==(d.users||[]).length) bad('Staff count does not match the file header.');
+    var ne=Object.keys(d.nodeErrors||{}); if(ne.length) warn('Some settings nodes could not be read when this backup was made: '+ne.join(', ')+'.');
+    if(level==='ok') msgs.push('✅ Integrity verified (SHA-256 checksum and counts match).');
+  } else warn('Older backup format (no checksum), so it cannot be integrity-checked. Review the preview carefully.');
+  return {level:level,msgs:msgs};
 }
-function bkAnalyse(){
-  if(!_bk) return; var mode=_ccFv('bk-mode'), cur={}; allData.forEach(function(r){ if(r.id){ var c=Object.assign({},r); delete c.id; cur[r.id]=c; } });
-  var add=[],chg=[],ext=[],lockSk=0;
-  Object.keys(_bk.students).forEach(function(id){ var b=_bk.students[id]; if(!b||typeof b!=='object') return;
-    if(!(id in cur)){ if(isTermLocked(b)) lockSk++; else add.push(id); } else if(_ccStable(cur[id])!==_ccStable(b)){ if(isTermLocked(b)||isTermLocked(cur[id])) lockSk++; else chg.push(id); } });
-  if(mode==='replace') Object.keys(cur).forEach(function(id){ if(!(id in _bk.students)){ if(isTermLocked(cur[id])) lockSk++; else ext.push(id); } });
-  _bk.plan={add:add,chg:chg,ext:ext};
-  var rep=document.getElementById('bk-report'), nb=Object.keys(_bk.students).length;
-  rep.innerHTML='<div class="setting-row" style="display:block;line-height:1.8"></div>'; var box=rep.firstChild;
-  box.innerHTML='<b></b><br>📄 '+nb+' record(s) in file · 💾 '+allData.length+' currently loaded<br>➕ <b>'+add.length+'</b> will be added · ✏️ <b>'+chg.length+'</b> will be restored to the backup version'+(mode==='replace'?' · 🗑️ <b>'+ext.length+'</b> will be removed':'')+(lockSk?'<br>🔒 '+lockSk+' skipped (locked term)':'');
-  box.querySelector('b').textContent='Backup from '+(_bk.createdAt?_ccFmt(Date.parse(_bk.createdAt)):'unknown date')+(_bk.createdBy?' by '+_bk.createdBy:'');
-  document.getElementById('bk-apply').disabled=!(add.length+chg.length+ext.length);
+async function bkLoad(file){
+  if(!file) return; var rep=document.getElementById('bk-report'); rep.innerHTML='<p class="cc-empty">Reading file…</p>';
+  try{ var d=JSON.parse(await file.text()); if(!d||typeof d!=='object') throw new Error('This is not a backup file.');
+    _bk=d; _bk._v=await _bkValidate(d); await bkAnalyse(); }
+  catch(e){ _bk=null; rep.innerHTML='<p class="cc-empty">⚠️ '+_bkEsc(e.message)+'</p>'; document.getElementById('bk-apply').disabled=true; }
+}
+/* Live data is read straight from the database (allData hides the enrollment registry) */
+async function _bkLiveAll(wantNodes,wantUsers){
+  var F=window._fb, s=await F.get(F.ref(db,DB_PATH)), live={students:s.exists()?s.val():{},nodes:{},users:{}};
+  if(wantNodes) for(var i=0;i<BK_NODES.length;i++){ var p=BK_NODES[i]; try{ var x=await F.get(F.ref(db,p)); live.nodes[p]=x.exists()?x.val():null; }catch(e){ live.nodes[p]=undefined; } }
+  if(wantUsers){ var us=await F.getDocs(F.collection(firestoreDb,'users')); us.forEach(function(d){ live.users[d.id]=_bkUserDoc(d.id,d.data()); }); }
+  return live;
+}
+function _bkFieldDiff(c,b){ var o={rem:[],addf:[],chg:[]}; Object.keys(c).forEach(function(k){ if(!(k in b)) o.rem.push(k); else if(_ccStable(c[k])!==_ccStable(b[k])) o.chg.push(k); }); Object.keys(b).forEach(function(k){ if(!(k in c)) o.addf.push(k); }); return o; }
+function _bkList(a){ return a.slice(0,5).join(', ')+(a.length>5?' +'+(a.length-5)+' more':''); }
+function _bkFmtDiff(d){ var p=[]; if(d.rem.length) p.push('removes extra field(s): '+_bkList(d.rem)); if(d.chg.length) p.push('resets: '+_bkList(d.chg)); if(d.addf.length) p.push('re-adds: '+_bkList(d.addf)); return p.join(' · '); }
+function _bkNodeDiff(c,b){ if(c&&b&&typeof c==='object'&&typeof b==='object'){ var d=_bkFieldDiff(c,b); return '+'+d.addf.length+' added · ~'+d.chg.length+' changed · −'+d.rem.length+' removed entries'; } return 'value differs'; }
+function _bkDec(k){ try{ return decodeURIComponent(k); }catch(e){ return k; } }
+/* Plan: everything that must change so the live data equals the backup (records, registry, settings, staff) */
+function _bkPlan(live,bkd,mode,incLocked,scope){
+  var REG=ENROLLMENT_NODE, S=_bkObj(bkd.students), L=_bkObj(live.students), T={add:[],chg:[],ext:[],regAdd:[],regChg:[],regExt:[],nodeW:[],staff:[],staffMissing:0,stray:0,lockSk:0,items:[],liveCount:Object.keys(L).length};
+  var skip=function(r){ return !incLocked&&r&&typeof r==='object'&&isTermLocked(r); };
+  var nm=function(r){ return r&&typeof r==='object'&&r['Official Student Name']?' · '+r['Official Student Name']:''; };
+  Object.keys(S).forEach(function(id){ if(id===REG) return; var b=S[id]; if(!b||typeof b!=='object') return; var c=L[id];
+    if(!c||typeof c!=='object'){ if(skip(b)) T.lockSk++; else { T.add.push(id); T.items.push({k:'add',area:'Record',label:id+nm(b),text:'missing — will be added'}); } return; }
+    if(_ccStable(c)!==_ccStable(b)){ if(skip(b)||skip(c)) T.lockSk++; else { var d=_bkFieldDiff(c,b); T.stray+=d.rem.length; T.chg.push(id); T.items.push({k:'chg',area:'Record',label:id+nm(b),text:_bkFmtDiff(d)}); } } });
+  if(mode==='replace') Object.keys(L).forEach(function(id){ if(id===REG||(id in S)) return; var c=L[id]; if(skip(c)){ T.lockSk++; return; } T.ext.push(id); T.items.push({k:'del',area:'Record',label:id+nm(c),text:'not in the backup — will be removed'}); });
+  var bR=_bkObj(S[REG]), cR=_bkObj(L[REG]);
+  Object.keys(bR).forEach(function(k){ var lbl=_bkDec(k)+nm(bR[k]);
+    if(!(k in cR)){ T.regAdd.push(k); T.items.push({k:'add',area:'Registry',label:lbl,text:'missing — will be added'}); }
+    else if(_ccStable(cR[k])!==_ccStable(bR[k])){ T.regChg.push(k); var both=cR[k]&&typeof cR[k]==='object'&&bR[k]&&typeof bR[k]==='object'; T.items.push({k:'chg',area:'Registry',label:lbl,text:both?_bkFmtDiff(_bkFieldDiff(cR[k],bR[k])):'damaged entry ('+typeof cR[k]+') — will be rebuilt'}); } });
+  if(mode==='replace') Object.keys(cR).forEach(function(k){ if(k in bR) return; T.regExt.push(k); T.items.push({k:'del',area:'Registry',label:_bkDec(k)+nm(cR[k]),text:'not in the backup — will be removed'}); });
+  if(scope.nodes&&bkd.nodes) BK_NODES.forEach(function(p){ if(!(p in bkd.nodes)) return; var bv=bkd.nodes[p], cv=live.nodes[p]; if(cv===undefined) return; if(_ccStable(cv)===_ccStable(bv)) return;
+    if(bv===null){ if(mode==='replace'){ T.nodeW.push({path:p,value:null}); T.items.push({k:'del',area:'Settings',label:p,text:'did not exist when the backup was made — will be removed'}); } return; }
+    T.nodeW.push({path:p,value:bv}); T.items.push({k:cv===null?'add':'chg',area:'Settings',label:p,text:cv===null?'missing — will be added':_bkNodeDiff(cv,bv)}); });
+  if(scope.users&&Array.isArray(bkd.users)) bkd.users.forEach(function(bu){ var lu=live.users[bu.uid]; if(!lu){ T.staffMissing++; return; } var f={}, names=[];
+    Object.keys(bu).forEach(function(k){ if(k==='uid'||BK_USER_VOLATILE.test(k)) return; var bv=bu[k], cv=lu[k]; if(_bkIsTs(bv)||_bkIsTs(cv)) return; if(_ccStable(bv)!==_ccStable(cv)){ f[k]=bv; names.push(k); } });
+    if(names.length){ T.staff.push({uid:bu.uid,fields:f}); T.items.push({k:'chg',area:'Staff',label:bu.email||bu.name||bu.uid,text:'resets: '+_bkList(names)}); } });
+  return T;
+}
+function _bkCount(pl){ return pl.add.length+pl.chg.length+pl.ext.length+pl.regAdd.length+pl.regChg.length+pl.regExt.length+pl.nodeW.length+pl.staff.length; }
+async function bkAnalyse(){
+  if(!_bk) return; var rep=document.getElementById('bk-report'), apply=document.getElementById('bk-apply'); apply.disabled=true;
+  var v=_bk._v||{level:'ok',msgs:[]}, head=v.msgs.map(_bkEsc).join('<br>');
+  if(v.level==='bad'){ _bk.plan=null; rep.innerHTML='<div class="setting-row" style="display:block;line-height:1.8">'+head+'</div>'; return; }
+  rep.innerHTML='<p class="cc-empty">Comparing with the live database…</p>';
+  var mode=_ccFv('bk-mode'), incLocked=(_ccFv('bk-lock')==='include'), scope=_bkScope(), live;
+  try{ live=await _bkLiveAll(scope.nodes&&!!_bk.nodes,scope.users&&!!_bk.users); }catch(e){ rep.innerHTML='<p class="cc-empty">⚠️ Could not read the live database: '+_bkEsc(e.message)+'</p>'; return; }
+  var pl=_bk.plan=_bkPlan(live,_bk,mode,incLocked,scope), nb=Object.keys(_bk.students).filter(function(k){ return k!==ENROLLMENT_NODE; }).length, rg=Object.keys(_bkObj(_bk.students[ENROLLMENT_NODE])).length;
+  var h=head+'<br><b>Backup from '+_bkEsc(_bk.createdAt?_ccFmt(Date.parse(_bk.createdAt)):'unknown date')+(_bk.createdBy?' by '+_bkEsc(_bk.createdBy):'')+'</b>'
+    +'<br>📄 '+nb+' record(s) and '+rg+' registry entr'+(rg===1?'y':'ies')+' in file · 💾 '+(pl.liveCount)+' top-level nodes live'
+    +'<br>➕ <b>'+pl.add.length+'</b> records added · ✏️ <b>'+pl.chg.length+'</b> restored exactly (<b>'+pl.stray+'</b> extra field(s) removed)'+(mode==='replace'?' · 🗑️ <b>'+pl.ext.length+'</b> removed':'')
+    +'<br>🗂️ Registry: ➕ <b>'+pl.regAdd.length+'</b> · ✏️ <b>'+pl.regChg.length+'</b>'+(mode==='replace'?' · 🗑️ <b>'+pl.regExt.length+'</b>':'')
+    +(scope.nodes?'<br>⚙️ Settings &amp; access data: <b>'+pl.nodeW.length+'</b> node(s) to restore'+(_bk.nodes?'':' (this file has no settings data)'):'')
+    +(scope.users?'<br>👥 Staff profiles: <b>'+pl.staff.length+'</b> to update'+(pl.staffMissing?' · '+pl.staffMissing+' not found live (skipped)':'')+(_bk.users?'':' (this file has no staff data)'):'')
+    +(pl.lockSk?'<br>🔒 '+pl.lockSk+' skipped (locked term) — choose “Include locked terms” to restore these too':'');
+  if(pl.items.length){ var rows=pl.items.slice(0,200).map(function(it){ return '<div>'+(it.k==='add'?'➕':it.k==='del'?'🗑️':'✏️')+' <b>'+_bkEsc(it.area)+'</b> '+_bkEsc(it.label)+(it.text?' <span style="opacity:.7">— '+_bkEsc(it.text)+'</span>':'')+'</div>'; }).join('');
+    h+='<details style="margin-top:8px"><summary style="cursor:pointer">🔎 Preview every change ('+pl.items.length+')</summary><div style="max-height:260px;overflow:auto;font-size:12px;line-height:1.7;margin-top:6px">'+rows+(pl.items.length>200?'<div>… and '+(pl.items.length-200)+' more</div>':'')+'</div></details>'; }
+  else h+='<br>✅ The live data already matches this backup.';
+  rep.innerHTML='<div class="setting-row" style="display:block;line-height:1.8">'+h+'</div>';
+  apply.disabled=!_bkCount(pl);
+}
+/* One atomic multi-path write when it fits; otherwise chunks that stop at the first failure */
+async function _bkWrite(u){
+  var F=window._fb, k=Object.keys(u); if(!k.length) return 0;
+  if(JSON.stringify(u).length<8e6){ await F.update(F.ref(db),u); return k.length; }
+  var n=0; try{ for(var i=0;i<k.length;i+=300){ var ch={}; k.slice(i,i+300).forEach(function(x){ ch[x]=u[x]; }); await F.update(F.ref(db),ch); n+=Object.keys(ch).length; } }catch(e){ e.message=e.message+' (after '+n+' item(s))'; throw e; }
+  return n;
+}
+async function _bkExecute(pl,bkd){
+  var S=bkd.students, R=ENROLLMENT_NODE, bR=_bkObj(S[R]), u={}, F=window._fb;
+  pl.add.concat(pl.chg).forEach(function(id){ u[DB_PATH+'/'+id]=S[id]; }); pl.ext.forEach(function(id){ u[DB_PATH+'/'+id]=null; });
+  pl.regAdd.concat(pl.regChg).forEach(function(k){ u[DB_PATH+'/'+R+'/'+k]=bR[k]; }); pl.regExt.forEach(function(k){ u[DB_PATH+'/'+R+'/'+k]=null; });
+  pl.nodeW.forEach(function(w){ u[w.path]=w.value; });
+  var done=await _bkWrite(u);
+  for(var i=0;i<pl.staff.length;i++){ try{ await F.updateDoc(F.doc(firestoreDb,'users',pl.staff[i].uid),pl.staff[i].fields); done++; }catch(e){ throw new Error('staff profile '+pl.staff[i].uid+' failed: '+e.message+' (after '+done+' item(s))'); } }
+  return done;
 }
 async function bkApply(){
-  if(!_bk||!_bk.plan||!_ccAdv()) return; var pl=_bk.plan, n=pl.add.length+pl.chg.length+pl.ext.length; if(!n) return;
-  var ok=await showConfirm('Restore from backup','This will change '+n+' record(s)'+(pl.ext.length?', including DELETING '+pl.ext.length:'')+'. A safety backup of the current data downloads first. Continue?','♻️','Restore','btn-red'); if(!ok) return;
-  var btn=document.getElementById('bk-apply'); btn.disabled=true; btn.textContent='⏳ Restoring…';
-  try{ if(!(await ccBackupNow())) throw new Error('the safety backup could not be created, so no records were changed');
-    var u={}; pl.add.concat(pl.chg).forEach(function(id){ u[DB_PATH+'/'+id]=_bk.students[id]; }); pl.ext.forEach(function(id){ u[DB_PATH+'/'+id]=null; });
-    var done=await _ccBatchUpdate(u); logActivity('Backup restored: '+done+' record(s) changed','act-orange',currentAdminName,{category:'system'});
-    notify(done+' record(s) restored.','success',7000); setTimeout(refreshData,1000); bkReset();
+  if(!_bk||!_ccAdv()||_bkBusy) return; if(_bk._v&&_bk._v.level==='bad') return;
+  _bkBusy=true; var btn=document.getElementById('bk-apply');
+  try{
+    await bkAnalyse(); var pl=_bk&&_bk.plan; if(!pl) return; var n=_bkCount(pl); if(!n) return;
+    var rm=pl.ext.length+pl.regExt.length, scope=_bkScope();
+    var ok=await showConfirm('Restore from backup','This will change '+n+' item(s)'+(rm?', including DELETING '+rm:'')+'. Records are restored exactly as in the backup, so fields added since then are removed. A safety copy of the current data is downloaded and kept on this device first, so you can undo. Continue?','♻️','Restore','btn-red'); if(!ok) return;
+    if(rm>10&&rm>pl.liveCount*0.3){ var ok2=await showConfirm('Large removal','⚠️ This permanently removes '+rm+' of '+pl.liveCount+' entries that are not in the backup. Are you sure this is the right and latest backup?','⚠️','Yes, remove them','btn-red'); if(!ok2) return; }
+    btn.disabled=true; btn.textContent='⏳ Restoring…';
+    if(!(await ccBackupNow('safety',scope))) throw new Error('the safety backup could not be created, so nothing was changed');
+    var done;
+    try{ done=await _bkExecute(pl,_bk); }
+    catch(e){ notify('Restore failed: '+e.message,'error',10000); _bkBusy=false;
+      var rb=await showConfirm('Restore failed','The restore stopped ('+e.message+'). Roll back to the safety copy made a moment ago?','↩️','Roll back','btn-red'); if(rb) await bkRollback(true); return; }
+    var left=_bkCount(_bkPlan(await _bkLiveAll(scope.nodes&&!!_bk.nodes,scope.users&&!!_bk.users),_bk,_ccFv('bk-mode'),_ccFv('bk-lock')==='include',scope));
+    logActivity('Backup restored: '+done+' item(s) changed','act-orange',currentAdminName,{category:'system'});
+    notify(done+' item(s) restored. '+(left?'⚠️ '+left+' still differ from the backup — review the preview below.':'✅ Verified: the database now matches the backup.'),left?'warn':'success',9000);
+    setTimeout(refreshData,1000); _bkBusy=false; if(left) await bkAnalyse(); else bkReset(); _bkUndoState();
   }catch(e){ notify('Restore stopped: '+e.message,'error',9000); }
-  btn.textContent='♻️ Restore now'; if(_bk) btn.disabled=false;
+  finally{ _bkBusy=false; btn.textContent='♻️ Restore now'; btn.disabled=!(_bk&&_bk.plan&&_bkCount(_bk.plan)); }
 }
-window.bkLoad=bkLoad; window.bkAnalyse=bkAnalyse; window.bkApply=bkApply;
+/* Dry run: checks the file and shows what would change, writes nothing */
+async function bkVerify(){
+  if(!_bk){ notify('Choose a backup file first.','warn'); return; }
+  _bk._v=await _bkValidate(_bk); await bkAnalyse();
+  var pl=_bk.plan; notify(_bk._v.level==='bad'?'❌ This backup file failed verification. Nothing was changed.':(_bk._v.level==='warn'?'⚠️ File opened with warnings. ':'✅ Backup file is intact. ')+(pl?_bkCount(pl)+' item(s) differ from the live data. ':'')+'Nothing was changed.',_bk._v.level==='ok'?'success':'warn',8000);
+}
+/* Undo: puts everything back exactly as the safety copy taken before the last restore */
+async function bkRollback(auto){
+  if(!_ccAdv()||_bkBusy) return; _bkBusy=true;
+  try{ var rec=await _bkGetLatest('safety'); if(!rec||!rec.data){ notify('No safety copy on this device. Restore the downloaded results-SAFETY file instead.','warn',9000); return; }
+    var data=rec.data, scope=rec.scope||{nodes:false,users:false};
+    var pl=_bkPlan(await _bkLiveAll(scope.nodes&&!!data.nodes,scope.users&&!!data.users),data,'replace',true,scope), n=_bkCount(pl);
+    if(!n){ notify('Nothing to undo — the database already matches the safety copy.','warn'); return; }
+    if(!auto){ var ok=await showConfirm('Undo last restore','Put '+n+' item(s) back exactly as they were before the last restore ('+_ccFmt(Date.parse(rec.at))+')?','↩️','Undo restore','btn-red'); if(!ok) return; }
+    var done=await _bkExecute(pl,data);
+    logActivity('Restore rolled back: '+done+' item(s)','act-orange',currentAdminName,{category:'system'});
+    notify('Rolled back: '+done+' item(s) put back.','success',8000); setTimeout(refreshData,1000);
+  }catch(e){ notify('Rollback failed: '+e.message+' — restore the downloaded SAFETY file instead.','error',12000); }
+  finally{ _bkBusy=false; _bkUndoState(); }
+}
+async function _bkUndoState(){ var b=document.getElementById('bk-undo'); if(!b) return; var t=await _bkHasSafety(); b.disabled=!t; b.title=t?'Safety copy from '+_ccFmt(t):'No safety copy on this device yet'; }
+window.bkLoad=bkLoad; window.bkAnalyse=bkAnalyse; window.bkApply=bkApply; window.bkVerify=bkVerify; window.bkRollback=bkRollback;
 /* ── Grading Scale ── (saved at RTDB /gradingScale {mins:[8]}; GRADE_SCALE is edited in place) */
 var _gsDefault=GRADE_SCALE.map(function(g){return g.min;}), _gsOff=null;
 function _gsValid(m){ if(!Array.isArray(m)||m.length!==8) return false; for(var i=0;i<8;i++){ if(typeof m[i]!=='number'||isNaN(m[i])) return false; if(i&&m[i]>=m[i-1]) return false; } return m[0]<=100&&m[7]>=1&&m[6]>m[7]; }
@@ -18904,7 +18610,7 @@ setTimeout(function(){
 /* ══════════════════════════════════════════
    NAVIGATION
 ══════════════════════════════════════════ */
-const views={'dashboard':'Overview & Analytics','students':'Manage Students','enrollment':'Enrollment Management','results':'Results & Grades','analytics':'Deep Analytics','reports':'Report Cards & Export','announcements':'School Announcements','settings':'Admin tools, access & configuration','auditlog':'Full Admin Audit Trail'};
+const views={'dashboard':'Overview & Analytics','students':'Manage Students','results':'Results & Grades','analytics':'Deep Analytics','reports':'Report Cards & Export','announcements':'School Announcements','settings':'Admin tools, access & configuration','auditlog':'Full Admin Audit Trail'};
 function navTo(view,el){
   // Leaving the Quick Entry sheet — clear this device's live-editing presence
   // so it doesn't linger in the Advanced Admin's Live Editors list.
@@ -18941,11 +18647,6 @@ function navTo(view,el){
     view = 'dashboard';
     el = document.querySelector('.nav-item[data-label="Dashboard"]');
   }
-  if(!isAdvancedAdmin && view === 'enrollment' && (!currentClassTeacherGrades || !currentClassTeacherGrades.length)){
-    notify('⛔ Enrollment management is only available to class teachers.','error',5000);
-    view = 'dashboard';
-    el = document.querySelector('.nav-item[data-label="Dashboard"]');
-  }
   // Monitor: anyone who isn't an Advanced Admin reaching the Settings is recorded (see Access Attempts).
   if(view==='settings' && !isAdvancedAdmin){ try{ _ccLogAttempt('open-control-centre','settings'); }catch(e){} }
   // ───────────────────────────────────────────────────────────────────────
@@ -18957,8 +18658,8 @@ function navTo(view,el){
   const viewEl=document.getElementById('view-'+view);
   if(viewEl)viewEl.classList.add('active');
   if(el)el.classList.add('active');
-  const crumbs={dashboard:'Overview & Analytics',students:'Student Directory',enrollment:'Student Enrollment',results:'Results & Grades',analytics:'Charts & Insights',duplicates:'Same name or ULI across records',reports:'Report Cards & Export',import:'CSV / Excel Import',announcements:'School Notices',messages:'Chat with teachers & staff',settings:'Portal Configuration',auditlog:'Full Admin Audit Trail',profile:'Edit Your Profile & Password',progressrecords:'Download score history by subject & class'};
-  const titles={dashboard:'Dashboard',students:'Students',enrollment:'Enrollment',results:'Results',analytics:'Analytics',duplicates:'Duplicates',reports:'Report Cards',import:'Import Data',announcements:'Announcements',messages:'Messages',settings:'Settings',auditlog:'Audit Log',profile:'My Profile',progressrecords:'Progress Records'};
+  const crumbs={dashboard:'Overview & Analytics',students:'Student Directory',results:'Results & Grades',analytics:'Charts & Insights',duplicates:'Same name or ULI across records',reports:'Report Cards & Export',import:'CSV / Excel Import',announcements:'School Notices',messages:'Chat with teachers & staff',settings:'Portal Configuration',auditlog:'Full Admin Audit Trail',profile:'Edit Your Profile & Password',progressrecords:'Download score history by subject & class'};
+  const titles={dashboard:'Dashboard',students:'Students',results:'Results',analytics:'Analytics',duplicates:'Duplicates',reports:'Report Cards',import:'Import Data',announcements:'Announcements',messages:'Messages',settings:'Settings',auditlog:'Audit Log',profile:'My Profile',progressrecords:'Progress Records'};
   if(document.getElementById('topbar-title'))document.getElementById('topbar-title').textContent=titles[view]||view;
   if(view==='profile') profLoadInfo();
   if(document.getElementById('topbar-crumb'))document.getElementById('topbar-crumb').textContent=crumbs[view]||'';
@@ -18973,7 +18674,6 @@ function navTo(view,el){
   if(view==='duplicates') renderDuplicates();
   if(view==='settings'){ renderTermLockSettings(); renderPendingExamsSettings(); renderExtraSubjectsSettings(); renderMissingGenderTile(); if(typeof ccRefresh==='function') ccRefresh(); }
   if(view==='progressrecords') _prInit();
-  if(view==='enrollment') renderEnrollment();
   if(view==='quickentry' && document.getElementById('tr-remind-modal') && typeof _trCloseModal==='function') _trCloseModal();
   if(window.innerWidth<768) closeSidebar();
 }
@@ -27140,6 +26840,16 @@ function _scCan(rec){ return !!rec && _isClassTeacherOfGrade(gShort((_scLatestRe
 function _scAnyAccess(){ return isAdvancedAdmin || (currentClassTeacherGrades||[]).length > 0; }
 
 function _hcTimeout(p,ms,label){ return Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error((label||'Request')+' timed out — check your connection and retry')),ms))]); }
+/* Legacy studentContacts is only a supplement to enrollmentProfiles. Class teachers are not always
+   granted read access to it, so a permission error there must not break loading the profiles. */
+async function _scReadLegacy(path){
+  const { ref, get } = window._fb;
+  try{ return await _hcTimeout(get(ref(db,path)),25000,'Loading legacy learner contacts'); }
+  catch(e){
+    if(/permission[_ ]denied/i.test(String((e&&(e.code||e.message))||e))) return null;
+    throw e;
+  }
+}
 async function _scLoadAll(force){
   if(_scMap && !force) return _scMap;
   if(_scLoading) return _scLoading;
@@ -27171,11 +26881,11 @@ async function _scLoadAll(force){
             const key=_scKey(record['Assessment No']);
             const [profileSnapshot,legacySnapshot]=await Promise.all([
               _hcTimeout(get(ref(db,`${SC_PATH}/${key}`)),25000,'Loading learner contacts'),
-              _hcTimeout(get(ref(db,`studentContacts/${_scLegacyKey(record['Assessment No'])}`)),25000,'Loading legacy learner contacts')
+              _scReadLegacy(`studentContacts/${_scLegacyKey(record['Assessment No'])}`)
             ]);
             entries.push([key,_scProfileView(
               profileSnapshot.exists()?profileSnapshot.val()||{}:{},
-              legacySnapshot.exists()?legacySnapshot.val()||{}:{}
+              legacySnapshot&&legacySnapshot.exists()?legacySnapshot.val()||{}:{}
             )]);
           }
         });
@@ -27318,12 +27028,12 @@ async function scOpenModal(rec,fields=null){
     const legacyKey=_scLegacyKey(asm);
     const [profileSnapshot,legacySnapshot] = await Promise.all([
       get(ref(db, SC_PATH+'/'+key)),
-      get(ref(db, 'studentContacts/'+legacyKey))
+      _scReadLegacy('studentContacts/'+legacyKey)
     ]);
     if(token!==_scModalToken) return;
     const c = _scProfileView(
       profileSnapshot.exists()?profileSnapshot.val()||{}:{},
-      legacySnapshot.exists()?legacySnapshot.val()||{}:{}
+      legacySnapshot&&legacySnapshot.exists()?legacySnapshot.val()||{}:{}
     );
     _scModalContact=Object.assign({},c||{});
     if(!_scMap) _scMap={};

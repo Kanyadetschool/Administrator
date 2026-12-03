@@ -39,6 +39,56 @@ function enrollmentGrade(grade){
   return match ? match[0].replace(/\s+/g, ' ').trim() : '';
 }
 
+/* ── Grade from the latest exam record, promoted each new year ───────────────
+   Exam identities look like "Grade 4-2026-B2-End-Term 2". "Latest" uses the
+   same ordering as the Results Portal (year -> cycle letter -> cycle number ->
+   term). The grade on that latest record is the baseline; every calendar year
+   that has passed since that exam's year moves the learner up one grade, capped
+   at ENROLLMENT_MAX_GRADE. */
+const ENROLLMENT_MAX_GRADE = 9;
+
+function examSortKey(compound){
+  const c = String(compound || '');
+  const year = (c.match(/(\d{4})/) || ['', '0'])[1];
+  const cyc = c.match(/-([A-Za-z])(\d+)-/);
+  const letter = cyc ? cyc[1].toUpperCase() : 'A';
+  const num = cyc ? parseInt(cyc[2], 10) : 0;
+  const term = (c.match(/Term\s*(\d+)/i) || ['', '0'])[1];
+  return `${year}_${letter}_${String(num).padStart(2, '0')}_${String(term).padStart(2, '0')}`;
+}
+
+function examGradeInfo(record){
+  const label = String(record.Grade || record.Term || '').trim();
+  const gradeMatch = label.match(/Grade\s*(\d+)/i) || String(record.Class || '').match(/Grade\s*(\d+)/i);
+  if(!gradeMatch) return null;
+  const yearMatch = label.match(/(\d{4})/);
+  return {
+    label,
+    sortKey: examSortKey(label),
+    gradeNum: parseInt(gradeMatch[1], 10),
+    year: yearMatch ? parseInt(yearMatch[1], 10) : 0
+  };
+}
+
+function applyLatestExamGrade(row, exam, now = new Date()){
+  if(!exam) return row;
+  const years = exam.year ? Math.max(0, now.getFullYear() - exam.year) : 0;
+  const target = exam.gradeNum + years;
+  const gradeNum = Math.min(target, ENROLLMENT_MAX_GRADE);
+  const grade = `Grade ${gradeNum}`;
+  const stored = String(row.Class || '').trim();
+  const stream = stored.match(/^Grade\s*\d+\s+(.+)$/i);
+  row._storedGrade = row.Grade || row.Class || '';
+  row.Grade = grade;
+  row.Class = stream ? `${grade} ${stream[1]}` : grade;
+  row._gradeSource = 'exam';
+  row._gradeExam = exam.label;
+  row._gradeBase = `Grade ${exam.gradeNum}`;
+  row._gradePromoted = Math.min(years, Math.max(0, ENROLLMENT_MAX_GRADE - exam.gradeNum));
+  row._gradeCapped = target > ENROLLMENT_MAX_GRADE;
+  return row;
+}
+
 function enrollmentKey(value){
   return encodeURIComponent(String(value || '').trim()).replace(/[.!'()*]/g, char =>
     '%' + char.charCodeAt(0).toString(16).toUpperCase()
@@ -86,15 +136,16 @@ function enrollmentPhotoCandidates(row){
   const grade = enrollmentGrade(row.Grade || row.Class) || String(row.Grade || row.Class || '').trim();
   const candidates = [];
   if(explicit) candidates.push(explicit);
-  if(name && grade){
-    const encodedGrade = encodeURIComponent(grade);
+  [grade, row._gradeBase, enrollmentGrade(row._storedGrade)].filter(Boolean).forEach(folder => {
+    if(!name) return;
+    const encodedGrade = encodeURIComponent(folder);
     const encodedName = encodeURIComponent(name);
     candidates.push(
       `./Report-Cards/student_images/${encodedGrade}/${encodedName}.jpg`,
       `./Report-Cards/student_images/${encodedGrade}/${encodedName}.png`,
       `./Report-Cards/student_images/${encodedGrade}/${encodedName}.JPG`
     );
-  }
+  });
   if(name){
     const encodedName = encodeURIComponent(name);
     candidates.push(
@@ -426,6 +477,7 @@ function enrollmentRows(root){
   });
 
   const scoreProfiles = new Map();
+  const latestExam = new Map();
   let missingAssessmentNo = 0;
   Object.entries(root || {}).forEach(([id, record]) => {
     if(id === ENROLLMENT_NODE || !record || typeof record !== 'object' || enrollmentOnlyRecord(record)) return;
@@ -446,6 +498,11 @@ function enrollmentRows(root){
       };
       scoreProfiles.set(key, profile);
     }
+    const exam = examGradeInfo(record);
+    if(exam){
+      const seen = latestExam.get(key);
+      if(!seen || exam.sortKey > seen.sortKey) latestExam.set(key, exam);
+    }
     if(!profile['Official Student Name']) profile['Official Student Name'] = record['Official Student Name'] || record.Name || '';
     if(!profile.ULI && record.ULI) profile.ULI = record.ULI;
   });
@@ -455,6 +512,8 @@ function enrollmentRows(root){
       rows.set(key, profile);
     }
   });
+  const now = new Date();
+  rows.forEach((row, key) => applyLatestExamGrade(row, latestExam.get(key), now));
   return { rows: Array.from(rows.values()), missingAssessmentNo };
 }
 
@@ -483,6 +542,7 @@ export async function renderEnrollmentManager(container, options){
           <button type="button" class="em-btn" data-enrollment-template style="display:none">⬇ Template</button>
           <button type="button" class="em-btn" data-enrollment-bulk style="display:none">⇪ Bulk add</button>
           <button type="button" class="em-btn" data-enrollment-backfill>Import learners for review</button>
+          <button type="button" class="em-btn" data-em-bulkactive style="display:none" title="Confirm every Needs review learner as Active; family details stay pending parent entry">✔ Bulk confirm active</button>
           <button type="button" class="em-btn" data-em-inbox style="display:none">📥 Parent responses <span class="em-badge" data-em-inbox-n hidden></span></button>
           <button type="button" class="em-btn" data-em-request style="display:none" title="Ask parents to fill in their child’s details">📨 Request from parents</button>
           <button type="button" class="em-btn em-btn--primary" data-enrollment-add style="display:none">＋ Add student</button>
@@ -581,6 +641,7 @@ export async function renderEnrollmentManager(container, options){
   let trafficOk = true;
   const inboxButton = container.querySelector('[data-em-inbox]');
   const requestButton = container.querySelector('[data-em-request]');
+  const bulkActiveButton = container.querySelector('[data-em-bulkactive]');
   const rowStatus = row => row.enrollmentStatus || (row._pendingBackfill ? 'needs_review' : 'active');
   const syncFilterUi = () => {
     container.querySelectorAll('[data-em-chip]').forEach(chip => chip.classList.toggle('is-on', chip.dataset.emChip === statusFilter.value));
@@ -702,6 +763,122 @@ export async function renderEnrollmentManager(container, options){
     }
   }
 
+  /* Bulk confirm: marks every registry learner that is "Needs review" (in the current filter) as Active.
+     Only the status is changed. Family/profile details are NOT touched and stay pending until the
+     parent replies (optionally a parent request is sent for each learner at the same time). */
+  async function bulkConfirmActive(){
+    if(!isAdmin()){ notify('Only an Advanced Admin can bulk confirm learners.', 'error'); return; }
+    const targets = filteredRows.filter(row => !row._pendingBackfill && rowStatus(row) === 'needs_review' &&
+      (row._storageKey || row.key) && String(row['Assessment No'] || '').trim());
+    if(!targets.length){ notify('No "Needs review" learners in the current view. Clear filters or import learners first.', 'warning'); return; }
+    const canRequest = trafficOk;
+    let sendRequest = false, message = '', dueDate = '';
+    const ok = await enrollmentDialog(MicroModal, {
+      title: 'Bulk confirm as Active',
+      width: 560,
+      html: `
+        <div style="padding:12px 14px;margin-bottom:14px;border-radius:10px;background:rgba(41,128,185,.1);font-size:.86rem;line-height:1.5">
+          <strong>${targets.length} learner${targets.length === 1 ? '' : 's'}</strong> will be marked <strong>Active</strong>.
+          Their profile details (guardian, contacts, address, medical, etc.) are left unchanged and remain
+          <strong>pending parent entry</strong>. Each change is logged in restricted history.
+        </div>
+        ${canRequest ? `<label style="display:flex;align-items:center;gap:8px;text-transform:none;letter-spacing:0;font-size:.84rem">
+          <input type="checkbox" id="enrollment-bulk-req" checked style="width:auto;margin:0"> Also ask these parents to fill in their child’s details</label>
+        <label for="enrollment-bulk-msg">Message to parents (optional)<textarea id="enrollment-bulk-msg" maxlength="300" placeholder="e.g. Please complete your child’s details in the Parent Portal."></textarea></label>
+        <label for="enrollment-bulk-due">Reply by (optional)<input id="enrollment-bulk-due" type="date" min="${new Date().toISOString().slice(0, 10)}"></label>` : ''}`,
+      confirmText: `Confirm ${targets.length} as Active`,
+      onConfirm: form => {
+        sendRequest = !!form.querySelector('#enrollment-bulk-req')?.checked;
+        message = String(form.querySelector('#enrollment-bulk-msg')?.value || '').trim();
+        dueDate = String(form.querySelector('#enrollment-bulk-due')?.value || '').trim();
+        return true;
+      }
+    });
+    if(!ok) return;
+    const currentUser = user() || {};
+    const actor = currentUser.name || currentUser.displayName || currentUser.email || 'Admin';
+    const now = Date.now();
+    let done = 0;
+    const failed = [];
+    bulkActiveButton.disabled = true;
+    const buildUpdates = row => {
+      const storageKey = String(row._storageKey || row.key).trim();
+      const path = row._storage === 'legacy' ? `${resultsPath}/${storageKey}` : `${resultsPath}/${ENROLLMENT_NODE}/${storageKey}`;
+      const privateKey = enrollmentKey(row['Assessment No']);
+      const eventId = push(ref(db, `${ENROLLMENT_PRIVATE_PATH}/${privateKey}/events`)).key;
+      return {
+        [`${path}/enrollmentStatus`]: 'active',
+        [`${path}/statusUpdatedAt`]: now,
+        [`${path}/reviewedAt`]: now,
+        [`${path}/reviewRequired`]: false,
+        [`${ENROLLMENT_PRIVATE_PATH}/${privateKey}/events/${eventId}`]: {
+          action: 'review_confirmed', category: 'enrollment_review',
+          details: 'Bulk-confirmed active by administrator; profile details pending parent entry.',
+          recordedAt: now, recordedBy: actor, recordedByUid: currentUser.uid || '',
+          grade: gradeOf(row), assessmentNo: String(row['Assessment No'] || '').trim()
+        }
+      };
+    };
+    const succeeded = [];
+    // Try batches of 25; if Firebase rejects a batch (one bad row fails them all), retry that batch row by row.
+    for(let start = 0; start < targets.length; start += 25){
+      const chunk = targets.slice(start, start + 25);
+      const merged = {};
+      chunk.forEach(row => Object.assign(merged, buildUpdates(row)));
+      try{
+        await update(ref(db), merged);
+        done += chunk.length;
+        succeeded.push(...chunk);
+      }catch(batchError){
+        for(const row of chunk){
+          try{
+            await update(ref(db), buildUpdates(row));
+            done++;
+            succeeded.push(row);
+          }catch(rowError){
+            failed.push(`${row['Assessment No']}: ${rowError.message}`);
+          }
+        }
+      }
+    }
+    if(failed.length){
+      console.warn('Bulk confirm — rejected rows:', failed);
+      notify(`${done} confirmed Active; ${failed.length} rejected by database rules (e.g. ${failed[0]}). Make sure your account is “admin” under staff/ in the Realtime Database, then retry.`, 'error');
+    }
+    if(!done){
+      bulkActiveButton.disabled = false;
+      await load();
+      return;
+    }
+    targets.length = 0;
+    targets.push(...succeeded);
+    let requested = 0, requestError = '';
+    if(sendRequest){
+      const requestId = `rq${now}`;
+      try{
+        for(let start = 0; start < targets.length; start += 200){
+          const updates = {};
+          targets.slice(start, start + 200).forEach(row => {
+            const key = requestKey(row);
+            if(!key) return;
+            updates[`${PARENT_REQUEST_PATH}/${key}`] = {
+              id: requestId, status: 'open', asm: String(row['Assessment No'] || '').trim(),
+              childName: nameOf(row), grade: gradeOf(row), message, dueDate,
+              requestedAt: now, requestedBy: actor, requestedByUid: currentUser.uid || ''
+            };
+          });
+          await update(ref(db), updates);
+          requested += Math.min(200, targets.length - start);
+        }
+      }catch(error){ requestError = error.message; }
+    }
+    bulkActiveButton.disabled = false;
+    notify(`${done} learner${done === 1 ? '' : 's'} confirmed Active.` +
+      (sendRequest ? (requestError ? ` Parent requests failed (${requestError}); send them with “Request from parents”.` : ` Parent requests sent for ${requested}.`) : ' Details remain pending parent entry.'),
+      requestError ? 'warning' : 'success');
+    await load();
+  }
+
   async function cancelParentRequest(row){
     const confirmed = await enrollmentDialog(MicroModal, {
       title: 'Cancel parent request?',
@@ -779,6 +956,11 @@ export async function renderEnrollmentManager(container, options){
         <td>${item.old && item.changed ? `<div class="em-old">${enrollmentEscape(item.old)}</div>` : ''}<div class="em-new">${enrollmentEscape(item.value)}</div>${item.changed ? '' : '<div class="em-muted" style="font-size:.72rem">Same as on file</div>'}</td>
       </tr>`;
     }).join('');
+    const RETURNABLE = ['preferredName','nationality','homeLanguage','previousSchool','lastGradeCompleted','gender','homeAddress'];
+    const returnBoxes = PARENT_FIELDS.filter(def => RETURNABLE.includes(def.key)).map(def => {
+      const item = items.find(entry => entry.def.key === def.key);
+      return `<label style="display:flex;gap:8px;align-items:center;font-size:.82rem;margin:3px 0"><input type="checkbox" data-em-return-field="${def.key}"${item && item.bad ? ' checked' : ''}> ${enrollmentEscape(def.label)}${item ? '' : ' <span class="em-muted">(left blank)</span>'}</label>`;
+    }).join('');
     const decision = await enrollmentDialog(MicroModal, {
       title: `Review: ${sub.childName || asm}`,
       width: 760,
@@ -793,7 +975,7 @@ export async function renderEnrollmentManager(container, options){
         </div>
         <div data-em-apply>${items.length ? `<table class="em-diff"><thead><tr><th></th><th>Field</th><th>Parent’s answer</th></tr></thead><tbody>${tableRows}</tbody></table>` : '<p>The parent did not enter any details.</p>'}
           ${items.length && !changed.length ? '<p class="em-muted" style="margin-top:10px">Nothing differs from what is already on file. Applying marks this reply as reviewed.</p>' : ''}</div>
-        <div data-em-return hidden><label for="em-return-reason">What should the parent correct?<textarea id="em-return-reason" maxlength="300" placeholder="e.g. The guardian phone number is missing a digit."></textarea></label></div>`,
+        <div data-em-return hidden><div style="margin-bottom:10px"><strong style="font-size:.84rem">Which fields should the parent correct?</strong>${returnBoxes}</div><label for="em-return-reason">What should the parent correct?<textarea id="em-return-reason" maxlength="300" placeholder="e.g. The guardian phone number is missing a digit."></textarea></label></div>`,
       confirmText: 'Save decision',
       onOpen: modal => {
         const apply = modal.querySelector('[data-em-apply]'), back = modal.querySelector('[data-em-return]');
@@ -805,9 +987,10 @@ export async function renderEnrollmentManager(container, options){
       onConfirm: (form, errorBox) => {
         const mode = form.querySelector('input[name="em-decision"]:checked').value;
         const reason = String(form.querySelector('#em-return-reason')?.value || '').trim();
-        if(mode === 'return' && !reason){ errorBox.textContent = 'Tell the parent what to correct.'; errorBox.hidden = false; return false; }
+        const returnKeys = [...form.querySelectorAll('[data-em-return-field]:checked')].map(box => box.dataset.emReturnField);
+        if(mode === 'return' && !reason && !returnKeys.length){ errorBox.textContent = 'Pick the fields to correct or write a note for the parent.'; errorBox.hidden = false; return false; }
         const keys = [...form.querySelectorAll('[data-em-field]:checked')].map(box => box.dataset.emField);
-        return { mode, reason, keys };
+        return { mode, reason: reason || 'Please correct the highlighted fields.', keys, returnKeys };
       }
     });
     if(!decision) return;
@@ -819,7 +1002,8 @@ export async function renderEnrollmentManager(container, options){
       [`${subPath}/status`]: decision.mode === 'apply' ? 'approved' : 'rejected',
       [`${subPath}/reviewedAt`]: now,
       [`${subPath}/reviewedBy`]: actor,
-      [`${subPath}/rejectReason`]: decision.mode === 'return' ? decision.reason : null
+      [`${subPath}/rejectReason`]: decision.mode === 'return' ? decision.reason : null,
+      [`${subPath}/returnFields`]: decision.mode === 'return' && decision.returnKeys.length ? decision.returnKeys.join(',') : null
     };
     const privateKey = enrollmentKey(asm);
     const eventId = push(ref(db, `${ENROLLMENT_PRIVATE_PATH}/${privateKey}/events`)).key;
@@ -932,6 +1116,9 @@ export async function renderEnrollmentManager(container, options){
     requestButton.style.display = isAdmin() && trafficOk ? '' : 'none';
     const badge = inboxButton.querySelector('[data-em-inbox-n]');
     badge.textContent = pendingReplies.length; badge.hidden = !pendingReplies.length;
+    const reviewCount = scopedRows.filter(row => !row._pendingBackfill && rowStatus(row) === 'needs_review').length;
+    bulkActiveButton.style.display = isAdmin() && reviewCount ? '' : 'none';
+    bulkActiveButton.textContent = `✔ Bulk confirm active (${reviewCount})`;
     backfillButton.style.display = isAdmin() ? '' : 'none';
     addButton.style.display = isAdmin() ? '' : 'none';
     bulkButton.style.display = isAdmin() ? '' : 'none';
@@ -979,7 +1166,9 @@ export async function renderEnrollmentManager(container, options){
       const status = rowStatus(row);
       const label = status === 'needs_review' ? 'Needs review' : status === 'inactive' ? 'Inactive' : 'Active';
       const confirmed = row.enrollmentProfileConfirmed === true;
-      const gradeLabel = confirmed ? row.Grade || row.Class || '—' : 'Needs confirmation';
+      const fromExam = row._gradeSource === 'exam';
+      const gradeLabel = (confirmed || fromExam) ? (row.Grade || row.Class || '—') + (fromExam && row._gradePromoted ? ' ↑' : '') : 'Needs confirmation';
+      const gradeTip = fromExam ? `From latest exam: ${row._gradeExam}${row._gradePromoted ? ` · moved up ${row._gradePromoted} year(s) automatically` : ''}${row._gradeCapped ? ` · capped at Grade ${ENROLLMENT_MAX_GRADE}` : ''}` : '';
       const ring = status === 'active' ? 'var(--green,#27ae60)' : status === 'needs_review' ? 'var(--orange,#e67e22)' : 'var(--border)';
       const personName = row['Official Student Name'] || row.Name || 'Unnamed student';
       let actions = '<span class="em-muted">Backfill required</span>';
@@ -1019,7 +1208,7 @@ export async function renderEnrollmentManager(container, options){
           </div>
         </div></td>
         <td data-label="Assessment No"><span class="em-mono">${enrollmentEscape(row['Assessment No'] || '—')}</span></td>
-        <td data-label="Grade"><span class="em-grade${confirmed ? '' : ' em-grade--warn'}">${enrollmentEscape(gradeLabel)}</span></td>
+        <td data-label="Grade"><span class="em-grade${(confirmed || fromExam) ? '' : ' em-grade--warn'}" title="${enrollmentEscape(gradeTip)}">${enrollmentEscape(gradeLabel)}</span></td>
         <td data-label="Status"><span class="em-pill em-pill--${status}">${label}</span></td>
         <td data-label="Departure">${row.exitAt ? enrollmentEscape(formatDate(row.exitAt)) : '<span class="em-muted">—</span>'}</td>
         <td class="em-td-actions">${actions}</td>
@@ -1400,15 +1589,14 @@ export async function renderEnrollmentManager(container, options){
     }
     const storageKey = String(row._storageKey || row.key || '').trim();
     if(!storageKey) throw new Error('This learner has no valid enrollment key.');
-    const profilePath = row._storage === 'legacy'
-      ? `${resultsPath}/${storageKey}`
-      : `${resultsPath}/${ENROLLMENT_NODE}/${storageKey}`;
-    const profileKey = enrollmentProfileKey(row['Assessment No']);
-    const contactKey = enrollmentContactKey(row['Assessment No']);
+    const oldAssessmentNo = String(row['Assessment No'] || '').trim();
+    const oldProfileKey = enrollmentProfileKey(oldAssessmentNo);
+    const oldContactKey = enrollmentContactKey(oldAssessmentNo);
+    const oldPrivateKey = enrollmentKey(oldAssessmentNo);
     const [profileSnapshot, medicalSnapshot, contactSnapshot] = await Promise.all([
-      get(ref(db, `enrollmentProfiles/${profileKey}`)),
-      get(ref(db, `enrollmentMedical/${profileKey}`)),
-      get(ref(db, `studentContacts/${contactKey}`))
+      get(ref(db, `enrollmentProfiles/${oldProfileKey}`)),
+      get(ref(db, `enrollmentMedical/${oldProfileKey}`)),
+      get(ref(db, `studentContacts/${oldContactKey}`))
     ]);
     const existing = profileSnapshot.exists() ? profileSnapshot.val() || {} : {};
     const existingMedical = medicalSnapshot.exists() ? medicalSnapshot.val() || {} : {};
@@ -1439,8 +1627,9 @@ export async function renderEnrollmentManager(container, options){
         ${body}
       </section>`;
     const publicName = row['Official Student Name'] || row.Name || '';
-    const currentGrade = existing.currentGrade ||
-      (row.enrollmentProfileConfirmed === true ? row.Grade || row.Class || '' : '');
+    const currentGrade = row._gradeSource === 'exam' ? row.Grade :
+      (existing.currentGrade ||
+      (row.enrollmentProfileConfirmed === true ? row.Grade || row.Class || '' : ''));
     const currentStatus = rowStatus(row);
     const statusText = currentStatus === 'needs_review' ? 'Needs review' : currentStatus === 'inactive' ? 'Inactive' : 'Active';
     const html = `
@@ -1449,7 +1638,7 @@ export async function renderEnrollmentManager(container, options){
           <div class="ep-avatar" aria-hidden="true">${enrollmentEscape(enrollmentInitials(publicName))}</div>
           <div class="ep-hero-text">
             <div class="ep-hero-name">${enrollmentEscape(publicName || 'Unnamed student')}</div>
-            <div class="ep-hero-meta">Assessment No ${enrollmentEscape(row['Assessment No'] || '—')}${row.ULI ? ` · ULI ${enrollmentEscape(row.ULI)}` : ''}</div>
+            <div class="ep-hero-meta">Assessment No ${enrollmentEscape(oldAssessmentNo || '—')}${row.ULI ? ` · ULI ${enrollmentEscape(row.ULI)}` : ''}</div>
           </div>
           <div class="ep-tags">
             <span class="ep-tag">${enrollmentEscape(currentGrade || 'Grade not confirmed')}</span>
@@ -1466,6 +1655,7 @@ export async function renderEnrollmentManager(container, options){
           ${section('learner', '🪪', 'Learner details', 'Identity as it appears on official records.',
             `<div class="ep-grid">
               ${field('official-name', 'Official / legal name', publicName, { required: true, span: true, placeholder: 'As on the birth certificate' })}
+              ${field('assessment-no', 'Assessment No', oldAssessmentNo, { required: true, max: 80 })}
               ${field('preferred-name', 'Preferred name', existing.preferredName, { optional: true, max: 80 })}
               ${field('uli', 'ULI / learner identifier', existing.uli || row.ULI, { max: 80 })}
               ${field('date-of-birth', 'Date of birth', profileOrLegacyContact('dateOfBirth', 'dob'), { type: 'date', max: 10, maxToday: true })}
@@ -1547,6 +1737,7 @@ export async function renderEnrollmentManager(container, options){
         };
         const profileValues = {
           officialName: getValue('official-name'),
+          assessmentNo: getValue('assessment-no'),
           preferredName: getValue('preferred-name'),
           uli: getValue('uli'),
           dateOfBirth: getValue('date-of-birth'),
@@ -1571,8 +1762,20 @@ export async function renderEnrollmentManager(container, options){
         if(!profileValues.officialName){
           return invalid('Enter the learner’s official / legal name.', 'official-name');
         }
+        if(!profileValues.assessmentNo){
+          return invalid('Enter the learner’s Assessment No.', 'assessment-no');
+        }
+        if(profileValues.assessmentNo.toLowerCase() !== oldAssessmentNo.toLowerCase()){
+          const conflict = data.rows.find(item =>
+            item !== row &&
+            String(item['Assessment No'] || '').trim().toLowerCase() === profileValues.assessmentNo.toLowerCase()
+          );
+          if(conflict){
+            return invalid(`Assessment No "${profileValues.assessmentNo}" is already used by another learner.`, 'assessment-no');
+          }
+        }
         if(!profileValues.currentGrade){
-          return invalid('Enter and verify the current enrollment grade. Do not copy it from an exam record.', 'current-grade');
+          return invalid('Enter and verify the current enrollment grade.', 'current-grade');
         }
         if(profileValues.guardianEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profileValues.guardianEmail)){
           return invalid('Enter a valid parent / guardian email address.', 'guardian-email');
@@ -1606,8 +1809,14 @@ export async function renderEnrollmentManager(container, options){
     const now = Date.now();
     const currentUser = user() || {};
     const actor = currentUser.name || currentUser.displayName || currentUser.email || 'Admin';
+    const nextAssessmentNo = values.assessmentNo;
+    const assessmentChanged = nextAssessmentNo !== oldAssessmentNo;
+    const nextProfileKey = enrollmentProfileKey(nextAssessmentNo);
+    const nextContactKey = enrollmentContactKey(nextAssessmentNo);
+    const nextPrivateKey = enrollmentKey(nextAssessmentNo);
     const storedProfile = {
       officialName: values.officialName,
+      assessmentNo: nextAssessmentNo,
       preferredName: values.preferredName,
       uli: values.uli,
       dateOfBirth: values.dateOfBirth,
@@ -1641,16 +1850,79 @@ export async function renderEnrollmentManager(container, options){
     };
     const gradeKey = enrollmentGrade(values.currentGrade);
     const gradeChanged = !!existing.currentGrade && existing.currentGrade !== values.currentGrade;
-    const updates = {
-      [`enrollmentProfiles/${enrollmentProfileKey(row['Assessment No'])}`]: storedProfile,
-      [`enrollmentMedical/${enrollmentProfileKey(row['Assessment No'])}`]: storedMedical,
-      [`${profilePath}/Official Student Name`]: values.officialName,
-      [`${profilePath}/Grade`]: values.currentGrade,
-      [`${profilePath}/Class`]: values.classStream || values.currentGrade,
-      [`${profilePath}/enrollmentGrade`]: gradeKey || null,
-      [`${profilePath}/enrollmentProfileConfirmed`]: true,
-      [`${profilePath}/ULI`]: values.uli || null
-    };
+    const updates = {};
+
+    if(assessmentChanged && row._storage === 'registry'){
+      const targetRegistryKey = nextProfileKey;
+      const targetRegistryPath = `${resultsPath}/${ENROLLMENT_NODE}/${targetRegistryKey}`;
+      const existingRegistryRecord = (root && root[ENROLLMENT_NODE] && root[ENROLLMENT_NODE][storageKey]) || row;
+      updates[targetRegistryPath] = {
+        ...existingRegistryRecord,
+        'Assessment No': nextAssessmentNo,
+        'Official Student Name': values.officialName,
+        Grade: values.currentGrade,
+        Class: values.classStream || values.currentGrade,
+        enrollmentGrade: gradeKey || null,
+        enrollmentProfileConfirmed: true,
+        ULI: values.uli || null
+      };
+      if(storageKey !== targetRegistryKey){
+        updates[`${resultsPath}/${ENROLLMENT_NODE}/${storageKey}`] = null;
+      }
+    }else{
+      const profilePath = row._storage === 'legacy'
+        ? `${resultsPath}/${storageKey}`
+        : `${resultsPath}/${ENROLLMENT_NODE}/${storageKey}`;
+      updates[`${profilePath}/Assessment No`] = nextAssessmentNo;
+      updates[`${profilePath}/Official Student Name`] = values.officialName;
+      updates[`${profilePath}/Grade`] = values.currentGrade;
+      updates[`${profilePath}/Class`] = values.classStream || values.currentGrade;
+      updates[`${profilePath}/enrollmentGrade`] = gradeKey || null;
+      updates[`${profilePath}/enrollmentProfileConfirmed`] = true;
+      updates[`${profilePath}/ULI`] = values.uli || null;
+    }
+
+    updates[`enrollmentProfiles/${nextProfileKey}`] = storedProfile;
+    updates[`enrollmentMedical/${nextProfileKey}`] = storedMedical;
+    if(assessmentChanged){
+      if(oldProfileKey && oldProfileKey !== nextProfileKey){
+        updates[`enrollmentProfiles/${oldProfileKey}`] = null;
+        updates[`enrollmentMedical/${oldProfileKey}`] = null;
+      }
+      if(legacyContact && Object.keys(legacyContact).length && oldContactKey && oldContactKey !== nextContactKey){
+        updates[`studentContacts/${nextContactKey}`] = legacyContact;
+        updates[`studentContacts/${oldContactKey}`] = null;
+      }
+      const oldEventsSnap = oldPrivateKey ? await get(ref(db, `${ENROLLMENT_PRIVATE_PATH}/${oldPrivateKey}/events`)) : null;
+      const oldEvents = oldEventsSnap && oldEventsSnap.exists() ? oldEventsSnap.val() || {} : {};
+      if(oldPrivateKey && oldPrivateKey !== nextPrivateKey){
+        Object.entries(oldEvents).forEach(([evId, evVal]) => {
+          updates[`${ENROLLMENT_PRIVATE_PATH}/${nextPrivateKey}/events/${evId}`] = evVal;
+        });
+        updates[`${ENROLLMENT_PRIVATE_PATH}/${oldPrivateKey}`] = null;
+      }
+      const oldReqKey = enrollmentContactKey(oldAssessmentNo);
+      const newReqKey = enrollmentContactKey(nextAssessmentNo);
+      if(oldReqKey && newReqKey && oldReqKey !== newReqKey && requests[oldReqKey]){
+        updates[`${PARENT_REQUEST_PATH}/${newReqKey}`] = {
+          ...requests[oldReqKey],
+          asm: nextAssessmentNo
+        };
+        updates[`${PARENT_REQUEST_PATH}/${oldReqKey}`] = null;
+      }
+      const changeEventId = push(ref(db, `${ENROLLMENT_PRIVATE_PATH}/${nextPrivateKey}/events`)).key;
+      updates[`${ENROLLMENT_PRIVATE_PATH}/${nextPrivateKey}/events/${changeEventId}`] = {
+        action: 'assessment_no_changed',
+        category: 'enrollment_identity',
+        details: `Assessment No changed from ${oldAssessmentNo || '—'} to ${nextAssessmentNo}.`,
+        recordedAt: now,
+        recordedBy: actor,
+        recordedByUid: currentUser.uid || '',
+        grade: values.currentGrade,
+        assessmentNo: nextAssessmentNo
+      };
+    }
+
     await update(ref(db), updates);
     notify(
       gradeChanged
@@ -1950,6 +2222,9 @@ export async function renderEnrollmentManager(container, options){
   });
   searchInput.addEventListener('input', () => { resetPage(); renderRows(); });
   exportButton.addEventListener('click', exportList);
+  bulkActiveButton.addEventListener('click', () => {
+    bulkConfirmActive().catch(error => notify('Bulk confirm failed: ' + error.message, 'error'));
+  });
   inboxButton.addEventListener('click', () => openInbox().catch(error => notify('Could not open parent responses: ' + error.message, 'error')));
   requestButton.addEventListener('click', () => {
     const scope = filteredRows.length === data.rows.length ? 'all learners' : 'current filter';
