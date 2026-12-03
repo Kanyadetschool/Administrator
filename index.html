@@ -4137,9 +4137,9 @@
       if(cacheChanged('pendingEnrollments', data)) computePendingEnrollments(data);
     }
 
-    /* ── Recently Added to Students DB — watches artifacts/{APP_ID}/students
-       (the shared students collection also used by Active-Students-Database
-       and the enrollment flow), so ANY newly created student record shows
+    /* ── Recently Added to Students DB — watches Results/{APP_ID}/students
+       (the canonical students collection used by the enrollment flow), so
+       ANY newly created student record shows
        up here — however it was added: Admissions enrollment, bulk import,
        or a manual add elsewhere. Records carrying a real enrolledAt (the
        Admissions flow) use that as their timestamp. Everything else has no
@@ -4449,9 +4449,8 @@
     //   bookRequests/{} status 'pending'|'approved'|…, priority 'urgent'|…
     //   reservations/{bookId}/{key}  one child per student in the queue
     //
-    // Same Firebase project as this app: that app reads the roster from
-    // artifacts/{appId}/students (app.js line 21) — the exact node this
-    // page reads. The previous rollup here queried Firestore collections
+    // Same Firebase project as this app: the roster is stored in
+    // Results/{appId}/students. The previous rollup here queried Firestore collections
     // `libraryBooks` / `libraryTransactions`, which do not exist anywhere in
     // that codebase; that is why its tile never once appeared. Removed.
 
@@ -5346,7 +5345,7 @@
         toast(`Can't load admissions: ${err?.message || err}`, 'err');
       });
       onValue(ref(db, 'pendingEnrollments'), () => loadPendingEnrollments());
-      onValue(ref(db, `artifacts/${APP_ID}/students`), () => loadRecentlyAddedStudents());
+      onValue(ref(db, `Results/${APP_ID}/students`), () => loadRecentlyAddedStudents());
       onValue(ref(db, LUNCH_PATH), () => loadLunch());
       // Library system nodes — same RTDB, so one debounced reload covers all.
       ['books','issuance','fines','bookRequests','reservations'].forEach(node => {
@@ -7539,12 +7538,8 @@
             });
 
             // Full biodata-schema record, same field names as the Admin
-            // Biodata Editor — written straight to the Students DB, keyed
-            // by Assessment No, to both candidate master student paths seen
-            // across the system (artifacts/{appId}/students per the Biodata
-            // Editor, and Results/default-app-id/students per the Parent
-            // Portal's child-linking) so the record lands correctly
-            // regardless of which one is actually canonical. Grade/Class
+            // Biodata Editor — written straight to the canonical Students DB,
+            // keyed by Assessment No. Grade/Class
             // both come straight from what the parent requested at
             // admission time (gradeApplyingFor) — no re-entry needed here.
             const enrolledAt = Date.now();
@@ -7570,11 +7565,9 @@
               enrolledBy: state.user?.displayName || state.user?.email || 'Admin'
             };
 
-            const PRIMARY_PATH = `artifacts/${APP_ID}/students`;
-            const SECONDARY_PATH = `Results/default-app-id/students`;
+            const STUDENTS_PATH = `Results/${APP_ID}/students`;
 
-            await set(ref(db, `${PRIMARY_PATH}/${safeKey}`), record);
-            await set(ref(db, `${SECONDARY_PATH}/${safeKey}`), record);
+            await set(ref(db, `${STUDENTS_PATH}/${safeKey}`), record);
 
             await update(ref(db, `admissionRequests/${key}`), {
               enrolledStudentKey: safeKey,
@@ -7965,11 +7958,7 @@
           if(!isConfirmed || !formVals) return;
 
           // Full biodata-schema record, same field names as the Admin
-          // Biodata Editor — written to BOTH candidate master student
-          // paths seen across the system (artifacts/{appId}/students per
-          // the Biodata Editor, and Results/default-app-id/students per
-          // the Parent Portal's child-linking) so the record lands
-          // correctly regardless of which one is actually canonical.
+          // Biodata Editor — written to the canonical students collection.
           const record = {
             'Grade': p['Grade'] || '',
             'Class': formVals.klass || '',
@@ -7992,23 +7981,20 @@
             enrolledBy: state.user?.displayName || state.user?.email || 'Admin'
           };
 
-          const PRIMARY_PATH = `artifacts/${APP_ID}/students`;
-          const SECONDARY_PATH = `Results/default-app-id/students`;
+          const STUDENTS_PATH = `Results/${APP_ID}/students`;
+          const safeKey = formVals.assNo.replace(/[.#$/\[\]]/g, '_');
 
           try{
-            const newRef = push(ref(db, PRIMARY_PATH));
-            const newKey = newRef.key;
-            await set(newRef, record);
-            await set(ref(db, `${SECONDARY_PATH}/${newKey}`), record);
+            await set(ref(db, `${STUDENTS_PATH}/${safeKey}`), record);
 
             if(p.admissionRequestKey){
               await update(ref(db, `admissionRequests/${p.admissionRequestKey}`), {
-                enrolledStudentKey: newKey,
+                enrolledStudentKey: safeKey,
                 enrolledAt: Date.now()
               }).catch(()=>{});
             }
             await remove(ref(db, `pendingEnrollments/${key}`));
-            toast('Student enrolled — record created in both Students DB paths', 'ok');
+            toast(`Student enrolled — record saved under Assessment No ${safeKey}`, 'ok');
           }catch(err){ toast(err?.message || String(err) || 'Unknown error', 'err'); }
         });
       });
