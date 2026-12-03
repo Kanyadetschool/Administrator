@@ -1945,6 +1945,12 @@ const FB_CONFIG = {
   appId:"1:409708360032:web:a21d63e8cb5fa1ecabee05"
 };
 const DB_PATH = 'Results/default-app-id/students';
+function isEnrollmentOnlyResultRecord(record){
+  return !!record && !!(
+    record.recordType === 'enrollment' ||
+    (record.enrolledFromAdmissionKey && !String(record.Term || '').trim())
+  );
+}
 
 // ── Non-subject metadata keys to always exclude ──
 const META_KEYS = new Set([
@@ -2230,6 +2236,7 @@ async function doLogin(){
     const found = [];
     for(const key in data){
       const s = data[key];
+      if(isEnrollmentOnlyResultRecord(s)) continue;
       if(matchName(s['Official Student Name'], name)) found.push({id:key,...s});
     }
 

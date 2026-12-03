@@ -6372,6 +6372,14 @@ const FB_CONFIG = {
                                                           
 }
 const DB_PATH = 'Results/default-app-id/students';
+const ENROLLMENT_NODE = '__enrollment_registry_v1__';
+const ENROLLMENT_PATH = `${DB_PATH}/${ENROLLMENT_NODE}`;
+function isEnrollmentOnlyResultRecord(record){
+  return !!record && !!(
+    record.recordType === 'enrollment' ||
+    (record.enrolledFromAdmissionKey && !String(record.Term || '').trim())
+  );
+}
 const AUDIT_PATH = 'audit_logs';
 const LOCK_PATH  = 'termLocks'; // {encodedTermKey: {locked:true, lockedBy, lockedAt, label}}
 const PENDING_EXAMS_PATH = 'pendingExams'; // {encodedCompound: {compound, grade, createdBy, createdByUid, createdAt}}
@@ -6452,6 +6460,7 @@ const GRADE_SCALE = [
    STATE
 ══════════════════════════════════════════ */
 let db, allData = [], filteredStudents = [], filteredResults = [];
+let _legacyEnrollmentProfiles = [];
 let currentPage = 1, resultsPage = 1;
 const PAGE_SIZE = 10;
 let dupPage = 1;
@@ -11990,13 +11999,16 @@ function loadAllData(){
 
     // ── Phase 1: render from localStorage cache instantly (~10ms) ────────────
     const cached = _loadCache();
-    if (cached && cached.length) {
-      allData = cached;
+    const cachedResultRows = Array.isArray(cached)
+      ? cached.filter(record => record.id !== ENROLLMENT_NODE && !isEnrollmentOnlyResultRecord(record))
+      : [];
+    if (cachedResultRows.length) {
+      allData = cachedResultRows;
       _firstLoad = false;
-      SetupProgress.step(3,'active', cached.length + ' cached — syncing…','↻');
+      SetupProgress.step(3,'active', cachedResultRows.length + ' cached — syncing…','↻');
       SetupProgress.step(4,'active','Rendering from cache…','…');
-      if (detailEl3) detailEl3.textContent = 'Loaded ' + cached.length + ' records from cache — syncing…';
-      window._perfMark && window._perfMark(`Cache hit (${cached.length} records) — calling renderAll()`);
+      if (detailEl3) detailEl3.textContent = 'Loaded ' + cachedResultRows.length + ' records from cache — syncing…';
+      window._perfMark && window._perfMark(`Cache hit (${cachedResultRows.length} records) — calling renderAll()`);
       window._perfTime('⏱ Stage: renderAll() from cache');
       renderAll(); // instant render — user sees data immediately
       window._perfTimeEnd('⏱ Stage: renderAll() from cache');
@@ -12016,7 +12028,17 @@ function loadAllData(){
         window._perfMark && window._perfMark('First onValue payload received from Firebase');
       }
       const data = snap.val();
-      if(!data){
+      _legacyEnrollmentProfiles = data
+        ? Object.entries(data)
+            .filter(([key, record]) => key !== ENROLLMENT_NODE && isEnrollmentOnlyResultRecord(record))
+            .map(([id, record]) => ({id, ...record}))
+        : [];
+      const resultEntries = data
+        ? Object.entries(data).filter(([key, record]) =>
+            key !== ENROLLMENT_NODE && !isEnrollmentOnlyResultRecord(record)
+          )
+        : [];
+      if(!resultEntries.length){
         if(_firstLoad){
           notify('No data found in database.','warn');
           SetupProgress.step(3,'done','No records found','0');
@@ -12031,7 +12053,7 @@ function loadAllData(){
         _firstLoad = false;
         return;
       }
-      const fresh = Object.entries(data).map(([key,val])=>({id:key,...val}));
+      const fresh = resultEntries.map(([key,val])=>({id:key,...val}));
       const changed = fresh.length !== allData.length;
       allData = fresh;
       _saveCache(fresh); // persist for next session
@@ -23519,11 +23541,37 @@ async function loadQuickEntry(){
     _qeBorrowedFromTerm = _qeLatestTermForGrade(pendingGrade, selCompound);
     rosterRows = _qeBorrowedFromTerm ? allData.filter(r => getRecordTerm(r) === _qeBorrowedFromTerm) : [];
   }
+  let enrollmentRows = [];
+  if(!useExact){
+    enrollmentRows = _legacyEnrollmentProfiles.filter(record =>
+      (record.recordType === 'enrollment' || record.enrolledFromAdmissionKey) &&
+      (record.enrollmentStatus || 'active') === 'active' &&
+      gShort(record['Grade']) === gShort(pendingGrade)
+    );
+    try{
+      const {ref, get} = window._fb;
+      const enrollmentSnap = await get(ref(db, ENROLLMENT_PATH));
+      const enrollmentData = enrollmentSnap.exists() ? enrollmentSnap.val() : {};
+      const currentEnrollmentRows = Object.entries(enrollmentData)
+        .map(([id, record]) => ({id, ...record}))
+        .filter(record =>
+          record.recordType === 'enrollment' &&
+          (record.enrollmentStatus || 'active') === 'active' &&
+          gShort(record['Grade']) === gShort(pendingGrade)
+        );
+      enrollmentRows.push(...currentEnrollmentRows);
+    }catch(err){
+      console.warn('[Quick Entry] Could not load the enrollment roster:', err);
+      notify('⚠️ Could not load newly enrolled students. Existing result rosters are still available.','warn',6000);
+    }
+    if(mySeq !== _qeLoadSeq) return;
+  }
+  const rosterSourceRows = [...rosterRows, ...enrollmentRows];
   _qeWasPending = !useExact; // remembered so submitQuickEntry can double-check with the user
 
   const seenAsmNo = new Set(), seenULI = new Set(), seenNoIdName = new Set();
   const students = [];
-  rosterRows.forEach(r => {
+  rosterSourceRows.forEach(r => {
     const asmNo = _qeRealId(r['Assessment No']);
     const uli = _qeRealId(r['ULI']);
     const name = String(r['Official Student Name']||'').trim().toLowerCase();

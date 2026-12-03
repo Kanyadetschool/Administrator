@@ -2424,7 +2424,7 @@
   <script type="module">
     import { initializeApp, getApps } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
     import { getAuth, onAuthStateChanged, signOut, createUserWithEmailAndPassword, sendPasswordResetEmail, initializeRecaptchaConfig } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-    import { getDatabase, ref, get, set, push, update, remove, onValue, query, orderByChild, limitToLast } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+    import { getDatabase, ref, get, set, push, update, remove, onValue, query, orderByChild, limitToLast, runTransaction } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
     import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
     import { SessionManager } from './js/session-manager.js';
     import { mountHomeContacts } from './js/home-contacts-view.js?v=20261203-10';
@@ -2435,6 +2435,8 @@
     const FB_CONFIG = FIREBASE_CONFIG;
 
     const RESULTS_PATH = PATHS.RESULTS_PATH;
+    const STUDENT_ENROLLMENT_NODE = '__enrollment_registry_v1__';
+    const STUDENT_ENROLLMENTS_PATH = `${RESULTS_PATH}/${STUDENT_ENROLLMENT_NODE}`;
     const LOCK_PATH = PATHS.LOCK_PATH;
     // Hardcoded (not PATHS.AUDIT_PATH) to guarantee this matches
     // Results-portal.html's own `const AUDIT_PATH = 'audit_logs'` exactly —
@@ -3995,8 +3997,16 @@
       if(cacheChanged('teachers', list)) computeTeachers(list);
     }
 
+    function isEnrollmentOnlyResultRecord(record){
+      return !!record && !!(
+        record.recordType === 'enrollment' ||
+        (record.enrolledFromAdmissionKey && !String(record.Term || '').trim())
+      );
+    }
     function computeResults(data){
-      state.results = Object.entries(data).map(([id, v]) => ({ id, ...v }));
+      state.results = Object.entries(data)
+        .filter(([id, record]) => id !== STUDENT_ENROLLMENT_NODE && !isEnrollmentOnlyResultRecord(record))
+        .map(([id, v]) => ({ id, ...v }));
       renderResults();
       deriveStudentsFromResults(state.results);
     }
@@ -4137,18 +4147,10 @@
       if(cacheChanged('pendingEnrollments', data)) computePendingEnrollments(data);
     }
 
-    /* ── Recently Added to Students DB — watches Results/{APP_ID}/students
-       (the canonical students collection used by the enrollment flow), so
-       ANY newly created student record shows
-       up here — however it was added: Admissions enrollment, bulk import,
-       or a manual add elsewhere. Records carrying a real enrolledAt (the
-       Admissions flow) use that as their timestamp. Everything else has no
-       reliable "added at" field to read, so we track it ourselves: the
-       first time this browser ever sees a given student key, we stamp it
-       with the current time in localStorage. On that very first run we
-       stamp the WHOLE existing roster silently (bootstrap) without
-       treating it as "just added" or toasting for it — only keys that
-       show up AFTER that baseline count as new. ── */
+    /* ── Recently Added to Students DB — watches the enrollment registry
+       under Results/{APP_ID}/students. Exam result rows remain direct
+       children of the students node and are never mistaken for new
+       enrollments here. ── */
     function computeRecentlyAddedStudents(data){
       const bootstrapping = !cacheGet('student_first_seen');
       const firstSeen = cacheGet('student_first_seen') || {};
@@ -4179,9 +4181,56 @@
       renderRecentlyAddedStudents();
     }
     async function loadRecentlyAddedStudents(){
-      const snap = await get(ref(db, `Results/${APP_ID}/students`));
-      const data = snap.exists() ? snap.val() : {};
+      const snap = await get(ref(db, RESULTS_PATH));
+      const allRecords = snap.exists() ? snap.val() : {};
+      const data = { ...(allRecords[STUDENT_ENROLLMENT_NODE] || {}) };
+      Object.entries(allRecords).forEach(([key, record]) => {
+        if(key !== STUDENT_ENROLLMENT_NODE &&
+           record?.enrolledFromAdmissionKey &&
+           !String(record.Term || '').trim() &&
+           !data[key]){
+          data[key] = record;
+        }
+      });
       if(cacheChanged('recentlyAddedStudents', data)) computeRecentlyAddedStudents(data);
+    }
+    async function getEnrollmentRecordForWrite(assessmentKey){
+      const [registrySnap, legacyRecordSnap] = await Promise.all([
+        get(ref(db, STUDENT_ENROLLMENTS_PATH)),
+        get(ref(db, `${RESULTS_PATH}/${assessmentKey}`))
+      ]);
+      const registry = registrySnap.exists() ? registrySnap.val() : {};
+      if(legacyRecordSnap.exists()){
+        throw new Error(`A record already exists at Assessment No ${assessmentKey} in the Results path. Check whether it is an earlier enrollment or a result record before retrying; no new enrollment was created.`);
+      }
+      if(registry && (
+        typeof registry !== 'object' ||
+        Array.isArray(registry) ||
+        (registry['Assessment No'] != null && typeof registry['Assessment No'] !== 'object') ||
+        (registry.Term != null && typeof registry.Term !== 'object') ||
+        typeof registry.recordType === 'string'
+      )){
+        throw new Error('The enrollment registry path is occupied by a record with another shape. No student data was changed; ask an administrator to inspect it.');
+      }
+      return registry && registry[assessmentKey] ? registry[assessmentKey] : null;
+    }
+    async function saveEnrollmentRecord(assessmentKey, record){
+      const result = await runTransaction(ref(db, STUDENT_ENROLLMENTS_PATH), registry => {
+        if(registry == null) return { [assessmentKey]: record };
+        if(
+          typeof registry !== 'object' ||
+          Array.isArray(registry) ||
+          (registry['Assessment No'] != null && typeof registry['Assessment No'] !== 'object') ||
+          (registry.Term != null && typeof registry.Term !== 'object') ||
+          typeof registry.recordType === 'string'
+        ) return;
+        const existing = registry[assessmentKey];
+        if(existing && existing.enrolledFromAdmissionKey !== record.enrolledFromAdmissionKey) return;
+        return { ...registry, [assessmentKey]: record };
+      });
+      if(!result.committed){
+        throw new Error(`Assessment No ${assessmentKey} could not be saved because an enrollment record already exists or the registry has an unexpected shape. No record was overwritten.`);
+      }
     }
 
     /* ── Notification Center ── */
@@ -5345,7 +5394,9 @@
         toast(`Can't load admissions: ${err?.message || err}`, 'err');
       });
       onValue(ref(db, 'pendingEnrollments'), () => loadPendingEnrollments());
-      onValue(ref(db, `Results/${APP_ID}/students`), () => loadRecentlyAddedStudents());
+      onValue(ref(db, STUDENT_ENROLLMENTS_PATH), () => loadRecentlyAddedStudents(), (err) => {
+        toast(`Can't watch student enrollments: ${err?.message || err}`, 'err');
+      });
       onValue(ref(db, LUNCH_PATH), () => loadLunch());
       // Library system nodes — same RTDB, so one debounced reload covers all.
       ['books','issuance','fines','bookRequests','reservations'].forEach(node => {
@@ -7521,6 +7572,11 @@
           const safeKey = assNo.replace(/[.#$/\[\]]/g, '_');
 
           try{
+            const existingEnrollment = await getEnrollmentRecordForWrite(safeKey);
+            const existingAdmissionKey = existingEnrollment?.enrolledFromAdmissionKey;
+            if(existingEnrollment && existingAdmissionKey !== key){
+              throw new Error(`Assessment No ${safeKey} is already assigned to another enrollment record. Verify the existing student before approving this request.`);
+            }
             const decidedAt = Date.now();
             const decisionNote = note || 'Application approved; enrollment is being prepared.';
             await update(ref(db, `admissionRequests/${key}`), {
@@ -7537,9 +7593,10 @@
               ...admissionProgressPatch(key, 'decision_made', decisionNote, decidedAt)
             });
 
-            // Full biodata-schema record, same field names as the Admin
-            // Biodata Editor — written straight to the canonical Students DB,
-            // keyed by Assessment No. Grade/Class
+            // Full biodata-schema record, saved in the enrollment registry
+            // by Assessment No. Keeping it outside the root result rows
+            // prevents an unscored admission from appearing as a result.
+            // Grade/Class
             // both come straight from what the parent requested at
             // admission time (gradeApplyingFor) — no re-entry needed here.
             const enrolledAt = Date.now();
@@ -7558,6 +7615,8 @@
               'Home Address': admRec.address || '',
               'Emergency Contact Name': '',
               'Emergency Contact Phone': '',
+              recordType: 'enrollment',
+              enrollmentStatus: 'active',
               previousSchool: admRec.prevSchool || '',
               notes: admRec.notes || '',
               enrolledFromAdmissionKey: key,
@@ -7565,9 +7624,7 @@
               enrolledBy: state.user?.displayName || state.user?.email || 'Admin'
             };
 
-            const STUDENTS_PATH = `Results/${APP_ID}/students`;
-
-            await set(ref(db, `${STUDENTS_PATH}/${safeKey}`), record);
+            await saveEnrollmentRecord(safeKey, record);
 
             await update(ref(db, `admissionRequests/${key}`), {
               enrolledStudentKey: safeKey,
@@ -7974,6 +8031,8 @@
             'Home Address': p['Home Address'] || '',
             'Emergency Contact Name': '',
             'Emergency Contact Phone': '',
+            recordType: 'enrollment',
+            enrollmentStatus: 'active',
             previousSchool: p.previousSchool || '',
             notes: p.notes || '',
             enrolledFromAdmissionKey: p.admissionRequestKey || p.key,
@@ -7981,11 +8040,16 @@
             enrolledBy: state.user?.displayName || state.user?.email || 'Admin'
           };
 
-          const STUDENTS_PATH = `Results/${APP_ID}/students`;
           const safeKey = formVals.assNo.replace(/[.#$/\[\]]/g, '_');
 
           try{
-            await set(ref(db, `${STUDENTS_PATH}/${safeKey}`), record);
+            const existingEnrollment = await getEnrollmentRecordForWrite(safeKey);
+            const expectedAdmissionKey = p.admissionRequestKey || p.key;
+            const existingAdmissionKey = existingEnrollment?.enrolledFromAdmissionKey;
+            if(existingEnrollment && existingAdmissionKey !== expectedAdmissionKey){
+              throw new Error(`Assessment No ${safeKey} is already assigned to another enrollment record. Verify the existing student before enrolling.`);
+            }
+            await saveEnrollmentRecord(safeKey, record);
 
             if(p.admissionRequestKey){
               await update(ref(db, `admissionRequests/${p.admissionRequestKey}`), {
