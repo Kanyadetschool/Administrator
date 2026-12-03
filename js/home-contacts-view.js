@@ -1,4 +1,22 @@
-const CONTACTS_PATH = 'studentContacts';
+const CONTACTS_PATH = 'enrollmentProfiles';
+const CONTACT_PROFILE_FIELDS = {
+  bc: 'homeContacts/birthCertificateNo',
+  dob: 'dateOfBirth',
+  home: 'homeContacts/homePhone',
+  fn: 'homeContacts/fatherName',
+  fid: 'homeContacts/fatherIdNo',
+  fp: 'homeContacts/fatherPhone',
+  mn: 'homeContacts/motherName',
+  mid: 'homeContacts/motherIdNo',
+  mp: 'homeContacts/motherPhone',
+  gn: 'guardianName',
+  gid: 'homeContacts/guardianIdNo',
+  gp: 'guardianPhone',
+  primary: 'homeContacts/primary',
+  preferredMethod: 'homeContacts/preferredMethod',
+  preferredTime: 'homeContacts/preferredTime',
+  note: 'homeContacts/note'
+};
 const SCHOOL_NAME = 'Kanyadet Primary & Junior School';
 const PARENT_PORTAL_LINK = 'https://kanyadet-school-admin.web.app/#homecontacts';
 const CONTACT_FIELDS = [
@@ -126,7 +144,44 @@ function learnerInitials(value){
 }
 
 function contactKey(assessmentNo){
+  return String(assessmentNo || '').trim().replace(/[.#$\/\[\]]/g, '_');
+}
+
+function legacyContactKey(assessmentNo){
   return String(assessmentNo || '').trim().replace(/[.#$\/\[\]\s]/g, '_');
+}
+
+function contactProfileView(profile, legacy){
+  const old = legacy || {};
+  const home = profile && profile.homeContacts || {};
+  const value = (source, key, fallback) =>
+    source && Object.prototype.hasOwnProperty.call(source, key) ? source[key] : fallback;
+  return {
+    ...old,
+    ...(profile || {}),
+    ...home,
+    bc: value(home, 'birthCertificateNo', old.bc || ''),
+    dob: value(profile, 'dateOfBirth', old.dob || ''),
+    home: value(home, 'homePhone', old.home || ''),
+    fn: value(home, 'fatherName', old.fn || ''),
+    fid: value(home, 'fatherIdNo', old.fid || ''),
+    fp: value(home, 'fatherPhone', old.fp || ''),
+    mn: value(home, 'motherName', old.mn || ''),
+    mid: value(home, 'motherIdNo', old.mid || ''),
+    mp: value(home, 'motherPhone', old.mp || ''),
+    gn: value(profile, 'guardianName', old.gn || ''),
+    gid: value(home, 'guardianIdNo', old.gid || ''),
+    gp: value(profile, 'guardianPhone', old.gp || ''),
+    primary: value(home, 'primary', old.primary || ''),
+    preferredMethod: value(home, 'preferredMethod', old.preferredMethod || ''),
+    preferredTime: value(home, 'preferredTime', old.preferredTime || ''),
+    note: value(home, 'note', old.note || ''),
+    bad: value(home, 'bad', old.bad || {}),
+    pickup: value(home, 'pickup', old.pickup || {}),
+    verify: value(home, 'verify', old.verify || {}),
+    changeHistory: value(home, 'changeHistory', old.changeHistory || {}),
+    lastContact: value(home, 'lastContact', old.lastContact || {})
+  };
 }
 
 function normalisePhone(value){
@@ -352,7 +407,7 @@ export async function mountHomeContacts(area, options){
           <small class="hc-muted">Call, WhatsApp and SMS open your device's communication app. Parent Portal notices never include phone numbers or student scores.</small>
         </div>
       </div>
-      <div class="card hc-table-wrap" data-hc-list><div class="empty-state"><div class="es-icon">⏳</div><div class="es-sub">Reading studentContacts…</div></div></div>
+      <div class="card hc-table-wrap" data-hc-list><div class="empty-state"><div class="es-icon">⏳</div><div class="es-sub">Reading enrollment profiles…</div></div></div>
       <div class="hc-pagination" data-hc-pagination aria-label="Home Contacts pagination"></div>
       <div class="hc-overlay" data-hc-contact-overlay role="dialog" aria-modal="true" aria-labelledby="hc-contact-title">
         <div class="hc-dialog">
@@ -556,7 +611,23 @@ export async function mountHomeContacts(area, options){
   }
 
   async function patchContact(student, patch){
-    await update(ref(db, `${CONTACTS_PATH}/${student.key}`), patch);
+    const now = Date.now();
+    const current = contacts[student.key] || {};
+    const updates = {
+      [`${CONTACTS_PATH}/${student.key}/updatedAt`]: now,
+      [`${CONTACTS_PATH}/${student.key}/updatedBy`]: user && user.uid || '',
+      [`${CONTACTS_PATH}/${student.key}/updatedByName`]: byName,
+      [`${CONTACTS_PATH}/${student.key}/updatedByUid`]: user && user.uid || '',
+      [`${CONTACTS_PATH}/${student.key}/createdAt`]: current.createdAt || now
+    };
+    Object.entries(patch).forEach(([path, value]) => {
+      const [field, ...rest] = path.split('/');
+      if(['createdAt','updatedAt','updatedBy','updatedByName','updatedByUid'].includes(field)) return;
+      const target = CONTACT_PROFILE_FIELDS[field] || `homeContacts/${field}`;
+      const dbPath = rest.length ? `${target}/${rest.join('/')}` : target;
+      updates[`${CONTACTS_PATH}/${student.key}/${dbPath}`] = value;
+    });
+    await update(ref(db), updates);
     contactMutationVersion++;
     const contact = contacts[student.key] || (contacts[student.key] = {});
     Object.entries(patch).forEach(([path, value]) => {
@@ -1397,16 +1468,47 @@ export async function mountHomeContacts(area, options){
 
   async function load(){
     if(!hasCachedContacts()){
-      list.innerHTML = '<div class="empty-state"><div class="es-icon">⏳</div><div class="es-sub">Reading studentContacts…</div></div>';
+      list.innerHTML = '<div class="empty-state"><div class="es-icon">⏳</div><div class="es-sub">Reading enrollment profiles…</div></div>';
     }
     const mutationVersionAtStart = contactMutationVersion;
     try{
-      const snapshot = await get(ref(db, CONTACTS_PATH));
+      let profileRecords = {};
+      let legacyRecords = {};
+      if(admin){
+        const [profileSnapshot, legacySnapshot] = await Promise.all([
+          get(ref(db, CONTACTS_PATH)),
+          get(ref(db, 'studentContacts'))
+        ]);
+        profileRecords = profileSnapshot.exists() ? profileSnapshot.val() || {} : {};
+        const storedLegacy = legacySnapshot.exists() ? legacySnapshot.val() || {} : {};
+        [...roster.values()].forEach(student => {
+          const legacy = storedLegacy[legacyContactKey(student.assessmentNo)];
+          if(legacy) legacyRecords[student.key] = legacy;
+        });
+      }else{
+        const studentsToRead = [...roster.values()];
+        const workers = Array.from({length:Math.min(12, studentsToRead.length)}, async () => {
+          while(studentsToRead.length){
+            const student = studentsToRead.shift();
+            const [profileSnapshot, legacySnapshot] = await Promise.all([
+              get(ref(db, `${CONTACTS_PATH}/${student.key}`)),
+              get(ref(db, `studentContacts/${legacyContactKey(student.assessmentNo)}`))
+            ]);
+            if(profileSnapshot.exists()) profileRecords[student.key] = profileSnapshot.val() || {};
+            if(legacySnapshot.exists()) legacyRecords[student.key] = legacySnapshot.val() || {};
+          }
+        });
+        await Promise.all(workers);
+      }
       if(mutationVersionAtStart !== contactMutationVersion){
         if(root.isConnected) setTimeout(load, 0);
         return;
       }
-      contacts = snapshot.exists() ? snapshot.val() || {} : {};
+      const contactKeys = new Set([...Object.keys(profileRecords), ...Object.keys(legacyRecords)]);
+      contacts = Object.fromEntries([...contactKeys].map(key => [
+        key,
+        contactProfileView(profileRecords[key], legacyRecords[key])
+      ]));
       studentContactsCacheKey = memoryCacheKey;
       studentContactsCache = contacts;
       populateGrades();
@@ -1417,7 +1519,7 @@ export async function mountHomeContacts(area, options){
         showMessage(`Could not refresh contacts: ${error && error.message || error}. Showing cached data.`, 'error');
         return;
       }
-      list.innerHTML = `<div class="empty-state"><div class="es-icon">⚠️</div><div class="es-title">Could not load contacts</div><div class="es-sub">${esc(error && error.message || error)}<br>Check the studentContacts database rule and try Refresh.</div></div>`;
+      list.innerHTML = `<div class="empty-state"><div class="es-icon">⚠️</div><div class="es-title">Could not load contacts</div><div class="es-sub">${esc(error && error.message || error)}<br>Check the enrollmentProfiles database rule and try Refresh.</div></div>`;
       summary.textContent = 'Contacts unavailable';
     }
   }

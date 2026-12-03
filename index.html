@@ -15,6 +15,8 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/micromodal@0.4.10/dist/micromodal.min.js"></script>
   <link rel="stylesheet" href="./PWA/pwa.css">
   <script src="./PWA/pwa.js" ></script>
 
@@ -986,6 +988,7 @@
         <div class="s-label">Navigation</div>
         <div class="nav-item active" data-view="dashboard"><span class="nav-icon">📊</span>Dashboard <span class="nav-badge" id="nav-pending">0</span></div>
         <div class="nav-item" data-view="students"><span class="nav-icon">🎓</span>Students <span class="nav-badge" id="nav-students">—</span></div>
+        <div class="nav-item" data-view="enrollment" data-title="Enrollment" data-crumb="Manage student enrollment and departures"><span class="nav-icon">🗂️</span>Enrollment</div>
         <div class="nav-item" data-view="homecontacts"><span class="nav-icon">🏠</span>Home Contacts</div>
         <div class="nav-item" data-view="admissions"><span class="nav-icon">📝</span>Admissions <span class="nav-badge orange" id="nav-admissions">0</span></div>
         <div class="nav-item" data-view="teachers"><span class="nav-icon">👩‍🏫</span>Teachers <span class="nav-badge" id="nav-teachers">—</span></div>
@@ -1294,6 +1297,10 @@
               <div id="stu-quality-stats"></div>
             </div>
           </div>
+        </section>
+
+        <section class="view" id="enrollment">
+          <div id="enrollment-manager"></div>
         </section>
 
         <section class="view" id="homecontacts"></section>
@@ -2427,7 +2434,8 @@
     import { getDatabase, ref, get, set, push, update, remove, onValue, query, orderByChild, limitToLast, runTransaction } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
     import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
     import { SessionManager } from './js/session-manager.js';
-    import { mountHomeContacts } from './js/home-contacts-view.js?v=20261203-10';
+    import { mountHomeContacts } from './js/home-contacts-view.js?v=20261203-11';
+    import { renderEnrollmentManager } from './js/enrollment-manager.js';
     // import { SessionManager } from 'https://kanyadet-school-admin.web.app/js/session-manager.js';
 
     import { FIREBASE_CONFIG, APP_ID, PATHS } from './js/config.js';
@@ -2437,6 +2445,13 @@
     const RESULTS_PATH = PATHS.RESULTS_PATH;
     const STUDENT_ENROLLMENT_NODE = '__enrollment_registry_v1__';
     const STUDENT_ENROLLMENTS_PATH = `${RESULTS_PATH}/${STUDENT_ENROLLMENT_NODE}`;
+    function canonicalEnrollmentGrade(value){
+      const match = String(value || '').match(/\bGrade\s*\d+\b/i);
+      return match ? match[0].replace(/\s+/g, ' ').trim() : '';
+    }
+    function localDateValue(date){
+      return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+    }
     const LOCK_PATH = PATHS.LOCK_PATH;
     // Hardcoded (not PATHS.AUDIT_PATH) to guarantee this matches
     // Results-portal.html's own `const AUDIT_PATH = 'audit_logs'` exactly —
@@ -2519,6 +2534,7 @@
     const VIEW_META = {
       dashboard: ['Dashboard', 'School command center / overview'],
       students: ['Students', 'Active enrollment registry'],
+      enrollment: ['Enrollment', 'Manage student enrollment and departures'],
       homecontacts: ['Home Contacts', 'Learner and parent contact details'],
       admissions: ['Admissions', 'Review and decide on new admission requests'],
       teachers: ['Teachers', 'Staff roster & roles'],
@@ -3689,6 +3705,29 @@
       });
     })();
 
+    async function renderEnrollmentPage(){
+      const area = $('enrollment-manager');
+      if(!area) return;
+      try{
+        await renderEnrollmentManager(area, {
+          db, ref, get, remove, update, push, runTransaction,
+          resultsPath: RESULTS_PATH,
+          XLSX: window.XLSX,
+          isAdmin: () => state.isAdvancedAdmin,
+          canManageGrade: () => state.isAdvancedAdmin,
+          user: () => ({
+            uid: state.user?.uid || '',
+            name: state.user?.displayName || state.user?.email || 'Admin',
+            email: state.user?.email || ''
+          }),
+          MicroModal: window.MicroModal,
+          toast: (message, type) => toast(message, type === 'success' ? 'ok' : type === 'error' ? 'err' : type)
+        });
+      }catch(error){
+        toast('Could not open Enrollment: ' + error.message, 'err');
+      }
+    }
+
     function navTo(view){
       document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.view === view));
       document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === view));
@@ -3705,6 +3744,7 @@
       if(view === 'audit') renderAudit();
       if(view === 'calendar') renderCalendar();
       if(view === 'homecontacts') renderHomeContacts();
+      if(view === 'enrollment') renderEnrollmentPage();
       if(view === 'studentsearch'){ const f = $('studentSearchFrame'); if(f && f.getAttribute('src') === 'about:blank') f.src = f.dataset.src; }
       if(view === 'studentbiodata'){ const f = $('studentBiodataFrame'); if(f && f.getAttribute('src') === 'about:blank') f.src = f.dataset.src; }
       if(view === 'graduation'){ const fr = $('graduationFrame'); if(fr && fr.getAttribute('src') === 'about:blank') fr.src = fr.dataset.src; }
@@ -5386,6 +5426,7 @@
           computeResults(data);
           updateDashboard();
           populateGradeSelects();
+          if($('enrollment')?.classList.contains('active')) renderEnrollmentPage();
         }
       });
       onValue(ref(db, ANNOUNCEMENTS_PATH), () => loadAnnouncements());
@@ -5394,7 +5435,10 @@
         toast(`Can't load admissions: ${err?.message || err}`, 'err');
       });
       onValue(ref(db, 'pendingEnrollments'), () => loadPendingEnrollments());
-      onValue(ref(db, STUDENT_ENROLLMENTS_PATH), () => loadRecentlyAddedStudents(), (err) => {
+      onValue(ref(db, STUDENT_ENROLLMENTS_PATH), () => {
+        loadRecentlyAddedStudents();
+        if($('enrollment')?.classList.contains('active')) renderEnrollmentPage();
+      }, (err) => {
         toast(`Can't watch student enrollments: ${err?.message || err}`, 'err');
       });
       onValue(ref(db, LUNCH_PATH), () => loadLunch());
@@ -7549,6 +7593,18 @@
             ));
             return;
           }
+          if(!String(admRec.gradeApplyingFor || '').trim()){
+            errorToast('Approve failed', new Error(
+              `Admission request "${admRec.childName || key}" has no requested grade. Confirm the learner's current enrollment grade before approval.`
+            ));
+            return;
+          }
+          if(!String(admRec.childName || '').trim()){
+            errorToast('Approve failed', new Error(
+              `Admission request "${key}" has no learner name. Complete the learner's identity before approval.`
+            ));
+            return;
+          }
 
           // School requirements are entered once and reused for every admission letter.
           const defaultReq = await loadDefaultAdmReq();
@@ -7593,38 +7649,56 @@
               ...admissionProgressPatch(key, 'decision_made', decisionNote, decidedAt)
             });
 
-            // Full biodata-schema record, saved in the enrollment registry
-            // by Assessment No. Keeping it outside the root result rows
-            // prevents an unscored admission from appearing as a result.
-            // Grade/Class
-            // both come straight from what the parent requested at
-            // admission time (gradeApplyingFor) — no re-entry needed here.
+            // Keep the Results registry to the fields needed for identity,
+            // placement, and enrollment status; family details are private.
             const enrolledAt = Date.now();
+            const enrolledBy = state.user?.displayName || state.user?.email || 'Admin';
+            const grade = admRec.gradeApplyingFor || '';
             const record = {
-              'Grade': admRec.gradeApplyingFor || '',
-              'Class': admRec.gradeApplyingFor || '',
+              'Grade': grade,
+              'Class': grade,
+              enrollmentGrade: canonicalEnrollmentGrade(grade),
               'Official Student Name': admRec.childName || '',
               'Assessment No': assNo,
               'ULI': admRec.uli || '',
-              'DOB': admRec.dob || '',
-              'Gender': admRec.gender || '',
-              'Mobile No': '',
-              'Email Address': admRec.email || '',
-              'Parent Guardian Name': admRec.guardianName || '',
-              'Parent Guardian Phone': admRec.phone || '',
-              'Home Address': admRec.address || '',
-              'Emergency Contact Name': '',
-              'Emergency Contact Phone': '',
               recordType: 'enrollment',
               enrollmentStatus: 'active',
-              previousSchool: admRec.prevSchool || '',
-              notes: admRec.notes || '',
+              enrollmentProfileConfirmed: true,
               enrolledFromAdmissionKey: key,
               enrolledAt,
-              enrolledBy: state.user?.displayName || state.user?.email || 'Admin'
+              enrolledBy
             };
 
             await saveEnrollmentRecord(safeKey, record);
+            const profileActorUid = state.user?.uid || '';
+            await update(ref(db), {
+              [`enrollmentProfiles/${safeKey}`]: {
+                officialName: admRec.childName || '',
+                preferredName: admRec.preferredName || '',
+                uli: admRec.uli || '',
+                dateOfBirth: admRec.dob || '',
+                guardianRelationship: admRec.relationship || '',
+                gender: admRec.gender || '',
+                currentGrade: grade,
+                classStream: grade,
+                admissionDate: localDateValue(new Date(enrolledAt)),
+                previousSchool: admRec.prevSchool || '',
+                lastGradeCompleted: admRec.lastGradeCompleted || '',
+                nationality: admRec.nationality || '',
+                homeLanguage: admRec.homeLanguage || '',
+                guardianName: admRec.guardianName || '',
+                guardianPhone: admRec.phone || '',
+                guardianEmail: admRec.email || '',
+                emergencyContactName: admRec.emergencyContactName || '',
+                emergencyContactRelationship: admRec.emergencyContactRelationship || '',
+                emergencyContactPhone: admRec.emergencyContactPhone || '',
+                homeAddress: admRec.address || '',
+                createdAt: enrolledAt,
+                updatedAt: enrolledAt,
+                updatedBy: enrolledBy,
+                updatedByUid: profileActorUid
+              }
+            });
 
             await update(ref(db, `admissionRequests/${key}`), {
               enrolledStudentKey: safeKey,
@@ -7995,7 +8069,8 @@
             title: 'Enroll ' + (p['Official Student Name'] || 'this child'),
             html:
               `<div class="swal2-input" style="display:flex;align-items:center;background:#f4f4f5;color:#555;cursor:default;">Assessment No: ${escapeHtml(p['Assessment No'] || '— not submitted —')}</div>` +
-              '<input id="swal-class" class="swal2-input" placeholder="Class / stream (e.g. Blue, East)">' +
+              `<input id="swal-grade" class="swal2-input" placeholder="Current grade (e.g. Grade 3)" value="${escapeHtml(p['Grade'] || '')}">` +
+              '<input id="swal-class" class="swal2-input" placeholder="Class / stream (optional)">' +
               `<input id="swal-uli" class="swal2-input" placeholder="ULI (optional)" value="${escapeHtml(p['ULI'] || '')}">`,
             focusConfirm: false,
             showCancelButton: true,
@@ -8003,41 +8078,41 @@
             confirmButtonText: 'Enroll',
             preConfirm: () => {
               const assNo = (p['Assessment No'] || '').trim();
+              const grade = document.getElementById('swal-grade').value.trim();
               const klass = document.getElementById('swal-class').value.trim();
               const uli = document.getElementById('swal-uli').value.trim();
               if(!assNo){
                 Swal.showValidationMessage('This admission request has no Assessment No on file — check the request in the Admissions tab before enrolling');
                 return false;
               }
-              return { assNo, klass, uli };
+              if(!String(p['Official Student Name'] || '').trim()){
+                Swal.showValidationMessage('Enter the learner’s official name before enrollment.');
+                return false;
+              }
+              if(!grade){
+                Swal.showValidationMessage('Enter and verify the learner’s current enrollment grade. Do not copy it from an exam record.');
+                return false;
+              }
+              return { assNo, grade, klass, uli };
             }
           });
           if(!isConfirmed || !formVals) return;
 
-          // Full biodata-schema record, same field names as the Admin
-          // Biodata Editor — written to the canonical students collection.
+          const enrolledAt = Date.now();
+          const enrolledBy = state.user?.displayName || state.user?.email || 'Admin';
           const record = {
-            'Grade': p['Grade'] || '',
-            'Class': formVals.klass || '',
+            'Grade': formVals.grade,
+            'Class': formVals.klass || formVals.grade,
+            enrollmentGrade: canonicalEnrollmentGrade(formVals.grade),
             'Official Student Name': p['Official Student Name'] || '',
             'Assessment No': formVals.assNo,
             'ULI': formVals.uli || '',
-            'DOB': p['DOB'] || '',
-            'Gender': p['Gender'] || '',
-            'Mobile No': '',
-            'Email Address': p['Email Address'] || '',
-            'Parent Guardian Name': p['Parent/Guardian Name'] || p['Parent Guardian Name'] || '',
-            'Parent Guardian Phone': p['Parent/Guardian Phone'] || p['Parent Guardian Phone'] || '',
-            'Home Address': p['Home Address'] || '',
-            'Emergency Contact Name': '',
-            'Emergency Contact Phone': '',
             recordType: 'enrollment',
             enrollmentStatus: 'active',
-            previousSchool: p.previousSchool || '',
-            notes: p.notes || '',
+            enrollmentProfileConfirmed: true,
             enrolledFromAdmissionKey: p.admissionRequestKey || p.key,
-            enrolledAt: Date.now(),
-            enrolledBy: state.user?.displayName || state.user?.email || 'Admin'
+            enrolledAt,
+            enrolledBy
           };
 
           const safeKey = formVals.assNo.replace(/[.#$/\[\]]/g, '_');
@@ -8050,6 +8125,35 @@
               throw new Error(`Assessment No ${safeKey} is already assigned to another enrollment record. Verify the existing student before enrolling.`);
             }
             await saveEnrollmentRecord(safeKey, record);
+            const profileActorUid = state.user?.uid || '';
+            await update(ref(db), {
+              [`enrollmentProfiles/${safeKey}`]: {
+                officialName: p['Official Student Name'] || '',
+                preferredName: p['Preferred Name'] || '',
+                uli: formVals.uli || '',
+                dateOfBirth: p['DOB'] || '',
+                guardianRelationship: p['Parent/Guardian Relationship'] || '',
+                gender: p['Gender'] || '',
+                currentGrade: formVals.grade,
+                classStream: formVals.klass || formVals.grade,
+                admissionDate: localDateValue(new Date(enrolledAt)),
+                previousSchool: p.previousSchool || '',
+                lastGradeCompleted: p.lastGradeCompleted || '',
+                nationality: p.nationality || '',
+                homeLanguage: p.homeLanguage || '',
+                guardianName: p['Parent/Guardian Name'] || p['Parent Guardian Name'] || '',
+                guardianPhone: p['Parent/Guardian Phone'] || p['Parent Guardian Phone'] || '',
+                guardianEmail: p['Email Address'] || '',
+                emergencyContactName: p['Emergency Contact Name'] || '',
+                emergencyContactRelationship: p['Emergency Contact Relationship'] || '',
+                emergencyContactPhone: p['Emergency Contact Phone'] || '',
+                homeAddress: p['Home Address'] || '',
+                createdAt: enrolledAt,
+                updatedAt: enrolledAt,
+                updatedBy: enrolledBy,
+                updatedByUid: profileActorUid
+              }
+            });
 
             if(p.admissionRequestKey){
               await update(ref(db, `admissionRequests/${p.admissionRequestKey}`), {

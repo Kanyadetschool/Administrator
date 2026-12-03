@@ -3656,12 +3656,12 @@ setInterval(_rotateAuthTip, 5000);
           <h2>Student Enrollment</h2>
           <div class="actions-row">
             <button class="btn btn-outline btn-sm" onclick="renderEnrollment()">↻ Refresh</button>
-            <button class="btn btn-green btn-sm" id="enrollment-backfill-btn" onclick="backfillScoredEnrollments()" style="display:none">Add scored students for review</button>
+            <button class="btn btn-green btn-sm" id="enrollment-backfill-btn" onclick="backfillScoredEnrollments()" style="display:none">Import learners for review</button>
           </div>
         </div>
         <div class="card" style="padding:14px 16px;margin-bottom:14px">
           <div style="font-weight:700;margin-bottom:5px">Enrollment is separate from exam scores</div>
-          <div style="font-size:13px;color:var(--text3)">Historical scored students are marked <strong>Needs review</strong> until an authorized class teacher or administrator confirms their enrollment. Departure reasons and history are stored in a staff-restricted database branch; result rows are never changed by enrollment actions.</div>
+          <div style="font-size:13px;color:var(--text3)">Learners found in existing Results records are marked <strong>Needs review</strong> until an administrator confirms their current enrollment grade. Exam terms and grades are not enrollment data. Departure reasons and history are stored in a staff-restricted database branch; result rows are never changed by enrollment actions.</div>
           <div id="enrollment-summary" style="font-size:12px;color:var(--text3);margin-top:8px"></div>
         </div>
         <div class="filter-row">
@@ -3678,7 +3678,7 @@ setInterval(_rotateAuthTip, 5000);
         <div class="card" style="padding:0">
           <div class="table-wrap">
             <table class="data-table">
-              <thead><tr><th>#</th><th>Student</th><th>Assessment No</th><th>Grade</th><th>Last result term</th><th>Enrollment status</th><th>Departure date</th><th>Actions</th></tr></thead>
+              <thead><tr><th>#</th><th>Student</th><th>ULI</th><th>Assessment No</th><th>Enrollment grade</th><th>Enrollment status</th><th>Departure date</th><th>Actions</th></tr></thead>
               <tbody id="enrollment-tbody"><tr><td colspan="8" style="text-align:center;padding:24px;color:var(--text3)">Loading enrollment records…</td></tr></tbody>
             </table>
           </div>
@@ -5253,7 +5253,7 @@ setInterval(_rotateAuthTip, 5000);
 </div><!-- /app-shell -->
 
 <!-- STUDENT DETAIL MODAL -->
-<!-- HOME CONTACTS MODAL (class teacher / Advanced Admin only) — stored in studentContacts/{AssessmentNo}, never on term records, never printed on report cards -->
+<!-- HOME CONTACTS MODAL (class teacher / Advanced Admin only) — stored in the enrollment profile, never on term records or report cards -->
 <div class="modal-overlay" id="contacts-modal" onclick="if(event.target===this)scCloseModal()">
   <div class="modal-box" style="max-width:560px">
     <div class="modal-hdr">
@@ -6418,6 +6418,28 @@ function isEnrollmentOnlyResultRecord(record){
     record.recordType === 'enrollment' ||
     (record.enrolledFromAdmissionKey && !String(record.Term || '').trim())
   );
+}
+function enrollmentGradeAccessMap(grades, studentRoot){
+  const assignedGrades = new Set((grades || []).map(gShort).filter(grade => grade && grade !== 'N/A'));
+  const gradeAccess = {};
+  const studentAccess = {};
+  assignedGrades.forEach(grade => { gradeAccess[grade] = true; });
+  const addProfile = (record, storageKey) => {
+    if(!isEnrollmentOnlyResultRecord(record)) return;
+    const grade = gShort(record.Grade || record.Class);
+    if(!assignedGrades.has(grade)) return;
+    const assessmentNo = String(record['Assessment No'] || storageKey || '').trim();
+    if(assessmentNo) studentAccess[_enrollmentKey(assessmentNo)] = true;
+    if(storageKey) studentAccess[storageKey] = true;
+  };
+  Object.entries(studentRoot || {}).forEach(([key, record]) => {
+    if(key !== ENROLLMENT_NODE) addProfile(record, key);
+  });
+  const registry = studentRoot && studentRoot[ENROLLMENT_NODE];
+  Object.entries(registry && typeof registry === 'object' ? registry : {}).forEach(([key, record]) => {
+    addProfile(record, key);
+  });
+  return { grades: gradeAccess, students: studentAccess };
 }
 const AUDIT_PATH = 'audit_logs';
 const LOCK_PATH  = 'termLocks'; // {encodedTermKey: {locked:true, lockedBy, lockedAt, label}}
@@ -9499,16 +9521,11 @@ function _enrollmentData(){
     }
     const key = _enrollmentKey(assessmentNo);
     if(!key) return;
-    const term = String(record.Term || '');
-    const year = Number((term.match(/\b20\d{2}\b/) || [])[0]) || 0;
-    const termNumber = Number((term.match(/\b(?:term|t)\s*([123])\b/i) || [])[1]) || 0;
-    const rank = year * 10 + termNumber;
     let profile = scoreProfiles.get(key);
     if(!profile){
       profile = {
         key,
         'Assessment No': assessmentNo,
-        _scoreRank: -1,
         _pendingBackfill: true,
         recordType: 'enrollment',
         enrollmentStatus: 'needs_review'
@@ -9518,25 +9535,13 @@ function _enrollmentData(){
     if(!profile['Official Student Name']){
       profile['Official Student Name'] = record['Official Student Name'] || record.Name || '';
     }
-    if(!profile.Gender && record.Gender) profile.Gender = record.Gender;
     if(!profile.ULI && record.ULI) profile.ULI = record.ULI;
-    if(rank >= profile._scoreRank){
-      profile._scoreRank = rank;
-      profile.Grade = record.Grade || record.Class || profile.Grade || '';
-      profile.Class = record.Class || profile.Class || '';
-      profile._lastResultTerm = term;
-    }
   });
 
   scoreProfiles.forEach((profile, key) => {
     if(!rows.has(key)){
       profile.id = key;
       rows.set(key, profile);
-    }else{
-      const stored = rows.get(key);
-      if(!stored._lastResultTerm) stored._lastResultTerm = profile._lastResultTerm;
-      if(!stored.Grade) stored.Grade = profile.Grade;
-      if(!stored.Class) stored.Class = profile.Class;
     }
   });
 
@@ -9563,7 +9568,7 @@ function renderEnrollment(){
   const backfillButton = document.getElementById('enrollment-backfill-btn');
   if(backfillButton){
     backfillButton.style.display = isAdvancedAdmin ? '' : 'none';
-    backfillButton.textContent = `Add ${backfillCandidates.length} scored student${backfillCandidates.length === 1 ? '' : 's'} for review`;
+    backfillButton.textContent = `Import ${backfillCandidates.length} learner${backfillCandidates.length === 1 ? '' : 's'} for review`;
     backfillButton.disabled = !backfillCandidates.length;
   }
   const needsReview = scopedRows.filter(row => (row.enrollmentStatus || (row._pendingBackfill ? 'needs_review' : 'active')) === 'needs_review').length;
@@ -9607,9 +9612,9 @@ function renderEnrollment(){
     return `<tr>
       <td>${index + 1}</td>
       <td>${_enrollmentEscape(name)}</td>
+      <td>${_enrollmentEscape(row.ULI || '—')}</td>
       <td>${_enrollmentEscape(row['Assessment No'] || '—')}</td>
-      <td>${_enrollmentEscape(row.Grade || row.Class || '—')}</td>
-      <td>${_enrollmentEscape(row._lastResultTerm || row.lastResultTerm || '—')}</td>
+      <td>${_enrollmentEscape(row.enrollmentProfileConfirmed === true ? row.Grade || row.Class || '—' : 'Needs confirmation')}</td>
       <td>${_enrollmentEscape(statusLabel)}</td>
       <td>${_enrollmentEscape(formatDate(row.exitAt))}</td>
       <td>${action}</td>
@@ -9624,56 +9629,59 @@ function renderEnrollment(){
 
 async function backfillScoredEnrollments(){
   if(!isAdvancedAdmin){
-    notify('Only an Advanced Admin can backfill scored students.','error');
+    notify('Only an Advanced Admin can import learners for review.','error');
     return;
   }
   const { ref, runTransaction } = window._fb;
   const candidates = _enrollmentData().rows.filter(row => row._pendingBackfill);
   if(!candidates.length){
-    notify('There are no scored students awaiting enrollment backfill.','info');
+    notify('There are no unregistered learners to import.','info');
     return;
   }
   const skipped = _enrollmentData().missingAssessmentNo;
   const confirmation = await Swal.fire({
     icon: 'warning',
-    title: 'Add scored students for review?',
-    text: `${candidates.length} unique scored student(s) will be added to the enrollment registry as Needs review. Existing profiles and score rows will not be overwritten. ${skipped} score row(s) without an Assessment No cannot be added.`,
+    title: 'Import learners for review?',
+    text: `${candidates.length} learner(s) found in existing Results records will be added as Needs review. Only identity fields are copied; exam terms and grades are not. An administrator must enter and confirm each learner's current enrollment grade. Existing profiles and result rows will not be overwritten. ${skipped} record(s) without an Assessment No cannot be matched.`,
     showCancelButton: true,
-    confirmButtonText: 'Add for review',
+    confirmButtonText: 'Import for review',
     cancelButtonText: 'Cancel'
   });
   if(!confirmation.isConfirmed) return;
 
   const now = Date.now();
-  let createdKeys = [];
+  const createdKeys = [];
+  const failed = [];
   try{
-    const result = await runTransaction(ref(db, ENROLLMENT_PATH), current => {
-      createdKeys = [];
-      if(current !== null && (typeof current !== 'object' || Array.isArray(current))) return;
-      const next = current ? { ...current } : {};
-      candidates.forEach(row => {
-        if(next[row.key]) return;
-        const profile = {
+    for(const row of candidates){
+      try{
+        const result = await runTransaction(ref(db, `${ENROLLMENT_PATH}/${row.key}`), current => {
+          if(current !== null) return;
+          return {
           recordType: 'enrollment',
           'Assessment No': row['Assessment No'],
           'Official Student Name': row['Official Student Name'] || row.Name || '',
-          Grade: row.Grade || row.Class || '',
-          Class: row.Class || '',
-          Gender: row.Gender || '',
+          Grade: '',
+          enrollmentGrade: '',
+          Class: '',
           ULI: row.ULI || '',
-          lastResultTerm: row._lastResultTerm || '',
           enrollmentStatus: 'needs_review',
+          enrollmentProfileConfirmed: false,
           reviewRequired: true,
-          profileSource: 'scored_results_backfill',
+          profileSource: 'results_discovery',
           backfilledAt: now
-        };
-        next[row.key] = profile;
-        createdKeys.push(row.key);
-      });
-      return next;
-    }, { applyLocally: false });
-    if(!result.committed) throw new Error('The enrollment registry could not be updated. No profiles were backfilled.');
-    notify(`${createdKeys.length} scored student(s) added as Needs review. Existing profiles and scores were left unchanged.`, 'success', 7000);
+         };
+       }, { applyLocally: false });
+       if(result.committed) createdKeys.push(row.key);
+     }catch(error){
+       failed.push(`${row['Assessment No']}: ${error.message}`);
+     }
+    }
+    if(failed.length){
+     notify(`${createdKeys.length} learner(s) imported; ${failed.length} failed. First error: ${failed[0]}`, 'error', 8000);
+    }else{
+     notify(`${createdKeys.length} learner(s) imported as Needs review. Their current grades still need confirmation; Results records were left unchanged.`, 'success', 7000);
+    }
     renderEnrollment();
   }catch(error){
     notify('Enrollment backfill failed: ' + error.message, 'error', 8000);
@@ -9686,7 +9694,11 @@ async function _enrollmentHandleAction(row, action){
     return;
   }
   if(row._pendingBackfill){
-    notify('An administrator must first add this scored student to the enrollment registry for review.','warn');
+    notify('An administrator must first import this learner to the enrollment registry for review.','warn');
+    return;
+  }
+  if(action === 'activate' && row.enrollmentProfileConfirmed !== true){
+    notify('An administrator must complete and confirm the enrollment profile, including current grade, in the Admin Portal before this learner can be confirmed active.','warn');
     return;
   }
   if(action === 'history'){
@@ -11683,10 +11695,13 @@ function _renderGradeAssignmentPanel(){
   panel.innerHTML = `
     <div class="sec-hdr" style="margin-bottom:14px">
       <h3 style="font-size:15px;font-weight:800">🎓 Teacher Grade Assignments</h3>
-      <button class="btn btn-outline btn-sm" onclick="loadGradeAssignments()">🔄 Refresh</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-outline btn-sm" onclick="syncEnrollmentGradeAccess()">🔒 Sync rule access</button>
+        <button class="btn btn-outline btn-sm" onclick="loadGradeAssignments()">🔄 Refresh</button>
+      </div>
     </div>
     <p style="font-size:12px;color:var(--text2);margin-bottom:16px;line-height:1.8;padding:10px 14px;background:rgba(41,128,185,.06);border-radius:var(--radius-md);border:1px solid var(--border)">
-      Assign each teacher to one or more grades. Teachers will only see students from their assigned grades across the entire portal. Tick specific subjects under a grade to allow that teacher to enter scores for those subjects only — <strong>a teacher with no subjects ticked for a grade cannot enter any score there</strong> until at least one is assigned. Tick <strong>👑 Class Teacher</strong> under a grade to give that teacher sole final-submission authority in Quick Entry for it — other teachers assigned there can still enter scores, but only the Class Teacher (or an Advanced Admin) can submit them to the official record, and only once every score in the sheet is filled in. <em>Assign only one Class Teacher per grade</em> — this isn't enforced automatically. Only Advanced Admins can change these assignments.
+      Assign each teacher to one or more grades. Teachers will only see students from their assigned grades across the entire portal. Tick specific subjects under a grade to allow that teacher to enter scores for those subjects only — <strong>a teacher with no subjects ticked for a grade cannot enter any score there</strong> until at least one is assigned. Tick <strong>👑 Class Teacher</strong> under a grade to give that teacher sole final-submission authority in Quick Entry for it — other teachers assigned there can still enter scores, but only the Class Teacher (or an Advanced Admin) can submit them to the official record, and only once every score in the sheet is filled in. <em>Assign only one Class Teacher per grade</em> — this isn't enforced automatically. Only Advanced Admins can change these assignments. Use “Sync rule access” after deploying the Realtime Database rules to seed current assignments.
     </p>
     <div id="grade-assignments-list">
       <p style="font-size:12px;color:var(--text3)">Loading accounts…</p>
@@ -11699,6 +11714,44 @@ function _renderGradeAssignmentPanel(){
 }
 
 /* ─── Load all users from Firestore and render multi-grade checkboxes ─── */
+window.syncEnrollmentGradeAccess = async function(){
+  if(!isAdvancedAdmin){
+    notify('Only an Advanced Admin can synchronize enrollment rule access.','error');
+    return;
+  }
+  try{
+    const {collection, getDocs, ref: rtRef, get: rtGet, update: rtUpdate} = window._fb;
+    const [usersSnapshot, resultsSnapshot, accessSnapshot] = await Promise.all([
+      getDocs(collection(firestoreDb,'users')),
+      rtGet(rtRef(db, DB_PATH)),
+      rtGet(rtRef(db, 'enrollmentGradeAccess'))
+    ]);
+    const studentRoot = resultsSnapshot.val() || {};
+    const existingAccess = accessSnapshot.val() || {};
+    const updates = {};
+    const currentUids = new Set();
+    let syncedTeachers = 0;
+    usersSnapshot.forEach(userDoc => {
+      const uid = userDoc.id;
+      const profile = userDoc.data() || {};
+      currentUids.add(uid);
+      const grades = profile.disabled || profile.Advancedadmin === true
+        ? []
+        : (Array.isArray(profile.classTeacherGrades) ? profile.classTeacherGrades : []);
+      const access = enrollmentGradeAccessMap(grades, studentRoot);
+      updates[`enrollmentGradeAccess/${uid}`] = Object.keys(access.grades).length ? access : null;
+      if(Object.keys(access.grades).length) syncedTeachers++;
+    });
+    Object.keys(existingAccess).forEach(uid => {
+      if(!currentUids.has(uid)) updates[`enrollmentGradeAccess/${uid}`] = null;
+    });
+    if(Object.keys(updates).length) await rtUpdate(rtRef(db), updates);
+    notify(`Synchronized Realtime Database enrollment access for ${syncedTeachers} class teacher(s).`,'success',7000);
+  }catch(error){
+    notify('Could not synchronize enrollment rule access: ' + error.message,'error',8000);
+  }
+};
+
 window.loadGradeAssignments = async function(){
   const container = document.getElementById('grade-assignments-list');
   if(!container) return;
@@ -11986,15 +12039,38 @@ window.saveGradeAssignment = async function(uid){
   });
 
   try{
-    const {doc, getDoc, updateDoc} = window._fb;
+    const {
+      doc, getDoc, updateDoc,
+      ref: rtRef, get: rtGet, set: rtSet, remove: rtRemove
+    } = window._fb;
     const updatePayload = { assignedGrades: checked, assignedGrade: checked[0] || '', assignedSubjects, classTeacherGrades };
-    if(typeof updateDoc === 'function'){
-      await updateDoc(doc(firestoreDb,'users',uid), updatePayload);
-    } else {
-      const snap = await getDoc(doc(firestoreDb,'users',uid));
-      const existing = snap.exists() ? snap.data() : {};
-      const {set} = window._fb;
-      await set(doc(firestoreDb,'users',uid), {...existing, ...updatePayload});
+    const mirrorRef = rtRef(db, `enrollmentGradeAccess/${uid}`);
+    const [resultsSnapshot, previousMirror] = await Promise.all([
+      rtGet(rtRef(db, DB_PATH)),
+      rtGet(mirrorRef)
+    ]);
+    const nextMirror = enrollmentGradeAccessMap(classTeacherGrades, resultsSnapshot.val() || {});
+    let mirrorWriteAttempted = false;
+    try{
+      mirrorWriteAttempted = true;
+      await rtSet(mirrorRef, Object.keys(nextMirror.grades).length ? nextMirror : null);
+      if(typeof updateDoc === 'function'){
+        await updateDoc(doc(firestoreDb,'users',uid), updatePayload);
+      } else {
+        const snap = await getDoc(doc(firestoreDb,'users',uid));
+        const existing = snap.exists() ? snap.data() : {};
+        await window._fb.setDoc(doc(firestoreDb,'users',uid), {...existing, ...updatePayload});
+      }
+    }catch(saveError){
+      if(mirrorWriteAttempted){
+        try{
+          if(previousMirror.exists()) await rtSet(mirrorRef, previousMirror.val());
+          else await rtRemove(mirrorRef);
+        }catch(rollbackError){
+          throw new Error(`Grade assignment sync failed (${saveError.message}) and Realtime Database access rollback failed (${rollbackError.message}). Contact an Advanced Admin to reconcile.`);
+        }
+      }
+      throw saveError;
     }
     const label = checked.length ? checked.join(', ') : 'Unassigned';
     const subjLabel = Object.keys(assignedSubjects).length
@@ -26999,21 +27075,66 @@ window.maRender=maRender;
 
 /* ══════════════════════════════════════════════════════════════════════════
    STUDENT HOME CONTACTS
-   Stored ONCE per learner at studentContacts/{AssessmentNo} (not on per-term
+   Stored on the learner's enrollmentProfiles/{AssessmentNo} record (not on per-term
    result records) so it never needs re-entry and can never reach report
    cards, result exports, progress records or mark sheets — those only read
    allData. Access: class teacher of the learner's grade + Advanced Admins.
    Audit log records WHO edited WHOM, never the ID/birth-cert values.
    ══════════════════════════════════════════════════════════════════════════ */
-const SC_PATH = 'studentContacts';
+const SC_PATH = 'enrollmentProfiles';
 const SC_FIELDS = ['bc','dob','home','fn','fid','fp','mn','mid','mp','gn','gid','gp','primary','preferredMethod','preferredTime','note'];
+const SC_PROFILE_FIELDS = {
+  bc:'homeContacts/birthCertificateNo', dob:'dateOfBirth', home:'homeContacts/homePhone',
+  fn:'homeContacts/fatherName', fid:'homeContacts/fatherIdNo', fp:'homeContacts/fatherPhone',
+  mn:'homeContacts/motherName', mid:'homeContacts/motherIdNo', mp:'homeContacts/motherPhone',
+  gn:'guardianName', gid:'homeContacts/guardianIdNo', gp:'guardianPhone',
+  primary:'homeContacts/primary', preferredMethod:'homeContacts/preferredMethod',
+  preferredTime:'homeContacts/preferredTime', note:'homeContacts/note'
+};
 let _scMap = null, _scLoading = null, _scCur = null;
 let _scModalFields = null, _scModalContact = {}, _scModalToken = 0, _scModalReady = false;
 const SC_CARD_FIELDS = {father:['fn','fid','fp'],mother:['mn','mid','mp'],guardian:['gn','gid','gp'],home:['bc','dob','home'],preferences:['primary','preferredMethod','preferredTime','note']};
 const SC_HISTORY_LIMIT = 20, SC_CONFIRMATION_DAYS = 30;
 const SC_PREFERRED_METHODS = ['Call','SMS','WhatsApp'], SC_PREFERRED_TIMES = ['Anytime','Morning','Afternoon','Evening'];
 
-function _scKey(asm){ return String(asm||'').trim().replace(/[.#$\/\[\]\s]/g,'_'); }
+function _scKey(asm){ return String(asm||'').trim().replace(/[.#$\/\[\]]/g,'_'); }
+function _scLegacyKey(asm){ return String(asm||'').trim().replace(/[.#$\/\[\]\s]/g,'_'); }
+function _scProfileView(profile,legacy){
+  const old=legacy||{};
+  const home=profile&&profile.homeContacts||{};
+  const value=(source,key,fallback)=>source&&Object.prototype.hasOwnProperty.call(source,key)?source[key]:fallback;
+  return Object.assign({},old,profile||{},home,{
+    bc:value(home,'birthCertificateNo',old.bc||''),
+    dob:value(profile,'dateOfBirth',old.dob||''),
+    home:value(home,'homePhone',old.home||''),
+    fn:value(home,'fatherName',old.fn||''),fid:value(home,'fatherIdNo',old.fid||''),fp:value(home,'fatherPhone',old.fp||''),
+    mn:value(home,'motherName',old.mn||''),mid:value(home,'motherIdNo',old.mid||''),mp:value(home,'motherPhone',old.mp||''),
+    gn:value(profile,'guardianName',old.gn||''),gid:value(home,'guardianIdNo',old.gid||''),
+    gp:value(profile,'guardianPhone',old.gp||''),
+    primary:value(home,'primary',old.primary||''),preferredMethod:value(home,'preferredMethod',old.preferredMethod||''),
+    preferredTime:value(home,'preferredTime',old.preferredTime||''),note:value(home,'note',old.note||''),
+    bad:value(home,'bad',old.bad||{}),pickup:value(home,'pickup',old.pickup||{}),verify:value(home,'verify',old.verify||{}),
+    changeHistory:value(home,'changeHistory',old.changeHistory||{}),lastContact:value(home,'lastContact',old.lastContact||{})
+  });
+}
+function _scProfileUpdates(key,patch,current){
+  const uid=(window._currentUser&&window._currentUser.uid)||'';
+  const now=Number(patch.updatedAt)||Date.now();
+  const updates={
+    [`${SC_PATH}/${key}/updatedAt`]:now,
+    [`${SC_PATH}/${key}/updatedBy`]:patch.updatedBy||uid,
+    [`${SC_PATH}/${key}/updatedByName`]:patch.updatedByName||currentAdminName||'',
+    [`${SC_PATH}/${key}/updatedByUid`]:uid,
+    [`${SC_PATH}/${key}/createdAt`]:current&&current.createdAt||now
+  };
+  Object.entries(patch||{}).forEach(([path,value])=>{
+    const [field,...rest]=path.split('/');
+    if(['createdAt','updatedAt','updatedBy','updatedByName','updatedByUid'].includes(field)) return;
+    const target=SC_PROFILE_FIELDS[field]||`homeContacts/${field}`;
+    updates[`${SC_PATH}/${key}/${rest.length?`${target}/${rest.join('/')}`:target}`]=value;
+  });
+  return updates;
+}
 function _scLatestRec(rec){ return getLatestStudentRecord(rec['Official Student Name'], rec.id) || rec; }
 function _scCan(rec){ return !!rec && _isClassTeacherOfGrade(gShort((_scLatestRec(rec))['Grade']||'')); }
 function _scAnyAccess(){ return isAdvancedAdmin || (currentClassTeacherGrades||[]).length > 0; }
@@ -27025,9 +27146,43 @@ async function _scLoadAll(force){
   _scLoading = (async()=>{
     try{
       const { ref, get } = window._fb;
-      const s = await _hcTimeout(get(ref(db, SC_PATH)),25000,'Loading contacts');
-      _scMap = s.exists() ? s.val() : {};
-      _hcCachePut('map', _scMap);
+      if(isAdvancedAdmin){
+        const [profileSnapshot,legacySnapshot] = await Promise.all([
+          _hcTimeout(get(ref(db, SC_PATH)),25000,'Loading enrollment profiles'),
+          _hcTimeout(get(ref(db, 'studentContacts')),25000,'Loading legacy contacts')
+        ]);
+        const profiles=profileSnapshot.exists()?profileSnapshot.val()||{}:{};
+        const storedLegacy=legacySnapshot.exists()?legacySnapshot.val()||{}:{};
+        const legacy={};
+        _scScope().forEach(record=>{
+          const key=_scKey(record['Assessment No']);
+          const old=storedLegacy[_scLegacyKey(record['Assessment No'])];
+          if(old) legacy[key]=old;
+        });
+        _scMap=Object.fromEntries([...new Set([...Object.keys(profiles),...Object.keys(legacy)])]
+          .map(key=>[key,_scProfileView(profiles[key],legacy[key])]));
+      }else{
+        const students=_scScope();
+        const entries=[];
+        let next=0;
+        const workers=Array.from({length:Math.min(12,students.length)},async()=>{
+          while(next<students.length){
+            const record=students[next++];
+            const key=_scKey(record['Assessment No']);
+            const [profileSnapshot,legacySnapshot]=await Promise.all([
+              _hcTimeout(get(ref(db,`${SC_PATH}/${key}`)),25000,'Loading learner contacts'),
+              _hcTimeout(get(ref(db,`studentContacts/${_scLegacyKey(record['Assessment No'])}`)),25000,'Loading legacy learner contacts')
+            ]);
+            entries.push([key,_scProfileView(
+              profileSnapshot.exists()?profileSnapshot.val()||{}:{},
+              legacySnapshot.exists()?legacySnapshot.val()||{}:{}
+            )]);
+          }
+        });
+        await Promise.all(workers);
+        _scMap=Object.fromEntries(entries);
+      }
+      _hcCachePut('profiles_v1', _scMap);
     } finally { _scLoading = null; }
     return _scMap;
   })();
@@ -27160,9 +27315,16 @@ async function scOpenModal(rec,fields=null){
   _scLoadPhoto(rec);
   try{
     const { ref, get } = window._fb;
-    const s = await get(ref(db, SC_PATH+'/'+key));
+    const legacyKey=_scLegacyKey(asm);
+    const [profileSnapshot,legacySnapshot] = await Promise.all([
+      get(ref(db, SC_PATH+'/'+key)),
+      get(ref(db, 'studentContacts/'+legacyKey))
+    ]);
     if(token!==_scModalToken) return;
-    const c = s.exists() ? s.val()||{} : {};
+    const c = _scProfileView(
+      profileSnapshot.exists()?profileSnapshot.val()||{}:{},
+      legacySnapshot.exists()?legacySnapshot.val()||{}:{}
+    );
     _scModalContact=Object.assign({},c||{});
     if(!_scMap) _scMap={};
     Object.assign(_scMap[key]||(_scMap[key]={}),_scModalContact);
@@ -27171,7 +27333,7 @@ async function scOpenModal(rec,fields=null){
     document.getElementById('sc-save-btn').disabled=false;
   }catch(e){
     if(token!==_scModalToken) return;
-    notify('⚠️ Could not load contacts: '+(e&&e.message||e)+' — check the studentContacts database rule.','error',7000);
+    notify('⚠️ Could not load contacts: '+(e&&e.message||e)+' — check the enrollmentProfiles database rule.','error',7000);
   }
 }
 function scCloseModal(){
@@ -27200,7 +27362,7 @@ async function scSave(){
     c.updatedBy = (window._currentUser && window._currentUser.uid) || '';
     c.updatedByName = currentAdminName || '';
     if(changed) c.changeHistory=_scHistoryWithRevision(_scModalContact,'staff edit');
-    await update(ref(db, SC_PATH+'/'+key), c);
+    await update(ref(db), _scProfileUpdates(key,c,_scModalContact));
     if(!_scMap) _scMap={};
     Object.assign(_scMap[key]||(_scMap[key]={}),c);
     _scModalContact=Object.assign({},_scModalContact,c);
@@ -27270,16 +27432,31 @@ async function scImportFile(file){
       if(bad){ invalid.push((rec['Official Student Name']||o.asm)+' ('+_SC_LABEL[bad]+')'); return; }
       merged.changeHistory=_scHistoryWithRevision(existing,'import');
       merged.updatedAt = Date.now(); merged.updatedBy = (window._currentUser&&window._currentUser.uid)||''; merged.updatedByName = currentAdminName||'';
-      updates[key] = merged; changed++; changedAsm.push(o.asm);
+      updates[key] = Object.assign(
+        Object.fromEntries(SC_FIELDS.filter(k=>Object.prototype.hasOwnProperty.call(merged,k)).map(k=>[k,merged[k]])),
+        {
+          changeHistory:merged.changeHistory,
+          updatedAt:merged.updatedAt,
+          updatedBy:merged.updatedBy,
+          updatedByName:merged.updatedByName
+        }
+      );
+      changed++; changedAsm.push(o.asm);
     });
     if(changed){
       const { ref, update } = window._fb;
-      const keys = Object.keys(updates);
-      for(let i=0;i<keys.length;i+=200){
-        const chunk = {}; keys.slice(i,i+200).forEach(k=>chunk[k]=updates[k]);
-        await update(ref(db, SC_PATH), chunk);
+      const profileUpdates = {};
+      Object.entries(updates).forEach(([key,patch])=>{
+        Object.assign(profileUpdates,_scProfileUpdates(key,patch,_scMap[key]||{}));
+      });
+      const paths = Object.keys(profileUpdates);
+      for(let i=0;i<paths.length;i+=200){
+        const chunk = {}; paths.slice(i,i+200).forEach(path=>chunk[path]=profileUpdates[path]);
+        await update(ref(db), chunk);
       }
-      Object.assign(_scMap, updates);
+      Object.entries(updates).forEach(([key,patch])=>{
+        Object.assign(_scMap[key]||(_scMap[key]={}),patch);
+      });
       changedAsm.slice(0,300).forEach(a=>_hcSyncMirror(a));
       logActivity('📥 Imported home contacts ('+changed+' learners)','act-blue',currentAdminName,{category:'import', extra:changed+' learners updated (values not logged)'});
     }
@@ -27311,7 +27488,7 @@ async function _scRefreshBadge(){
 
 /* ══════════════════════════════════════════════════════════════════════════
    HOME CONTACTS VIEW (sidebar) — call, WhatsApp, SMS, broadcast, vCard, print.
-   Data: studentContacts/{AssessmentNo} (see STUDENT HOME CONTACTS above).
+   Data: enrollmentProfiles/{AssessmentNo} (see STUDENT HOME CONTACTS above).
    Scope: learners of the user's class(es); Advanced Admins see all.
    ══════════════════════════════════════════════════════════════════════════ */
 const HC_SCHOOL = 'Kanyadet Primary & Junior School';
@@ -27402,7 +27579,7 @@ async function hcRender(){
     document.getElementById('hc-msg').value = HC_TEMPLATES.general.text;
   }
   if(!_scMap && _hcSeedFromCache()) _hcBackgroundSync();   // instant paint from cache; fresh data replaces it
-  try{ await _scLoadAll(); }catch(e){ list.innerHTML = '<div style="padding:30px;text-align:center;color:var(--red)">⚠️ Could not load contacts: '+_hcEsc(e&&e.message||e)+'<br><small>Check the studentContacts database rule.</small></div>'; return; }
+  try{ await _scLoadAll(); }catch(e){ list.innerHTML = '<div style="padding:30px;text-align:center;color:var(--red)">⚠️ Could not load contacts: '+_hcEsc(e&&e.message||e)+'<br><small>Check the enrollmentProfiles database rule.</small></div>'; return; }
   _hcRows = _scScope().map(r=>{
     const asm = String(r['Assessment No']).trim();
     const c = _scMap[_scKey(asm)] || {};
@@ -27852,7 +28029,7 @@ async function _hcDbPatch(dk, patch){
   const r=_hcByDk[dk]; if(!r) return false;
   const key=_scKey(r.asm);
   const { ref, update } = window._fb;
-  await update(ref(db, SC_PATH+'/'+key), patch);
+  await update(ref(db), _scProfileUpdates(key,patch,_scMap&&_scMap[key]||{}));
   const apply=(obj,path,val)=>{ const parts=path.split('/'); let o=obj; for(let i=0;i<parts.length-1;i++){ o=o[parts[i]]=o[parts[i]]||{}; } const last=parts[parts.length-1]; if(val===null) delete o[last]; else o[last]=val; };
   if(!_scMap) _scMap={};
   _scMap[key]=_scMap[key]||{};
@@ -28152,24 +28329,24 @@ async function hcCompletenessPdf(){
 
 /* ══════ PARENT SUBMISSIONS INBOX (from the Parent Portal "Home Contacts" page) ══════
    Parents write to contactSubmissions/{parentUid}/{assessmentKey}. Approving copies the
-   submitted fields into studentContacts, marks the learner verified and closes the item. */
+   submitted fields into the learner's enrollment profile, marks the learner verified and closes the item. */
 let _hcSubs = [], _hcSubsLoaded = false, _hcSubsTried = false, _hcSubsWarned = false;
 const _hcSubShow = new Set();
 const HC_SUB_LABELS = {bc:'Birth cert no',dob:'Date of birth',home:'Home phone',fn:'Father name',fid:'Father ID',fp:'Father phone',mn:'Mother name',mid:'Mother ID',mp:'Mother phone',gn:'Guardian name',gid:'Guardian ID',gp:'Guardian phone',primary:'Primary contact',preferredMethod:'Preferred contact method',preferredTime:'Preferred contact time',note:'Notes'};
 const HC_SENS = {bc:1,fid:1,mid:1,gid:1};
 let _hcReqs = [], _hcMirrors = [], _hcAcks = [];
 /* ── Home Contacts cache (instant paint, then silent refresh) ──
-   Per-user localStorage copy of studentContacts + parent-portal lists. Cleared on sign-out
+   Per-user localStorage copy of enrollment profiles + parent-portal lists. Cleared on sign-out
    (see _clearCache). Request queue (_hcReqs) is deliberately NOT cached — it triggers writes. */
 let _hcBgBusy = false;
 function _hcCacheGet(n){ return _kssCacheGet('hc_'+n); }
 function _hcCachePut(n,v){
-  if(_kssCachePut('hc_'+n, v) || n!=='map') return;
+  if(_kssCachePut('hc_'+n, v) || n!=='profiles_v1') return;
   const slim={}; Object.keys(v||{}).forEach(a=>{ const c=Object.assign({},v[a]); delete c.changeHistory; slim[a]=c; });   // quota fallback
-  _kssCachePut('hc_map', slim);
+  _kssCachePut('hc_profiles_v1_slim', slim);
 }
 function _hcSeedFromCache(){
-  const m=_hcCacheGet('map'); if(!m) return false;
+  const m=_hcCacheGet('profiles_v1') || _hcCacheGet('profiles_v1_slim'); if(!m) return false;
   _scMap=m;
   if(!_hcSubsLoaded){ const x=_hcCacheGet('subs'); if(x){ _hcSubs=x.subs||[]; _hcMirrors=x.mirrors||[]; _hcAcks=x.acks||[]; _hcSubsLoaded=true; } }
   return true;

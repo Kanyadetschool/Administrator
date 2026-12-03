@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'teachers-pwa-v2';
+const CACHE_VERSION = 'teachers-pwa-v4';
 const APP_SHELL = [
   './teachers.html',
   './teachers-manifest.json',
