@@ -12,6 +12,7 @@
   <link href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
   <link rel="stylesheet" href="./PWA/pwa.css">
@@ -1305,6 +1306,7 @@
               <div class="sec-sub">Requests submitted by parents through the Parent Portal.</div>
             </div>
             <div class="actions-row">
+              <button class="btn btn-outline btn-sm" id="adm-req-btn">📋 School Requirements</button>
               <button class="btn btn-outline btn-sm" id="adm-export-btn">Export CSV</button>
             </div>
           </div>
@@ -2425,7 +2427,7 @@
     import { getDatabase, ref, get, set, push, update, remove, onValue, query, orderByChild, limitToLast } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
     import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
     import { SessionManager } from './js/session-manager.js';
-    import { mountHomeContacts } from './js/home-contacts-view.js?v=20261202-2';
+    import { mountHomeContacts } from './js/home-contacts-view.js?v=20261203-10';
     // import { SessionManager } from 'https://kanyadet-school-admin.web.app/js/session-manager.js';
 
     import { FIREBASE_CONFIG, APP_ID, PATHS } from './js/config.js';
@@ -2708,7 +2710,7 @@
     // Toast-style confirmation card — replaces blocking Swal popups for
     // "are you sure?" style prompts. Resolves { confirmed, note } once the
     // user picks an option; the card removes itself either way.
-    function actionToast({ title, message='', withNote=false, notePlaceholder='', confirmText='Confirm', cancelText='Cancel', tone='warn', danger=false }){
+    function actionToast({ title, message='', withNote=false, notePlaceholder='', confirmText='Confirm', cancelText='Cancel', tone='warn', danger=false, fields=[] }){
       return new Promise((resolve) => {
         const host = $('toastHost');
         const el = document.createElement('div');
@@ -2716,6 +2718,7 @@
         el.innerHTML = `
           <div class="ta-title">${escapeHtml(title)}</div>
           ${message ? `<div class="ta-msg">${message}</div>` : ''}
+          ${fields.map(f => `<label style="display:block;font-size:12px;margin:8px 0 2px">${escapeHtml(f.label)}</label>${f.type === 'textarea' ? `<textarea class="search-input" style="width:100%;min-height:110px;resize:vertical" data-ta-field="${escapeHtml(f.id)}" placeholder="${escapeHtml(f.placeholder||'')}">${escapeHtml(f.value||'')}</textarea>` : `<input class="search-input" style="width:100%" data-ta-field="${escapeHtml(f.id)}" type="${escapeHtml(f.type||'text')}" placeholder="${escapeHtml(f.placeholder||'')}" value="${escapeHtml(f.value||'')}">`}`).join('')}
           ${withNote ? `<textarea class="ta-note" placeholder="${escapeHtml(notePlaceholder)}"></textarea>` : ''}
           <div class="ta-row">
             <button class="ta-btn cancel" type="button">${escapeHtml(cancelText)}</button>
@@ -2724,8 +2727,10 @@
         host.appendChild(el);
         const settle = (confirmed) => {
           const note = withNote ? (el.querySelector('.ta-note')?.value || '').trim() : '';
+          const values = {};
+          el.querySelectorAll('[data-ta-field]').forEach(i => { values[i.dataset.taField] = (i.value || '').trim(); });
           el.remove();
-          resolve({ confirmed, note });
+          resolve({ confirmed, note, values });
         };
         el.querySelector('.cancel').addEventListener('click', () => settle(false));
         el.querySelector('.confirm').addEventListener('click', () => settle(true));
@@ -7309,6 +7314,24 @@
     function admissionTrackingReference(a){
       return a.applicationNumber || `ADM-${String(a.key || '').toUpperCase()}`;
     }
+    // Default school-requirements list used to pre-fill every admission letter.
+    async function loadDefaultAdmReq(){
+      try{
+        const snap = await get(ref(db, 'admissionSettings/requirements'));
+        if(snap.exists()) return String(snap.val() || '');
+      }catch(e){}
+      try{ return localStorage.getItem('admReqDefault') || ''; }catch(e){ return ''; }
+    }
+    async function saveDefaultAdmReq(text){
+      try{
+        await set(ref(db, 'admissionSettings/requirements'), text);
+        try{ localStorage.removeItem('admReqDefault'); }catch(e){}
+        return 'shared';
+      }catch(e){
+        try{ localStorage.setItem('admReqDefault', text); }catch(_){}
+        return 'local';
+      }
+    }
     function admissionProgressPatch(key, stage, note, timestamp){
       const eventRef = push(ref(db, `admissionRequests/${key}/progressUpdates`));
       const updatedBy = state.user?.displayName || state.user?.email || 'Admin';
@@ -7320,7 +7343,7 @@
         [`progressUpdates/${eventRef.key}`]: { stage, note, timestamp, updatedBy }
       };
     }
-    async function updateAdmissionProgress(key, stage, note){
+    async function updateAdmissionProgress(key, stage, note, interview){
       if(!admissionUpdateStages.some(([value]) => value === stage)){
         throw new Error('Choose a valid application progress stage.');
       }
@@ -7331,8 +7354,15 @@
       if(!request || (request.status || 'pending') !== 'pending'){
         throw new Error('Only pending admission requests can have their progress updated.');
       }
+      if(stage === 'assessment' && !(interview && interview.date)){
+        throw new Error('Set the interview date so the parent can download the interview letter.');
+      }
       const timestamp = Date.now();
-      await update(ref(db, `admissionRequests/${key}`), admissionProgressPatch(key, stage, note, timestamp));
+      const patch = admissionProgressPatch(key, stage, note, timestamp);
+      if(stage === 'assessment'){
+        patch.interview = { ...interview, issuedAt: timestamp, issuedBy: patch.progressUpdatedBy };
+      }
+      await update(ref(db, `admissionRequests/${key}`), patch);
       toast(`Parent updated: ${admissionProgressLabel(stage)}`, 'ok');
     }
 
@@ -7394,6 +7424,12 @@
             </select>
             <input class="search-input" type="text" data-adm-progress-note maxlength="500" placeholder="Optional update for parent">
             <button class="btn btn-blue btn-sm" data-update-adm-progress="${escapeHtml(a.key)}">Update parent</button>
+            <div data-adm-int style="grid-column:1/-1;display:${progressStage==='assessment'?'grid':'none'};grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">
+              <input class="search-input" type="date" data-adm-int-date value="${escapeHtml(a.interview?.date||'')}" aria-label="Interview date" title="Interview date">
+              <input class="search-input" type="time" data-adm-int-time value="${escapeHtml(a.interview?.time||'')}" aria-label="Interview time" title="Interview time">
+              <input class="search-input" type="text" data-adm-int-venue maxlength="120" placeholder="Venue (e.g. Head Teacher's office)" value="${escapeHtml(a.interview?.venue||'')}">
+              <input class="search-input" type="text" data-adm-int-bring maxlength="200" placeholder="What to bring (optional)" value="${escapeHtml(a.interview?.bring||'')}">
+            </div>
           </div>` : '';
         return `
         <div class="activity-item" data-adm-key="${a.key}">
@@ -7414,6 +7450,10 @@
               <button class="btn btn-green btn-sm" data-approve-adm="${a.key}">✅ Approve</button>
               <button class="btn btn-outline btn-sm" data-reject-adm="${a.key}">✖ Reject</button>
             </div>` : ''}
+            ${a.status === 'approved' ? `
+            <div class="actions-row" style="margin-top:10px;">
+              <button class="btn btn-outline btn-sm" data-edit-adm-letter="${a.key}">✏️ Edit admission letter</button>
+            </div>` : ''}
           </div>
           <button class="btn btn-outline btn-xs" data-del-adm="${a.key}">Delete</button>
         </div>`;
@@ -7424,14 +7464,25 @@
           const editor = btn.closest('.adm-progress-editor');
           const stage = editor.querySelector('[data-adm-progress-stage]').value;
           const note = editor.querySelector('[data-adm-progress-note]').value.trim();
+          const iv = f => (editor.querySelector(f)?.value || '').trim();
+          const interview = stage === 'assessment'
+            ? { date: iv('[data-adm-int-date]'), time: iv('[data-adm-int-time]'), venue: iv('[data-adm-int-venue]'), bring: iv('[data-adm-int-bring]') }
+            : null;
           btn.disabled = true;
           try{
-            await updateAdmissionProgress(btn.dataset.updateAdmProgress, stage, note);
+            await updateAdmissionProgress(btn.dataset.updateAdmProgress, stage, note, interview);
           }catch(err){
             errorToast('Progress update failed', err);
           }finally{
             btn.disabled = false;
           }
+        });
+      });
+
+      box.querySelectorAll('[data-adm-progress-stage]').forEach(sel => {
+        sel.addEventListener('change', () => {
+          const iv = sel.closest('.adm-progress-editor')?.querySelector('[data-adm-int]');
+          if(iv) iv.style.display = sel.value === 'assessment' ? 'grid' : 'none';
         });
       });
 
@@ -7449,15 +7500,22 @@
             return;
           }
 
-          const { confirmed, note } = await actionToast({
+          // School requirements are entered once and reused for every admission letter.
+          const defaultReq = await loadDefaultAdmReq();
+          const { confirmed, note, values } = await actionToast({
             title: `Approve & enroll ${escapeHtml(admRec.childName || 'this child')}?`,
-            message: `Assessment No: <strong>${escapeHtml(assNo)}</strong> · Class: <strong>${escapeHtml(admRec.gradeApplyingFor || '—')}</strong>`,
+            fields: [
+              { id:'reportingDate', label:'Reporting date (for the admission letter)', type:'date' },
+              { id:'requirements', label:'School requirements for the admission letter (one per line — saved for next time)', type:'textarea', value: defaultReq, placeholder:'e.g.\nCopy of birth certificate\nLeaving certificate / last report form\nSchool uniform\nAdmission fee receipt' }
+            ],
+            message: `Assessment No: <strong>${escapeHtml(assNo)}</strong> · Class: <strong>${escapeHtml(admRec.gradeApplyingFor || '—')}</strong>${admRec.interview?.date ? '' : '<br><span style="color:var(--orange)">⚠ No interview was scheduled for this application.</span>'}`,
             withNote: true,
             notePlaceholder: 'Optional note for the parent',
             confirmText: 'Approve & Enroll',
             tone: 'ok'
           });
           if(!confirmed) return;
+          if(values?.requirements) await saveDefaultAdmReq(values.requirements);
 
           // RTDB keys can't contain '.', '#', '$', '/', '[', ']' — sanitize
           // defensively in case an Assessment No ever has stray characters.
@@ -7471,6 +7529,12 @@
               adminNote: note || '',
               decidedAt,
               decidedBy: state.user?.displayName || state.user?.email || 'Admin',
+              admissionLetter: {
+                issuedAt: decidedAt,
+                issuedBy: state.user?.displayName || state.user?.email || 'Admin',
+                reportingDate: values?.reportingDate || '',
+                requirements: values?.requirements || ''
+              },
               ...admissionProgressPatch(key, 'decision_made', decisionNote, decidedAt)
             });
 
@@ -7554,6 +7618,33 @@
           }catch(err){ errorToast('Reject failed', err); }
         });
       });
+      box.querySelectorAll('[data-edit-adm-letter]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const key = btn.dataset.editAdmLetter;
+          const rec = state.admissions.find(x => x.key === key) || {};
+          const al = rec.admissionLetter || {};
+          const { confirmed, values } = await actionToast({
+            title: `Edit admission letter: ${rec.childName || 'this child'}`,
+            message: 'The parent sees these changes the next time they open or download the letter.',
+            fields: [
+              { id:'reportingDate', label:'Reporting date', type:'date', value: al.reportingDate || '' },
+              { id:'requirements', label:'School requirements (one per line)', type:'textarea', value: al.requirements || await loadDefaultAdmReq() }
+            ],
+            confirmText: 'Save changes',
+            tone: 'ok'
+          });
+          if(!confirmed) return;
+          try{
+            await update(ref(db, `admissionRequests/${key}`), {
+              'admissionLetter/reportingDate': values?.reportingDate || '',
+              'admissionLetter/requirements': values?.requirements || '',
+              'admissionLetter/updatedAt': Date.now(),
+              'admissionLetter/updatedBy': state.user?.displayName || state.user?.email || 'Admin'
+            });
+            toast('Admission letter updated', 'ok');
+          }catch(err){ errorToast('Could not update the letter', err); }
+        });
+      });
       box.querySelectorAll('[data-del-adm]').forEach(btn => {
         btn.addEventListener('click', async () => {
           const { confirmed } = await actionToast({
@@ -7592,6 +7683,20 @@
         renderAdmissions();
         $('adm-list')?.scrollIntoView({ behavior:'smooth', block:'start' });
       });
+    });
+    $('adm-req-btn')?.addEventListener('click', async () => {
+      const current = await loadDefaultAdmReq();
+      const { confirmed, values } = await actionToast({
+        title: 'School requirements',
+        message: 'This list pre-fills every new admission letter. Letters already issued keep their own list; use Edit admission letter on an approved application to change those.',
+        fields: [{ id:'requirements', label:'One requirement per line', type:'textarea', value: current, placeholder:'e.g.\nCopy of birth certificate\nLeaving certificate / last report form\nSchool uniform' }],
+        confirmText: 'Save',
+        tone: 'ok'
+      });
+      if(!confirmed) return;
+      const where = await saveDefaultAdmReq(values?.requirements || '');
+      if(where === 'shared') toast('School requirements saved', 'ok');
+      else toast('Saved on this browser only (database rules blocked the shared copy)', 'warn');
     });
     $('adm-export-btn')?.addEventListener('click', () => {
       const rows = filteredAdmissionRows();

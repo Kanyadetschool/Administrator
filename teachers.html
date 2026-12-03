@@ -8,6 +8,7 @@
 <link href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
 <!-- <link rel="stylesheet" href="./css/swalOnly.css"> -->
@@ -1049,7 +1050,7 @@ import {
 import {
   getMessaging, getToken as getFcmToken, onMessage as onFcmMessage, isSupported as isFcmSupported
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
-import { mountHomeContacts } from "./js/home-contacts-view.js?v=20261202-2";
+import { mountHomeContacts } from "./js/home-contacts-view.js?v=20261203-10";
 
 /* ══════════════════════════════════════════
    CONFIG — same Firebase project as the Results Portal / KSS,
@@ -2894,7 +2895,21 @@ async function fetchRoster(grade, snapOverride){
       if(g.toLowerCase() !== String(grade).toLowerCase()) return;
       const header = String((rec && rec['Grade']) || '').trim();
       if(latestHeader !== null && header !== latestHeader) return;
-      out.push({ key, name: rec['Official Student Name']||'—', gender: rec['Gender']||'', assessmentNo: rec['Assessment No']||rec['ULI']||key, contactAssessmentNo: rec['Assessment No']||'', ULI: rec['ULI']||'' });
+      out.push({
+        key,
+        name: rec['Official Student Name']||'—',
+        gender: rec['Gender']||'',
+        assessmentNo: rec['Assessment No']||rec['ULI']||key,
+        contactAssessmentNo: rec['Assessment No']||'',
+        ULI: rec['ULI']||'',
+        biodata: {
+          gender: rec['Gender']||'',
+          dob: rec['DOB']||rec['Date of Birth']||'',
+          uli: rec['ULI']||'',
+          className: rec['Class']||'',
+          birthCertificateNo: rec['Birth Certificate No']||rec['Birth Cert No']||rec['Birth Cert No.']||''
+        }
+      });
     });
   }
   out.sort((a,b)=> (a.name||'').localeCompare(b.name||''));

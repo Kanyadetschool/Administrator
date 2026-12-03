@@ -76,13 +76,21 @@ function gradeShort(value){
   return match ? match[0].replace(/\s+/g, ' ').trim() : '';
 }
 
+function studentCertificateCandidates(name, grade){
+  const cleanName = String(name || '').trim();
+  if(!cleanName) return [];
+  const base = `./Report-Cards/student_pdf/${encodeURIComponent(String(grade || '').trim())}/${encodeURIComponent(cleanName)}`;
+  return [`${base}.pdf`, `${base}.PDF`];
+}
+
 function normaliseDob(value){
   const dob = String(value || '').trim();
   let year, month, day, match;
   if((match = dob.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/))){
     year = Number(match[1]); month = Number(match[2]); day = Number(match[3]);
-  }else if((match = dob.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})$/))){
-    day = Number(match[1]); month = Number(match[2]); year = Number(match[3]);
+  }else if((match = dob.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2}|\d{4})$/))){
+    day = Number(match[1]); month = Number(match[2]);
+    year = match[3].length === 2 ? Number(match[3]) + (Number(match[3]) <= 39 ? 2000 : 1900) : Number(match[3]);
   }else{
     return '';
   }
@@ -219,11 +227,19 @@ export async function mountHomeContacts(area, options){
     if(!assessmentNo || !grade || (allowed && !allowed.has(grade))) return;
     const key = contactKey(assessmentNo);
     if(!roster.has(key)){
+      const source = student.biodata || student;
       roster.set(key, {
         key,
         assessmentNo,
         name: student.name || student['Official Student Name'] || 'Unnamed learner',
-        grade
+        grade,
+        biodata: {
+          gender: source.gender || source.Gender || '',
+          dob: source.dob || source.DOB || source['Date of Birth'] || '',
+          uli: source.uli || source.ULI || '',
+          className: source.className || source.Class || '',
+          birthCertificateNo: source.birthCertificateNo || source['Birth Certificate No'] || source['Birth Cert No'] || ''
+        }
       });
     }
   });
@@ -249,6 +265,27 @@ export async function mountHomeContacts(area, options){
       .hc-native .hc-details{padding:14px;background:var(--surface2);border-radius:12px}
       .hc-native .hc-detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
       .hc-native .hc-card{padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+      .hc-native .hc-pdf-overlay{z-index:9300;padding:0;align-items:stretch;justify-content:stretch;background:rgba(0,0,0,.68)}
+      .hc-native .hc-pdf-viewer{position:relative;width:100%;height:100%;display:flex;flex-direction:column;background:var(--surface,#fff);overflow:hidden}
+      .hc-native .hc-pdf-viewer-head{display:flex;align-items:center;gap:.7rem;padding:.65rem 1.1rem;flex-shrink:0;background:var(--navy,#17324d);border-bottom:1px solid rgba(255,255,255,.08);color:#fff}
+      .hc-native .hc-pdf-viewer-head button{flex-shrink:0}
+      .hc-native .hc-pdf-viewer-head button:not([data-hc-pdf-viewer-close]){width:26px;height:26px;border-radius:6px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.07);color:#fff;cursor:pointer}
+      .hc-native .hc-pdf-viewer-head select{color:#fff;background:rgba(255,255,255,.08)}
+      .hc-native .hc-pdf-viewer-student-image{width:40px;height:40px;flex-shrink:0;object-fit:cover;border-radius:8px;border:2px solid rgba(255,255,255,.2);background:#fff}
+      .hc-native .hc-pdf-viewer-tools{display:flex;align-items:center;gap:.45rem;flex-shrink:0;flex-wrap:wrap;background:var(--surface2,#f4f6f8);border-bottom:1px solid var(--border,#d8dee8);padding:.45rem 1rem}
+      .hc-native .hc-pdf-viewer-tools button,.hc-native .hc-pdf-viewer-tools a{min-width:30px;height:30px;padding:0 7px;border-radius:6px;border:1px solid var(--border,#d8dee8);background:var(--surface,#fff);color:var(--navy,#17324d);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+      .hc-native .hc-pdf-viewer-tools span{font-size:.78rem;font-weight:700;color:var(--navy,#17324d);min-width:38px;text-align:center}
+      .hc-native .hc-pdf-content{position:relative;flex:1;overflow:auto;background:#525659;display:flex;align-items:flex-start;justify-content:center;padding:1rem;min-height:0}
+      .hc-native .hc-pdf-content canvas{display:none;box-shadow:0 4px 32px rgba(0,0,0,.5);border-radius:3px;margin:auto;transition:transform .18s cubic-bezier(.22,1,.36,1),opacity .12s ease;transform-origin:top center}
+      .hc-native .hc-pdf-error{display:none;color:#fca5a5;font-size:.9rem;padding:2rem;text-align:center;max-width:600px;line-height:1.6}
+      .hc-native .hc-pdf-error a{color:var(--gold,#d4af37);text-decoration:underline}
+      .hc-native .hc-pdf-spinner{display:none;margin:.4rem;color:var(--navy-lt,#39618a)}
+      .hc-native .hc-pdf-spinner svg{animation:hcPdfSpin .8s linear infinite}
+      @keyframes hcPdfSpin{to{transform:rotate(360deg)}}
+      @media(max-width:700px){.hc-native .hc-pdf-viewer-head{gap:.4rem;padding:.5rem}.hc-native .hc-pdf-viewer-head [data-hc-pdf-nav-grade]{max-width:80px}.hc-native .hc-pdf-viewer-tools{gap:.25rem;padding:.35rem;justify-content:center}}
+      .hc-native .hc-pdf-browser-list{max-height:58vh;overflow:auto;padding:8px 18px 18px}
+      .hc-native .hc-pdf-browser-item{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text);text-align:left;cursor:pointer;margin-top:7px}
+      .hc-native .hc-pdf-browser-item:hover{background:var(--surface2);border-color:var(--blue)}
       .hc-native .hc-history-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--border)}
       .hc-native .hc-history-row:last-child{border-bottom:0}
       .hc-native .hc-editable-contact{cursor:pointer;transition:border-color .15s,box-shadow .15s}
@@ -282,6 +319,8 @@ export async function mountHomeContacts(area, options){
         <div><h2>🏠 Home Contacts</h2><div class="sec-sub">Contact details, communication channels and authorised pick-up persons.</div></div>
         <div class="actions-row">
           <button class="btn btn-outline btn-sm" type="button" data-hc-pdf>📄 Download PDF</button>
+          <button class="btn btn-outline btn-sm" type="button" data-hc-pdf-browser>📚 Browse certificates</button>
+          <button class="btn btn-outline btn-sm" type="button" data-hc-pdf-rescan>🔄 Re-scan certificates</button>
           <button class="btn btn-outline btn-sm" type="button" data-hc-copy>📋 Copy Numbers</button>
           <button class="btn btn-outline btn-sm" type="button" data-hc-vcf>📇 Save to Phone</button>
           <button class="btn btn-outline btn-sm" type="button" data-hc-refresh>🔄 Refresh</button>
@@ -296,7 +335,13 @@ export async function mountHomeContacts(area, options){
             <option value="missing">Missing date of birth</option>
             <option value="recorded">Date of birth recorded</option>
           </select>
+          <select data-hc-cert-filter aria-label="Filter by birth certificate PDF">
+            <option value="">All certificate statuses</option>
+            <option value="with">Has certificate PDF</option>
+            <option value="without">No certificate PDF</option>
+          </select>
           <span class="hc-summary" data-hc-summary>Loading contacts…</span>
+          <span class="hc-summary" data-hc-pdf-summary>Checking certificate PDFs…</span>
         </div>
         <div class="hc-composer">
           <div class="hc-toolbar">
@@ -348,6 +393,66 @@ export async function mountHomeContacts(area, options){
           </form>
         </div>
       </div>
+      <div class="hc-overlay" data-hc-pdf-browser role="dialog" aria-modal="true" aria-labelledby="hc-pdf-browser-title">
+        <div class="hc-dialog">
+          <div class="hc-dialog-head">
+            <h3 id="hc-pdf-browser-title">📚 Birth certificate PDFs</h3>
+            <button class="btn btn-outline btn-sm" type="button" data-hc-pdf-browser-close aria-label="Close">✕</button>
+          </div>
+          <div class="hc-toolbar" style="padding:14px 18px 0">
+            <input type="search" data-hc-pdf-search placeholder="Search learner or assessment number" aria-label="Search certificate PDFs">
+            <select data-hc-pdf-grade aria-label="Filter certificate PDFs by grade"><option value="">All assigned grades</option></select>
+            <span class="hc-muted" data-hc-pdf-browser-count></span>
+          </div>
+          <div class="hc-pdf-browser-list" data-hc-pdf-browser-list></div>
+        </div>
+      </div>
+      <div class="hc-overlay hc-pdf-overlay" data-hc-pdf-viewer role="dialog" aria-modal="true" aria-labelledby="hc-pdf-viewer-title" tabindex="-1">
+        <div class="hc-pdf-viewer">
+          <div class="hc-pdf-viewer-head">
+            <img data-hc-pdf-student-image class="hc-pdf-viewer-student-image" src="./student_images/default.jpg" alt="">
+            <div style="min-width:0;flex-shrink:1">
+              <div data-hc-pdf-viewer-title id="hc-pdf-viewer-title" style="font-size:.95rem;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Birth Certificate</div>
+              <div style="display:flex;align-items:center;gap:.4rem;margin-top:.1rem">
+                <span style="font-size:.67rem;color:rgba(255,255,255,.55)">Birth Certificate</span>
+                <span style="font-size:.67rem;color:rgba(255,255,255,.3)">·</span>
+                <span data-hc-pdf-viewer-grade style="font-size:.67rem;font-weight:700;color:var(--gold,#d4af37)"></span>
+              </div>
+            </div>
+            <div style="width:1px;height:28px;background:rgba(255,255,255,.12);flex-shrink:0"></div>
+            <select data-hc-pdf-nav-grade aria-label="Filter certificate navigation by grade" style="padding:.28rem .5rem;border:1px solid rgba(255,255,255,.18);border-radius:6px;font-size:.74rem;background:rgba(255,255,255,.08);color:#fff;max-width:110px">
+              <option value="">All grades</option>
+            </select>
+            <button type="button" data-hc-pdf-nav-prev title="Previous student" aria-label="Previous student">‹</button>
+            <span data-hc-pdf-nav-counter style="font-size:.72rem;font-weight:700;color:rgba(255,255,255,.7);white-space:nowrap;min-width:38px;text-align:center">—/—</span>
+            <button type="button" data-hc-pdf-nav-next title="Next student" aria-label="Next student">›</button>
+            <div style="flex:1"></div>
+            <button type="button" data-hc-pdf-viewer-close title="Close PDF viewer" aria-label="Close PDF viewer" style="width:32px;height:32px;border-radius:50%;background:var(--red,#c62828);color:#fff;border:0;cursor:pointer">✕</button>
+          </div>
+          <div class="hc-pdf-viewer-tools" aria-label="PDF controls">
+            <button type="button" data-hc-pdf-page-prev title="Previous page" aria-label="Previous page">‹</button>
+            <span data-hc-pdf-page-info>— / —</span>
+            <button type="button" data-hc-pdf-page-next title="Next page" aria-label="Next page">›</button>
+            <span style="width:1px;height:22px;background:var(--border,#d8dee8)"></span>
+            <button type="button" data-hc-pdf-rotate-ccw title="Rotate counter-clockwise" aria-label="Rotate counter-clockwise">↶</button>
+            <button type="button" data-hc-pdf-rotate-cw title="Rotate clockwise" aria-label="Rotate clockwise">↷</button>
+            <span data-hc-pdf-rotation>0°</span>
+            <a data-hc-pdf-download download title="Download PDF" aria-label="Download PDF">⬇</a>
+            <span class="hc-pdf-spinner" data-hc-pdf-spinner aria-label="Loading PDF">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83-2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+            </span>
+            <span style="width:1px;height:22px;background:var(--border,#d8dee8)"></span>
+            <button type="button" data-hc-pdf-zoom-out title="Zoom out (-)" aria-label="Zoom out">−</button>
+            <span data-hc-pdf-zoom-level>100%</span>
+            <button type="button" data-hc-pdf-zoom-in title="Zoom in (+)" aria-label="Zoom in">+</button>
+            <button type="button" data-hc-pdf-zoom-reset title="Fit page (0)" aria-label="Fit page">FIT</button>
+          </div>
+          <div class="hc-pdf-content" data-hc-pdf-content>
+            <canvas data-hc-pdf-canvas aria-label="PDF page"></canvas>
+            <div class="hc-pdf-error" data-hc-pdf-error role="alert"></div>
+          </div>
+        </div>
+      </div>
     </div>`;
 
   const root = area.querySelector('.hc-native');
@@ -355,7 +460,9 @@ export async function mountHomeContacts(area, options){
   const search = root.querySelector('[data-hc-search]');
   const gradeSelect = root.querySelector('[data-hc-grade]');
   const dobFilter = root.querySelector('[data-hc-dob-filter]');
+  const certificateFilter = root.querySelector('[data-hc-cert-filter]');
   const summary = root.querySelector('[data-hc-summary]');
+  const certificateSummary = root.querySelector('[data-hc-pdf-summary]');
   const pagination = root.querySelector('[data-hc-pagination]');
   const messageInput = root.querySelector('[data-hc-message]');
   const titleInput = root.querySelector('[data-hc-title]');
@@ -368,6 +475,34 @@ export async function mountHomeContacts(area, options){
   const pickupForm = root.querySelector('[data-hc-pickup-form]');
   const logOverlay = root.querySelector('[data-hc-log-overlay]');
   const logForm = root.querySelector('[data-hc-log-form]');
+  const pdfBrowserOverlay = root.querySelector('[data-hc-pdf-browser]');
+  const pdfBrowserSearch = root.querySelector('[data-hc-pdf-search]');
+  const pdfBrowserGrade = root.querySelector('[data-hc-pdf-grade]');
+  const pdfBrowserCount = root.querySelector('[data-hc-pdf-browser-count]');
+  const pdfBrowserList = root.querySelector('[data-hc-pdf-browser-list]');
+  const pdfViewerOverlay = root.querySelector('[data-hc-pdf-viewer]');
+  const pdfViewerTitle = root.querySelector('[data-hc-pdf-viewer-title]');
+  const pdfViewerGrade = root.querySelector('[data-hc-pdf-viewer-grade]');
+  const pdfViewerImage = root.querySelector('[data-hc-pdf-student-image]');
+  const pdfNavGrade = root.querySelector('[data-hc-pdf-nav-grade]');
+  const pdfNavPrev = root.querySelector('[data-hc-pdf-nav-prev]');
+  const pdfNavNext = root.querySelector('[data-hc-pdf-nav-next]');
+  const pdfNavCounter = root.querySelector('[data-hc-pdf-nav-counter]');
+  const pdfPagePrev = root.querySelector('[data-hc-pdf-page-prev]');
+  const pdfPageNext = root.querySelector('[data-hc-pdf-page-next]');
+  const pdfPageInfo = root.querySelector('[data-hc-pdf-page-info]');
+  const pdfRotateCcw = root.querySelector('[data-hc-pdf-rotate-ccw]');
+  const pdfRotateCw = root.querySelector('[data-hc-pdf-rotate-cw]');
+  const pdfRotation = root.querySelector('[data-hc-pdf-rotation]');
+  const pdfZoomOut = root.querySelector('[data-hc-pdf-zoom-out]');
+  const pdfZoomIn = root.querySelector('[data-hc-pdf-zoom-in]');
+  const pdfZoomReset = root.querySelector('[data-hc-pdf-zoom-reset]');
+  const pdfZoomLevel = root.querySelector('[data-hc-pdf-zoom-level]');
+  const pdfCanvas = root.querySelector('[data-hc-pdf-canvas]');
+  const pdfContent = root.querySelector('[data-hc-pdf-content]');
+  const pdfError = root.querySelector('[data-hc-pdf-error]');
+  const pdfSpinner = root.querySelector('[data-hc-pdf-spinner]');
+  const pdfViewerDownload = root.querySelector('[data-hc-pdf-download]');
   const hasCachedContacts = () => studentContactsCacheKey === memoryCacheKey && studentContactsCache !== null;
   let contacts = hasCachedContacts() ? studentContactsCache : {};
   let contactMutationVersion = 0;
@@ -382,7 +517,22 @@ export async function mountHomeContacts(area, options){
   let currentPage = 1;
   const photoCache = new Map();
   const pdfPhotoCache = new Map();
+  const birthCertCache = new Map();
+  const birthCertPending = new Map();
   const photoPending = new Set();
+  const pdfScan = {scanning:false, scanned:0, total:roster.size};
+  let viewerPdfDoc = null;
+  let viewerRenderTask = null;
+  let viewerCurrentPage = 1;
+  let viewerRotation = 0;
+  let viewerRendering = false;
+  let viewerBlobUrl = null;
+  let viewerZoom = 1;
+  let viewerLoadToken = 0;
+  let viewerCurrentStudent = null;
+  const viewerZoomStep = 0.2;
+  const viewerMinZoom = 0.3;
+  const viewerMaxZoom = 4;
 
   const byName = user && (user.displayName || user.name || user.email) || '';
   const today = new Date().toISOString().slice(0, 10);
@@ -457,12 +607,16 @@ export async function mountHomeContacts(area, options){
     const query = search.value.trim().toLowerCase();
     const grade = gradeSelect.value;
     const dobStatus = dobFilter.value;
+    const certificateStatus = certificateFilter.value;
     return [...roster.values()].filter(student => {
       if(grade && student.grade !== grade) return false;
       const contact = contacts[student.key] || {};
-      const hasDob = !!normaliseDob(contact.dob);
+      const hasDob = !!normaliseDob(contact.dob || student.biodata.dob);
       if(dobStatus === 'missing' && hasDob) return false;
       if(dobStatus === 'recorded' && !hasDob) return false;
+      const certificate = birthCertCache.get(student.key);
+      if(certificateStatus === 'with' && !(certificate && certificate.url)) return false;
+      if(certificateStatus === 'without' && !(certificate && !certificate.url && !certificate.error)) return false;
       const haystack = [
         student.name, student.assessmentNo, student.grade,
         contact.fn, contact.mn, contact.gn, contact.home,
@@ -475,9 +629,11 @@ export async function mountHomeContacts(area, options){
   function contactCard(student, item){
     const contact = contacts[student.key] || {};
     const idKey = {father:'fid',mother:'mid',guardian:'gid',home:'bc'}[item.key];
-    const idValue = contact[idKey] || '';
+    const idValue = item.key === 'home'
+      ? contact.bc || student.biodata.birthCertificateNo || ''
+      : contact[idKey] || '';
     const isShown = showingIds.has(student.key);
-    const dobText = item.key === 'home' ? dateOfBirthText(contact.dob) : '';
+    const dobText = item.key === 'home' ? dateOfBirthText(contact.dob || student.biodata.dob) : '';
     const label = `${item.label}${item.name ? ' · '+item.name : ''}`;
     const cardAttrs = `data-hc-edit-card data-student="${esc(student.key)}" data-contact-card="${item.key}" role="group" tabindex="0" aria-label="${esc(label)} contact details. Click or press Enter to edit."`;
     if(item.bad){
@@ -573,6 +729,383 @@ export async function mountHomeContacts(area, options){
     </div>`;
   }
 
+  function biodataCard(student){
+    const contact = contacts[student.key] || {};
+    const rawDob = contact.dob || student.biodata.dob;
+    const dob = rawDob ? dateOfBirthText(rawDob) || String(rawDob) : '';
+    const birthCertificateNo = contact.bc || student.biodata.birthCertificateNo;
+    const fields = [
+      ['Assessment No.', student.assessmentNo],
+      ['Class', student.biodata.className],
+      ['Gender', student.biodata.gender],
+      ['Date of birth', dob],
+      ['ULI', student.biodata.uli],
+      ['Birth certificate no.', birthCertificateNo
+        ? showingIds.has(student.key) ? birthCertificateNo : maskId(birthCertificateNo)
+        : '']
+    ];
+    return `<div class="hc-card">
+      <h4>🎓 Student biodata</h4>
+      ${fields.map(([label, value]) => `<p><b>${esc(label)}:</b> ${value ? esc(value) : '<span class="hc-muted">Not recorded</span>'}</p>`).join('')}
+    </div>`;
+  }
+
+  function birthCertificateCard(student){
+    const result = birthCertCache.get(student.key);
+    const pending = birthCertPending.has(student.key);
+    const status = pending
+      ? '<p class="hc-muted">Checking for certificate…</p>'
+      : result && result.url
+        ? `<p>Certificate PDF found.</p><div class="hc-btn-row"><button class="btn btn-outline btn-sm" type="button" data-hc-action="view-cert" data-student="${esc(student.key)}">📄 View PDF</button><a class="btn btn-outline btn-sm" href="${esc(result.url)}" download="${esc(student.name)}.pdf">⬇️ Download PDF</a></div>`
+        : result && result.error
+          ? `<p class="hc-status">Could not check the certificate: ${esc(result.error)}</p>`
+          : '<p class="hc-muted">No certificate PDF found.</p>';
+    const retry = !pending && (!result || result.error)
+      ? `<button class="btn btn-outline btn-sm" type="button" data-hc-action="check-cert" data-student="${esc(student.key)}">${result && result.error ? 'Retry check' : 'Check again'}</button>`
+      : '';
+    return `<div class="hc-card">
+      <h4>📑 Birth certificate PDF</h4>
+      ${status}${retry}
+    </div>`;
+  }
+
+  async function findBirthCertificate(student){
+    let lastError = null;
+    for(const url of studentCertificateCandidates(student.name, student.grade)){
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10000);
+      try{
+        const response = await fetch(url, {method:'HEAD', cache:'no-store', signal:controller.signal});
+        if(response.ok) return url;
+      }catch(error){
+        lastError = error;
+      }finally{
+        clearTimeout(timeout);
+      }
+    }
+    if(lastError) throw lastError;
+    return '';
+  }
+
+  function checkBirthCertificate(student, retry = false){
+    if(birthCertPending.has(student.key)) return birthCertPending.get(student.key);
+    if(!retry && birthCertCache.has(student.key)) return Promise.resolve(birthCertCache.get(student.key));
+    const request = findBirthCertificate(student).then(url => {
+      const result = {url};
+      birthCertCache.set(student.key, result);
+      return result;
+    }).catch(error => {
+      console.error(`Could not check birth certificate for ${student.name}:`, error);
+      const result = {url:'', error:error && error.message || String(error)};
+      birthCertCache.set(student.key, result);
+      return result;
+    }).finally(() => {
+      birthCertPending.delete(student.key);
+      if(root.isConnected && expanded.has(student.key)) render();
+    });
+    birthCertPending.set(student.key, request);
+    return request;
+  }
+
+  function certificateStatus(student){
+    if(birthCertPending.has(student.key)) return 'checking';
+    const result = birthCertCache.get(student.key);
+    if(!result) return 'unknown';
+    if(result.error) return 'error';
+    return result.url ? 'found' : 'missing';
+  }
+
+  function certificateStatusLabel(student){
+    const status = certificateStatus(student);
+    if(status === 'found') return '<span class="hc-chip">✓ PDF available</span>';
+    if(status === 'missing') return '<span class="hc-muted">No PDF</span>';
+    if(status === 'error') return '<span class="hc-status">Check failed</span>';
+    return '<span class="hc-muted">Checking…</span>';
+  }
+
+  function updateViewerZoomBadge(){
+    pdfZoomLevel.textContent = `${Math.round(viewerZoom * 100)}%`;
+  }
+
+  function updateViewerPageControls(){
+    pdfPageInfo.textContent = viewerPdfDoc ? `${viewerCurrentPage} / ${viewerPdfDoc.numPages}` : '— / —';
+    pdfPagePrev.disabled = !viewerPdfDoc || viewerCurrentPage <= 1 || viewerRendering;
+    pdfPageNext.disabled = !viewerPdfDoc || viewerCurrentPage >= viewerPdfDoc.numPages || viewerRendering;
+    pdfPagePrev.style.opacity = pdfPagePrev.disabled ? '.35' : '1';
+    pdfPageNext.style.opacity = pdfPageNext.disabled ? '.35' : '1';
+    [pdfRotateCcw,pdfRotateCw,pdfZoomOut,pdfZoomIn,pdfZoomReset].forEach(button => {
+      button.disabled = !viewerPdfDoc || viewerRendering;
+      button.style.opacity = button.disabled ? '.45' : '1';
+    });
+  }
+
+  function computeViewerScale(viewport){
+    const padding = 32;
+    const availableWidth = Math.max(pdfContent.clientWidth - padding, 100);
+    const availableHeight = Math.max(pdfContent.clientHeight - padding, 100);
+    return Math.min(availableWidth / viewport.width, availableHeight / viewport.height, 3) * viewerZoom;
+  }
+
+  async function renderViewerPage(pageNumber){
+    if(!viewerPdfDoc || viewerRendering) return;
+    viewerRendering = true;
+    const token = viewerLoadToken;
+    pdfSpinner.style.display = 'inline-flex';
+    pdfError.style.display = 'none';
+    pdfCanvas.style.display = 'none';
+    updateViewerPageControls();
+    try{
+      const page = await viewerPdfDoc.getPage(pageNumber);
+      if(token !== viewerLoadToken) return;
+      const rawViewport = page.getViewport({scale:1, rotation:viewerRotation});
+      const scale = computeViewerScale(rawViewport);
+      const viewport = page.getViewport({scale, rotation:viewerRotation});
+      const devicePixelRatio = window.devicePixelRatio || 1;
+      pdfCanvas.width = Math.floor(viewport.width * devicePixelRatio);
+      pdfCanvas.height = Math.floor(viewport.height * devicePixelRatio);
+      pdfCanvas.style.width = `${Math.floor(viewport.width)}px`;
+      pdfCanvas.style.height = `${Math.floor(viewport.height)}px`;
+      const context = pdfCanvas.getContext('2d');
+      context.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+      context.clearRect(0, 0, viewport.width, viewport.height);
+      viewerRenderTask = page.render({canvasContext:context, viewport});
+      await viewerRenderTask.promise;
+      if(token !== viewerLoadToken) return;
+      viewerCurrentPage = pageNumber;
+      pdfCanvas.style.display = 'block';
+    }catch(error){
+      if(token === viewerLoadToken && error.name !== 'RenderingCancelledException'){
+        pdfError.textContent = `Could not render PDF page: ${error.message || error}`;
+        pdfError.style.display = 'block';
+      }
+    }finally{
+      if(token === viewerLoadToken){
+        viewerRenderTask = null;
+        viewerRendering = false;
+        pdfSpinner.style.display = 'none';
+        updateViewerPageControls();
+      }
+    }
+  }
+
+  function showViewerLoadError(url, error){
+    pdfError.replaceChildren();
+    const message = document.createElement('div');
+    const title = document.createElement('strong');
+    title.textContent = 'Could not load PDF';
+    message.append(title, document.createElement('br'), document.createTextNode(error.message || String(error)));
+    const directLink = document.createElement('a');
+    directLink.href = url;
+    directLink.target = '_blank';
+    directLink.rel = 'noopener';
+    directLink.textContent = 'Try opening directly ↗';
+    directLink.style.display = 'inline-block';
+    directLink.style.marginTop = '16px';
+    pdfError.append(message, directLink);
+    pdfError.style.display = 'block';
+  }
+
+  async function loadViewerPdf(url, student){
+    const token = ++viewerLoadToken;
+    if(viewerRenderTask){
+      try{ viewerRenderTask.cancel(); }catch(error){ console.warn('Could not cancel previous PDF render:', error); }
+      viewerRenderTask = null;
+    }
+    if(viewerBlobUrl){
+      URL.revokeObjectURL(viewerBlobUrl);
+      viewerBlobUrl = null;
+    }
+    viewerPdfDoc = null;
+    viewerCurrentPage = 1;
+    viewerRotation = 0;
+    viewerZoom = 1;
+    viewerRendering = false;
+    updateViewerZoomBadge();
+    pdfRotation.textContent = '0°';
+    updateViewerPageControls();
+    pdfCanvas.style.display = 'none';
+    pdfError.style.display = 'none';
+    pdfSpinner.style.display = 'inline-flex';
+    pdfViewerDownload.href = url;
+    pdfViewerDownload.download = `${student.name || 'birth_certificate'}.pdf`;
+    try{
+      if(!window.pdfjsLib) throw new Error('PDF.js library is not available');
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      const response = await fetch(url, {cache:'force-cache'});
+      if(!response.ok) throw new Error(`HTTP ${response.status} — file not found`);
+      const blob = await response.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      if(token !== viewerLoadToken){
+        URL.revokeObjectURL(blobUrl);
+        return;
+      }
+      viewerBlobUrl = blobUrl;
+      pdfViewerDownload.href = blobUrl;
+      const loadingTask = window.pdfjsLib.getDocument({url:blobUrl});
+      const documentProxy = await loadingTask.promise;
+      if(token !== viewerLoadToken) return;
+      viewerPdfDoc = documentProxy;
+      requestAnimationFrame(() => renderViewerPage(1));
+    }catch(error){
+      if(token === viewerLoadToken) showViewerLoadError(url, error);
+    }finally{
+      if(token === viewerLoadToken) pdfSpinner.style.display = 'none';
+    }
+  }
+
+  function certificateNavigationStudents(){
+    const grade = pdfNavGrade.value;
+    return [...roster.values()].filter(student => {
+      const result = birthCertCache.get(student.key);
+      return result && result.url && (!grade || student.grade === grade);
+    }).sort((a,b) =>
+      a.grade.localeCompare(b.grade, undefined, {numeric:true}) ||
+      a.name.localeCompare(b.name)
+    );
+  }
+
+  function refreshCertificateNavigation(){
+    const available = [...roster.values()].filter(student => {
+      const result = birthCertCache.get(student.key);
+      return result && result.url;
+    });
+    const grades = [...new Set(available.map(student => student.grade))]
+      .sort((a,b) => a.localeCompare(b, undefined, {numeric:true}));
+    const currentGrade = pdfNavGrade.value;
+    pdfNavGrade.innerHTML = '<option value="">All grades</option>' +
+      grades.map(grade => `<option value="${esc(grade)}">${esc(grade)}</option>`).join('');
+    if(grades.includes(currentGrade)) pdfNavGrade.value = currentGrade;
+    const students = certificateNavigationStudents();
+    const index = students.findIndex(student => viewerCurrentStudent && student.key === viewerCurrentStudent.key);
+    pdfNavCounter.textContent = index >= 0 ? `${index + 1} / ${students.length}` : '— / —';
+    pdfNavPrev.disabled = index <= 0;
+    pdfNavNext.disabled = index < 0 || index >= students.length - 1;
+    pdfNavPrev.style.opacity = pdfNavPrev.disabled ? '.35' : '1';
+    pdfNavNext.style.opacity = pdfNavNext.disabled ? '.35' : '1';
+  }
+
+  function closeCertificateViewer(){
+    pdfViewerOverlay.classList.remove('open');
+    viewerLoadToken++;
+    if(viewerRenderTask){
+      try{ viewerRenderTask.cancel(); }catch(error){ console.warn('Could not cancel PDF render:', error); }
+      viewerRenderTask = null;
+    }
+    if(viewerBlobUrl){
+      URL.revokeObjectURL(viewerBlobUrl);
+      viewerBlobUrl = null;
+    }
+    viewerPdfDoc = null;
+    viewerRendering = false;
+    viewerCurrentStudent = null;
+    viewerCurrentPage = 1;
+    viewerRotation = 0;
+    viewerZoom = 1;
+    pdfCanvas.style.display = 'none';
+    pdfError.style.display = 'none';
+    pdfSpinner.style.display = 'none';
+    pdfRotation.textContent = '0°';
+    updateViewerZoomBadge();
+    pdfViewerDownload.removeAttribute('href');
+    updateViewerPageControls();
+  }
+
+  function openCertificateViewer(student){
+    const result = birthCertCache.get(student.key);
+    if(!result || !result.url) return;
+    viewerCurrentStudent = student;
+    if(pdfNavGrade.value && pdfNavGrade.value !== student.grade) pdfNavGrade.value = '';
+    pdfViewerTitle.textContent = student.name;
+    pdfViewerGrade.textContent = student.grade;
+    pdfViewerImage.src = './Report-Cards/student_images/default.jpg';
+    pdfViewerImage.alt = `${student.name} photo`;
+    pdfViewerImage.onerror = () => {
+      pdfViewerImage.onerror = null;
+      pdfViewerImage.src = './Report-Cards/student_images/default.jpg';
+    };
+    if(loadPhoto){
+      Promise.resolve(loadPhoto(student.name, student.grade)).then(src => {
+        if(src && viewerCurrentStudent && viewerCurrentStudent.key === student.key){
+          pdfViewerImage.src = src;
+        }
+      }).catch(error => console.warn(`Could not load photo for ${student.name}:`, error));
+    }
+    refreshCertificateNavigation();
+    pdfViewerOverlay.classList.add('open');
+    pdfViewerOverlay.focus();
+    requestAnimationFrame(() => loadViewerPdf(result.url, student));
+  }
+
+  function moveCertificateViewer(direction){
+    const students = certificateNavigationStudents();
+    const index = students.findIndex(student => viewerCurrentStudent && student.key === viewerCurrentStudent.key);
+    const next = students[index + direction];
+    if(next) openCertificateViewer(next);
+  }
+
+  function filteredCertificateStudents(){
+    const term = pdfBrowserSearch.value.trim().toLowerCase();
+    const grade = pdfBrowserGrade.value;
+    return [...roster.values()].filter(student => {
+      const result = birthCertCache.get(student.key);
+      if(!result || !result.url) return false;
+      if(grade && student.grade !== grade) return false;
+      const haystack = `${student.name} ${student.assessmentNo} ${student.grade}`.toLowerCase();
+      return !term || haystack.includes(term);
+    }).sort((a,b) => a.name.localeCompare(b.name));
+  }
+
+  function renderCertificateBrowser(){
+    const students = filteredCertificateStudents();
+    const found = [...roster.values()].filter(student => {
+      const result = birthCertCache.get(student.key);
+      return result && result.url;
+    }).length;
+    pdfBrowserCount.textContent = pdfScan.scanning
+      ? `${students.length} shown · ${found} found · scanning ${pdfScan.scanned}/${pdfScan.total}`
+      : `${students.length} shown · ${found} of ${roster.size} learners have PDFs`;
+    pdfBrowserList.innerHTML = students.length
+      ? students.map(student => `<button class="hc-pdf-browser-item" type="button" data-hc-pdf-open="${esc(student.key)}">
+          <span><b>${esc(student.name)}</b><br><span class="hc-muted">${esc(student.grade)} · ${esc(student.assessmentNo)}</span></span>
+          <span class="hc-chip">📄 View PDF</span>
+        </button>`).join('')
+      : `<div class="hc-muted" style="padding:18px 4px">${pdfScan.scanning ? 'Scanning for matching certificates…' : 'No certificate PDFs match these filters.'}</div>`;
+  }
+
+  async function scanBirthCertificates(refresh = false){
+    if(pdfScan.scanning) return;
+    const students = [...roster.values()];
+    if(refresh) birthCertCache.clear();
+    pdfScan.scanning = true;
+    pdfScan.scanned = 0;
+    pdfScan.total = students.length;
+    render();
+    const batchSize = 40;
+    for(let start = 0; start < students.length; start += batchSize){
+      const batch = students.slice(start, start + batchSize);
+      await Promise.all(batch.map(async student => {
+        const cached = birthCertCache.get(student.key);
+        if(!refresh && cached && !cached.error){
+          pdfScan.scanned++;
+          return;
+        }
+        await checkBirthCertificate(student, refresh);
+        pdfScan.scanned++;
+      }));
+      if(!root.isConnected){
+        pdfScan.scanning = false;
+        return;
+      }
+      render();
+      renderCertificateBrowser();
+      refreshCertificateNavigation();
+    }
+    pdfScan.scanning = false;
+    render();
+    renderCertificateBrowser();
+  }
+
   function detailsHtml(student){
     const contact = contacts[student.key] || {};
     const recent = Object.values(contact.history || {}).sort((a,b) => (b.at || 0) - (a.at || 0)).slice(0,6);
@@ -598,6 +1131,8 @@ export async function mountHomeContacts(area, options){
         </div>
       </div>
       <div class="hc-detail-grid">
+        ${biodataCard(student)}
+        ${birthCertificateCard(student)}
         ${contactCardsHtml(student)}
         ${contactPreferencesCard(student)}
         ${pickupCard(student)}
@@ -629,16 +1164,28 @@ export async function mountHomeContacts(area, options){
         contact.fn, contact.mn, contact.gn, contact.home,
         contact.fp, contact.mp, contact.gp
       ].join(' ').toLowerCase();
-      return (!query || haystack.includes(query)) && !normaliseDob(contact.dob);
+      return (!query || haystack.includes(query)) && !normaliseDob(contact.dob || student.biodata.dob);
     }).length;
     const complete = [...roster.values()].filter(student =>
       phoneList(contacts[student.key] || {}).some(item => !item.bad)
     ).length;
+    const certificateCounts = [...roster.values()].reduce((counts, student) => {
+      const status = certificateStatus(student);
+      if(status === 'found') counts.found++;
+      else if(status === 'missing') counts.missing++;
+      else if(status === 'error') counts.errors++;
+      else counts.pending++;
+      return counts;
+    }, {found:0,missing:0,errors:0,pending:0});
     const dueCount = rows.filter(student => isContactConfirmationDue(contacts[student.key] || {})).length;
     const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
     if(currentPage > pageCount) currentPage = pageCount;
     const pageRows = rows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
     summary.textContent = `${rows.length} matching · ${missingDobCount} missing date of birth · ${complete} of ${roster.size} learners have a reachable number · ${dueCount} confirmations due`;
+    certificateSummary.textContent = pdfScan.scanning
+      ? `Certificates: ${certificateCounts.found} found · scanning ${pdfScan.scanned}/${pdfScan.total}`
+      : `Certificates: ${certificateCounts.found} found · ${certificateCounts.missing} missing${certificateCounts.errors ? ` · ${certificateCounts.errors} check failed` : ''}`;
+    if(pdfBrowserOverlay.classList.contains('open')) renderCertificateBrowser();
     pagination.innerHTML = `<span class="hc-muted">${rows.length ? `Page ${currentPage} of ${pageCount} · ${rows.length} learners` : 'No learners to show'}</span>
       <button class="btn btn-outline btn-sm" type="button" data-hc-page="previous"${currentPage <= 1 ? ' disabled' : ''}>‹ Previous</button>
       <button class="btn btn-outline btn-sm" type="button" data-hc-page="next"${currentPage >= pageCount ? ' disabled' : ''}>Next ›</button>
@@ -649,7 +1196,7 @@ export async function mountHomeContacts(area, options){
       list.innerHTML = '<div class="empty-state"><div class="es-icon">🏠</div><div class="es-sub">No learners match this filter.</div></div>';
       return;
     }
-    list.innerHTML = `<table><thead><tr><th>Learner</th><th>Grade</th><th>Primary contact</th><th>Pick-up</th><th>Last contact</th><th>Actions</th></tr></thead><tbody>${
+    list.innerHTML = `<table><thead><tr><th>Learner</th><th>Grade</th><th>Birth certificate</th><th>Primary contact</th><th>Pick-up</th><th>Last contact</th><th>Actions</th></tr></thead><tbody>${
       pageRows.map(student => {
         const contact = contacts[student.key] || {};
         const primary = primaryPhone(contact);
@@ -664,19 +1211,23 @@ export async function mountHomeContacts(area, options){
         return `<tr>
           <td><div class="hc-student-cell">
             <div class="hc-avatar" data-hc-avatar="${esc(student.key)}" aria-label="${esc(student.name)} photo">${esc(learnerInitials(student.name))}</div>
-            <div><div class="hc-student">${esc(student.name)}${normaliseDob((contacts[student.key] || {}).dob) ? '' : ' <span class="hc-status">⚠️ Missing DOB</span>'}</div><span class="hc-muted">${esc(student.assessmentNo)}</span></div>
+            <div><div class="hc-student">${esc(student.name)}${normaliseDob((contacts[student.key] || {}).dob || student.biodata.dob) ? '' : ' <span class="hc-status">⚠️ Missing DOB</span>'}</div><span class="hc-muted">${esc(student.assessmentNo)}</span></div>
           </div></td>
           <td>${esc(student.grade)}</td>
+          <td>${certificateStatusLabel(student)}</td>
           <td>${primaryHtml}</td>
           <td>${pickup.length ? `<span class="hc-chip">🚸 ${pickup.length} authorised</span>` : '<span class="hc-muted">None</span>'}</td>
           <td>${last && last.at ? `${esc(new Date(last.at).toLocaleDateString())} · ${esc(last.via || '')}` : '<span class="hc-muted">Not contacted</span>'}</td>
           <td class="hc-actions">
             <button class="btn btn-outline btn-sm" type="button" data-hc-action="toggle" data-student="${esc(student.key)}">${open ? '▴ Details' : '▾ Details'}</button>
           </td>
-        </tr>${open ? `<tr><td colspan="6">${detailsHtml(student)}</td></tr>` : ''}`;
+        </tr>${open ? `<tr><td colspan="7">${detailsHtml(student)}</td></tr>` : ''}`;
       }).join('')
     }</tbody></table>`;
     pageRows.forEach(student => {
+      if(expanded.has(student.key) && !birthCertCache.has(student.key)){
+        checkBirthCertificate(student);
+      }
       const cachedPhoto = photoCache.get(student.key);
       if(cachedPhoto) applyPhoto(student, cachedPhoto);
       else if(loadPhoto && !photoPending.has(student.key)){
@@ -835,9 +1386,13 @@ export async function mountHomeContacts(area, options){
     const grades = [...new Set([...roster.values()].map(student => student.grade))]
       .sort((a,b) => a.localeCompare(b, undefined, {numeric:true}));
     const selectedGrade = gradeSelect.value;
+    const selectedPdfGrade = pdfBrowserGrade.value;
     gradeSelect.innerHTML = '<option value="">All assigned grades</option>' +
       grades.map(grade => `<option value="${esc(grade)}">${esc(grade)}</option>`).join('');
+    pdfBrowserGrade.innerHTML = '<option value="">All assigned grades</option>' +
+      grades.map(grade => `<option value="${esc(grade)}">${esc(grade)}</option>`).join('');
     if(grades.includes(selectedGrade)) gradeSelect.value = selectedGrade;
+    if(grades.includes(selectedPdfGrade)) pdfBrowserGrade.value = selectedPdfGrade;
   }
 
   async function load(){
@@ -963,6 +1518,32 @@ export async function mountHomeContacts(area, options){
     return visibleRows();
   }
 
+  let pdfSchoolLogoPromise = null;
+
+  function pdfSchoolLogoDataUrl(){
+    if(pdfSchoolLogoPromise) return pdfSchoolLogoPromise;
+    pdfSchoolLogoPromise = new Promise(resolve => {
+      const image = new Image();
+      image.onload = () => {
+        try{
+          const canvas = document.createElement('canvas');
+          canvas.width = image.naturalWidth;
+          canvas.height = image.naturalHeight;
+          const context = canvas.getContext('2d');
+          if(!context){ resolve(null); return; }
+          context.drawImage(image, 0, 0);
+          resolve(canvas.toDataURL('image/png'));
+        }catch(error){
+          console.warn('Could not prepare school logo for Home Contacts PDF:', error);
+          resolve(null);
+        }
+      };
+      image.onerror = () => resolve(null);
+      image.src = './images/logo.png';
+    });
+    return pdfSchoolLogoPromise;
+  }
+
   function pdfPhotoDataUrl(src){
     if(!src) return Promise.resolve(null);
     if(pdfPhotoCache.has(src)) return pdfPhotoCache.get(src);
@@ -994,11 +1575,86 @@ export async function mountHomeContacts(area, options){
     return pending;
   }
 
+  // ── Home Contacts PDF: same look as the Admission Receipt (navy/teal/gold
+  // decor, grey info panel, navy table header, summary panel, signature + QR
+  // footer), laid out landscape because the contacts table is wide.
+  const HCPDF_NAVY = [14,63,95], HCPDF_TEAL = [14,154,135], HCPDF_GOLD = [244,180,26], HCPDF_ORANGE = [237,125,36];
+  let pdfQrPromise = null;
+  function pdfLoadQr(){
+    if(typeof window.qrcode === 'function') return Promise.resolve(true);
+    if(pdfQrPromise) return pdfQrPromise;
+    pdfQrPromise = new Promise(resolve => {
+      const script = document.createElement('script');
+      script.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';
+      script.onload = () => resolve(typeof window.qrcode === 'function');
+      script.onerror = () => resolve(false);
+      document.head.appendChild(script);
+    });
+    return pdfQrPromise;
+  }
+  function pdfDrawQr(doc, text, x, y, size){
+    if(typeof window.qrcode !== 'function') return false;
+    try{
+      const qr = window.qrcode(0, 'M'); qr.addData(text); qr.make();
+      const n = qr.getModuleCount(), cell = size / n;
+      doc.setFillColor(0,0,0);
+      for(let r = 0; r < n; r++) for(let c = 0; c < n; c++){
+        if(qr.isDark(r, c)) doc.rect(x + c * cell, y + r * cell, cell + 0.03, cell + 0.03, 'F');
+      }
+      return true;
+    }catch(error){ return false; }
+  }
+  // Edge decor, kept inside the 12 mm side margins so it never touches the table.
+  function pdfDrawDecor(doc, pageWidth, pageHeight, firstPage){
+    const poly = (pts, style) => {
+      const rel = [];
+      for(let i = 1; i < pts.length; i++) rel.push([pts[i][0] - pts[i-1][0], pts[i][1] - pts[i-1][1]]);
+      doc.lines(rel, pts[0][0], pts[0][1], [1,1], style, style !== 'S');
+    };
+    const W = pageWidth, H = pageHeight;
+    doc.setFillColor(232,235,238);
+    poly([[W,22],[W-9,31],[W-9,47],[W,55]], 'F');
+    poly([[0,H-62],[6,H-52],[0,H-42]], 'F');
+    doc.setFillColor(...HCPDF_NAVY);
+    doc.rect(0, 0, 9, 9, 'F');
+    poly([[W/2-20,0],[W/2+30,0],[W/2+26,3.4],[W/2-16,3.4]], 'F');
+    poly([[0,62],[4,62],[7,73],[4,84],[0,84]], 'F');
+    doc.rect(W-8, 60, 8, 7, 'F');
+    doc.rect(W-8, H-52, 8, 8, 'F');
+    doc.setFillColor(...HCPDF_TEAL);
+    poly([[0,H-18],[9,H-9],[0,H]], 'F');
+    poly([[W-16,H],[W,H-7],[W,H]], 'F');
+    doc.setFillColor(...HCPDF_GOLD);
+    doc.rect(W-10, 70, 10, 9, 'F');
+    doc.rect(0, 152, 9, 9, 'F');
+    doc.setFillColor(...HCPDF_ORANGE);
+    doc.rect(W/2-26, 1.2, 2.6, 2.6, 'F');
+    doc.rect(W-5, H-26, 3, 3, 'F');
+    doc.setFillColor(...HCPDF_GOLD); doc.circle(4, 100, 2.6, 'F'); doc.circle(W-4, 90, 1.8, 'F');
+    doc.setFillColor(...HCPDF_ORANGE); doc.circle(7, 108, 1.2, 'F');
+    doc.setFillColor(...HCPDF_NAVY);
+    for(let i = 0; i < 4; i++) for(let j = 0; j < 4; j++) doc.circle(2.5 + i * 2.2, 14 + j * 2.2, 0.28, 'F');
+    for(let i = 0; i < 4; i++) for(let j = 0; j < 4; j++) doc.circle(W - 11 + i * 2.2, 100 + j * 2.2, 0.28, 'F');
+    doc.setDrawColor(...HCPDF_TEAL); doc.setLineWidth(0.3);
+    if(firstPage) poly([[W-47,16],[W-42,9],[W-32,9],[W-27,16],[W-32,23],[W-42,23],[W-47,16]], 'S');
+    doc.setDrawColor(...HCPDF_GOLD); doc.setLineWidth(0.25);
+    doc.line(1.5, 40, 9, 32); doc.line(W-8, 118, W-1, 110);
+    doc.rect(10, H-9, 11, 5, 'S');
+    doc.setFillColor(0,0,0);
+    [7,5,6.5,3.6,6,2.8,5.5,7,4.2,6,2.4,6.5,5,7,3.2,6,4.6,7,2.8,5.5,6.5,3.6,7,5].forEach((w, i) => doc.rect(2.5, 92 + i * 2.2, w, 1.3, 'F'));
+  }
+
   async function downloadPdf(){
     const rows = selectedRows().sort((a,b) =>
       a.grade.localeCompare(b.grade, undefined, {numeric:true}) ||
       a.name.localeCompare(b.name)
     );
+    const filterState = {
+      grade: gradeSelect.value,
+      search: search.value.trim().replace(/\s+/g, ' '),
+      dob: dobFilter.value,
+      certificate: certificateFilter.value
+    };
     if(!rows.length){
       showMessage('No learners match the current filters.', 'error');
       return;
@@ -1009,6 +1665,7 @@ export async function mountHomeContacts(area, options){
     }
     try{
       const photos = new Map();
+      const schoolLogo = await pdfSchoolLogoDataUrl();
       for(let start = 0; start < rows.length; start += 8){
         await Promise.all(rows.slice(start, start + 8).map(async student => {
           if(!loadPhoto) return;
@@ -1031,21 +1688,24 @@ export async function mountHomeContacts(area, options){
         showMessage('The PDF table feature is unavailable. Refresh the page and try again.', 'error');
         return;
       }
-      const pageWidth = doc.internal.pageSize.width;
-      const pageHeight = doc.internal.pageSize.height;
-      const gradeLabel = gradeSelect.value || 'All assigned grades';
-      doc.setFillColor(35, 91, 135);
-      doc.rect(0, 0, pageWidth, 23, 'F');
-      doc.setTextColor(255, 255, 255);
-      doc.setFontSize(13);
-      doc.setFont(undefined, 'bold');
-      doc.text('KANYADET PRIMARY & JUNIOR SCHOOL', pageWidth / 2, 9, {align:'center'});
-      doc.setFontSize(9);
-      doc.setFont(undefined, 'normal');
-      doc.text(`HOME CONTACTS - ${gradeLabel.toUpperCase()}`, pageWidth / 2, 16, {align:'center'});
-      doc.setTextColor(0, 0, 0);
-      doc.setFontSize(8);
-      doc.text(`Generated: ${new Date().toLocaleDateString()}    Learners: ${rows.length}`, 12, 29);
+      await pdfLoadQr();
+      const NAVY = HCPDF_NAVY, TEAL = HCPDF_TEAL;
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const dobFilterLabel = {
+        missing: 'Missing date of birth',
+        recorded: 'Date of birth recorded'
+      }[filterState.dob] || 'All date-of-birth records';
+      const certificateFilterLabel = {
+        with: 'Has certificate PDF',
+        without: 'No certificate PDF'
+      }[filterState.certificate] || 'All certificate statuses';
+      const searchTerm = filterState.search;
+      const now = new Date();
+      const dmy = now.toLocaleDateString('en-GB');
+      const stamp = now.toLocaleString('en-GB', {day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'});
+      const preparedBy = (user && (user.displayName || user.email)) || '';
+      const reportRef = `HC-${now.toISOString().slice(0,10).replace(/-/g,'')}-${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}-${rows.length}`;
 
       const body = rows.map((student, index) => {
         const contact = contacts[student.key] || {};
@@ -1075,21 +1735,94 @@ export async function mountHomeContacts(area, options){
           status
         ];
       });
+      // Summary figures (same data as the table, counted once)
+      const summary = rows.reduce((acc, student) => {
+        const contact = contacts[student.key] || {};
+        const hasContact = [contact.fn, contact.fp, contact.mn, contact.mp, contact.gn, contact.gp, contact.home].some(Boolean);
+        if(hasContact) acc.withContacts++; else acc.noContacts++;
+        if(pickupList(contact).length) acc.withPickup++;
+        if(contact.lastContact && contact.lastContact.at) acc.contacted++;
+        return acc;
+      }, {withContacts:0, noContacts:0, withPickup:0, contacted:0});
+
+      // Per-page chrome: full header + info panel on page 1, compact header after.
+      const infoTop = 40, infoHeight = 28;
+      const firstTableY = infoTop + infoHeight + 14;
+      const compactTop = 22;
+      const drawChrome = pageNo => {
+        pdfDrawDecor(doc, pageWidth, pageHeight, pageNo === 1);
+        if(pageNo === 1){
+          if(schoolLogo) doc.addImage(schoolLogo, 'PNG', 14, 5, 25, 25);
+          doc.setFont('helvetica','bold'); doc.setTextColor(...NAVY); doc.setFontSize(18);
+          doc.text('KANYADET PRI & JUNIOR SCHOOL', pageWidth / 2, 13, {align:'center'});
+          doc.setFont('helvetica','normal'); doc.setTextColor(90,90,90); doc.setFontSize(9);
+          doc.text('P O BOX 45 40139 AKALA, KENYA', pageWidth / 2, 19.5, {align:'center'});
+          doc.setFont('helvetica','bold'); doc.setTextColor(...TEAL); doc.setFontSize(12.5);
+          doc.text('HOME CONTACTS REPORT', pageWidth / 2, 27, {align:'center'});
+          doc.setFont('helvetica','normal'); doc.setTextColor(110,110,110); doc.setFontSize(8);
+          doc.text('| Generated: ' + dmy, pageWidth / 2, 32, {align:'center'});
+          doc.setFillColor(...TEAL); doc.rect(14, 35, pageWidth - 28, 0.5, 'F');
+          doc.setFillColor(...NAVY); doc.rect(14, 34.8, 40, 1, 'F');
+
+          // information panel
+          doc.setFillColor(239,239,239); doc.rect(14, infoTop, pageWidth - 28, infoHeight, 'F');
+          doc.setFont('helvetica','bold'); doc.setTextColor(30,30,30); doc.setFontSize(9.5);
+          doc.text('REPORT INFORMATION', 19, infoTop + 6.5);
+          const infoRows = [
+            [['Learners', String(rows.length)], ['Generated', stamp]],
+            [['Grade', filterState.grade || (admin ? 'All grades' : 'All assigned grades')], ['Search', searchTerm || 'None']],
+            [['Date of birth', dobFilterLabel], ['Birth certificate', certificateFilterLabel]]
+          ];
+          if(preparedBy) infoRows[0].push(['Prepared by', preparedBy]);
+          doc.setFontSize(8.5); doc.setTextColor(40,40,40);
+          infoRows.forEach((pair, r) => pair.forEach(([k, v], c) => {
+            const x = c === 0 ? 19 : (c === 1 ? 118 : 205), y = infoTop + 13 + r * 5.6;
+            doc.setFont('helvetica','normal'); doc.text(k + ': ', x, y);
+            const w = doc.getTextWidth(k + ': ');
+            doc.setFont('helvetica','bold');
+            const room = (c === 0 ? 92 : (c === 1 ? 84 : 70)) - w;
+            const line = doc.splitTextToSize(String(v), room)[0];
+            doc.text(line, x + w, y);
+          }));
+
+          doc.setFont('helvetica','bold'); doc.setTextColor(30,30,30); doc.setFontSize(11);
+          doc.text('LEARNER CONTACTS', 14, infoTop + infoHeight + 8);
+          doc.setFontSize(8.5); doc.setTextColor(...TEAL);
+          doc.text(`${rows.length} LEARNER${rows.length === 1 ? '' : 'S'}`, pageWidth - 14, infoTop + infoHeight + 8, {align:'right'});
+        }else{
+          if(schoolLogo) doc.addImage(schoolLogo, 'PNG', 14, 4, 12, 12);
+          doc.setFont('helvetica','bold'); doc.setTextColor(...NAVY); doc.setFontSize(11);
+          doc.text('KANYADET PRI & JUNIOR SCHOOL', pageWidth / 2, 10, {align:'center'});
+          doc.setFont('helvetica','bold'); doc.setTextColor(...TEAL); doc.setFontSize(8.5);
+          doc.text('HOME CONTACTS REPORT  (continued)', pageWidth / 2, 15, {align:'center'});
+          doc.setFillColor(...TEAL); doc.rect(14, 18, pageWidth - 28, 0.4, 'F');
+          doc.setFillColor(...NAVY); doc.rect(14, 17.8, 30, 0.8, 'F');
+        }
+      };
+
       doc.autoTable({
         head: [['#', 'Photo', 'Learner', 'Grade', 'Contacts (Father, Mother, Guardian, Home)', 'Authorised pick-up persons', 'Contact status']],
         body,
-        startY: 33,
-        margin: {left:12, right:12, top:27, bottom:13},
-        styles: {fontSize:7, cellPadding:2, overflow:'linebreak', valign:'top'},
-        headStyles: {fillColor:[35,91,135], textColor:[255,255,255]},
-        alternateRowStyles: {fillColor:[245,247,250]},
+        theme: 'plain',
+        startY: firstTableY,
+        rowPageBreak: 'avoid',
+        margin: {left:14, right:14, top:compactTop, bottom:16},
+        styles: {
+          fontSize:7,
+          cellPadding:2.2,
+          overflow:'linebreak',
+          valign:'top',
+          textColor:[80,80,80]
+        },
+        headStyles: {fillColor:NAVY, textColor:[255,255,255], fontStyle:'bold', fontSize:7.5, cellPadding:{top:3, bottom:3, left:2.2, right:2.2}},
+        alternateRowStyles: {fillColor:[239,239,239]},
         columnStyles: {
           0:{cellWidth:8},
           1:{cellWidth:19, minCellHeight:19, halign:'center'},
           2:{cellWidth:43},
           3:{cellWidth:18},
-          4:{cellWidth:77},
-          5:{cellWidth:59},
+          4:{cellWidth:75},
+          5:{cellWidth:57},
           6:{cellWidth:'auto'}
         },
         didDrawCell: data => {
@@ -1111,17 +1844,78 @@ export async function mountHomeContacts(area, options){
           doc.setTextColor(35, 91, 135);
           doc.text(learnerInitials(student.name), x + size / 2, y + size / 2 + 2, {align:'center'});
         },
-        didDrawPage: () => {
-          doc.setFontSize(7);
-          doc.setTextColor(90, 100, 110);
-          doc.text(SCHOOL_NAME, 12, pageHeight - 5);
-          doc.text(`Page ${doc.internal.getNumberOfPages()}`, pageWidth - 12, pageHeight - 5, {align:'right'});
-        }
+        didDrawPage: data => drawChrome(data.pageNumber)
       });
-      const gradeSlug = gradeSelect.value
-        ? gradeSelect.value.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+
+      // Closing block: summary panel, notes, signature + QR (own page if it will not fit)
+      let y = doc.lastAutoTable.finalY + 8;
+      if(y + 66 > pageHeight - 14){
+        doc.addPage();
+        drawChrome(doc.getNumberOfPages());
+        y = compactTop + 6;
+      }
+      const sx = 14, sw = pageWidth - 28, sh = 24;
+      doc.setFillColor(240,246,253); doc.setDrawColor(...NAVY); doc.setLineWidth(0.35);
+      doc.rect(sx, y, sw, sh, 'FD');
+      doc.setFillColor(...TEAL); doc.rect(sx - 0.2, y, 1.6, sh, 'F');
+      doc.setFont('helvetica','bold'); doc.setTextColor(...NAVY); doc.setFontSize(10);
+      doc.text('CONTACT SUMMARY', sx + 6, y + 7);
+      const pill = 'CONFIDENTIAL';
+      doc.setFontSize(8.5);
+      const pw = doc.getTextWidth(pill) + 8;
+      doc.setFillColor(...HCPDF_ORANGE); doc.roundedRect(sx + sw - pw - 6, y + 3.2, pw, 6.4, 3.2, 3.2, 'F');
+      doc.setTextColor(255,255,255); doc.text(pill, sx + sw - pw / 2 - 6, y + 7.6, {align:'center'});
+      [
+        ['Learners listed', rows.length],
+        ['With contacts on file', summary.withContacts],
+        ['No contacts recorded', summary.noContacts],
+        ['Pick-up persons registered', summary.withPickup],
+        ['Contact logged', summary.contacted]
+      ].forEach(([label, value], k) => {
+        const x = sx + 6 + k * ((sw - 12) / 5);
+        doc.setFont('helvetica','bold'); doc.setTextColor(20,20,20); doc.setFontSize(14);
+        doc.text(String(value), x, y + 17);
+        doc.setFont('helvetica','normal'); doc.setTextColor(70,70,70); doc.setFontSize(7.5);
+        doc.text(label, x, y + 21.5);
+      });
+      y += sh + 8;
+
+      doc.setFont('helvetica','bold'); doc.setTextColor(30,30,30); doc.setFontSize(10);
+      doc.text('IMPORTANT NOTES', sx, y);
+      doc.setFont('helvetica','italic'); doc.setTextColor(52,73,150); doc.setFontSize(8.5);
+      doc.text(doc.splitTextToSize('This report lists the contact details the school holds for the learners shown under the filters above. It is confidential and for authorised school use only; please do not share or post it publicly. Downloads of this report are recorded in the school audit log.', sw), sx, y + 5);
+      y += 17;
+
+      // signature + QR footer (same arrangement as the admission receipt)
+      doc.setFont('helvetica','bold'); doc.setTextColor(0,0,0); doc.setFontSize(9);
+      doc.text('Prepared by:', 14, y); doc.text('School Office:', 150, y);
+      doc.setFont('helvetica','normal'); doc.setFontSize(2.6); doc.setTextColor(120,120,120);
+      const micro = ('KANYADET PRIMARY ' + reportRef + ' ').repeat(3);
+      doc.text(micro, 14, y + 3); doc.text(micro, 150, y + 3);
+      doc.setFontSize(7.5); doc.setTextColor(0,0,0);
+      doc.text('Signature & Date: ' + dmy, 14, y + 8);
+      doc.text('Signature & Stamp', 150, y + 8);
+      const qrSize = 22, qrX = pageWidth - 14 - qrSize - 4;
+      pdfDrawQr(doc, 'KANYADET-HOME-CONTACTS|' + reportRef, qrX, y - 6, qrSize);
+      doc.setFont('helvetica','bold'); doc.setTextColor(...NAVY); doc.setFontSize(6.5);
+      doc.text(reportRef, qrX + qrSize / 2, y + qrSize - 3, {align:'center'});
+
+      // footer on every page (page numbers need the final count)
+      const totalPages = doc.getNumberOfPages();
+      for(let page = 1; page <= totalPages; page++){
+        doc.setPage(page);
+        doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(140,140,140);
+        doc.text(`${SCHOOL_NAME}  |  CONFIDENTIAL — FOR AUTHORISED SCHOOL USE  |  Generated: ${dmy}`, pageWidth / 2, pageHeight - 5, {align:'center'});
+        doc.text(`Page ${page} of ${totalPages}`, pageWidth - 14, pageHeight - 5, {align:'right'});
+      }
+      const gradeSlug = filterState.grade
+        ? filterState.grade.toLowerCase().replace(/[^a-z0-9]+/g, '-')
         : 'all-grades';
-      doc.save(`home-contacts-${gradeSlug}-${new Date().toISOString().slice(0,10)}.pdf`);
+      const dobSlug = filterState.dob || 'all-dob';
+      const certificateSlug = filterState.certificate || 'all-certificates';
+      const searchSlugValue = searchTerm.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0,32);
+      const searchSlug = searchTerm ? `-search-${searchSlugValue || 'query'}` : '';
+      doc.save(`home-contacts-${gradeSlug}-${dobSlug}-${certificateSlug}${searchSlug}-${new Date().toISOString().slice(0,10)}.pdf`);
       audit(`Downloaded Home Contacts PDF (${rows.length} learners)`, null, 'Filtered report; contact values not logged');
       showMessage(`Downloaded PDF for ${rows.length} learners.`, 'success');
     }catch(error){
@@ -1133,6 +1927,122 @@ export async function mountHomeContacts(area, options){
   search.addEventListener('input', () => { currentPage = 1; render(); });
   gradeSelect.addEventListener('change', () => { currentPage = 1; render(); });
   dobFilter.addEventListener('change', () => { currentPage = 1; render(); });
+  certificateFilter.addEventListener('change', () => { currentPage = 1; render(); });
+  pdfBrowserSearch.addEventListener('input', renderCertificateBrowser);
+  pdfBrowserGrade.addEventListener('change', renderCertificateBrowser);
+  root.querySelector('[data-hc-pdf-browser]').addEventListener('click', () => {
+    pdfBrowserOverlay.classList.add('open');
+    renderCertificateBrowser();
+    pdfBrowserSearch.focus();
+  });
+  root.querySelector('[data-hc-pdf-rescan]').addEventListener('click', () => scanBirthCertificates(true));
+  root.querySelector('[data-hc-pdf-browser-close]').addEventListener('click', () => pdfBrowserOverlay.classList.remove('open'));
+  root.querySelector('[data-hc-pdf-viewer-close]').addEventListener('click', closeCertificateViewer);
+  [pdfBrowserOverlay,pdfViewerOverlay].forEach(overlay => overlay.addEventListener('click', event => {
+    if(event.target !== overlay) return;
+    if(overlay === pdfViewerOverlay) closeCertificateViewer();
+    else overlay.classList.remove('open');
+  }));
+  pdfNavGrade.addEventListener('change', () => {
+    const students = certificateNavigationStudents();
+    const currentIndex = students.findIndex(student => viewerCurrentStudent && student.key === viewerCurrentStudent.key);
+    if(currentIndex < 0 && students.length) openCertificateViewer(students[0]);
+    else refreshCertificateNavigation();
+  });
+  pdfNavPrev.addEventListener('click', () => moveCertificateViewer(-1));
+  pdfNavNext.addEventListener('click', () => moveCertificateViewer(1));
+  pdfPagePrev.addEventListener('click', () => {
+    if(viewerPdfDoc && !viewerRendering && viewerCurrentPage > 1) renderViewerPage(viewerCurrentPage - 1);
+  });
+  pdfPageNext.addEventListener('click', () => {
+    if(viewerPdfDoc && !viewerRendering && viewerCurrentPage < viewerPdfDoc.numPages) renderViewerPage(viewerCurrentPage + 1);
+  });
+  pdfRotateCcw.addEventListener('click', () => {
+    if(!viewerPdfDoc || viewerRendering) return;
+    viewerRotation = (viewerRotation + 270) % 360;
+    pdfRotation.textContent = `${viewerRotation}°`;
+    renderViewerPage(viewerCurrentPage);
+  });
+  pdfRotateCw.addEventListener('click', () => {
+    if(!viewerPdfDoc || viewerRendering) return;
+    viewerRotation = (viewerRotation + 90) % 360;
+    pdfRotation.textContent = `${viewerRotation}°`;
+    renderViewerPage(viewerCurrentPage);
+  });
+  pdfZoomIn.addEventListener('click', () => {
+    if(!viewerPdfDoc || viewerRendering) return;
+    viewerZoom = Math.min(viewerZoom + viewerZoomStep, viewerMaxZoom);
+    updateViewerZoomBadge();
+    renderViewerPage(viewerCurrentPage);
+  });
+  pdfZoomOut.addEventListener('click', () => {
+    if(!viewerPdfDoc || viewerRendering) return;
+    viewerZoom = Math.max(viewerZoom - viewerZoomStep, viewerMinZoom);
+    updateViewerZoomBadge();
+    renderViewerPage(viewerCurrentPage);
+  });
+  pdfZoomReset.addEventListener('click', () => {
+    if(!viewerPdfDoc || viewerRendering) return;
+    viewerZoom = 1;
+    updateViewerZoomBadge();
+    renderViewerPage(viewerCurrentPage);
+  });
+  pdfContent.addEventListener('wheel', event => {
+    if((!event.ctrlKey && !event.metaKey) || !viewerPdfDoc || viewerRendering) return;
+    event.preventDefault();
+    viewerZoom = event.deltaY < 0
+      ? Math.min(viewerZoom + viewerZoomStep * .5, viewerMaxZoom)
+      : Math.max(viewerZoom - viewerZoomStep * .5, viewerMinZoom);
+    updateViewerZoomBadge();
+    renderViewerPage(viewerCurrentPage);
+  }, {passive:false});
+  pdfCanvas.addEventListener('dblclick', event => {
+    if(!viewerPdfDoc || viewerRendering) return;
+    const zoomLevels = [1,1.5,2,3];
+    const currentLevel = viewerZoom;
+    const oldRect = pdfCanvas.getBoundingClientRect();
+    const contentRect = pdfContent.getBoundingClientRect();
+    if(!oldRect.width || !oldRect.height) return;
+    const fractionX = (event.clientX - oldRect.left) / oldRect.width;
+    const fractionY = (event.clientY - oldRect.top) / oldRect.height;
+    viewerZoom = zoomLevels.find(level => level > currentLevel + .05) || 1;
+    updateViewerZoomBadge();
+    renderViewerPage(viewerCurrentPage).then(() => {
+      const newRect = pdfCanvas.getBoundingClientRect();
+      const targetX = newRect.width * fractionX - pdfContent.clientWidth / 2;
+      const targetY = newRect.height * fractionY - pdfContent.clientHeight / 2;
+      pdfContent.scrollTo({
+        left:Math.max(0, targetX + pdfContent.scrollLeft + (newRect.left - contentRect.left)),
+        top:Math.max(0, targetY),
+        behavior:'smooth'
+      });
+    });
+  });
+  root.addEventListener('keydown', event => {
+    if(!pdfViewerOverlay.classList.contains('open') || ['INPUT','TEXTAREA','SELECT'].includes(document.activeElement && document.activeElement.tagName)) return;
+    if(event.key === 'ArrowLeft'){ event.preventDefault(); moveCertificateViewer(-1); }
+    else if(event.key === 'ArrowRight'){ event.preventDefault(); moveCertificateViewer(1); }
+    else if(event.key === '+' || (event.key === '=' && event.shiftKey)){
+      if(viewerPdfDoc && !viewerRendering){ viewerZoom = Math.min(viewerZoom + viewerZoomStep, viewerMaxZoom); updateViewerZoomBadge(); renderViewerPage(viewerCurrentPage); }
+    }else if(event.key === '-'){
+      if(viewerPdfDoc && !viewerRendering){ viewerZoom = Math.max(viewerZoom - viewerZoomStep, viewerMinZoom); updateViewerZoomBadge(); renderViewerPage(viewerCurrentPage); }
+    }else if(event.key === '0'){
+      if(viewerPdfDoc && !viewerRendering){ viewerZoom = 1; updateViewerZoomBadge(); renderViewerPage(viewerCurrentPage); }
+    }else if(event.key === 'Escape') closeCertificateViewer();
+  });
+  if(typeof ResizeObserver === 'function'){
+    new ResizeObserver(() => {
+      if(viewerPdfDoc && !viewerRendering && pdfViewerOverlay.classList.contains('open')) renderViewerPage(viewerCurrentPage);
+    }).observe(pdfContent);
+  }
+  pdfBrowserList.addEventListener('click', event => {
+    const button = event.target.closest('[data-hc-pdf-open]');
+    if(!button) return;
+    const student = roster.get(button.dataset.hcPdfOpen);
+    if(!student) return;
+    pdfBrowserOverlay.classList.remove('open');
+    openCertificateViewer(student);
+  });
   pagination.addEventListener('click', event => {
     const button = event.target.closest('[data-hc-page]');
     if(!button || button.disabled) return;
@@ -1230,6 +2140,12 @@ export async function mountHomeContacts(area, options){
         expanded.delete(student.key);
       }else expanded.add(student.key);
       render();
+    }else if(action === 'check-cert'){
+      birthCertCache.delete(student.key);
+      checkBirthCertificate(student, true);
+      render();
+    }else if(action === 'view-cert'){
+      openCertificateViewer(student);
     }else if(action === 'whatsapp'){
       const number = phoneList(contact).find(item => item.key === button.dataset.number);
       if(number && !number.bad) openWhatsApp(student, number.phone, number);
@@ -1406,4 +2322,5 @@ export async function mountHomeContacts(area, options){
     render();
   }
   await load();
+  scanBirthCertificates();
 }
