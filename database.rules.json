@@ -415,7 +415,50 @@
       }
     },
 
-    
+    "enrollmentRequests": {
+      ".read": "auth != null && root.child('staff').child(auth.uid).val() === 'admin'",
+      ".write": "auth != null && root.child('staff').child(auth.uid).val() === 'admin'",
+      "$childKey": {
+        ".read": "auth != null"
+      }
+    },
+
+    "enrollmentSubmissions": {
+      ".read": "auth != null && root.child('staff').child(auth.uid).val() === 'admin'",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$childKey": {
+          ".write": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || (auth.uid === $uid && newData.exists() && root.child('approvedParents').child(auth.uid).val() === true && (!data.exists() || data.child('status').val() !== 'approved')))",
+          ".validate": "newData.hasChildren(['asm','status','submittedAt','data']) && newData.child('status').isString() && newData.child('status').val().matches(/^(pending|approved|rejected)$/) && (root.child('staff').child(auth.uid).val() === 'admin' || (newData.child('status').val() === 'pending' && newData.child('parentUid').val() === auth.uid))",
+            "asm": { ".validate": "newData.isString() && newData.val().length <= 40" },
+            "childName": { ".validate": "newData.isString() && newData.val().length <= 200" },
+            "grade": { ".validate": "newData.isString() && newData.val().length <= 80" },
+            "parentUid": { ".validate": "newData.isString() && newData.val().length <= 128" },
+            "parentName": { ".validate": "newData.isString() && newData.val().length <= 254" },
+            "parentEmail": { ".validate": "newData.isString() && newData.val().length <= 254" },
+            "submittedAs": { ".validate": "newData.isString() && newData.val().length <= 60" },
+            "reviewedBy": { ".validate": "newData.isString() && newData.val().length <= 254" },
+            "rejectReason": { ".validate": "newData.isString() && newData.val().length <= 300" },
+            "appliedFields": { ".validate": "newData.isString() && newData.val().length <= 300" },
+            "status": { ".validate": "newData.isString()" },
+            "submittedAt": { ".validate": "newData.isNumber()" },
+            "reviewedAt": { ".validate": "newData.isNumber()" },
+            "data": {
+              "officialName": { ".validate": "newData.isString() && newData.val().length <= 120" },
+              "preferredName": { ".validate": "newData.isString() && newData.val().length <= 80" },
+              "gender": { ".validate": "newData.isString() && newData.val().length <= 40" },
+              "nationality": { ".validate": "newData.isString() && newData.val().length <= 80" },
+              "homeLanguage": { ".validate": "newData.isString() && newData.val().length <= 100" },
+              "previousSchool": { ".validate": "newData.isString() && newData.val().length <= 160" },
+              "lastGradeCompleted": { ".validate": "newData.isString() && newData.val().length <= 80" },
+              "homeAddress": { ".validate": "newData.isString() && newData.val().length <= 300" },
+              "$other": { ".validate": false }
+            },
+            "$other": { ".validate": false }
+        }
+      }
+    },
+
     "studentContacts": {
      ".read": "auth != null && root.child('staff').child(auth.uid).val() === 'admin'",
      ".write": "auth != null && root.child('staff').child(auth.uid).val() === 'admin'",
@@ -425,12 +468,20 @@
      }
 },
 
+    "approvedParents": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('staff').child(auth.uid).val() === 'admin')",
+        ".write": "auth != null && root.child('staff').child(auth.uid).val() === 'admin'",
+        ".validate": "newData.isBoolean()"
+      }
+    },
+
     "contactSubmissions": {
       ".read": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
         "$asm": {
-          ".write": "auth != null && ((root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff') || (auth.uid === $uid && newData.child('status').val() === 'pending'))",
+          ".write": "auth != null && ((root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff') || (auth.uid === $uid && newData.child('status').val() === 'pending' && root.child('approvedParents').child(auth.uid).val() === true))",
           ".validate": "newData.hasChildren(['asm','status','submittedAt','parentUid']) && newData.child('parentUid').val() === $uid && newData.child('status').isString() && newData.child('status').val().matches(/^(pending|approved|rejected)$/)"
         }
       }
