@@ -375,6 +375,10 @@
     .activity-item .dot,.notice-item .dot{width:10px;height:10px;background:var(--blue);border-radius:50%;margin-top:4px;flex-shrink:0;box-shadow:0 0 0 4px rgba(41,128,185,.12)}
     .activity-item strong,.notice-item strong{display:block;font-size:12px;color:var(--text);margin-bottom:2px}
     .activity-item span,.notice-item span{font-size:11px;color:var(--text2);line-height:1.4}
+    .adm-progress-editor{display:grid;grid-template-columns:minmax(180px,1fr) minmax(180px,1.4fr) auto;gap:8px;align-items:center;margin-top:10px;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+    .adm-progress-editor .sel,.adm-progress-editor input{width:100%;min-width:0}
+    .adm-progress-current{margin-top:7px;font-size:11px;color:var(--text2)}
+    @media(max-width:700px){.adm-progress-editor{grid-template-columns:1fr}}
 
     .quick-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px}
     .quick-tile{border:1px solid var(--border);border-radius:14px;padding:14px;background:linear-gradient(165deg, rgba(255,255,255,.83), rgba(255,255,255,.55));min-height:108px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;transition:var(--transition)}
@@ -1324,7 +1328,7 @@
                 <option value="rejected">Rejected</option>
                 <option value="all">All</option>
               </select>
-              <input class="search-input" id="adm-search" placeholder="Search child name, guardian, grade…" />
+              <input class="search-input" id="adm-search" placeholder="Search reference, child name, guardian, grade…" />
             </div>
             <div class="activity-list" id="adm-list">
               <div class="empty-state"><div class="es-icon">📝</div><div class="es-title">No admission requests</div></div>
@@ -7283,12 +7287,63 @@
       });
     }
 
+    const admissionProgressStages = [
+      ['application_received', 'Application received'],
+      ['document_review', 'Documents under review'],
+      ['assessment', 'Assessment / interview'],
+      ['information_required', 'Additional information requested'],
+      ['decision_made', 'Decision made'],
+      ['enrollment_complete', 'Enrollment completed']
+    ];
+    const admissionUpdateStages = admissionProgressStages
+      .filter(([value]) => !['decision_made', 'enrollment_complete'].includes(value));
+    function admissionProgressStage(a){
+      if(admissionProgressStages.some(([value]) => value === a.progressStage)) return a.progressStage;
+      if(a.status === 'approved') return a.enrolledAt ? 'enrollment_complete' : 'decision_made';
+      if(a.status === 'rejected') return 'decision_made';
+      return 'application_received';
+    }
+    function admissionProgressLabel(stage){
+      return admissionProgressStages.find(([value]) => value === stage)?.[1] || 'Application received';
+    }
+    function admissionTrackingReference(a){
+      return a.applicationNumber || `ADM-${String(a.key || '').toUpperCase()}`;
+    }
+    function admissionProgressPatch(key, stage, note, timestamp){
+      const eventRef = push(ref(db, `admissionRequests/${key}/progressUpdates`));
+      const updatedBy = state.user?.displayName || state.user?.email || 'Admin';
+      return {
+        progressStage: stage,
+        progressNote: note,
+        progressUpdatedAt: timestamp,
+        progressUpdatedBy: updatedBy,
+        [`progressUpdates/${eventRef.key}`]: { stage, note, timestamp, updatedBy }
+      };
+    }
+    async function updateAdmissionProgress(key, stage, note){
+      if(!admissionUpdateStages.some(([value]) => value === stage)){
+        throw new Error('Choose a valid application progress stage.');
+      }
+      if(stage === 'information_required' && !note){
+        throw new Error('Add a note explaining what information the parent needs to provide.');
+      }
+      const request = state.admissions.find(item => item.key === key);
+      if(!request || (request.status || 'pending') !== 'pending'){
+        throw new Error('Only pending admission requests can have their progress updated.');
+      }
+      const timestamp = Date.now();
+      await update(ref(db, `admissionRequests/${key}`), admissionProgressPatch(key, stage, note, timestamp));
+      toast(`Parent updated: ${admissionProgressLabel(stage)}`, 'ok');
+    }
+
     function filteredAdmissionRows(){
       const q = ($('adm-search')?.value || '').trim().toLowerCase();
       const filter = state.admissionsFilter || 'pending';
       let rows = state.admissions.filter(a => filter === 'all' || (a.status||'pending') === filter);
       if(q){
         rows = rows.filter(a =>
+          admissionTrackingReference(a).toLowerCase().includes(q) ||
+          String(a.key||'').toLowerCase().includes(q) ||
           String(a.childName||'').toLowerCase().includes(q) ||
           String(a.guardianName||'').toLowerCase().includes(q) ||
           String(a.gradeApplyingFor||'').toLowerCase().includes(q)
@@ -7328,17 +7383,32 @@
         const isPending = (a.status||'pending') === 'pending';
         const noteLine = a.adminNote ? `<div class="muted" style="margin-top:6px">Admin note: ${escapeHtml(a.adminNote)}</div>` : '';
         const decidedLine = a.decidedAt ? ` · decided ${escapeHtml(fmtTime(a.decidedAt))} by ${escapeHtml(a.decidedBy||'—')}` : '';
+        const progressStage = admissionProgressStage(a);
+        const applicationNumber = admissionTrackingReference(a);
+        const progressUpdated = a.progressUpdatedAt ? ` · updated ${escapeHtml(fmtTime(a.progressUpdatedAt))}` : '';
+        const progressLine = `<div class="adm-progress-current">Parent tracking: <strong>${escapeHtml(admissionProgressLabel(progressStage))}</strong>${progressUpdated}${a.progressNote ? ` · ${escapeHtml(a.progressNote === 'Your application was received by the Parent Portal.' ? 'Your application was received by the school.' : a.progressNote)}` : ''}</div>`;
+        const progressEditor = isPending ? `
+          <div class="adm-progress-editor">
+            <select class="sel" data-adm-progress-stage aria-label="Progress stage for ${escapeHtml(a.childName||'admission request')}">
+              ${admissionUpdateStages.map(([value,label]) => `<option value="${value}"${progressStage===value?' selected':''}>${escapeHtml(label)}</option>`).join('')}
+            </select>
+            <input class="search-input" type="text" data-adm-progress-note maxlength="500" placeholder="Optional update for parent">
+            <button class="btn btn-blue btn-sm" data-update-adm-progress="${escapeHtml(a.key)}">Update parent</button>
+          </div>` : '';
         return `
         <div class="activity-item" data-adm-key="${a.key}">
           <div class="dot" style="background:${isPending?'var(--orange)':a.status==='approved'?'var(--green)':'var(--red)'}"></div>
           <div style="flex:1;min-width:0">
             <strong>${escapeHtml(a.childName||'Unnamed child')} ${statusPill(a.status)}</strong>
+            <div class="muted">Tracking reference: ${escapeHtml(applicationNumber)}</div>
             <span>${escapeHtml(a.gradeApplyingFor||'—')} · ${escapeHtml(a.gender||'—')} · DOB ${escapeHtml(a.dob||'—')}${a.prevSchool ? ' · from ' + escapeHtml(a.prevSchool) : ''}</span>
             <div class="muted" style="margin-top:6px">Guardian: ${escapeHtml(a.guardianName||'—')} (${escapeHtml(a.relationship||'Parent')}) · ${escapeHtml(a.phone||'—')}${a.email ? ' · ' + escapeHtml(a.email) : ''}</div>
             ${a.address ? `<div class="muted">${escapeHtml(a.address)}</div>` : ''}
             ${a.notes ? `<div class="muted" style="margin-top:4px;font-style:italic;">"${escapeHtml(a.notes)}"</div>` : ''}
             <div class="muted" style="margin-top:6px">Submitted ${escapeHtml(fmtTime(a.timestamp))}${decidedLine}</div>
+            ${progressLine}
             ${noteLine}
+            ${progressEditor}
             ${isPending ? `
             <div class="actions-row" style="margin-top:10px;">
               <button class="btn btn-green btn-sm" data-approve-adm="${a.key}">✅ Approve</button>
@@ -7348,6 +7418,22 @@
           <button class="btn btn-outline btn-xs" data-del-adm="${a.key}">Delete</button>
         </div>`;
       }).join('');
+
+      box.querySelectorAll('[data-update-adm-progress]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const editor = btn.closest('.adm-progress-editor');
+          const stage = editor.querySelector('[data-adm-progress-stage]').value;
+          const note = editor.querySelector('[data-adm-progress-note]').value.trim();
+          btn.disabled = true;
+          try{
+            await updateAdmissionProgress(btn.dataset.updateAdmProgress, stage, note);
+          }catch(err){
+            errorToast('Progress update failed', err);
+          }finally{
+            btn.disabled = false;
+          }
+        });
+      });
 
       box.querySelectorAll('[data-approve-adm]').forEach(btn => {
         btn.addEventListener('click', async () => {
@@ -7378,11 +7464,14 @@
           const safeKey = assNo.replace(/[.#$/\[\]]/g, '_');
 
           try{
+            const decidedAt = Date.now();
+            const decisionNote = note || 'Application approved; enrollment is being prepared.';
             await update(ref(db, `admissionRequests/${key}`), {
               status: 'approved',
               adminNote: note || '',
-              decidedAt: Date.now(),
-              decidedBy: state.user?.displayName || state.user?.email || 'Admin'
+              decidedAt,
+              decidedBy: state.user?.displayName || state.user?.email || 'Admin',
+              ...admissionProgressPatch(key, 'decision_made', decisionNote, decidedAt)
             });
 
             // Full biodata-schema record, same field names as the Admin
@@ -7394,6 +7483,7 @@
             // regardless of which one is actually canonical. Grade/Class
             // both come straight from what the parent requested at
             // admission time (gradeApplyingFor) — no re-entry needed here.
+            const enrolledAt = Date.now();
             const record = {
               'Grade': admRec.gradeApplyingFor || '',
               'Class': admRec.gradeApplyingFor || '',
@@ -7412,7 +7502,7 @@
               previousSchool: admRec.prevSchool || '',
               notes: admRec.notes || '',
               enrolledFromAdmissionKey: key,
-              enrolledAt: Date.now(),
+              enrolledAt,
               enrolledBy: state.user?.displayName || state.user?.email || 'Admin'
             };
 
@@ -7424,8 +7514,14 @@
 
             await update(ref(db, `admissionRequests/${key}`), {
               enrolledStudentKey: safeKey,
-              enrolledAt: Date.now()
-            }).catch(()=>{});
+              enrolledAt,
+              ...admissionProgressPatch(
+                key,
+                'enrollment_complete',
+                `Admission approved and enrollment completed under Assessment No ${safeKey}.`,
+                enrolledAt
+              )
+            });
 
             toast(`Enrolled — student saved under Assessment No ${safeKey}`, 'ok');
           }catch(err){
@@ -7445,11 +7541,14 @@
           });
           if(!confirmed) return;
           try{
+            const decidedAt = Date.now();
+            const decisionNote = note || 'Application reviewed. Contact the school office if you need more information.';
             await update(ref(db, `admissionRequests/${key}`), {
               status: 'rejected',
               adminNote: note || '',
-              decidedAt: Date.now(),
-              decidedBy: state.user?.displayName || state.user?.email || 'Admin'
+              decidedAt,
+              decidedBy: state.user?.displayName || state.user?.email || 'Admin',
+              ...admissionProgressPatch(key, 'decision_made', decisionNote, decidedAt)
             });
             toast('Admission rejected', 'ok');
           }catch(err){ errorToast('Reject failed', err); }

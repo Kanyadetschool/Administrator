@@ -312,13 +312,18 @@
     },
 
     "admissionRequests": {
-      ".read": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
-      ".write": "auth != null",
+      ".read": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff' || (query.orderByChild === 'parentUid' && query.equalTo === auth.uid))",
+      ".write": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
       ".indexOn": [
+        "parentUid",
         "status",
         "submittedAt",
         "email"
-      ]
+      ],
+      "$requestId": {
+        ".write": "auth != null && !data.exists() && newData.child('parentUid').val() === auth.uid",
+        ".validate": "data.exists() || (newData.hasChildren(['parentUid','childName','guardianName','phone','status','timestamp']) && newData.child('parentUid').val() === auth.uid && newData.child('status').val() === 'pending' && newData.child('timestamp').isNumber())"
+      }
     },
     "termLocks": {
       ".read": "auth != null",
