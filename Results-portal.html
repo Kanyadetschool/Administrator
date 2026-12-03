@@ -5073,6 +5073,13 @@ setInterval(_rotateAuthTip, 5000);
           <option value="hassub">📥 Parent submission waiting</option>
           <option value="noack">📖 Report not acknowledged</option>
           <option value="acked">📖 Report acknowledged</option>
+          <option value="optout">🔕 Do not message</option>
+          <option value="restricted">🛡️ Release restriction</option>
+          <option value="noemerg">🆘 No emergency contact</option>
+          <option value="badphone">📵 Number format issue</option>
+          <option value="dupid">⚠️ Parent ID clash</option>
+          <option value="langsw">Prefers Kiswahili</option>
+          <option value="langen">Prefers English</option>
         </select>
       </div>
       <div class="hc-bulk" id="hc-bulkbar" style="display:none"></div>
@@ -5250,6 +5257,12 @@ setInterval(_rotateAuthTip, 5000);
         <div class="form-group"><label>PREFERRED CONTACT TIME</label>
           <select id="sc-preferredTime"><option value="">Not specified</option><option value="Anytime">Anytime</option><option value="Morning">Morning</option><option value="Afternoon">Afternoon</option><option value="Evening">Evening</option></select>
         </div>
+        <div class="form-group"><label>PREFERRED LANGUAGE</label><select id="sc-lang"><option value="">Not specified</option><option value="English">English</option><option value="Kiswahili">Kiswahili</option><option value="Both">Both</option></select></div>
+        <div class="form-group"><label>MESSAGING (SMS / WHATSAPP / PORTAL)</label><select id="sc-optout"><option value="">Allowed</option><option value="Yes">Do not message — calls only</option></select></div>
+        <div class="form-group form-full"><label>EMERGENCY CONTACT — NAME</label><input type="text" id="sc-ecn" autocomplete="off"></div>
+        <div class="form-group"><label>EMERGENCY CONTACT — PHONE</label><input type="tel" id="sc-ecp" autocomplete="off"></div>
+        <div class="form-group"><label>EMERGENCY — RELATIONSHIP</label><input type="text" id="sc-ecr" autocomplete="off" placeholder="e.g. Aunt, Neighbour"></div>
+        <div class="form-group form-full"><label>RELEASE RESTRICTION / SAFEGUARDING ALERT (staff only, max 200 characters)</label><textarea id="sc-restrict" rows="2" maxlength="300" style="width:100%;padding:9px 10px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text);font-size:13px;font-family:inherit;box-sizing:border-box;resize:vertical"></textarea></div>
         <div class="form-group form-full"><label>NOTES (e.g. best time to call, alternative contact)</label><textarea id="sc-note" rows="2" maxlength="300" style="width:100%;padding:9px 10px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text);font-size:13px;font-family:inherit;box-sizing:border-box;resize:vertical"></textarea></div>
       </div>
     </div>
@@ -10399,42 +10412,6 @@ window._staffValueFor = function(u){
   return undefined;
 };
 
-/** What enrollmentGradeAccess/<uid>/grades should hold for a user profile: { "Grade 7": true, ... } for each
- *  grade they are CLASS TEACHER of, or null (nothing / disabled). The database rules for enrollmentProfiles
- *  and enrollmentPrivate read this node and compare it to the learner's registry grade, so without it a class
- *  teacher is denied. Keys are the canonical "Grade N" form (what the admin portal stores as enrollmentGrade)
- *  plus the raw value when it is a legal database key (what the registry's Grade field may hold). */
-window._gradeAccessFor = function(u){
-  if(!u || u.disabled === true || !Array.isArray(u.classTeacherGrades)) return null;
-  var out = {}, any = false;
-  u.classTeacherGrades.forEach(function(g){
-    var rawG = String(g == null ? '' : g).trim();
-    if(!rawG) return;
-    var short = ''; try{ short = String(gShort(rawG) || ''); }catch(_e){}
-    var m = rawG.match(/\bGrade\s*\d+\b/i) || short.match(/\bGrade\s*\d+\b/i);
-    if(m){ out[m[0].replace(/\s+/g,' ').trim()] = true; any = true; }
-    if(!/[.#$\/\[\]]/.test(rawG)){ out[rawG] = true; any = true; }
-  });
-  return any ? out : null;
-};
-
-/** Writes ONE user's enrollmentGradeAccess/<uid>/grades from their class-teacher grades. Only touches the
- *  /grades child (per-learner /students flags are left alone). Never throws — returns { ok, error? }. */
-window._syncGradeAccess = async function(uid, profile){
-  try{
-    var p = profile;
-    if(!p){
-      var snap = await window._fb.getDoc(window._fb.doc(firestoreDb, 'users', uid));
-      p = snap.exists() ? snap.data() : null;
-    }
-    await window._fb.set(window._fb.ref(db, 'enrollmentGradeAccess/' + uid + '/grades'), window._gradeAccessFor(p));
-    return { ok: true };
-  } catch(e){
-    console.warn('[GradeAccessSync] Could not update enrollmentGradeAccess/' + uid + ':', e && e.message);
-    return { ok: false, error: e };
-  }
-};
-
 /** Writes ONE user's /staff entry from their current Firestore profile (or removes it
  *  with {removed:true}). Needs the signed-in account to be 'admin' under /staff.
  *  Never throws — returns { ok, value?, skipped?, error? } so callers can warn and carry on. */
@@ -10462,7 +10439,7 @@ window._syncStaffEntry = async function(uid, opts){
  *  to be 'admin' (set once in the Firebase console). */
 window._arpSyncStaff = async function(){
   var out = document.getElementById('arp-access-out');
-  var ok = await showConfirm('Sync staff access', "Add all active Advanced Admins and Teachers to the database staff list, remove disabled users, and refresh class teachers' contact access?", 'Sync', 'Sync staff', 'btn-orange');
+  var ok = await showConfirm('Sync staff access', 'Add all active Advanced Admins and Teachers to the database staff list, and remove disabled users?', 'Sync', 'Sync staff', 'btn-orange');
   if(!ok) return;
   try{
     var snap = await window._fb.getDocs(window._fb.collection(firestoreDb, 'users'));
@@ -10472,7 +10449,6 @@ window._arpSyncStaff = async function(){
       if(v === null){ updates['staff/' + d.id] = null; nRemoved++; }
       else if(v === 'admin'){ updates['staff/' + d.id] = 'admin'; nAdmin++; }
       else if(v === 'staff'){ updates['staff/' + d.id] = 'staff'; nStaff++; }
-      if(v !== undefined){ updates['enrollmentGradeAccess/' + d.id + '/grades'] = window._gradeAccessFor(d.data()); }
     });
     await window._fb.update(window._fb.ref(db), updates);
     var msg = nAdmin + ' admin, ' + nStaff + ' staff added; ' + nRemoved + ' removed.';
@@ -11623,11 +11599,6 @@ window.saveGradeAssignment = async function(uid){
       const existing = snap.exists() ? snap.data() : {};
       await window._fb.setDoc(doc(firestoreDb,'users',uid), {...existing, ...updatePayload});
     }
-    // Mirror class-teacher grades into the database so the enrollmentProfiles / enrollmentPrivate rules let them in.
-    try{
-      const _ga = await window._syncGradeAccess(uid, { classTeacherGrades, disabled: false });
-      if(!_ga.ok) notify('Saved, but the database contact-access list could not be updated — run "Sync staff access" from an Advanced Admin account.','warning',9000);
-    }catch(_e){}
     const label = checked.length ? checked.join(', ') : 'Unassigned';
     const subjLabel = Object.keys(assignedSubjects).length
       ? Object.entries(assignedSubjects).map(([g,ss])=>`${g}: ${ss.join('/')}`).join('; ')
@@ -26782,7 +26753,7 @@ window.maRender=maRender;
    Audit log records WHO edited WHOM, never the ID/birth-cert values.
    ══════════════════════════════════════════════════════════════════════════ */
 const SC_PATH = 'enrollmentProfiles';
-const SC_FIELDS = ['bc','dob','home','fn','fid','fp','mn','mid','mp','gn','gid','gp','primary','preferredMethod','preferredTime','note'];
+const SC_FIELDS = ['bc','dob','home','fn','fid','fp','mn','mid','mp','gn','gid','gp','primary','preferredMethod','preferredTime','note','lang','optout','ecn','ecp','ecr','restrict'];
 const SC_PROFILE_FIELDS = {
   bc:'homeContacts/birthCertificateNo', dob:'dateOfBirth', home:'homeContacts/homePhone',
   fn:'homeContacts/fatherName', fid:'homeContacts/fatherIdNo', fp:'homeContacts/fatherPhone',
@@ -26793,9 +26764,10 @@ const SC_PROFILE_FIELDS = {
 };
 let _scMap = null, _scLoading = null, _scCur = null;
 let _scModalFields = null, _scModalContact = {}, _scModalToken = 0, _scModalReady = false;
-const SC_CARD_FIELDS = {father:['fn','fid','fp'],mother:['mn','mid','mp'],guardian:['gn','gid','gp'],home:['bc','dob','home'],preferences:['primary','preferredMethod','preferredTime','note']};
+const SC_CARD_FIELDS = {father:['fn','fid','fp'],mother:['mn','mid','mp'],guardian:['gn','gid','gp'],home:['bc','dob','home'],preferences:['primary','preferredMethod','preferredTime','lang','optout','note'],safety:['ecn','ecp','ecr','restrict']};
 const SC_HISTORY_LIMIT = 20, SC_CONFIRMATION_DAYS = 30;
 const SC_PREFERRED_METHODS = ['Call','SMS','WhatsApp'], SC_PREFERRED_TIMES = ['Anytime','Morning','Afternoon','Evening'];
+const SC_PREFERRED_LANGS = ['English','Kiswahili','Both'];
 
 function _scKey(asm){ return String(asm||'').trim().replace(/[.#$\/\[\]]/g,'_'); }
 function _scLegacyKey(asm){ return String(asm||'').trim().replace(/[.#$\/\[\]\s]/g,'_'); }
@@ -26840,16 +26812,6 @@ function _scCan(rec){ return !!rec && _isClassTeacherOfGrade(gShort((_scLatestRe
 function _scAnyAccess(){ return isAdvancedAdmin || (currentClassTeacherGrades||[]).length > 0; }
 
 function _hcTimeout(p,ms,label){ return Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error((label||'Request')+' timed out — check your connection and retry')),ms))]); }
-/* Legacy studentContacts is only a supplement to enrollmentProfiles. Class teachers are not always
-   granted read access to it, so a permission error there must not break loading the profiles. */
-async function _scReadLegacy(path){
-  const { ref, get } = window._fb;
-  try{ return await _hcTimeout(get(ref(db,path)),25000,'Loading legacy learner contacts'); }
-  catch(e){
-    if(/permission[_ ]denied/i.test(String((e&&(e.code||e.message))||e))) return null;
-    throw e;
-  }
-}
 async function _scLoadAll(force){
   if(_scMap && !force) return _scMap;
   if(_scLoading) return _scLoading;
@@ -26881,11 +26843,11 @@ async function _scLoadAll(force){
             const key=_scKey(record['Assessment No']);
             const [profileSnapshot,legacySnapshot]=await Promise.all([
               _hcTimeout(get(ref(db,`${SC_PATH}/${key}`)),25000,'Loading learner contacts'),
-              _scReadLegacy(`studentContacts/${_scLegacyKey(record['Assessment No'])}`)
+              _hcTimeout(get(ref(db,`studentContacts/${_scLegacyKey(record['Assessment No'])}`)),25000,'Loading legacy learner contacts')
             ]);
             entries.push([key,_scProfileView(
               profileSnapshot.exists()?profileSnapshot.val()||{}:{},
-              legacySnapshot&&legacySnapshot.exists()?legacySnapshot.val()||{}:{}
+              legacySnapshot.exists()?legacySnapshot.val()||{}:{}
             )]);
           }
         });
@@ -26911,7 +26873,7 @@ function _scScope(){
   return [...best.values()].filter(r => _isClassTeacherOfGrade(gShort(r['Grade']||'')));
 }
 
-function _scHasAny(c){ return !!c && SC_FIELDS.some(k => !['primary','preferredMethod','preferredTime','note'].includes(k) && String(c[k]||'').trim()); }
+function _scHasAny(c){ return !!c && SC_FIELDS.some(k => !['primary','preferredMethod','preferredTime','note','lang','optout','restrict'].includes(k) && String(c[k]||'').trim()); }
 function _scConfirmationDue(c,now=Date.now()){
   const v=c&&c.verify||{}, last=v.status==='verified'?v.at:v.sentAt;
   return !last || now-Number(last)>=SC_CONFIRMATION_DAYS*86400000;
@@ -26980,15 +26942,18 @@ function _scValid(c){
     const v = String(c[k]||'').trim();
     if(v && !/^[A-Za-z0-9\/\-]{4,20}$/.test(v)) return k;
   }
-  for(const k of ['home','fp','mp','gp']){
+  for(const k of ['home','fp','mp','gp','ecp']){
     const v = String(c[k]||'').trim();
     if(v && !/^\+?\d{9,13}$/.test(v)) return k;
   }
   if(c.preferredMethod&&!SC_PREFERRED_METHODS.includes(c.preferredMethod)) return 'preferredMethod';
   if(c.preferredTime&&!SC_PREFERRED_TIMES.includes(c.preferredTime)) return 'preferredTime';
+  if(c.lang&&!SC_PREFERRED_LANGS.includes(c.lang)) return 'lang';
+  if(c.optout&&c.optout!=='Yes') return 'optout';
+  if(c.restrict&&String(c.restrict).length>200) return 'restrict';
   return null;
 }
-const _SC_LABEL = {bc:'Birth Cert No',dob:'Date of Birth',home:'Home Contact',fn:'Father name',fid:'Father ID',fp:'Father phone',mn:'Mother name',mid:'Mother ID',mp:'Mother phone',gn:'Guardian name',gid:'Guardian ID',gp:'Guardian phone',primary:'Primary contact',preferredMethod:'Preferred Contact Method',preferredTime:'Preferred Contact Time',note:'Notes'};
+const _SC_LABEL = {bc:'Birth Cert No',dob:'Date of Birth',home:'Home Contact',fn:'Father name',fid:'Father ID',fp:'Father phone',mn:'Mother name',mid:'Mother ID',mp:'Mother phone',gn:'Guardian name',gid:'Guardian ID',gp:'Guardian phone',primary:'Primary contact',preferredMethod:'Preferred Contact Method',preferredTime:'Preferred Contact Time',note:'Notes',lang:'Preferred Language',optout:'Messaging preference',ecn:'Emergency contact name',ecp:'Emergency contact phone',ecr:'Emergency relationship',restrict:'Release restriction'};
 
 function scAttachToProfile(rec){
   const btn = document.getElementById('modal-contacts-btn');
@@ -27016,7 +26981,7 @@ async function scOpenModal(rec,fields=null){
   _scModalContact=Object.assign({},_scMap&&_scMap[key]||{});
   _scModalReady=false;
   const cardKey=_scModalFields&&Object.keys(SC_CARD_FIELDS).find(k=>SC_CARD_FIELDS[k].join('|')===_scModalFields.join('|'));
-  const cardTitle={father:'Father',mother:'Mother',guardian:'Guardian',home:'Home contact',preferences:'Contact preferences'};
+  const cardTitle={father:'Father',mother:'Mother',guardian:'Guardian',home:'Home contact',preferences:'Contact preferences',safety:'Emergency & safeguarding'};
   document.getElementById('sc-title').textContent = '🏠 Home Contacts' + (cardKey?' — '+cardTitle[cardKey]:'') + ' — ' + _scCur.name;
   SC_FIELDS.forEach(k=>{ const el=document.getElementById(k==='primary'?'sc-primary':'sc-'+k); if(el) el.value=''; });
   _scApplyModalFieldScope();
@@ -27028,12 +26993,12 @@ async function scOpenModal(rec,fields=null){
     const legacyKey=_scLegacyKey(asm);
     const [profileSnapshot,legacySnapshot] = await Promise.all([
       get(ref(db, SC_PATH+'/'+key)),
-      _scReadLegacy('studentContacts/'+legacyKey)
+      get(ref(db, 'studentContacts/'+legacyKey))
     ]);
     if(token!==_scModalToken) return;
     const c = _scProfileView(
       profileSnapshot.exists()?profileSnapshot.val()||{}:{},
-      legacySnapshot&&legacySnapshot.exists()?legacySnapshot.val()||{}:{}
+      legacySnapshot.exists()?legacySnapshot.val()||{}:{}
     );
     _scModalContact=Object.assign({},c||{});
     if(!_scMap) _scMap={};
@@ -27060,7 +27025,7 @@ async function scSave(){
   const fields=_scModalFields||SC_FIELDS;
   const c = {};
   fields.forEach(k=>{ const el=document.getElementById(k==='primary'?'sc-primary':'sc-'+k); c[k]=String(el.value||'').trim(); });
-  ['home','fp','mp','gp'].filter(k=>fields.includes(k)).forEach(k=>{ c[k]=_scNormPhone(c[k]); document.getElementById('sc-'+k).value=c[k]; });
+  ['home','fp','mp','gp','ecp'].filter(k=>fields.includes(k)).forEach(k=>{ c[k]=_scNormPhone(c[k]); document.getElementById('sc-'+k).value=c[k]; });
   const bad = _scValid(c);
   if(bad){ notify('⚠️ Check '+_SC_LABEL[bad]+' — it does not look valid.','error',5000); return; }
   const changed=fields.some(k=>String(c[k]||'')!==String(_scModalContact[k]||''));
@@ -27087,8 +27052,8 @@ async function scSave(){
   }finally{ btn.disabled = false; }
 }
 
-const _SC_HEAD = ['Assessment No','Student Name','Grade','Birth Cert No','Date of Birth','Home Contact','Father Name','Father ID No','Father Phone','Mother Name','Mother ID No','Mother Phone','Guardian Name','Guardian ID No','Guardian Phone','Primary Contact','Preferred Contact Method','Preferred Contact Time','Notes'];
-const _SC_COLS = [null,null,null,'bc','dob','home','fn','fid','fp','mn','mid','mp','gn','gid','gp','primary','preferredMethod','preferredTime','note'];
+const _SC_HEAD = ['Assessment No','Student Name','Grade','Birth Cert No','Date of Birth','Home Contact','Father Name','Father ID No','Father Phone','Mother Name','Mother ID No','Mother Phone','Guardian Name','Guardian ID No','Guardian Phone','Primary Contact','Preferred Contact Method','Preferred Contact Time','Notes','Preferred Language','Do Not Message (Yes)','Emergency Contact','Emergency Phone','Emergency Relationship','Release Restriction'];
+const _SC_COLS = [null,null,null,'bc','dob','home','fn','fid','fp','mn','mid','mp','gn','gid','gp','primary','preferredMethod','preferredTime','note','lang','optout','ecn','ecp','ecr','restrict'];
 
 async function scDownloadSheet(){
   if(!_scAnyAccess()){ notify('🔒 Class teachers and Advanced Admins only.','error',4000); return; }
@@ -27117,7 +27082,7 @@ async function scImportFile(file){
     const wb = window.XLSX.read(await file.arrayBuffer(), {type:'array'});
     const raw = window.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {defval:'', raw:false});
     const norm = s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
-    const headMap = {assessmentno:'asm',dateofbirth:'dob',dob:'dob',birthdate:'dob',birthcertno:'bc',birthcertificateno:'bc',homecontact:'home',homephone:'home',fathername:'fn',fatheridno:'fid',fatherid:'fid',fatherphone:'fp',mothername:'mn',motheridno:'mid',motherid:'mid',motherphone:'mp',guardianname:'gn',guardianidno:'gid',guardianid:'gid',guardianphone:'gp',primarycontact:'primary',preferredcontactmethod:'preferredMethod',preferredmethod:'preferredMethod',preferredcontacttime:'preferredTime',preferredtime:'preferredTime',notes:'note',note:'note'};
+    const headMap = {preferredlanguage:'lang',language:'lang',donotmessage:'optout',donotmessageyes:'optout',optout:'optout',emergencycontact:'ecn',emergencyname:'ecn',emergencyphone:'ecp',emergencyrelationship:'ecr',releaserestriction:'restrict',assessmentno:'asm',dateofbirth:'dob',dob:'dob',birthdate:'dob',birthcertno:'bc',birthcertificateno:'bc',homecontact:'home',homephone:'home',fathername:'fn',fatheridno:'fid',fatherid:'fid',fatherphone:'fp',mothername:'mn',motheridno:'mid',motherid:'mid',motherphone:'mp',guardianname:'gn',guardianidno:'gid',guardianid:'gid',guardianphone:'gp',primarycontact:'primary',preferredcontactmethod:'preferredMethod',preferredmethod:'preferredMethod',preferredcontacttime:'preferredTime',preferredtime:'preferredTime',notes:'note',note:'note'};
     await _scLoadAll();
     const scope = new Map(_scScope().map(r=>[String(r['Assessment No']).trim(), r]));
     const updates = {}; const changedAsm = []; let changed=0, skippedScope=0, invalid=[], unchanged=0;
@@ -27127,7 +27092,9 @@ async function scImportFile(file){
       if(!o.asm) return;
       const rec = scope.get(o.asm);
       if(!rec){ skippedScope++; return; }
-      ['home','fp','mp','gp'].forEach(k=>{ if(o[k]) o[k]=_scNormPhone(o[k]); });
+      ['home','fp','mp','gp','ecp'].forEach(k=>{ if(o[k]) o[k]=_scNormPhone(o[k]); });
+      if(o.lang){ const l={english:'English',en:'English',kiswahili:'Kiswahili',swahili:'Kiswahili',sw:'Kiswahili',both:'Both'}[o.lang.toLowerCase()]; o.lang=l||''; }
+      if(o.optout){ o.optout=/^(y|yes|true|1|x)/i.test(o.optout)?'Yes':''; }
       if(o.dob) o.dob=_scNormDob(o.dob);
       if(o.primary){ const m = {father:'Father',mother:'Mother',guardian:'Guardian',home:'Home','home contact':'Home'}[o.primary.toLowerCase()]; o.primary = m||''; }
       if(o.preferredMethod){ const m={call:'Call',phone:'Call',sms:'SMS',whatsapp:'WhatsApp'}[o.preferredMethod.toLowerCase()]; if(m) o.preferredMethod=m; }
@@ -27296,7 +27263,7 @@ async function hcRender(){
     return { asm, dk:_scKey(asm).replace(/[^\w\-]/g,'_'), rec:r, name:r['Official Student Name']||'', grade:gShort(r['Grade']||''), c };
   }).sort((a,b)=> a.grade.localeCompare(b.grade,undefined,{numeric:true}) || a.name.localeCompare(b.name));
   _hcByDk = {}; _hcRows.forEach(r=>_hcByDk[r.dk]=r);
-  _hcBuildFamilies();
+  _hcBuildFamilies(); _hcBuildDupIds();
   if(!_hcSubsLoaded){   // load parent-portal lists in the background; repaint when ready
     if(!window._hcSubsInflight){ window._hcSubsInflight=_hcLoadSubs().then(()=>{ _hcUpdateSubBadge(); }).catch(()=>{}).finally(()=>{ window._hcSubsInflight=null; hcRender(); }); }
   } else if(!window._hcReqBusy){
@@ -27332,6 +27299,13 @@ async function hcRender(){
     if(st==='hassub' && !_hcPendingSub(r.asm)) return false;
     if(st==='noack' && _hcAckFor(r)) return false;
     if(st==='acked' && !_hcAckFor(r)) return false;
+    if(st==='optout' && c.optout!=='Yes') return false;
+    if(st==='restricted' && !c.restrict) return false;
+    if(st==='noemerg' && c.ecp) return false;
+    if(st==='badphone' && !_hcPhoneIssues(c).length) return false;
+    if(st==='dupid' && !_hcDupIdOf(r).length) return false;
+    if(st==='langsw' && !(c.lang==='Kiswahili'||c.lang==='Both')) return false;
+    if(st==='langen' && !(c.lang==='English'||c.lang==='Both')) return false;
     if(q){
       const hay = (r.name+' '+r.asm+' '+(c.fn||'')+' '+(c.mn||'')+' '+(c.gn||'')).toLowerCase();
       const ph = [c.home,c.fp,c.mp,c.gp].map(x=>String(x||'').replace(/[\s\-+]/g,'')).join(' ');
@@ -27362,10 +27336,15 @@ function _hcRenderStats(){
     ['noid', cnt(r=>!(r.c.fid||r.c.mid||r.c.gid)), 'NO PARENT ID'],
     ['due', cnt(r=>r.c.followUp&&r.c.followUp.date&&r.c.followUp.date<=_hcToday()), 'FOLLOW-UPS DUE'],
     ['confirmdue', cnt(r=>_hcConfirmationDue(r.c)), 'CONFIRMATION DUE'],
-    ['verified', cnt(r=>_hcVerStatus(r.c)==='verified'), 'VERIFIED']
+    ['verified', cnt(r=>_hcVerStatus(r.c)==='verified'), 'VERIFIED'],
+    ['noemerg', cnt(r=>!r.c.ecp), 'NO EMERGENCY CONTACT'],
+    ['optout', cnt(r=>r.c.optout==='Yes'), 'DO NOT MESSAGE'],
+    ['restricted', cnt(r=>!!r.c.restrict), 'RELEASE RESTRICTIONS'],
+    ['badphone', cnt(r=>_hcPhoneIssues(r.c).length>0), 'NUMBER ISSUES'],
+    ['dupid', cnt(r=>_hcDupIdOf(r).length>0), 'ID CLASHES']
   ];
   const cur = document.getElementById('hc-status').value;
-  document.getElementById('hc-stats').innerHTML = cards.map(c=>'<div class="hc-stat'+(cur===c[0]?' on':'')+'" onclick="hcSetStatus(\''+c[0]+'\')"><b>'+c[1]+'</b><span>'+c[2]+'</span></div>').join('');
+  document.getElementById('hc-stats').innerHTML = cards.map(c=>'<div class="hc-stat'+(cur===c[0]?' on':'')+'" onclick="hcSetStatus(\''+c[0]+'\')"><b>'+c[1]+'</b><span>'+c[2]+'</span></div>').join('')+_hcHealthBar(rows);
 }
 function hcSetStatus(v){ document.getElementById('hc-status').value=v; _hcLimit=60; hcRender(); }
 
@@ -27383,6 +27362,39 @@ function hcClearSel(){ _hcSel.clear(); hcRender(); }
 function hcToggleSel(dk,on){ on?_hcSel.add(dk):_hcSel.delete(dk); _hcRenderBulk(); }
 function _hcTarget(){ return _hcSel.size ? _hcRows.filter(r=>_hcSel.has(r.dk)) : _hcView; }
 
+/* ── Data quality, safeguarding and consent helpers ── */
+function _hcPhoneIssues(c){
+  const out=[]; [['home','Home'],['fp','Father'],['mp','Mother'],['gp','Guardian'],['ecp','Emergency']].forEach(function(x){
+    const v=_scNormPhone(c&&c[x[0]]||''); if(!v) return;
+    if(!(/^0[17]\d{8}$/.test(v)||/^\+\d{10,14}$/.test(v))) out.push(x[1]+' number “'+v+'” is not a valid Kenyan mobile (07… / 01…) or +international number');
+  });
+  return out;
+}
+let _hcDupIdMap={};
+function _hcBuildDupIds(){
+  const m={}; _hcDupIdMap={};
+  _hcRows.forEach(function(r){ [['fid',r.c.fn],['mid',r.c.mn],['gid',r.c.gn]].forEach(function(x){
+    const id=String(r.c[x[0]]||'').replace(/\s/g,'').toUpperCase(); if(!id) return;
+    (m[id]=m[id]||[]).push({dk:r.dk,name:r.name,nk:String(x[1]||'').toLowerCase().replace(/[^a-z]/g,'')}); }); });
+  Object.keys(m).forEach(function(id){ const list=m[id]; if(new Set(list.map(function(x){return x.nk;}).filter(Boolean)).size>1)
+    list.forEach(function(x){ (_hcDupIdMap[x.dk]=_hcDupIdMap[x.dk]||[]).push({others:list.filter(function(y){return y.dk!==x.dk;}).map(function(y){return y.name;})}); }); });
+}
+function _hcDupIdOf(r){ return _hcDupIdMap[r.dk]||[]; }
+function _hcHealthBar(rows){
+  const n=rows.length; if(!n) return '';
+  let pts=0; rows.forEach(function(r){ const c=r.c; pts+=(_hcNums(c,true).length?1:0)+((c.fid||c.mid||c.gid)?1:0)+(c.bc?1:0)+(c.ecp?1:0)+(_hcVerStatus(c)==='verified'?1:0); });
+  const pct=Math.round(pts/(n*5)*100), col=pct>=80?'var(--green,#27ae60)':pct>=50?'#e67e22':'var(--red,#c0392b)';
+  return '<div style="flex:1 1 100%;grid-column:1/-1;width:100%;box-sizing:border-box;padding:8px 2px"><div style="display:flex;justify-content:space-between;font-size:11px;font-weight:700;color:var(--text3)"><span>📈 CONTACT DATA HEALTH</span><span>'+pct+'%</span></div><div style="height:8px;border-radius:99px;background:var(--surface2);overflow:hidden;margin-top:4px"><div style="height:100%;width:'+pct+'%;background:'+col+'"></div></div><div style="font-size:10px;color:var(--text3);margin-top:3px">Each learner scores 20% for: reachable phone · parent ID · birth certificate · emergency contact · parent-verified</div></div>';
+}
+let _hcOptPass=null;
+function _hcOptBlock(dk,fn,args){
+  const r=_hcByDk[dk]; if(!r||r.c.optout!=='Yes'||_hcOptPass===dk) return false;
+  showConfirm('Parent asked not to be messaged',r.name+'’s family asked not to receive SMS, WhatsApp or portal messages (calls only). Send anyway? Only do this for an emergency.','🔕','Send anyway','btn-red').then(function(ok){
+    if(!ok) return; logActivity('🔕 Messaged despite do-not-message flag — '+r.name,'act-orange',currentAdminName,{category:'system',targetId:r.asm,targetName:r.name});
+    _hcOptPass=dk; try{ fn.apply(null,args); }finally{ _hcOptPass=null; } });
+  return true;
+}
+function _hcAuditExport(what,count){ try{ const n=count!=null?count:_hcTarget().length; logActivity('📤 Contact data exported — '+what+' ('+n+' learner'+(n===1?'':'s')+')','act-orange',currentAdminName,{category:'system',extra:'Values not logged'}); }catch(e){} }
 function _hcRowHtml(r){
   const c=r.c, nums=_hcNums(c,true), badN=_hcNums(c).filter(x=>x.bad), pr=_hcPrimary(c), open=_hcOpen.has(r.dk), dk=r.dk;
   const chips = [];
@@ -27393,6 +27405,10 @@ function _hcRowHtml(r){
   if(!chips.length) chips.push('<span class="hc-chip ok">Complete</span>');
   if(c.followUp && c.followUp.date){ const due=c.followUp.date<=_hcToday(); chips.push('<span class="hc-chip'+(due?'':' fam')+'" title="'+_hcEsc(c.followUp.note||'')+'">⏰ Follow-up '+_hcEsc(c.followUp.date)+(due?' (due)':'')+'</span>'); }
   if(_hcConfirmationDue(c)) chips.push('<span class="hc-chip fam" title="No parent confirmation in the last 30 days">🔁 Contact confirmation due</span>');
+  if(c.optout==='Yes') chips.push('<span class="hc-chip" style="background:#fdecea;color:#c0392b" title="Parent asked not to be messaged — call only">🔕 Do not message</span>');
+  if(c.restrict) chips.push('<span class="hc-chip" style="background:#fdecea;color:#c0392b" title="'+_hcEsc(c.restrict)+'">🛡️ Release restriction</span>');
+  { const iss=_hcPhoneIssues(c); if(iss.length) chips.push('<span class="hc-chip" title="'+_hcEsc(iss.join('; '))+'">📵 Check number</span>'); }
+  { const dp=_hcDupIdOf(r); if(dp.length) chips.push('<span class="hc-chip fam" title="A parent ID here is also on a differently named parent of: '+_hcEsc([].concat.apply([],dp.map(function(x){return x.others;})).slice(0,4).join(', '))+' — check for a typo">⚠️ Parent ID clash</span>'); }
   const fam = _hcFamOf(r);
   if(fam.length) chips.push('<span class="hc-chip fam" title="Shares a number with: '+_hcEsc(fam.map(x=>x.name).join(', '))+' — tap to see the family" onclick="hcFamily(\''+dk+'\')">👪 +'+fam.length+(fam.length>1?' siblings':' sibling')+'</span>');
   { const vs=_hcVerStatus(c);
@@ -27428,8 +27444,9 @@ function _hcRowHtml(r){
         '<div style="margin-top:10px"><button class="hc-btn sm" onclick="hcToggleIds(\''+dk+'\')">'+(show?'🙈 Hide IDs':'👁 Show IDs')+'</button> '+_hcVerBtn(dk,c)+'</div>'+
         (c.updatedAt?'<div style="font-size:10px;color:var(--text3);margin-top:8px">Updated '+new Date(c.updatedAt).toLocaleDateString()+(c.updatedByName?' by '+_hcEsc(c.updatedByName):'')+'</div>':'')+
       '</div>';
-    const preferencesCard = '<div class="hc-card hc-editable-contact" role="group" tabindex="0" aria-label="Contact preferences. Click or press Enter to edit." onclick="hcEditContactCard(event,\''+dk+'\',\'preferences\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();hcEditContactCard(event,\''+dk+'\',\'preferences\')}"><h5>⚙️ CONTACT PREFERENCES</h5>'+kv('Primary contact',c.primary,false)+kv('Preferred method',c.preferredMethod,false)+kv('Preferred time',c.preferredTime,false)+'<div style="margin-top:6px">Notes: '+(c.note?_hcEsc(c.note):'<span style="color:var(--text3)">—</span>')+'</div></div>';
-    const contactCards = person('father','Father','👨',c.fn,c.fid,c.fp)+person('mother','Mother','👩',c.mn,c.mid,c.mp)+person('guardian','Guardian','🧑',c.gn,c.gid,c.gp)+homeCard+preferencesCard;
+    const preferencesCard = '<div class="hc-card hc-editable-contact" role="group" tabindex="0" aria-label="Contact preferences. Click or press Enter to edit." onclick="hcEditContactCard(event,\''+dk+'\',\'preferences\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();hcEditContactCard(event,\''+dk+'\',\'preferences\')}"><h5>⚙️ CONTACT PREFERENCES</h5>'+kv('Primary contact',c.primary,false)+kv('Preferred method',c.preferredMethod,false)+kv('Preferred time',c.preferredTime,false)+kv('Language',c.lang,false)+kv('Messaging',c.optout==='Yes'?'Do not message — calls only':'Allowed',false)+'<div style="margin-top:6px">Notes: '+(c.note?_hcEsc(c.note):'<span style="color:var(--text3)">—</span>')+'</div></div>';
+    const safetyCard='<div class="hc-card hc-editable-contact" role="group" tabindex="0" aria-label="Emergency contact and safeguarding. Click or press Enter to edit." onclick="hcEditContactCard(event,\''+dk+'\',\'safety\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();hcEditContactCard(event,\''+dk+'\',\'safety\')}"><h5>🆘 EMERGENCY &amp; SAFEGUARDING</h5>'+kv('Emergency contact',c.ecn,false)+kv('Phone',c.ecp,false)+kv('Relationship',c.ecr,false)+(c.ecp?'<div style="display:flex;gap:6px;margin-top:8px"><a class="hc-btn sm call" href="tel:+'+_hcIntl(c.ecp)+'" onclick="_hcStamp(\''+dk+'\',\'Call\')">📞 Call</a></div>':'')+(c.restrict?'<div style="color:var(--red);font-size:12px;font-weight:700;margin-top:8px">🛡️ '+_hcEsc(c.restrict)+'</div>':'<div style="color:var(--text3);font-size:11px;margin-top:8px">No release restriction recorded</div>')+'</div>';
+    const contactCards = person('father','Father','👨',c.fn,c.fid,c.fp)+person('mother','Mother','👩',c.mn,c.mid,c.mp)+person('guardian','Guardian','🧑',c.gn,c.gid,c.gp)+homeCard+preferencesCard+safetyCard;
     const revisions=Object.entries(c.changeHistory||{}).filter(([,v])=>v&&v.at).sort((a,b)=>Number(b[1].at)-Number(a[1].at)).slice(0,5);
     const historyCard='<div class="hc-card" style="grid-column:1/-1"><h5>🕘 CONTACT CHANGE HISTORY</h5>'+
       (revisions.length?revisions.map(([id,v],index)=>{
@@ -27496,6 +27513,7 @@ async function hcRestoreContactVersion(dk,revisionId){
 
 function _hcNumFor(row,key){ return _hcNums(row.c).find(x=>x.k===key) || null; }
 function hcWA(dk,key){
+  if(_hcOptBlock(dk,hcWA,arguments)) return;
   const r=_hcByDk[dk]; if(!r) return; const n=_hcNumFor(r,key); if(!n) return;
   const txt=_hcFill(_hcMsgText(), r, n);
   if(_hcHasResultTokens(_hcMsgText())) logActivity('📊 Results sent via WhatsApp — '+r.name,'act-blue',currentAdminName,{category:'system',targetId:r.asm,targetName:r.name,extra:'Learner results included (message text not logged)'});
@@ -27504,6 +27522,7 @@ function hcWA(dk,key){
   if(document.getElementById('hc-tpl').value==='verify') _hcMarkSent(dk,key);
 }
 function hcSMS(dk,key){
+  if(_hcOptBlock(dk,hcSMS,arguments)) return;
   const r=_hcByDk[dk]; if(!r) return; const n=_hcNumFor(r,key); if(!n) return;
   const txt=_hcFill(_hcMsgText(), r, n);
   _hcStamp(dk,'SMS');
@@ -27527,6 +27546,7 @@ async function hcCopy(btn,dk,kind,label){
 }
 
 async function hcCopyNumbers(){
+  _hcAuditExport('Copy numbers');
   const rows=_hcTarget(); const out=[];
   rows.forEach(r=>_hcNums(r.c,true).forEach(n=>out.push(r.name+' ('+r.grade+') — '+(n.name?n.name+' ':'')+n.label+': '+n.phone)));
   if(!out.length){ notify('No numbers to copy','info',3000); return; }
@@ -27609,6 +27629,7 @@ async function hcDownloadPdf(){
 
 /* ── WhatsApp broadcast queue ── */
 function hcOpenBroadcast(){
+  try{ const h=new Date().getHours(); if(h<7||h>=20) notify('🌙 It is outside 07:00–20:00. Parents are best messaged during the day — consider sending in the morning.','info',7000); }catch(e){}
   const rows=_hcTarget(); if(!rows.length){ notify('No learners to message','info',3000); return; }
   document.getElementById('hc-bc-msg').value = _hcMsgText();
   document.getElementById('hc-bc-channel').value = 'portal';                      // Parent Portal notification is the default channel
@@ -27627,8 +27648,9 @@ function hcBuildQueue(keepSent){
   const _w=document.getElementById('hc-bc-warn'); _w.style.display=hasRes?'':'none';
   if(hasRes) _w.innerHTML='🔒 <b>This message contains learner results.</b> It is sent one learner at a time (no family merging); numbers flagged wrong are skipped. Only send to numbers you trust belong to the parent. Every send is audit-logged.';
   const old = keepSent ? new Set(_hcQueue.filter(q=>q.done).map(q=>q.sig)) : new Set();
-  _hcQueue=[]; const skipped=[], seen={};
+  _hcQueue=[]; const skipped=[], seen={}, optedOut=[];
   _hcTarget().forEach(r=>{
+    if(r.c.optout==='Yes'){ optedOut.push(r.name); return; }
     const nums=_hcNums(r.c,true); let pick=[];
     if(mode==='all') pick=nums; else if(mode==='primary'){ const p=_hcPrimary(r.c); if(p) pick=[p]; } else { const p=nums.find(x=>x.k===mode); if(p) pick=[p]; }
     if(!pick.length) skipped.push(r.name);
@@ -27649,7 +27671,7 @@ function hcBuildQueue(keepSent){
   }).join('')
     : '<div style="padding:18px;text-align:center;color:var(--text3);font-size:12px">No numbers on file for this selection.</div>';
   document.getElementById('hc-bc-count').textContent = _hcQueue.filter(q=>q.done).length+' / '+_hcQueue.length+' sent';
-  document.getElementById('hc-bc-skip').textContent = skipped.length ? '⚠️ '+skipped.length+' without a number for this option: '+skipped.slice(0,6).join(', ')+(skipped.length>6?'…':'') : '';
+  document.getElementById('hc-bc-skip').textContent = (skipped.length ? '⚠️ '+skipped.length+' without a number for this option: '+skipped.slice(0,6).join(', ')+(skipped.length>6?'…':'') : '') + (optedOut.length ? (skipped.length?' · ':'')+'🔕 '+optedOut.length+' excluded — parents asked not to be messaged: '+optedOut.slice(0,6).join(', ')+(optedOut.length>6?'…':'') : '');
 }
 function hcBcSend(i){
   const q=_hcQueue[i]; if(!q) return;
@@ -27969,13 +27991,14 @@ async function hcDownloadPickupPdf(){
       doc.setFont(undefined,'bold'); doc.setFontSize(10); doc.text('Check the National ID of every person before releasing a learner.',20,84);
       const body=list.map((r,i)=>{
         const pl=_hcPickupList(r.c);
-        return [String(i+1), {content:'',styles:{minCellHeight:17}}, r.name+'\nAssess. No '+r.asm,
+        return [String(i+1), {content:'',styles:{minCellHeight:17}}, r.name+'\nAssess. No '+r.asm+(r.c.restrict?'\n!! RELEASE RESTRICTION: '+r.c.restrict:''),
           pl.length ? pl.map(x=>x.name+' ('+x.rel+')').join('\n') : 'None registered',
           pl.length ? pl.map(x=>x.phone+(x.nid?'  ID '+_hcMaskPdf(x.nid):'')).join('\n') : '—'];
       });
       doc.autoTable(Object.assign({}, _hcTblBase, {
         head:[['#','Photo','Learner','Authorised persons','Phone / ID']], body, startY:88,
         columnStyles:{ 0:{cellWidth:8}, 1:{cellWidth:17}, 2:{cellWidth:44}, 3:{cellWidth:56}, 4:{cellWidth:'auto'} },
+        didParseCell:d=>{ if(d.section==='body' && d.column.index===2){ const r=list[d.row.index]; if(r&&r.c.restrict){ d.cell.styles.textColor=[192,57,43]; d.cell.styles.fontStyle='bold'; } } },
         didDrawCell:d=>{ if(d.section==='body' && d.column.index===1){ const r=list[d.row.index], im=r&&_hcPhImg[r.dk]; if(im){ try{ doc.addImage(im,'JPEG',d.cell.x+1.5,d.cell.y+1,13,15); }catch(e){} } } },
         didDrawPage:header }));
     });
@@ -28304,7 +28327,7 @@ function _hcPortalMsg(tpl, grade){
           .replace(/\{grade\}/g, grade).replace(/\{school\}/g, HC_SCHOOL).trim();
 }
 function hcPortalSummary(){
-  const rows=_hcTarget(), tpl=document.getElementById('hc-bc-msg').value, title=document.getElementById('hc-bc-title').value.trim()||'Message from the school';
+  const rows=_hcTarget().filter(r=>r.c.optout!=='Yes'), tpl=document.getElementById('hc-bc-msg').value, title=document.getElementById('hc-bc-title').value.trim()||'Message from the school';
   const warn=document.getElementById('hc-bc-pwarn'), post=document.getElementById('hc-bc-post');
   const byGrade={}; rows.forEach(r=>(byGrade[r.grade]=byGrade[r.grade]||[]).push(r));
   const gl=Object.keys(byGrade).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
@@ -28331,9 +28354,11 @@ async function _hcPortalPost(rows, tpl, title){
   return posts;
 }
 async function hcPostPortal(){
-  const rows=_hcTarget(), tpl=document.getElementById('hc-bc-msg').value;
+  const _tgt=_hcTarget(), rows=_tgt.filter(r=>r.c.optout!=='Yes'), tpl=document.getElementById('hc-bc-msg').value;
   const title=document.getElementById('hc-bc-title').value.trim()||'Message from the school';
+  if(!rows.length && _tgt.length){ notify('🔕 All selected parents asked not to be messaged.','info',5000); return; }
   if(!rows.length || !tpl.trim() || _hcPortalBlocked(tpl)) return;
+  if(rows.length<_tgt.length) notify('🔕 '+(_tgt.length-rows.length)+' learner(s) skipped — parents asked not to be messaged.','info',5000);
   if(!confirm('Post this notification to the Parent Portal for '+rows.length+' learner'+(rows.length>1?'s':'')+'?')) return;
   const btn=document.getElementById('hc-bc-post'); btn.disabled=true;
   try{
@@ -28349,6 +28374,7 @@ async function hcPostPortal(){
   }finally{ btn.disabled=false; }
 }
 async function hcNotifyOne(dk){
+  if(_hcOptBlock(dk,hcNotifyOne,arguments)) return;
   const r=_hcByDk[dk]; if(!r) return;
   const tpl=_hcMsgText(); if(!tpl.trim()){ notify('Type or pick a message in the message box first','info',3500); return; }
   const blocked=_hcPortalBlocked(tpl);
