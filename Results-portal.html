@@ -3009,7 +3009,34 @@ body, #login-screen{
     .em-menu summary.hc-menu-sum{width:auto;height:36px;padding:0 14px;border-radius:10px;gap:6px;font:inherit;font-size:.82rem;font-weight:600;color:var(--text)}
     .em-menu-list button.hc-ml{white-space:nowrap}
     .hc-table{table-layout:fixed}
-    .hc-table th:nth-child(1){width:31%}.hc-table th:nth-child(2){width:9%}.hc-table th:nth-child(3){width:22%}.hc-table th:nth-child(4){width:20%}.hc-table th:nth-child(5){width:18%}
+    .hc-table th:nth-child(1){width:33%}.hc-table th:nth-child(2){width:8%}.hc-table th:nth-child(3){width:21%}.hc-table th:nth-child(4){width:26%}.hc-table th:nth-child(5){width:12%}
+    .hc-table th{padding:8px 12px}
+    .hc-table td{padding:6px 12px}
+    .hc-table .em-person{gap:9px}
+    .hc-table .em-name{font-size:.84rem;line-height:1.25}
+    .hc-table .hc-ph{border-radius:9px;border-width:1px}
+    .hc-table .hc-meta1{margin-top:1px;font-size:.7rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+    .hc-table .em-person-text{flex:1}
+    .hc-table .em-grade{padding:2px 8px;font-size:.72rem}
+    .hc-main1{font-size:.8rem;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .hc-main1 b{font-size:.82rem}
+    .hc-stat1{display:flex;align-items:center;gap:4px;flex-wrap:nowrap;overflow:hidden}
+    .hc-stat1 .em-pill{padding:2px 8px;font-size:.68rem;white-space:nowrap;flex:none}
+    .hc-stat1 .hc-chip{margin:0;white-space:nowrap;font-size:9.5px;padding:2px 6px;flex:none}
+    .hc-chip.more{background:var(--surface3,#eef2f7);color:var(--text2);cursor:pointer}
+    .hc-table .hc-btn{min-width:28px;height:28px;font-size:12px;padding:0 6px;border-radius:8px}
+    .hc-table .em-menu summary{width:28px;height:28px}
+    .hc-table .em-act{gap:4px}
+    .hc-notei{cursor:help;font-size:.7rem}
+    .hc-pager{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 16px;border-top:1px solid var(--border)}
+    .hc-pager-l,.hc-pager-r{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+    .hc-pager-info{font-size:11px;color:var(--text3)}
+    .hc-pg{padding:6px 10px;margin:0 2px;border:2px solid #3498db;background:#fff;color:#3498db;border-radius:6px;cursor:pointer;font-weight:600;font-size:13px;transition:all .3s ease;font-family:inherit}
+    .hc-pg:hover:not(:disabled){background:#3498db;color:#fff}
+    .hc-pg.is-active{background:linear-gradient(135deg,#3498db 0%,#2980b9 100%);color:#fff;cursor:default;box-shadow:0 4px 12px rgba(52,152,219,.3)}
+    .hc-pg:disabled:not(.is-active){border-color:#bdc3c7;background:#ecf0f1;color:#95a5a6;cursor:not-allowed}
+    .hc-pg-dots{margin:0 6px;color:#7f8c8d}
+    @media(max-width:820px){.hc-stat1{flex-wrap:wrap}.hc-main1,.hc-table .hc-meta1{white-space:normal}.hc-pager-r{width:100%;justify-content:center}}
     .em-table .hc-btn{height:30px;min-width:30px;border-radius:8px;font-size:13px}
     .em-table td .hc-chip{margin:5px 4px 0 0}
     .em-table tr.is-open>td{background:var(--surface2)}
@@ -11663,7 +11690,8 @@ window._importPermCleanup = function(){
 /* ─── Grade Assignment Panel (Advanced Admin only) ─── */
 function _renderGradeAssignmentPanel(){
   const settingsView = document.getElementById('settings-content-store');
-  if(!settingsView || document.getElementById('grade-assignment-panel')) return;
+  if(!settingsView) return;
+  if(document.getElementById('grade-assignment-panel')){ if(window._agStart) window._agStart(); return; }
 
   const panel = document.createElement('div');
   panel.id = 'grade-assignment-panel';
@@ -11677,8 +11705,36 @@ function _renderGradeAssignmentPanel(){
       </div>
     </div>
     <p style="font-size:12px;color:var(--text2);margin-bottom:16px;line-height:1.8;padding:10px 14px;background:rgba(41,128,185,.06);border-radius:var(--radius-md);border:1px solid var(--border)">
-      Assign each teacher to one or more grades. Teachers will only see students from their assigned grades across the entire portal. Tick specific subjects under a grade to allow that teacher to enter scores for those subjects only — <strong>a teacher with no subjects ticked for a grade cannot enter any score there</strong> until at least one is assigned. Tick <strong>👑 Class Teacher</strong> under a grade to give that teacher sole final-submission authority in Quick Entry for it — other teachers assigned there can still enter scores, but only the Class Teacher (or an Advanced Admin) can submit them to the official record, and only once every score in the sheet is filled in. <em>Assign only one Class Teacher per grade</em> — this isn't enforced automatically. Only Advanced Admins can change these assignments. Use “Sync rule access” after deploying the Realtime Database rules to seed current assignments.
+      Assign each teacher to one or more grades. Teachers will only see students from their assigned grades across the entire portal. Tick specific subjects under a grade to allow that teacher to enter scores for those subjects only — <strong>a teacher with no subjects ticked for a grade cannot enter any score there</strong> until at least one is assigned. Tick <strong>👑 Class Teacher</strong> under a grade to give that teacher sole final-submission authority in Quick Entry for it — other teachers assigned there can still enter scores, but only the Class Teacher (or an Advanced Admin) can submit them to the official record, and only once every score in the sheet is filled in. <em>Assign only one Class Teacher per grade</em> — the Admin Guardian below warns you if a grade ends up with none or two. Only Advanced Admins can change these assignments. Use “Sync rule access” after deploying the Realtime Database rules to seed current assignments.
     </p>
+    <div id="ag-box"></div>
+    <details style="margin-bottom:12px;border:1px solid var(--border);border-radius:var(--radius-md);padding:10px 14px;background:rgba(39,174,96,.05)">
+      <summary style="cursor:pointer;font-size:13px;font-weight:800">📘 Admin guide — how access works and how to avoid locking teachers out</summary>
+      <div style="font-size:12px;line-height:1.75;color:var(--text2);margin-top:10px">
+        <b>1. Two places decide what a teacher can do.</b><br>
+        The <b>teacher profile</b> (role, Advanced Admin, the grades you tick below) decides what the portal <i>shows</i>. The <b>Realtime Database</b> decides what a teacher can actually <i>open and save</i>, and it keeps its own lists that are copied from the profile. If the two disagree, the portal looks right but the teacher gets “permission denied” or a locked learner.<br><br>
+        <b>2. The three database lists, and what keeps each one right</b>
+        <ul style="margin:4px 0 10px 18px">
+          <li><b>Staff list</b> (<code>/staff</code>): every teacher must be on it. Press <b>Sync staff</b> in the “Database access (staff list)” box after adding or enabling a teacher.</li>
+          <li><b>Class access</b> (<code>enrollmentGradeAccess</code>): which grades a teacher is <i>Class Teacher</i> of. It is set automatically when you press <b>Save Assignment</b> below, and for everyone when you open Student Contacts. Only the <b>👑 Class Teacher</b> tick gives access to learners’ contacts; assigned grades alone do not.</li>
+          <li><b>Learner’s class</b>: each learner’s enrollment record stores their grade, taken from their latest exam. A class teacher can open a learner only if that grade is one of theirs. It updates when you open Student Contacts or Enrollment.</li>
+        </ul>
+        <b>3. Do this, in this order</b>
+        <ul style="margin:4px 0 10px 18px">
+          <li><b>New teacher:</b> create the account and set the role to Teacher → <b>Sync staff</b> → assign grades and subjects → tick <b>👑 Class Teacher</b> for their own class → <b>Save Assignment</b>.</li>
+          <li><b>New term or year:</b> enter the exam records for the new grades first, then open <b>Student Contacts</b> once. Learners move to their new class. Then change class teachers on this page, so nobody is left pointing at a class that no longer matches.</li>
+          <li><b>Changing a class teacher:</b> tick the new teacher and save, then untick the old one and save. Unticking first leaves the class with nobody who can open its learners.</li>
+          <li><b>Disabling a teacher:</b> their staff entry and class access are removed on the next sync, which is intended.</li>
+        </ul>
+        <b>4. If a teacher says learners are locked</b><br>
+        The teacher’s screen shows an orange banner that names the reason. <i>Previous class</i> → open Student Contacts once. <i>No enrollment record</i> → import that learner in Enrollment. <i>No Grade X access</i> → tick Class Teacher for that grade here and save. Press <b>Check access now</b> below to see every problem at once.<br><br>
+        <b>5. One-time set-up:</b> your own account must be <code>admin</code> under <code>staff</code> in the Realtime Database (Firebase console). Without it none of the syncs can write.
+      </div>
+    </details>
+    <div style="margin:0 0 16px;display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap">
+      <button class="btn btn-outline btn-sm" onclick="_gaHealthCheck()">🩺 Check access now</button>
+      <div id="ga-health-out" style="font-size:12px;line-height:1.7;color:var(--text2);flex:1;min-width:220px"></div>
+    </div>
     <div id="grade-assignments-list">
       <p style="font-size:12px;color:var(--text3)">Loading accounts…</p>
     </div>
@@ -11687,7 +11743,68 @@ function _renderGradeAssignmentPanel(){
   const tile=document.getElementById('tile-grade-assignment');
   if(tile) tile.style.display='';
   loadGradeAssignments();
+  if(window._agStart) window._agStart();
 }
+
+/* ─── Admin health check: who would be locked out, and why ─── */
+window._gaHealthCheck = async function(){
+  const out = document.getElementById('ga-health-out');
+  if(!out) return;
+  const esc = v => String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  out.innerHTML = '<span style="color:var(--text3)">Checking…</span>';
+  try{
+    const { ref, get } = window._fb;
+    const [usersSnap, staffSnap, accessSnap, regSnap] = await Promise.all([
+      window._fb.getDocs(window._fb.collection(firestoreDb,'users')),
+      get(ref(db,'staff')),
+      get(ref(db,'enrollmentGradeAccess')),
+      get(ref(db,ENROLLMENT_PATH))
+    ]);
+    const staff = staffSnap.exists() ? staffSnap.val()||{} : {};
+    const access = accessSnap.exists() ? accessSnap.val()||{} : {};
+    const registry = regSnap.exists() ? regSnap.val()||{} : {};
+    const problems = [];
+    let classTeachers = 0;
+    usersSnap.forEach(d=>{
+      const u = d.data();
+      if(u.disabled === true) return;
+      const who = esc(u.name || u.email || d.id);
+      const want = window._staffValueFor(u);
+      if((want === 'staff' && !staff[d.id]) || (want === 'admin' && staff[d.id] !== 'admin'))
+        problems.push('<b>'+who+'</b> is not on the database staff list → press <b>Sync staff</b>.');
+      const grades = window._gradeAccessFor(u);
+      if(grades){
+        classTeachers++;
+        const have = (access[d.id] && access[d.id].grades) || {};
+        const missing = Object.keys(grades).filter(g=>have[g] !== true);
+        if(missing.length) problems.push('<b>'+who+'</b> has no class access for '+esc(missing.join(', '))+' → open Student Contacts once, or re-save their assignment.');
+      }
+    });
+    const latest = new Map();
+    (allData||[]).forEach(r=>{
+      const asm = String(r['Assessment No']||'').trim().toLowerCase();
+      if(!asm) return;
+      const cur = latest.get(asm);
+      if(!cur || _qeCompoundOrderKey(getRecordTerm(r)).localeCompare(_qeCompoundOrderKey(getRecordTerm(cur))) > 0) latest.set(asm, r);
+    });
+    let stale = 0;
+    Object.values(registry).forEach(rec=>{
+      if(!rec || typeof rec !== 'object') return;
+      const exam = latest.get(String(rec['Assessment No']||'').trim().toLowerCase());
+      if(!exam) return;
+      const g = gShort(exam['Grade']||'');
+      if(g && g !== 'N/A' && !(rec.enrollmentGrade === g || rec['Grade'] === g)) stale++;
+    });
+    if(stale) problems.push('<b>'+stale+' learner(s)</b> show a previous or missing class on the enrollment record, so their class teacher is refused → use Admin Guardian → “Fix learners’ classes”, or open Student Contacts once.');
+    const noClassTeacher = classTeachers === 0;
+    if(noClassTeacher) problems.push('No teacher is ticked as <b>👑 Class Teacher</b> yet, so nobody can open learners’ contacts.');
+    out.innerHTML = problems.length
+      ? '<b style="color:#c0392b">⚠️ '+problems.length+' thing(s) to fix</b><ul style="margin:4px 0 0 18px">'+problems.map(x=>'<li>'+x+'</li>').join('')+'</ul>'
+      : '✅ Nothing to fix. '+classTeachers+' class teacher(s) have class access and every learner’s class is up to date.';
+  }catch(e){
+    out.innerHTML = '❌ Could not check: '+esc(e && e.message || e)+(/permission/i.test(String(e&&e.message||e)) ? '<br>Your own account must be <code>admin</code> under <code>staff</code> in the Realtime Database.' : '');
+  }
+};
 
 /* ─── Load all users from Firestore and render multi-grade checkboxes ─── */
 window.loadGradeAssignments = async function(){
@@ -12018,6 +12135,630 @@ window.saveGradeAssignment = async function(uid){
     notify('Error saving assignment: '+e.message,'error');
   }
 };
+
+
+/* ══════════════════════════════════════════════════════════════════════════
+   ADMIN GUARDIAN — a live assistant for Advanced Admins.
+   It watches the teacher profiles (Firestore users) and the database lists
+   (/staff, /enrollmentGradeAccess) in real time, and:
+     1. shows what is wrong right now, in plain words, with a one-click fix;
+     2. quietly repairs the safe, additive problems by itself (can be turned off);
+     3. shows which teachers are in Quick Entry at this moment;
+     4. checks every risky admin action BEFORE it runs (save assignment,
+        disable, delete, grant/revoke Advanced Admin) and warns or blocks it
+        when it would lock a teacher out, cut off someone who is entering
+        scores, leave a class with no class teacher, or lock the admin out;
+     5. diagnoses a single teacher ("why can't she work?").
+   It never removes access on its own — removals always stay a human decision.
+══════════════════════════════════════════════════════════════════════════ */
+(function(){
+  'use strict';
+  if(window._agLoaded) return;
+  window._agLoaded = true;
+
+  var FRESH_MS = 120000;      // a Quick Entry session counts as "live" if it pinged within 2 min
+  var S = {
+    users:{}, usersReady:false, staff:null, access:null, staffErr:null,
+    unsubs:[], timer:null, started:false, busy:false,
+    last:{ issues:[], live:[] }, tries:{}, seen:null, toasted:{}, liveSig:'', issueSig:'',
+    reg:null, scanning:false, scanTimer:null
+  };
+
+  /* ── small helpers ── */
+  function esc(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function sh(g){ try{ return gShort(String(g||'').trim()); }catch(e){ return String(g||'').trim(); } }
+  function nm(u){ return (u && (u.name||u.displayName||u.email)) || (u && u.uid) || 'Unknown'; }
+  function me(){ return window._currentUser && window._currentUser.uid; }
+  function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+  function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+  function autoOn(){ return lsGet('ag_autoheal') !== '0'; }
+  function role(u){ return String(u.role||'').trim().toLowerCase(); }
+  function isAdm(u){ return u.Advancedadmin === true; }
+  function assigned(u){
+    var a = (Array.isArray(u.assignedGrades) && u.assignedGrades.length) ? u.assignedGrades : (u.assignedGrade ? [u.assignedGrade] : []);
+    return a.map(function(g){ return String(g).trim(); }).filter(Boolean);
+  }
+  function ctOf(u){
+    return (Array.isArray(u.classTeacherGrades) ? u.classTeacherGrades : []).map(sh).filter(function(g){ return g && g !== 'N/A'; });
+  }
+  function activeUsers(){ return Object.keys(S.users).map(function(k){ return S.users[k]; }).filter(function(u){ return u.disabled !== true; }); }
+  function activeAdmins(){ return activeUsers().filter(isAdm); }
+  function classTeachersOf(grade, exceptUid){
+    return activeUsers().filter(function(u){ return !isAdm(u) && u.uid !== exceptUid && ctOf(u).indexOf(grade) >= 0; });
+  }
+  function names(list){ return list.map(function(u){ return '<b>'+esc(nm(u))+'</b>'; }).join(', '); }
+
+  /* Teachers who are in a Quick Entry sheet right now (fed by the existing presence node). */
+  function live(){
+    var out = [], now = Date.now(), m = me();
+    var ss = (typeof _qeActiveSessions !== 'undefined' && _qeActiveSessions) ? _qeActiveSessions : {};
+    Object.keys(ss).forEach(function(k){
+      var s = ss[k];
+      if(!s || !s.uid || s.uid === m) return;
+      if(now - (s.lastActive || s.startedAt || 0) > FRESH_MS) return;
+      out.push(s);
+    });
+    return out;
+  }
+  function liveOf(uid){ return live().filter(function(s){ return s.uid === uid; }); }
+
+  /* Learners' stored class vs. their latest exam. The database rule opens a learner for a class teacher only when the
+     enrollment record's own enrollmentGrade equals the teacher's class exactly — the screen can look right while it is not. */
+  var REASON = { prev:'still show their previous class', fmt:'have the grade written differently', alt:'are filed under a different assessment number', none:'have no enrollment record' };
+  function nrm(v){ return String(v||'').toLowerCase().replace(/[^a-z0-9]/g,''); }
+  async function scanRegistry(){
+    if(S.scanning) return;
+    if(typeof ENROLLMENT_PATH === 'undefined' || typeof allData === 'undefined' || !(allData||[]).length || typeof _scKey !== 'function') return;
+    S.scanning = true;
+    try{
+      var snap = await window._fb.get(window._fb.ref(db, ENROLLMENT_PATH));
+      var reg = snap.exists() ? snap.val()||{} : {}, byNorm = new Map(), latest = new Map(), items = [];
+      Object.keys(reg).forEach(function(k){ var r = reg[k]; if(r && typeof r === 'object'){ var n = nrm(r['Assessment No'] || k); if(n && !byNorm.has(n)) byNorm.set(n, k); } });
+      allData.forEach(function(r){
+        var a = String(r['Assessment No']||'').trim().toLowerCase(); if(!a) return;
+        var cur = latest.get(a);
+        if(!cur || _qeCompoundOrderKey(getRecordTerm(r)).localeCompare(_qeCompoundOrderKey(getRecordTerm(cur))) > 0) latest.set(a, r);
+      });
+      latest.forEach(function(exam){
+        var g = sh(exam['Grade']||''); if(!g || g === 'N/A') return;
+        // Exactly what the database rule does: look the record up by the learner's number, then compare the grade text exactly.
+        var key = _scKey(exam['Assessment No']), rec = reg[key], why = null, regKey = null;
+        if(!rec || typeof rec !== 'object'){ regKey = byNorm.get(nrm(exam['Assessment No'])); why = regKey ? 'alt' : 'none'; }
+        else if(!(rec.enrollmentGrade === g || rec['Grade'] === g)) why = (sh(rec.enrollmentGrade || rec['Grade'] || '') !== g) ? 'prev' : 'fmt';
+        if(why) items.push({ name:exam['Official Student Name'] || exam['Assessment No'], asm:String(exam['Assessment No']||''), grade:g, why:why, regKey:regKey });
+      });
+      S.reg = { at:Date.now(), items:items };
+    }catch(e){ /* not readable or offline: leave the previous result */ }
+    S.scanning = false; sched();
+  }
+  window._agFullCheck = async function(){ await scanRegistry(); if(window._gaHealthCheck) window._gaHealthCheck(); };
+  async function fixRegistry(){ if(window._scForceRegistrySync) await window._scForceRegistrySync(); S.scanning = false; await scanRegistry(); }
+
+  /* ══════════════ 1. ANALYSIS ══════════════ */
+  function analyze(){
+    var issues = [], m = me();
+    function add(id, sev, title, why, fix){ issues.push({ id:id, sev:sev, title:title, why:why, fix:fix||null }); }
+
+    // Your own account
+    if(S.staffErr || (S.staff && m && S.staff[m] !== 'admin')){
+      add('me-admin', 'bad', 'Your own account is not an admin in the database',
+        'Nothing you change here can be written to the Realtime Database, so teachers would stay out of sync. Fix it once in the Firebase console: Realtime Database → <code>staff</code> → <code>'+esc(m||'your-uid')+'</code> = <code>"admin"</code>.', null);
+    }
+    if(!S.usersReady || S.staff === null) return issues;
+
+    var staff = S.staff || {}, access = S.access || {};
+    var users = Object.keys(S.users).map(function(k){ return S.users[k]; });
+
+    users.forEach(function(u){
+      var uid = u.uid, who = esc(nm(u));
+      var want = window._staffValueFor ? window._staffValueFor(u) : undefined;
+
+      if(u.disabled === true){
+        if(staff[uid]) add('stale-staff-'+uid, 'warn', who+' is disabled but can still write to the database',
+          'Their profile is switched off, but their database entry is still there.',
+          { label:'Remove access', safe:false, run:function(){ return window._fb.set(window._fb.ref(db,'staff/'+uid), null); } });
+        return;
+      }
+      if(want === 'staff' && !staff[uid]){
+        add('staff-'+uid, 'bad', who+' cannot save anything',
+          'They are not on the database staff list, so every save by them is refused (“permission denied”).',
+          { label:'Add to staff list', safe:true, run:function(){ return window._fb.set(window._fb.ref(db,'staff/'+uid), 'staff'); } });
+      } else if(want === 'admin' && staff[uid] !== 'admin'){
+        add('staff-'+uid, 'bad', who+' is an Advanced Admin in the portal but not in the database',
+          'Their admin tools will look available but writes will be refused.',
+          { label:'Make admin in database', safe:false, run:function(){ return window._fb.set(window._fb.ref(db,'staff/'+uid), 'admin'); } });
+      }
+
+      var ga = window._gradeAccessFor ? window._gradeAccessFor(u) : undefined;
+      if(ga !== undefined){
+        var have = (access[uid] && access[uid].grades) || {};
+        var wantG = ga ? Object.keys(ga) : [];
+        var missing = wantG.filter(function(g){ return have[g] !== true; });
+        var extra = Object.keys(have).filter(function(g){ return have[g] === true && wantG.indexOf(g) < 0; });
+        if(missing.length) add('acc-'+uid, 'bad', who+' cannot open learners’ contacts for '+esc(missing.join(', ')),
+          'They are Class Teacher there, but the database class-access list does not say so yet.',
+          { label:'Grant class access', safe:true, run:function(){ var o={}; missing.forEach(function(g){ o[g]=true; }); return window._fb.update(window._fb.ref(db,'enrollmentGradeAccess/'+uid+'/grades'), o); } });
+        if(extra.length) add('acc-extra-'+uid, 'info', who+' still has class access for '+esc(extra.join(', '))+' they no longer teach',
+          'They are not Class Teacher of it any more, but the database still lets them open those learners.',
+          { label:'Remove old access', safe:false, run:function(){ return window._fb.set(window._fb.ref(db,'enrollmentGradeAccess/'+uid+'/grades'), ga); } });
+      }
+
+      if(!isAdm(u) && role(u) === 'teacher'){
+        var ag = assigned(u).map(sh);
+        if(!ag.length) add('nogrades-'+uid, 'warn', who+' has no grades assigned',
+          'They will see “No classes assigned” everywhere in the portal until you assign at least one grade.', null);
+        var orphan = ctOf(u).filter(function(g){ return ag.indexOf(g) < 0; });
+        if(orphan.length) add('orphan-ct-'+uid, 'warn', who+' is Class Teacher of '+esc(orphan.join(', '))+' without being assigned to it',
+          'Open their assignment, assign the grade (or untick Class Teacher) and save.', null);
+      }
+    });
+
+    // Learners locked for their class teacher (checked against the stored enrollment records)
+    if(S.reg){
+      var relevant = S.reg.items.filter(function(i){ return classTeachersOf(i.grade).length > 0; });
+      var fixable = relevant.filter(function(i){ return i.why === 'prev' || i.why === 'fmt'; });
+      var unfixable = relevant.filter(function(i){ return i.why === 'alt' || i.why === 'none'; });
+      function breakdown(list){
+        var by = {}; list.forEach(function(i){ var k = i.grade+'|'+i.why; (by[k] = by[k] || []).push(i); });
+        return Object.keys(by).sort().map(function(k){ var l = by[k], gs = k.split('|');
+          var t = classTeachersOf(gs[0]).map(function(u){ return esc(nm(u)); }).join(', ');
+          var ex = l.slice(0,3).map(function(i){ return esc(i.name)+(i.regKey ? ' (exam “'+esc(i.asm)+'”, enrollment “'+esc(i.regKey)+'”)' : ''); }).join(', ');
+          return '<b>'+l.length+'</b> in '+esc(gs[0])+' '+REASON[gs[1]]+' <span style="color:var(--text3)">('+esc(t)+' cannot open them: '+ex+(l.length>3?' …':'')+')</span>';
+        }).join('<br>');
+      }
+      if(fixable.length) add('reg-stale', 'bad', fixable.length+' learner'+(fixable.length>1?'s are':' is')+' locked for their class teacher',
+        breakdown(fixable)+'<br>The portal looks right, but the database compares the saved grade text exactly and refuses these learners.',
+        { label:'Fix learners’ classes', safe:true, run:fixRegistry });
+      if(unfixable.length) add('reg-none', 'bad', unfixable.length+' learner'+(unfixable.length>1?'s are':' is')+' locked: the database cannot find their enrollment record',
+        breakdown(unfixable)+'<br>The database finds a learner’s record by the exact assessment number, so these are refused. Make the number identical in Enrollment (or import the learner). Guardian will not create or rename records for you.', null);
+    }
+
+    // Class coverage: every grade that has a teacher should have exactly one class teacher
+    var gradesInUse = {};
+    activeUsers().forEach(function(u){ if(!isAdm(u)) assigned(u).map(sh).forEach(function(g){ if(g && g !== 'N/A') gradesInUse[g] = true; }); });
+    Object.keys(gradesInUse).sort().forEach(function(g){
+      var cts = classTeachersOf(g);
+      if(!cts.length) add('noct-'+g, 'warn', esc(g)+' has no Class Teacher',
+        'Nobody (except an Advanced Admin) can submit '+esc(g)+' scores to the official record or open its learners’ contacts. Tick 👑 Class Teacher for the right teacher and save.', null);
+      else if(cts.length > 1) add('multict-'+g, 'warn', esc(g)+' has '+cts.length+' Class Teachers',
+        names(cts)+' are all ticked. Only one is intended; keep the right one and untick the others (tick the new one first, save, then untick the old one).', null);
+    });
+
+    if(activeAdmins().length === 1){
+      add('one-admin', 'info', 'You have only one Advanced Admin',
+        'If that account is disabled or loses the role, nobody can manage teachers. Consider granting a second trusted person the role.', null);
+    }
+
+    var rank = { bad:0, warn:1, info:2 };
+    issues.sort(function(a,b){ return rank[a.sev] - rank[b.sev]; });
+    return issues;
+  }
+
+  /* One line of advice that always answers "what should I do now?" */
+  function coach(issues, lv){
+    var bad = issues.filter(function(i){ return i.sev === 'bad'; });
+    var warn = issues.filter(function(i){ return i.sev === 'warn'; });
+    if(issues.some(function(i){ return i.id === 'me-admin'; }))
+      return { tone:'bad', text:'Fix this first: your own account must be an admin in the database, otherwise none of the fixes below can be saved.' };
+    if(!S.usersReady || S.staff === null) return { tone:'info', text:'Checking the live state of every teacher account…' };
+    if(bad.length) return { tone:'bad', text:bad.length+' problem'+(bad.length>1?'s are':' is')+' stopping a teacher right now. Press “Fix all safe items”, then handle anything left in the list.' };
+    if(warn.length) return { tone:'warn', text:'Nobody is blocked, but '+warn.length+' thing'+(warn.length>1?'s need':' needs')+' your attention before you change anything else.' };
+    if(lv.length) return { tone:'ok', text:'All clear. '+lv.length+' teacher'+(lv.length>1?'s are':' is')+' entering scores right now — you can carry on; Guardian will warn you before any change that would affect them.' };
+    return { tone:'ok', text:'All clear, and nobody is in Quick Entry. This is the safest moment to change assignments.' };
+  }
+
+  /* ══════════════ 2. RENDER ══════════════ */
+  var TONE = { bad:'#c0392b', warn:'#d68910', info:'#2471a3', ok:'#1e8449' };
+  var ICON = { bad:'⛔', warn:'⚠️', info:'ℹ️', ok:'✅' };
+
+  function ensureStyle(){
+    if(document.getElementById('ag-style')) return;
+    var st = document.createElement('style'); st.id = 'ag-style';
+    st.textContent =
+      '.ag-box{margin:0 0 14px;border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface2);padding:12px 14px}' +
+      '.ag-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}' +
+      '.ag-title{font-size:13px;font-weight:800}' +
+      '.ag-pillbtn{font-size:11px;font-weight:700;border-radius:20px;padding:2px 10px;color:#fff}' +
+      '.ag-coach{font-size:12px;line-height:1.6;padding:8px 10px;border-radius:8px;border:1px solid;margin-bottom:8px}' +
+      '.ag-sec{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--text2);margin:10px 0 5px}' +
+      '.ag-live{display:flex;flex-wrap:wrap;gap:6px}' +
+      '.ag-chip{font-size:11.5px;border:1px solid var(--border);background:var(--surface);border-radius:20px;padding:3px 10px}' +
+      '.ag-issue{display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-top:1px dashed var(--border);font-size:12px;line-height:1.6}' +
+      '.ag-issue:first-child{border-top:none}' +
+      '.ag-issue .ag-body{flex:1;min-width:0}' +
+      '.ag-issue .ag-why{color:var(--text2);font-size:11.5px}' +
+      '.ag-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px}' +
+      '.ag-diag{font-size:12px;line-height:1.7;margin-top:6px}' +
+      '#ag-pill{position:fixed;left:14px;bottom:14px;z-index:400;display:none;align-items:center;gap:6px;cursor:pointer;font-size:12px;font-weight:700;' +
+        'padding:7px 12px;border-radius:24px;color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.25);border:none;font-family:inherit}';
+    document.head.appendChild(st);
+  }
+
+  /* Static skeleton (built once, so the teacher picker keeps its value while the lists refresh) */
+  function mount(){
+    var box = document.getElementById('ag-box');
+    if(!box || box.dataset.ready === '1') return !!box;
+    ensureStyle();
+    box.className = 'ag-box';
+    box.innerHTML =
+      '<div class="ag-head"><span class="ag-title">🛡️ Admin Guardian</span><span class="ag-pillbtn" id="ag-state" style="background:#7f8c8d">starting…</span>' +
+      '<label style="margin-left:auto;font-size:11.5px;display:inline-flex;gap:5px;align-items:center;cursor:pointer" title="Automatically adds missing staff/class-access entries. It never removes anything.">' +
+      '<input type="checkbox" id="ag-auto" onchange="_agSetAuto(this.checked)"> Auto-fix safe items</label></div>' +
+      '<div class="ag-coach" id="ag-coach"></div>' +
+      '<div class="ag-sec">Working in Quick Entry right now</div><div class="ag-live" id="ag-live"></div>' +
+      '<div class="ag-sec">What needs attention</div><div id="ag-issues"></div>' +
+      '<div class="ag-tools"><button class="btn btn-sm" id="ag-fixall" style="background:var(--green);color:#fff;font-size:12px" onclick="_agFixAll()">🛠️ Fix all safe items</button>' +
+      '<button class="btn btn-outline btn-sm" onclick="_agFullCheck()">🔎 Full check (incl. learners’ classes)</button><span id="ag-scan" style="font-size:11px;color:var(--text3)"></span></div>' +
+      '<div class="ag-sec">Ask the guide</div>' +
+      '<div class="ag-tools" style="margin-top:0"><select class="sel" id="ag-teacher" style="max-width:260px;font-size:12px"></select>' +
+      '<button class="btn btn-outline btn-sm" onclick="_agDiagnose()">Why can’t this teacher work?</button></div>' +
+      '<div class="ag-tools"><button class="btn btn-outline btn-sm" onclick="_agHowTo(\'new\')">➕ New teacher</button>' +
+      '<button class="btn btn-outline btn-sm" onclick="_agHowTo(\'ct\')">👑 Change a class teacher</button>' +
+      '<button class="btn btn-outline btn-sm" onclick="_agHowTo(\'term\')">📅 New term</button></div>' +
+      '<div class="ag-diag" id="ag-diag"></div>';
+    box.dataset.ready = '1';
+    var cb = document.getElementById('ag-auto'); if(cb) cb.checked = autoOn();
+    return true;
+  }
+
+  function fillTeacherPicker(){
+    var sel = document.getElementById('ag-teacher'); if(!sel) return;
+    var keep = sel.value;
+    var list = Object.keys(S.users).map(function(k){ return S.users[k]; })
+      .filter(function(u){ return !isAdm(u) && role(u) !== 'admin'; })
+      .sort(function(a,b){ return nm(a).localeCompare(nm(b)); });
+    var sig = list.map(function(u){ return u.uid; }).join(',');
+    if(sel.dataset.sig === sig) return;
+    sel.dataset.sig = sig;
+    sel.innerHTML = '<option value="">Choose a teacher…</option>' + list.map(function(u){
+      return '<option value="'+esc(u.uid)+'">'+esc(nm(u))+(u.disabled===true?' (disabled)':'')+'</option>'; }).join('');
+    if(keep) sel.value = keep;
+  }
+
+  function render(){
+    var issues = S.last.issues, lv = S.last.live, c = coach(issues, lv);
+    var bad = issues.filter(function(i){ return i.sev==='bad'; }).length;
+    var warn = issues.filter(function(i){ return i.sev==='warn'; }).length;
+    if(!mount()){ renderPill(bad, warn, lv.length); return; }
+    var stateEl = document.getElementById('ag-state');
+    if(stateEl){
+      var label = !S.usersReady ? 'checking…' : (bad ? bad+' blocking' : (warn ? warn+' to review' : 'all clear'));
+      stateEl.textContent = label; stateEl.style.background = bad ? TONE.bad : (warn ? TONE.warn : (S.usersReady ? TONE.ok : '#7f8c8d'));
+    }
+    var co = document.getElementById('ag-coach');
+    if(co){ co.textContent = c.text; co.style.color = TONE[c.tone]; co.style.borderColor = TONE[c.tone]; co.style.background = 'rgba(127,140,141,.06)'; }
+
+    var le = document.getElementById('ag-live');
+    if(le){
+      le.innerHTML = lv.length ? lv.map(function(s){
+        var cell = s.cell && s.cell.subject ? ' · '+esc(s.cell.subject) : '';
+        return '<span class="ag-chip">👀 <b>'+esc(s.name||'Teacher')+'</b> · '+esc(sh(s.grade)||'?')+cell+'</span>';
+      }).join('') : '<span style="font-size:11.5px;color:var(--text3)">Nobody right now.</span>';
+    }
+
+    var ie = document.getElementById('ag-issues');
+    if(ie){
+      ie.innerHTML = issues.length ? issues.map(function(i){
+        return '<div class="ag-issue"><span>'+ICON[i.sev]+'</span><div class="ag-body"><b>'+i.title+'</b><div class="ag-why">'+i.why+'</div></div>'+
+          (i.fix ? '<button class="btn btn-outline btn-sm" style="font-size:11px;white-space:nowrap" onclick="_agFix(\''+i.id.replace(/'/g,"\\'")+'\')">'+esc(i.fix.label)+'</button>' : '')+'</div>';
+      }).join('') : '<span style="font-size:12px;color:var(--text3)">Nothing. Every teacher account and class list is in order.</span>';
+    }
+    var fa = document.getElementById('ag-fixall');
+    if(fa){ var n = issues.filter(function(i){ return i.fix && i.fix.safe; }).length; fa.style.display = n ? '' : 'none'; fa.textContent = '🛠️ Fix all safe items ('+n+')'; }
+    var sc = document.getElementById('ag-scan');
+    if(sc) sc.textContent = S.reg ? 'Learners’ classes checked '+new Date(S.reg.at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : (S.scanning ? 'Checking learners’ classes…' : '');
+    fillTeacherPicker();
+    renderPill(bad, warn, lv.length);
+  }
+
+  function renderPill(bad, warn, nLive){
+    var p = document.getElementById('ag-pill');
+    if(!(typeof isAdvancedAdmin !== 'undefined' && isAdvancedAdmin === true)){ if(p) p.style.display = 'none'; return; }
+    ensureStyle();
+    if(!p){
+      p = document.createElement('button'); p.id = 'ag-pill'; p.type = 'button';
+      p.title = 'Open Admin Guardian';
+      p.onclick = function(){ try{ openSettingsModal('grade-assignment-panel','🎓 Teacher Grade Assignments'); }catch(e){} };
+      document.body.appendChild(p);
+    }
+    p.style.display = 'inline-flex';
+    p.style.background = bad ? TONE.bad : (warn ? TONE.warn : TONE.ok);
+    p.textContent = '🛡️ ' + (bad ? bad+' blocking' : (warn ? warn+' to review' : 'All clear')) + (nLive ? '  ·  👀 '+nLive : '');
+  }
+
+  /* ══════════════ 3. LOOP: refresh, alert, auto-fix ══════════════ */
+  var _sched = null;
+  function sched(){ clearTimeout(_sched); _sched = setTimeout(refresh, 700); }
+
+  function refresh(){
+    if(!(typeof isAdvancedAdmin !== 'undefined' && isAdvancedAdmin === true)){ stop(); return; }
+    S.last = { issues: analyze(), live: live() };
+    render();
+    alertNew();
+    autoHeal();
+  }
+
+  function alertNew(){
+    var ids = {}; S.last.issues.forEach(function(i){ ids[i.id] = i; });
+    if(S.seen === null){ if(S.usersReady && S.staff !== null) S.seen = ids; return; }   // first look = baseline, no popups
+    var now = Date.now();
+    Object.keys(ids).forEach(function(id){
+      var i = ids[id];
+      if(S.seen[id] || i.sev !== 'bad') return;
+      if(i.fix && i.fix.safe && autoOn()) return;                                       // will be repaired silently
+      if(S.toasted[id] && now - S.toasted[id] < 300000) return;
+      S.toasted[id] = now;
+      try{ notify('🛡️ <b>Guardian:</b> '+i.title+'. Open Settings → Grade Assignments.', 'warn', 9000); }catch(e){}
+    });
+    S.seen = ids;
+  }
+
+  function autoHeal(){
+    if(!autoOn() || S.busy) return;
+    if(S.last.issues.some(function(i){ return i.id === 'me-admin'; })) return;          // our writes would be refused
+    var now = Date.now();
+    var todo = S.last.issues.filter(function(i){
+      if(!(i.fix && i.fix.safe)) return false;
+      var t = S.tries[i.id] || { n:0, at:0 };
+      return t.n < 3 && now - t.at > 15000;
+    });
+    if(!todo.length) return;
+    S.busy = true;
+    Promise.all(todo.map(function(i){
+      var t = S.tries[i.id] = S.tries[i.id] || { n:0, at:0 };
+      t.n++; t.at = Date.now();
+      return Promise.resolve().then(i.fix.run).then(function(){ return i; }).catch(function(){ return null; });
+    })).then(function(done){
+      S.busy = false;
+      var ok = done.filter(Boolean);
+      if(ok.length){
+        try{ notify('🛡️ Guardian repaired '+ok.length+' access item'+(ok.length>1?'s':'')+' automatically.', 'success', 5000); }catch(e){}
+        try{ logActivity('🛡️ Guardian auto-repaired '+ok.length+' access item(s): '+ok.map(function(i){ return i.title.replace(/<[^>]+>/g,''); }).join('; '), 'act-green', 'Admin Guardian', { category:'system' }); }catch(e){}
+      }
+    });
+  }
+
+  window._agSetAuto = function(on){ lsSet('ag_autoheal', on ? '1' : '0'); if(on) refresh(); };
+
+  window._agFix = async function(id){
+    var i = S.last.issues.filter(function(x){ return x.id === id; })[0];
+    if(!i || !i.fix) return;
+    try{
+      await i.fix.run();
+      notify('✅ '+esc(i.fix.label)+' — done.', 'success', 4000);
+      try{ logActivity('🛡️ Guardian: '+i.fix.label+' — '+i.title.replace(/<[^>]+>/g,''), 'act-green', currentAdminName, { category:'system' }); }catch(e){}
+    }catch(e){
+      notify('Could not apply the fix: '+esc(e && e.message || e)+(/permission/i.test(String(e && e.message)) ? ' — your own account must be admin under /staff.' : ''), 'error', 8000);
+    }
+    sched();
+  };
+
+  window._agFixAll = async function(){
+    var list = S.last.issues.filter(function(i){ return i.fix && i.fix.safe; });
+    if(!list.length) return;
+    var fails = 0;
+    for(var k = 0; k < list.length; k++){ try{ await list[k].fix.run(); }catch(e){ fails++; } }
+    notify(fails ? '⚠️ '+(list.length-fails)+' fixed, '+fails+' refused. Check that your account is admin under /staff.' : '✅ '+list.length+' item'+(list.length>1?'s':'')+' fixed.', fails ? 'warn' : 'success', 6000);
+    try{ logActivity('🛡️ Guardian fixed '+(list.length-fails)+' access item(s) on request', 'act-green', currentAdminName, { category:'system' }); }catch(e){}
+    sched();
+  };
+
+  /* ══════════════ 4. ASK THE GUIDE ══════════════ */
+  window._agDiagnose = function(){
+    var out = document.getElementById('ag-diag'), sel = document.getElementById('ag-teacher');
+    if(!out || !sel) return;
+    var uid = sel.value;
+    if(!uid){ out.innerHTML = 'Choose a teacher first.'; return; }
+    if(!S.usersReady || S.staff === null){ out.innerHTML = 'Still loading live data — try again in a moment.'; return; }
+    var u = S.users[uid]; if(!u){ out.innerHTML = 'That account no longer exists.'; return; }
+    var staff = S.staff || {}, access = S.access || {}, rows = [];
+    function row(ok, t){ rows.push('<li>'+(ok===true?'✅':(ok===false?'❌':'ℹ️'))+' '+t+'</li>'); }
+    var fixIds = [];
+    if(u.disabled === true) row(false, 'The account is <b>disabled</b>, so they cannot sign in. Enable it in Teacher Accounts.');
+    else row(true, 'The account is active.');
+    var want = window._staffValueFor ? window._staffValueFor(u) : undefined;
+    if(want === 'staff' || want === 'admin'){
+      if(staff[uid] === want || (want === 'staff' && staff[uid] === 'admin')) row(true, 'They are on the database staff list, so they can save.');
+      else { row(false, 'They are <b>not on the database staff list</b>, so every save is refused.'); fixIds.push('staff-'+uid); }
+    } else if(want === undefined) row(null, 'Their role is “'+esc(u.role||'none')+'”, which the staff list does not manage.');
+    var ag = assigned(u);
+    if(!isAdm(u)){
+      if(!ag.length) row(false, 'No grades are assigned, so the portal shows them no classes.');
+      else {
+        row(true, 'Assigned to '+esc(ag.join(', '))+'.');
+        var subj = (u.assignedSubjects && typeof u.assignedSubjects === 'object') ? u.assignedSubjects : {};
+        Object.keys(subj).forEach(function(g){ if(Array.isArray(subj[g]) && subj[g].length && ag.indexOf(g) >= 0) row(null, esc(g)+': limited to '+esc(subj[g].join(', '))+' (a Class Teacher has every subject there).'); });
+      }
+      var ct = ctOf(u);
+      if(!ct.length) row(null, 'Not a Class Teacher anywhere, so learners’ contacts and final submission are closed to them (by design).');
+      else {
+        var have = (access[uid] && access[uid].grades) || {};
+        var miss = ct.filter(function(g){ return have[g] !== true; });
+        if(miss.length){ row(false, 'Class Teacher of '+esc(ct.join(', '))+' but the database has <b>no class access for '+esc(miss.join(', '))+'</b>.'); fixIds.push('acc-'+uid); }
+        else row(true, 'Class Teacher of '+esc(ct.join(', '))+', and the database agrees.');
+        if(S.reg){
+          var mine = S.reg.items.filter(function(i){ return ct.indexOf(i.grade) >= 0; });
+          if(!mine.length) row(true, 'Every learner in their class can be found by the database and is in the right class.');
+          else {
+            var cnt = {}; mine.forEach(function(i){ cnt[i.why] = (cnt[i.why]||0) + 1; });
+            Object.keys(cnt).forEach(function(w){ row(false, '<b>'+cnt[w]+' learner(s)</b> in their class '+REASON[w]+', so the database refuses them.'); });
+            if(mine.some(function(i){ return i.why === 'prev' || i.why === 'fmt'; })) fixIds.push('reg-stale');
+          }
+        } else row(null, 'Learners’ classes have not been checked yet — press Full check.');
+      }
+    }
+    var lv = liveOf(uid);
+    if(lv.length) row(null, 'In Quick Entry right now: '+lv.map(function(s){ return esc(sh(s.grade)); }).join(', ')+'.');
+    row(null, 'If their screen shows an orange banner “Previous class”, press <b>Full check</b> above, then open Student Contacts once.');
+    var fixes = fixIds.map(function(id){ return S.last.issues.filter(function(i){ return i.id === id && i.fix; })[0]; }).filter(Boolean);
+    out.innerHTML = '<b>'+esc(nm(u))+'</b><ul style="margin:4px 0 4px 18px">'+rows.join('')+'</ul>' +
+      fixes.map(function(i){ return '<button class="btn btn-sm" style="background:var(--green);color:#fff;font-size:12px;margin-right:6px" onclick="_agFix(\''+i.id.replace(/'/g,"\\'")+'\')">'+esc(i.fix.label)+'</button>'; }).join('');
+  };
+
+  window._agHowTo = function(kind){
+    var out = document.getElementById('ag-diag'); if(!out) return;
+    var lv = live(), warn = lv.length ? '<div style="color:#d68910;margin-bottom:4px">👀 '+lv.length+' teacher'+(lv.length>1?'s are':' is')+' in Quick Entry now ('+esc(lv.map(function(s){ return sh(s.grade); }).filter(function(v,i,a){ return a.indexOf(v)===i; }).join(', '))+'). Prefer to wait, or avoid touching those grades.</div>' : '';
+    var steps = {
+      'new':  ['Create the account (Teacher Accounts) and set the role to Teacher.', 'Guardian adds them to the staff list automatically — check the status above says “all clear”.', 'Assign their grades and subjects below.', 'Tick 👑 Class Teacher only for their own class, then Save Assignment.'],
+      'ct':   ['Open the NEW teacher, assign the grade, tick 👑 Class Teacher and save.', 'Wait for the status above to stay “all clear”.', 'Then open the OLD teacher, untick Class Teacher and save. Guardian will stop you if this would leave the class with nobody.'],
+      'term': ['Enter the new term’s exam records first.', 'Open Student Contacts once so learners move to their new class.', 'Press Full check above — it should report no learners with a previous class.', 'Only then change class teachers (see “Change a class teacher”).']
+    }[kind] || [];
+    out.innerHTML = warn + '<ol style="margin:4px 0 0 18px">' + steps.map(function(s){ return '<li>'+s+'</li>'; }).join('') + '</ol>';
+  };
+
+  /* ══════════════ 5. PRE-FLIGHT: check an action BEFORE it runs ══════════════ */
+  async function block(html){
+    await showConfirm('🛡️ Blocked by Admin Guardian', html, '⛔', 'Understood', 'btn-blue');
+    return false;
+  }
+  async function ask(danger, warn, info, okLabel){
+    var html = '';
+    if(danger.length) html += '<div style="color:#c0392b;font-size:12.5px;line-height:1.6;margin-bottom:6px"><b>Someone is working right now:</b><ul style="margin:4px 0 0 18px;text-align:left">'+danger.map(function(x){ return '<li>'+x+'</li>'; }).join('')+'</ul></div>';
+    if(warn.length)   html += '<div style="color:#b9770e;font-size:12.5px;line-height:1.6;margin-bottom:6px"><b>Before you continue:</b><ul style="margin:4px 0 0 18px;text-align:left">'+warn.map(function(x){ return '<li>'+x+'</li>'; }).join('')+'</ul></div>';
+    if(info.length)   html += '<div style="color:var(--text2);font-size:11.5px;line-height:1.6;text-align:left">'+info.join('<br>')+'</div>';
+    return !!(await showConfirm('🛡️ Admin Guardian', html, '🛡️', okLabel || 'Continue anyway', danger.length ? 'btn-red' : 'btn-orange'));
+  }
+
+  function readForm(uid){
+    var cbs = [].slice.call(document.querySelectorAll('.grade-chk-'+uid)), grades = [], ct = [], subj = {};
+    cbs.forEach(function(gc, gi){
+      if(!gc.checked) return;
+      var g = sh(gc.value); grades.push(g);
+      var ss = [].slice.call(document.querySelectorAll('.subj-chk-'+uid+'-'+gi+':checked')).map(function(c){ return c.value; });
+      if(ss.length) subj[g] = ss;
+      var c = document.querySelector('.ct-chk-'+uid+'-'+gi); if(c && c.checked) ct.push(g);
+    });
+    return { grades:grades, ct:ct, subj:subj };
+  }
+
+  async function preSave(uid){
+    if(!S.usersReady) return true;
+    var u = S.users[uid]; if(!u) return true;
+    var f = readForm(uid), who = esc(nm(u));
+    var oldG = assigned(u).map(sh), oldCT = ctOf(u);
+    var removedG  = oldG.filter(function(g){ return f.grades.indexOf(g) < 0; });
+    var removedCT = oldCT.filter(function(g){ return f.ct.indexOf(g) < 0; });
+    var addedCT   = f.ct.filter(function(g){ return oldCT.indexOf(g) < 0; });
+    var danger = [], warn = [], info = [];
+
+    liveOf(uid).forEach(function(s){
+      var g = sh(s.grade);
+      if(removedG.indexOf(g) >= 0){
+        danger.push(who+' is entering <b>'+esc(g)+'</b> scores right now and you are removing that grade. Their next save would be refused and unsaved scores could be lost. Ask them to finish and submit first.');
+      } else if(f.grades.indexOf(g) >= 0 && f.ct.indexOf(g) < 0 && f.subj[g] && s.cell && s.cell.subject && f.subj[g].indexOf(s.cell.subject) < 0){
+        danger.push(who+' is editing <b>'+esc(s.cell.subject)+'</b> in '+esc(g)+' and you are removing that subject from them.');
+      }
+    });
+    removedCT.forEach(function(g){
+      var others = classTeachersOf(g, uid);
+      if(!others.length) warn.push('<b>'+esc(g)+'</b> will have <b>no Class Teacher</b>: nobody can submit its scores or open its learners’ contacts. Tick the new class teacher and save first.');
+      else info.push(esc(g)+' stays covered by '+names(others)+'.');
+    });
+    addedCT.forEach(function(g){
+      var others = classTeachersOf(g, uid);
+      if(others.length) warn.push('<b>'+esc(g)+'</b> already has '+names(others)+' as Class Teacher. Two class teachers is not intended — untick the old one after saving this.');
+    });
+    if(oldG.length && !f.grades.length) warn.push(who+' will have <b>no grades</b> and will see no classes at all.');
+    removedG.forEach(function(g){ info.push(who+' loses access to the learners of '+esc(g)+'.'); });
+
+    if(!danger.length && !warn.length) return true;
+    return ask(danger, warn, info, danger.length ? 'Apply anyway' : 'Save anyway');
+  }
+
+  async function preRemove(uid, name, kind){
+    if(!S.usersReady) return true;
+    var u = S.users[uid]; if(!u) return true;
+    var who = esc(name || nm(u)), verb = kind === 'delete' ? 'delete' : 'disable';
+    if(uid === me()) return block('You cannot '+verb+' <b>your own account</b> while you are signed in. You would lose the ability to manage everyone else. Ask another Advanced Admin to do it.');
+    if(isAdm(u) && u.disabled !== true && activeAdmins().length <= 1)
+      return block('<b>'+who+'</b> is the <b>only Advanced Admin</b>. If you '+verb+' them, nobody can manage teachers or fix access. Grant another trusted person Advanced Admin first.');
+    var danger = [], warn = [], info = [];
+    liveOf(uid).forEach(function(s){ danger.push(who+' is in Quick Entry for <b>'+esc(sh(s.grade))+'</b> right now. Their unsaved scores could be lost and they would be cut off mid-entry.'); });
+    ctOf(u).forEach(function(g){
+      var others = classTeachersOf(g, uid);
+      if(!others.length) warn.push('<b>'+who+'</b> is the only Class Teacher of <b>'+esc(g)+'</b>. After this, '+esc(g)+' has nobody who can submit scores or open learners’ contacts.');
+    });
+    if(isAdm(u)) warn.push(who+' is an Advanced Admin and will lose all admin tools.');
+    if(!danger.length && !warn.length) return true;
+    return ask(danger, warn, info, danger.length ? 'Yes, '+verb+' now' : 'Continue anyway');
+  }
+
+  async function preRole(uid, name, grant){
+    if(!S.usersReady) return true;
+    var u = S.users[uid]; if(!u) return true;
+    var who = esc(name || nm(u));
+    if(!grant){
+      if(uid === me()) return block('You cannot revoke <b>your own</b> Advanced Admin role: your database access would drop to “staff” and you could not undo it. Ask another Advanced Admin.');
+      if(activeAdmins().length <= 1) return block('<b>'+who+'</b> is the <b>only Advanced Admin</b>. Revoking the role would leave nobody able to manage teachers.');
+      return true;
+    }
+    var warn = [];
+    var ag = assigned(u);
+    if(ag.length || ctOf(u).length) warn.push('Granting Advanced Admin <b>clears '+who+'’s assigned grades</b> ('+esc(ag.join(', ') || 'none')+') — admins see every grade instead.'+(ctOf(u).length ? ' They are also Class Teacher of '+esc(ctOf(u).join(', '))+'; check that class is still covered.' : ''));
+    var danger = liveOf(uid).map(function(s){ return who+' is in Quick Entry for <b>'+esc(sh(s.grade))+'</b> right now; the change applies to their screen immediately.'; });
+    if(!warn.length && !danger.length) return true;
+    return ask(danger, warn, [], 'Grant anyway');
+  }
+
+  /* Wrap the existing actions so the check runs first; the original code is untouched. */
+  function wrap(name, pre, onStop){
+    var orig = window[name];
+    if(typeof orig !== 'function' || orig._agWrapped) return;
+    var w = async function(){
+      var args = arguments, ok = true;
+      try{ ok = await pre.apply(null, args); }catch(e){ console.warn('[Guardian] pre-check failed, allowing action:', e && e.message); ok = true; }
+      if(ok === false){ if(onStop) try{ onStop.apply(null, args); }catch(e){} return; }
+      return orig.apply(this, args);
+    };
+    w._agWrapped = true;
+    window[name] = w;
+  }
+  wrap('saveGradeAssignment', function(uid){ return preSave(uid); });
+  wrap('_atToggleDisable',    function(uid, name, isDisabled){ return isDisabled ? true : preRemove(uid, name, 'disable'); });
+  wrap('_atHardDelete',       function(uid, name){ return preRemove(uid, name, 'delete'); });
+  wrap('_arpToggleRole',      function(uid, name, grant){ return preRole(uid, name, grant); },
+       function(uid, name, grant){ var t = document.querySelector('#arp-card-'+uid+' input[type=checkbox]'); if(t) t.checked = !grant; });
+
+  /* ══════════════ 6. LIFECYCLE ══════════════ */
+  function start(){
+    if(S.started) { sched(); return; }
+    if(!(typeof isAdvancedAdmin !== 'undefined' && isAdvancedAdmin === true)) return;
+    if(typeof firestoreDb === 'undefined' || !firestoreDb || typeof db === 'undefined' || !db || !window._fb) return;
+    S.started = true; S.seen = null;
+    var F = window._fb;
+    try{
+      S.unsubs.push(F.onSnapshot(F.collection(firestoreDb, 'users'), function(snap){
+        var m = {}; snap.forEach(function(d){ var x = d.data(); x.uid = d.id; m[d.id] = x; });
+        S.users = m; S.usersReady = true; sched();
+      }, function(){ S.usersReady = false; }));
+    }catch(e){}
+    try{
+      S.unsubs.push(F.onValue(F.ref(db, 'staff'), function(sn){ S.staff = sn.val() || {}; S.staffErr = null; sched(); },
+        function(err){ S.staffErr = err || true; if(S.staff === null) S.staff = {}; sched(); }));
+    }catch(e){}
+    try{
+      S.unsubs.push(F.onValue(F.ref(db, 'enrollmentGradeAccess'), function(sn){ S.access = sn.val() || {}; sched(); },
+        function(){ S.access = S.access || {}; sched(); }));
+    }catch(e){}
+    // Teachers coming and going in Quick Entry change every few seconds; re-draw only when that list changes.
+    S.timer = setInterval(function(){
+      if(!(typeof isAdvancedAdmin !== 'undefined' && isAdvancedAdmin === true)){ stop(); return; }
+      var sig = live().map(function(s){ return s.uid+'|'+s.compound+'|'+((s.cell&&s.cell.subject)||''); }).sort().join(',');
+      if(sig !== S.liveSig){ S.liveSig = sig; S.last.live = live(); render(); }
+    }, 4000);
+    setTimeout(scanRegistry, 4000);
+    S.scanTimer = setInterval(scanRegistry, 600000);
+    sched();
+  }
+  function stop(){
+    S.unsubs.forEach(function(u){ try{ u(); }catch(e){} });
+    S.unsubs = []; clearInterval(S.timer); S.timer = null; clearInterval(S.scanTimer); S.scanTimer = null; S.reg = null; S.started = false;
+    S.users = {}; S.usersReady = false; S.staff = null; S.access = null; S.staffErr = null; S.seen = null;
+    var p = document.getElementById('ag-pill'); if(p) p.style.display = 'none';
+  }
+  window._agStart = start;
+  window._agStop = stop;
+})();
 
 /* ══════════════════════════════════════════
    MY PROFILE — info update + password change
@@ -27559,36 +28300,51 @@ let _scDeniedGroups = [];         // [{ label, text, names[] }] for the banner
    there, so the rule refuses them. Work out, per learner, which case applies and say so. */
 async function _scExplainDenied(records, merge){
   if(!merge) _scDeniedWhy.clear();
-  const stored = new Map();
+  const byKey = new Map(), byNorm = new Map();
+  const norm = v => String(v||'').toLowerCase().replace(/[^a-z0-9]/g,'');
   try{
     const { ref, get } = window._fb;
     const snap = await _hcTimeout(get(ref(db, ENROLLMENT_PATH)),15000,'Loading enrollment records');
     const registry = snap.exists() ? snap.val() || {} : {};
-    Object.values(registry).forEach(rec=>{
-      if(!rec || typeof rec!=='object') return;
-      const asm = String(rec['Assessment No']||'').trim().toLowerCase();
-      if(asm) stored.set(asm, gShort(rec.enrollmentGrade||rec['Grade']||''));
+    Object.keys(registry).forEach(k=>{
+      const rec = registry[k]; if(!rec || typeof rec!=='object') return;
+      byKey.set(k, rec);
+      const n = norm(rec['Assessment No']||k); if(n && !byNorm.has(n)) byNorm.set(n, k);
     });
   }catch(e){ console.warn('[Contacts] Could not read enrollment grades to explain denied learners', e); }
-  (typeof _legacyEnrollmentProfiles !== 'undefined' ? _legacyEnrollmentProfiles : []).forEach(rec=>{
-    const asm = String(rec['Assessment No']||'').trim().toLowerCase();
-    if(asm && !stored.has(asm)) stored.set(asm, gShort(rec['Grade']||''));
-  });
+  // Does the access list the database holds for THIS account really include the grade? (an account may read its own entry)
+  let myAccess = null;
+  try{ const u = window._currentUser && window._currentUser.uid; if(u){ const sn = await _hcTimeout(window._fb.get(window._fb.ref(db,'enrollmentGradeAccess/'+u+'/grades')),8000,'Reading class access'); myAccess = sn.exists() ? (sn.val()||{}) : {}; } }catch(e){ myAccess = null; }
   const groups = new Map();
   records.forEach(record=>{
-    const asm = String(record['Assessment No']||'').trim().toLowerCase();
+    const key = _scKey(record['Assessment No']);
     const latest = gShort(record['Grade']||'');
-    const old = stored.get(asm);
+    const rec = byKey.get(key);
     let label, text;
-    if(old && old!=='N/A' && old!==latest){
-      label = 'Previous class ('+old+')';
-      text = 'Enrollment record still shows '+old+' (previous class), but the latest exam is '+latest+'. The database only lets you open learners whose enrollment record is in your class, so this learner is refused until an admin updates it.';
-    }else if(!old || old==='N/A'){
-      label = 'No enrollment record';
-      text = 'No enrollment record was found for this learner, so the database has no class to match against your access.';
-    }else{
+    if(!rec){
+      const alt = byNorm.get(norm(record['Assessment No']));
+      if(alt){
+        label = 'Enrollment number does not match';
+        text = 'The enrollment record is filed under “'+alt+'” but this learner’s number is “'+record['Assessment No']+'”. The database finds the record by that exact number, so it is refused. An Advanced Admin must make the two numbers identical in Enrollment.';
+      }else{
+        label = 'No enrollment record';
+        text = 'No enrollment record was found for this learner, so the database has no class to match against your access.';
+      }
+    }else if(!(rec.enrollmentGrade === latest || rec['Grade'] === latest)){
+      const raw = rec.enrollmentGrade != null && rec.enrollmentGrade !== '' ? rec.enrollmentGrade : rec['Grade'];
+      if(gShort(raw||'') !== latest){
+        label = 'Previous class ('+gShort(raw||'')+')';
+        text = 'Enrollment record still shows '+gShort(raw||'')+' (previous class), but the latest exam is '+latest+'. The database only lets you open learners whose enrollment record is in your class, so this learner is refused until an admin updates it.';
+      }else{
+        label = 'Grade written differently';
+        text = 'The enrollment record stores “'+raw+'” but the database expects exactly “'+latest+'”. An Advanced Admin fixes this in one click: Admin Guardian → “Fix learners’ classes”.';
+      }
+    }else if(myAccess && myAccess[latest] !== true){
       label = 'No '+latest+' access';
       text = 'Enrollment record is in '+latest+', but your account has no class access for '+latest+'. Ask an admin to grant it.';
+    }else{
+      label = 'Refused by the database rule';
+      text = 'The record is in '+latest+' and your class access looks correct, so the database is refusing for another reason. Ask an admin to press Admin Guardian → Full check and tell them this message.';
     }
     _scDeniedWhy.set(_scKey(record['Assessment No']), { label, text });
     const gk = label+'|'+text;
@@ -27618,6 +28374,7 @@ async function _scSyncGradeAccess(){
   if(r.count) notify('✅ Class access set for '+r.count+' class teacher(s) from Grade Assignments.','success',6000);
 }
 let _scGradeSynced = false;
+window._scForceRegistrySync = function(){ _scGradeSynced = false; return _scSyncRegistryGrades(); };
 /* The database rules decide who may read a learner by the grade STORED on their enrollment
    record. This page decides by the learner's LATEST exam record. When a learner moves up
    (Grade 4 -> Grade 5) the stored grade goes stale and the new class teacher is denied.
@@ -27645,12 +28402,19 @@ async function _scSyncRegistryGrades(){
       if(!exam) return;
       const grade = gShort(exam['Grade']||'');
       if(!grade || grade === 'N/A') return;
-      const stale = gShort(rec['Grade']||'') !== grade || (rec.enrollmentGrade != null && gShort(rec.enrollmentGrade) !== grade);
-      if(!stale) return;
-      const stream = String(rec['Class']||'').trim().match(/^Grade\s*\d+\s+(.+)$/i);
-      updates[path+'/Grade'] = grade;
-      updates[path+'/Class'] = stream ? grade+' '+stream[1] : grade;
-      if(rec.enrollmentGrade != null || path.indexOf(ENROLLMENT_NODE) !== -1) updates[path+'/enrollmentGrade'] = grade;
+      const inReg = path.indexOf(ENROLLMENT_NODE) !== -1;
+      const gradeStale = gShort(rec['Grade']||'') !== grade || (rec.enrollmentGrade != null && gShort(rec.enrollmentGrade) !== grade);
+      // The rule compares enrollmentGrade (or Grade) to the teacher's class EXACTLY, so "Grade 5 A" or "grade 5" locks the
+      // class teacher out even though the learner looks correct on screen.
+      const ruleOk = rec.enrollmentGrade === grade || rec['Grade'] === grade;   // the rule accepts either field, compared exactly
+      const egStale = inReg ? !ruleOk : (rec.enrollmentGrade != null && rec.enrollmentGrade !== grade);
+      if(!gradeStale && !egStale) return;
+      if(gradeStale){
+        const stream = String(rec['Class']||'').trim().match(/^Grade\s*\d+\s+(.+)$/i);
+        updates[path+'/Grade'] = grade;
+        updates[path+'/Class'] = stream ? grade+' '+stream[1] : grade;
+      }
+      if(rec.enrollmentGrade != null || inReg) updates[path+'/enrollmentGrade'] = grade;
       count++;
     };
     Object.entries(registry).forEach(([key,rec])=> consider(ENROLLMENT_PATH+'/'+key, rec));
@@ -28073,7 +28837,7 @@ const HC_TEMPLATES = {
        portal:'Habari Mzazi/Mlezi, {school} inasasisha rekodi zake. Tafadhali fungua Home Contacts kwenye menyu na uthibitishe (au usahihishe) mawasiliano ya mwanafunzi wako ({grade}). Asante.'},
   custom:{label:'Custom (blank)', title:'Message from the school', text:''}
 };
-let _hcRows = [], _hcView = [], _hcByDk = {}, _hcSel = new Set(), _hcOpen = new Set(), _hcShowIds = new Set(), _hcLimit = 60, _hcQueue = [], _hcLogged = new Set(), _hcT = null;
+let _hcRows = [], _hcView = [], _hcByDk = {}, _hcSel = new Set(), _hcOpen = new Set(), _hcShowIds = new Set(), _hcPage = 1, _hcPer = 25, _hcQueue = [], _hcLogged = new Set(), _hcT = null;
 
 const _hcEsc = v => String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 function _hcIntl(p){
@@ -28197,13 +28961,32 @@ async function hcRender(){
   _hcApplySort(); _hcSyncBar(); _hcRenderStats(); _hcRenderBulk(); _hcRenderFollowUps(); _hcRenderInbox(); _hcRenderAck(); _hcRenderVerify();
   if(!_hcRows.length){ list.innerHTML = '<div class="em-empty"><strong>No learners found</strong>There are no learners in your class yet.</div>'; return; }
   if(!_hcView.length){ list.innerHTML = '<div class="em-empty"><strong>No learners match</strong>Try a different search or clear the filters.</div>'; return; }
-  const shown = _hcView.slice(0,_hcLimit);
-  list.innerHTML = _scDeniedBannerHtml()+'<table class="em-table hc-table">'+_hcThead()+'<tbody>'+shown.map(_hcRowHtml).join('')+'</tbody></table>'+
-    '<div class="em-pager"><div class="em-pager-l"><span>Showing '+shown.length+' of '+_hcView.length+'</span></div>'+(_hcView.length>_hcLimit?'<div class="em-pager-r"><button type="button" class="em-btn em-btn--sm" onclick="_hcLimit+=60;hcRender()">Show 60 more ('+(_hcView.length-_hcLimit)+' left)</button></div>':'')+'</div>';
+  const _tp = Math.max(1, Math.ceil(_hcView.length/_hcPer)); if(_hcPage>_tp) _hcPage=_tp; if(_hcPage<1) _hcPage=1;
+  const shown = _hcView.slice((_hcPage-1)*_hcPer, _hcPage*_hcPer);
+  list.innerHTML = _scDeniedBannerHtml()+'<table class="em-table hc-table">'+_hcThead()+'<tbody>'+shown.map(_hcRowHtml).join('')+'</tbody></table>'+_hcPagerHtml(_tp,shown.length);
   _hcLoadPhotos(shown);
 }
-let _hcDeb; function hcFilterDebounced(){ clearTimeout(_hcDeb); _hcDeb=setTimeout(()=>{_hcLimit=60;hcRender();},200); }
-function hcStatusChanged(){ _hcLimit=60; hcRender(); }
+/* Pager — same look and controls as the Report Cards table (info text, per-page select, first/previous/numbers/next/last) */
+function _hcPagerHtml(totalPages, shownN){
+  const total=_hcView.length, from=(_hcPage-1)*_hcPer+1, to=from+shownN-1, cp=_hcPage;
+  const b=(label,page,dis,act,title)=>'<button type="button" class="hc-pg'+(act?' is-active':'')+'"'+(title?' title="'+title+'"':'')+(dis||act?' disabled':'')+(dis||act?'':' onclick="hcGoPage('+page+')"')+'>'+label+'</button>';
+  let btns='';
+  if(totalPages>1){
+    btns+=b('⟨⟨',1,cp===1,false,'First page')+b('⟨ Previous',cp-1,cp===1,false);
+    const sp=Math.max(1,cp-2), ep=Math.min(totalPages,cp+2);
+    if(sp>1) btns+='<span class="hc-pg-dots">...</span>';
+    for(let i=sp;i<=ep;i++) btns+=b(i,i,false,i===cp);
+    if(ep<totalPages) btns+='<span class="hc-pg-dots">...</span>';
+    btns+=b('Next ⟩',cp+1,cp===totalPages,false)+b('⟩⟩',totalPages,cp===totalPages,false,'Last page');
+  }
+  return '<div class="hc-pager"><div class="hc-pager-l"><span class="hc-pager-info">Showing '+from+'-'+to+' of '+total+' learners</span>'+
+    '<select class="sel" aria-label="Learners per page" onchange="hcSetPer(+this.value)">'+[10,25,50,100].map(n=>'<option value="'+n+'"'+(n===_hcPer?' selected':'')+'>'+n+' / page</option>').join('')+'</select></div>'+
+    '<div class="hc-pager-r">'+btns+'</div></div>';
+}
+function hcGoPage(p){ _hcPage=p; hcRender(); const l=document.getElementById('hc-list'); if(l&&l.scrollIntoView) l.scrollIntoView({block:'start',behavior:'smooth'}); }
+function hcSetPer(n){ _hcPer=n; _hcPage=1; hcRender(); }
+let _hcDeb; function hcFilterDebounced(){ clearTimeout(_hcDeb); _hcDeb=setTimeout(()=>{_hcPage=1;hcRender();},200); }
+function hcStatusChanged(){ _hcPage=1; hcRender(); }
 function hcApplyTemplate(){ const k=document.getElementById('hc-tpl').value; if(k!=='custom') document.getElementById('hc-msg').value = HC_TEMPLATES[k].text; else document.getElementById('hc-msg').value=''; }
 
 function _hcRenderStats(){
@@ -28229,7 +29012,7 @@ function _hcRenderStats(){
   const e2=document.getElementById('hc-stats2');
   if(e2) e2.innerHTML=_hcHealthBar(rows)+'<div class="hc-fchips">'+small.map(c=>'<button type="button" class="hc-fchip'+(cur===c[0]?' is-on':'')+'" onclick="hcSetStatus(\''+c[0]+'\')">'+c[2]+'<b>'+c[1]+'</b></button>').join('')+'</div>';
 }
-function hcSetStatus(v){ document.getElementById('hc-status').value=v; _hcLimit=60; hcRender(); }
+function hcSetStatus(v){ document.getElementById('hc-status').value=v; _hcPage=1; hcRender(); }
 
 function _hcRenderBulk(){
   const b = document.getElementById('hc-bulkbar');
@@ -28298,11 +29081,11 @@ function _hcSyncBar(){
   [['hasphone',r=>_hcNums(r.c,true).length>0],['nophone',r=>!_hcNums(r.c,true).length],['verified',r=>_hcVerStatus(r.c)==='verified'],['due',r=>!!(r.c.followUp&&r.c.followUp.date&&r.c.followUp.date<=_hcToday())]].forEach(x=>{
     const e=document.querySelector('#hc-chips [data-hcchipn="'+x[0]+'"]'); if(e) e.textContent=_hcRows.filter(x[1]).length; });
 }
-function hcClearFilters(){ document.getElementById('hc-search').value=''; document.getElementById('hc-grade').value=''; document.getElementById('hc-status').value=''; _hcLimit=60; hcRender(); }
+function hcClearFilters(){ document.getElementById('hc-search').value=''; document.getElementById('hc-grade').value=''; document.getElementById('hc-status').value=''; _hcPage=1; hcRender(); }
 function _hcRowHtml(r){
   const c=r.c, nums=_hcNums(c,true), badN=_hcNums(c).filter(x=>x.bad), pr=_hcPrimary(c), open=_hcOpen.has(r.dk), dk=r.dk;
   const chips = [];
-  if(!nums.length) chips.push('<span class="hc-chip">'+(badN.length?'All numbers flagged wrong':'No phone')+'</span>');
+  if(!nums.length){ if(badN.length) chips.push('<span class="hc-chip">All numbers flagged wrong</span>'); }
   else if(badN.length) chips.push('<span class="hc-chip">🚫 '+badN.length+' wrong no.</span>');
   if(!c.bc) chips.push('<span class="hc-chip">No birth cert</span>');
   if(!(c.fid||c.mid||c.gid)) chips.push('<span class="hc-chip">No parent ID</span>');
@@ -28316,16 +29099,13 @@ function _hcRowHtml(r){
   { const dp=_hcDupIdOf(r); if(dp.length) chips.push('<span class="hc-chip fam" title="A parent ID here is also on a differently named parent of: '+_hcEsc([].concat.apply([],dp.map(function(x){return x.others;})).slice(0,4).join(', '))+' — check for a typo">⚠️ Parent ID clash</span>'); }
   const fam = _hcFamOf(r);
   if(fam.length) chips.push('<span class="hc-chip fam" title="Shares a number with: '+_hcEsc(fam.map(x=>x.name).join(', '))+' — tap to see the family" onclick="hcFamily(\''+dk+'\')">👪 +'+fam.length+(fam.length>1?' siblings':' sibling')+'</span>');
-  { const vs=_hcVerStatus(c);
-    if(vs==='verified') chips.push('<span class="hc-chip ok" title="Parent confirmed these details">✅ Verified</span>');
-    else if(vs==='pending'){ const d=Math.floor((Date.now()-(c.verify.sentAt||Date.now()))/864e5); chips.push('<span class="hc-chip fam">⏳ Verification sent'+(d>0?' '+d+'d ago':'')+'</span>'); }
-    const pk=_hcPickupList(c).length; if(pk) chips.push('<span class="hc-chip ok">🚸 '+pk+' pick-up</span>'); }
+  { const pk=_hcPickupList(c).length; if(pk) chips.push('<span class="hc-chip ok">🚸 '+pk+' pick-up</span>'); }
   { const ak=_hcAckFor(r); if(ak) chips.push('<span class="hc-chip ok" title="'+_hcEsc((ak.comment?'Parent comment: '+ak.comment:'Acknowledged by '+(ak.parentName||'parent')))+'">📖 Report seen</span>'); }
   { const sb=_hcPendingSub(r.asm); if(sb) chips.push('<span class="hc-chip fam" title="A parent sent updated details — review in the inbox above">📥 Parent update waiting</span>'); }
   let main = badN.length ? '<span style="color:var(--red)">🚫 Number flagged wrong — please update</span>' : '<span style="color:var(--text3)">No number saved</span>', acts = '';
   if(pr){
     const intl = _hcIntl(pr.phone);
-    main = pr.icon+' <b>'+_hcEsc(pr.name||pr.label)+'</b> <span style="color:var(--text3)">('+pr.label+(c.primary&&_hcPrimary(c)===pr&&nums.length>1?' · primary':'')+')</span><br>'+_hcEsc(pr.phone);
+    main = '<span title="'+_hcEsc(pr.name||pr.label)+'">'+pr.icon+' <b>'+_hcEsc(pr.phone)+'</b> <span style="color:var(--text3)">· '+pr.label+(c.primary&&_hcPrimary(c)===pr&&nums.length>1?' · primary':'')+'</span></span>';
     acts += '<a class="hc-btn call" href="tel:+'+intl+'" title="Call" onclick="_hcStamp(\''+dk+'\',\'Call\')">📞</a>'+
             '<button class="hc-btn wa" title="WhatsApp" onclick="hcWA(\''+dk+'\',\''+pr.k+'\')">💬</button>'+
             '<button class="hc-btn sms" title="SMS" onclick="hcSMS(\''+dk+'\',\''+pr.k+'\')">✉️</button>';
@@ -28366,14 +29146,15 @@ function _hcRowHtml(r){
       contactCards+historyCard+_hcPickupCard(dk,c)+_hcHistCard(c)+(fam.length?'<div class="hc-card"><h5>👪 FAMILY (SHARED NUMBER)</h5>'+fam.map(x=>'<div class="hc-kv"><span>'+_hcEsc(x.name)+'</span><span style="color:var(--text3)">'+_hcEsc(x.grade)+'</span></div>').join('')+'</div>':'')+
       '</div>';
   }
-  const vs0=_hcVerStatus(c), pill=!nums.length?['inactive','No phone']:vs0==='verified'?['active','Verified']:vs0==='pending'?['needs_review','Awaiting reply']:['needs_review','Unverified'];
+  const vs0=_hcVerStatus(c), pill=!nums.length?['inactive','No phone']:vs0==='verified'?['active','Verified']:vs0==='pending'?['needs_review','Awaiting reply'+(function(){ const d=Math.floor((Date.now()-((c.verify&&c.verify.sentAt)||Date.now()))/864e5); return d>0?' · '+d+'d':''; })()]:['needs_review','Unverified'];
+  const _cv=chips.map(x=>({h:x,t:x.replace(/<[^>]+>/g,'')})), _vis=_cv.slice(0,2), _hid=_cv.slice(2);
+  const chipHtml=_vis.map(x=>x.h).join('')+(_hid.length?'<span class="hc-chip more" title="'+_hcEsc(_hid.map(x=>x.t).join(' · '))+'" onclick="hcToggleOpen(\''+dk+'\')">+'+_hid.length+'</span>':'');
   return '<tr class="hc-tr'+(open?' is-open':'')+'">'+
-    '<td data-label="Learner"><div class="em-person"><input type="checkbox" '+(_hcSel.has(dk)?'checked':'')+' onchange="hcToggleSel(\''+dk+'\',this.checked)" style="width:17px;height:17px;flex:none" aria-label="Select '+_hcEsc(r.name)+'">'+
-      _hcAv(r,42)+'<div class="em-person-text"><div class="em-name">'+_hcEsc(r.name)+'</div><div class="em-meta">Assess. No '+_hcEsc(r.asm)+'</div><div class="em-meta hc-last-'+dk+'">'+_hcLastTxt(c)+'</div></div></div>'+
-      (c.note?'<div class="hc-note">📝 '+_hcEsc(String(c.note).slice(0,90))+(String(c.note).length>90?'…':'')+'</div>':'')+'</td>'+
+    '<td data-label="Learner"><div class="em-person"><input type="checkbox" '+(_hcSel.has(dk)?'checked':'')+' onchange="hcToggleSel(\''+dk+'\',this.checked)" style="width:16px;height:16px;flex:none" aria-label="Select '+_hcEsc(r.name)+'">'+
+      _hcAv(r,34)+'<div class="em-person-text"><div class="em-name">'+_hcEsc(r.name)+(c.note?' <span class="hc-notei" title="'+_hcEsc(String(c.note).slice(0,200))+'">📝</span>':'')+'</div><div class="em-meta hc-meta1">'+_hcEsc(r.asm)+' · <span class="hc-last-'+dk+'">'+_hcLastTxt(c)+'</span></div></div></div></td>'+
     '<td data-label="Class"><span class="em-grade">'+_hcEsc(r.grade)+'</span></td>'+
-    '<td data-label="Primary contact" style="font-size:.84rem;color:var(--text2)">'+main+'</td>'+
-    '<td data-label="Status"><span class="em-pill em-pill--'+pill[0]+'">'+pill[1]+'</span><div>'+chips.join('')+'</div></td>'+
+    '<td data-label="Primary contact" class="hc-main1">'+main+'</td>'+
+    '<td data-label="Status"><div class="hc-stat1"><span class="em-pill em-pill--'+pill[0]+'">'+pill[1]+'</span>'+chipHtml+'</div></td>'+
     '<td class="em-td-actions" data-label="Actions"><div class="em-act">'+acts+'</div></td></tr>'+
     (open?'<tr class="hc-detail"><td colspan="5">'+more+'</td></tr>':'');
 }
@@ -28659,7 +29440,7 @@ function hcFamily(dk){
   const ph=[r.c.fp,r.c.mp,r.c.gp].find(p=>{ const s=_hcFam[_hcIntl(p)]; return s && s.size>1; });
   if(!ph) return;
   document.getElementById('hc-search').value=ph; document.getElementById('hc-grade').value=''; document.getElementById('hc-status').value='';
-  _hcLimit=60; hcRender();
+  _hcPage=1; hcRender();
 }
 function _hcLastTxt(c){
   const l=c&&c.lastContact; if(!l||!l.at) return '🕘 Not contacted yet';
@@ -28797,7 +29578,7 @@ function _hcRenderVerify(){
     '<button class="btn btn-outline btn-sm" onclick="hcSetStatus(\'pending\')">⏳ Show awaiting reply</button></div></div>';
 }
 async function hcStartVerification(dueOnly=false){
-  document.getElementById('hc-search').value=''; document.getElementById('hc-status').value=dueOnly?'confirmdue':'unverified'; _hcLimit=60;
+  document.getElementById('hc-search').value=''; document.getElementById('hc-status').value=dueOnly?'confirmdue':'unverified'; _hcPage=1;
   await hcRender();
   _hcSel.clear(); _hcView.forEach(r=>_hcSel.add(r.dk));
   document.getElementById('hc-tpl').value='verify'; hcApplyTemplate();
@@ -29192,7 +29973,7 @@ function _hcRenderAck(){
     '<button class="btn btn-outline btn-sm" onclick="hcSetStatus(\'noack\')">Show not acknowledged</button></div></div>';
 }
 async function hcStartAckReminder(){
-  document.getElementById('hc-search').value=''; document.getElementById('hc-status').value='noack'; _hcLimit=60;
+  document.getElementById('hc-search').value=''; document.getElementById('hc-status').value='noack'; _hcPage=1;
   await hcRender();
   _hcSel.clear(); _hcView.forEach(r=>_hcSel.add(r.dk));
   document.getElementById('hc-tpl').value='ack'; hcApplyTemplate();
