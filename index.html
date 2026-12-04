@@ -2683,7 +2683,15 @@
       el.className = `toast ${type}`;
       el.textContent = msg;
       host.appendChild(el);
-      setTimeout(() => el.remove(), 3500);
+      // Stay long enough to read: scales with message length (errors linger longer).
+      // Hover pauses it; click dismisses it.
+      const ms = Math.min(20000, Math.max(3500, 2500 + String(msg || '').length * 70)) * (type === 'err' ? 1.6 : 1);
+      let timer = setTimeout(() => el.remove(), ms);
+      el.title = 'Click to dismiss';
+      el.style.cursor = 'pointer';
+      el.addEventListener('mouseenter', () => clearTimeout(timer));
+      el.addEventListener('mouseleave', () => { timer = setTimeout(() => el.remove(), 2500); });
+      el.addEventListener('click', () => { clearTimeout(timer); el.remove(); });
     }
     // Safety net — if any click handler's promise rejects without being
     // caught (or throws before reaching its own try/catch), surface it as
@@ -8573,8 +8581,8 @@
       });
     });
   </script>
-<script src="https://kanyadet-school-portal.web.app/js/landingNotifications.js" ></script>
-<script src="https://kanyadet-school-admin.web.app/js/nav-buttons.js"></script>
+<!-- <script src="https://kanyadet-school-portal.web.app/js/landingNotifications.js" ></script>
+<script src="https://kanyadet-school-admin.web.app/js/nav-buttons.js"></script> -->
 
 
 </body>

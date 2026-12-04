@@ -88,6 +88,19 @@ function enrollmentKey(value){
   );
 }
 
+// Assessment Nos are stored without "/" or "-" (so keys never need encoding).
+function enrollmentCleanNo(value){
+  const text = String(value || '').trim();
+  return text.replace(/[\/\-]/g, '') || text;
+}
+
+// Identity used to decide whether two Assessment Nos are the same learner:
+// ignores case, "/", "-", dots and spaces, so 2026/001 and 2026001 match.
+function enrollmentMatchKey(value){
+  const text = String(value || '').trim();
+  return text.toLowerCase().replace(/[^a-z0-9]/g, '') || enrollmentKey(text);
+}
+
 function enrollmentProfileKey(value){
   return String(value || '').trim().replace(/[.#$\/\[\]]/g, '_');
 }
@@ -449,14 +462,28 @@ function enrollmentRows(root){
     const assessmentNo = enrollmentAssessmentNo(record) || String(storageKey || '').trim();
     const key = enrollmentKey(assessmentNo);
     if(!key) return;
-    rows.set(key, {
+    const matchKey = enrollmentMatchKey(assessmentNo);
+    const next = {
       ...record,
       key,
       'Assessment No': assessmentNo,
       _storage: storage,
       _storageKey: storageKey,
       _pendingBackfill: false
-    });
+    };
+    const prev = rows.get(matchKey);
+    if(!prev){
+      rows.set(matchKey, next);
+      return;
+    }
+    // Same learner saved under two spellings (e.g. 2026/001 and 2026001): show one row,
+    // prefer the confirmed / active record, and keep the other in _duplicates for cleanup.
+    const rank = r => (r.enrollmentProfileConfirmed === true ? 4 : 0) +
+      ((r.enrollmentStatus || 'active') !== 'needs_review' ? 2 : 0) + (r._storage === 'registry' ? 1 : 0);
+    const [keep, drop] = rank(next) > rank(prev) ? [next, prev] : [prev, next];
+    const { _duplicates: droppedDupes = [], ...dropRow } = drop;
+    keep._duplicates = [...(keep._duplicates || []), ...droppedDupes, dropRow];
+    rows.set(matchKey, keep);
   };
 
   Object.entries(root || {}).forEach(([id, record]) => {
@@ -471,6 +498,7 @@ function enrollmentRows(root){
 
   const scoreProfiles = new Map();
   const latestExam = new Map();
+  const spellings = new Map();
   let missingAssessmentNo = 0;
   Object.entries(root || {}).forEach(([id, record]) => {
     if(id === ENROLLMENT_NODE || !record || typeof record !== 'object' || enrollmentOnlyRecord(record)) return;
@@ -479,11 +507,11 @@ function enrollmentRows(root){
       missingAssessmentNo++;
       return;
     }
-    const key = enrollmentKey(assessmentNo);
+    const key = enrollmentMatchKey(assessmentNo);
     let profile = scoreProfiles.get(key);
     if(!profile){
       profile = {
-        key,
+        key: enrollmentKey(assessmentNo),
         'Assessment No': assessmentNo,
         _pendingBackfill: true,
         recordType: 'enrollment',
@@ -491,6 +519,9 @@ function enrollmentRows(root){
       };
       scoreProfiles.set(key, profile);
     }
+    const tally = spellings.get(key) || new Map();
+    tally.set(assessmentNo, (tally.get(assessmentNo) || 0) + 1);
+    spellings.set(key, tally);
     const exam = examGradeInfo(record);
     if(exam){
       const seen = latestExam.get(key);
@@ -505,8 +536,16 @@ function enrollmentRows(root){
       rows.set(key, profile);
     }
   });
-  rows.forEach((row, key) => applyLatestExamGrade(row, latestExam.get(key)));
-  return { rows: Array.from(rows.values()), missingAssessmentNo };
+  // The Results portal's spelling of each Assessment No is the reference (most used wins).
+  const resultsNumbers = new Map();
+  spellings.forEach((tally, key) => {
+    resultsNumbers.set(key, Array.from(tally.entries()).sort((a, b) => b[1] - a[1])[0][0]);
+  });
+  rows.forEach((row, key) => {
+    applyLatestExamGrade(row, latestExam.get(key));
+    if(resultsNumbers.has(key)) row._resultsNo = resultsNumbers.get(key);
+  });
+  return { rows: Array.from(rows.values()), missingAssessmentNo, resultsNumbers, resultsSpellings: spellings };
 }
 
 export async function renderEnrollmentManager(container, options){
@@ -534,6 +573,9 @@ export async function renderEnrollmentManager(container, options){
           <button type="button" class="em-btn" data-enrollment-template style="display:none">⬇ Template</button>
           <button type="button" class="em-btn" data-enrollment-bulk style="display:none">⇪ Bulk add</button>
           <button type="button" class="em-btn" data-enrollment-backfill>Import learners for review</button>
+          <button type="button" class="em-btn" data-enrollment-dedupe style="display:none">Remove duplicates</button>
+          <button type="button" class="em-btn" data-enrollment-align style="display:none" title="Make Assessment Nos match the Results portal">Align with Results</button>
+          <button type="button" class="em-btn" data-enrollment-sync style="display:none" title="Check every learner's records across all paths and synchronize them in one update">Sync all data</button>
           <button type="button" class="em-btn" data-em-inbox style="display:none">📥 Parent responses <span class="em-badge" data-em-inbox-n hidden></span></button>
           <button type="button" class="em-btn" data-em-request style="display:none" title="Ask parents to fill in their child’s details">📨 Request from parents</button>
           <button type="button" class="em-btn em-btn--primary" data-enrollment-add style="display:none">＋ Add student</button>
@@ -592,6 +634,10 @@ export async function renderEnrollmentManager(container, options){
 
   const body = container.querySelector('[data-enrollment-body]');
   const backfillButton = container.querySelector('[data-enrollment-backfill]');
+  const alignState = { blocked: false };
+  const dedupeButton = container.querySelector('[data-enrollment-dedupe]');
+  const alignButton = container.querySelector('[data-enrollment-align]');
+  const syncButton = container.querySelector('[data-enrollment-sync]');
   const addButton = container.querySelector('[data-enrollment-add]');
   const bulkButton = container.querySelector('[data-enrollment-bulk]');
   const templateButton = container.querySelector('[data-enrollment-template]');
@@ -910,7 +956,7 @@ export async function renderEnrollmentManager(container, options){
         ? (applied.length ? `Applied from parent reply: ${applied.map(item => item.def.label).join(', ')}.` : 'Parent reply reviewed; no changes applied.')
         : `Returned to parent: ${decision.reason}`,
       recordedAt: now, recordedBy: actor, recordedByUid: currentUser.uid || '',
-      grade: row ? gradeOf(row) : '', assessmentNo: asm
+      grade: row ? gradeOf(row) : '', assessmentNo: privateKey
     };
     try{
       await update(ref(db), updates);
@@ -982,8 +1028,11 @@ export async function renderEnrollmentManager(container, options){
       container.querySelector(`[data-em-count="${k}"]`).textContent = counts[k];
       container.querySelector(`[data-em-chipn="${k}"]`).textContent = counts[k];
     });
-    summary.textContent = isAdmin() && data.missingAssessmentNo
-      ? `${data.missingAssessmentNo} scored record(s) without an Assessment No cannot be backfilled.` : '';
+    const dupeCount = data.rows.reduce((n, r) => n + (r._duplicates || []).length, 0);
+    summary.textContent = [
+      isAdmin() && data.missingAssessmentNo ? `${data.missingAssessmentNo} scored record(s) without an Assessment No cannot be backfilled.` : '',
+      isAdmin() && dupeCount ? `${dupeCount} duplicate record(s) that differ only by “/”, “-” or spaces in the Assessment No are hidden.` : ''
+    ].filter(Boolean).join(' ');
     syncFilterUi();
     const pendingReplies = submissions.filter(sub => sub.status === 'pending');
     inboxButton.style.display = isAdmin() && trafficOk ? '' : 'none';
@@ -997,6 +1046,13 @@ export async function renderEnrollmentManager(container, options){
     const candidates = data.rows.filter(row => row._pendingBackfill);
     backfillButton.textContent = `Import ${candidates.length} learner${candidates.length === 1 ? '' : 's'} for review`;
     backfillButton.disabled = !candidates.length;
+    const removable = removableDuplicates();
+    dedupeButton.style.display = isAdmin() && removable.length ? '' : 'none';
+    dedupeButton.textContent = `Remove ${removable.length} duplicate${removable.length === 1 ? '' : 's'}`;
+    const misaligned = misalignedRows();
+    alignButton.style.display = isAdmin() && misaligned.length ? '' : 'none';
+    alignButton.textContent = `Align ${misaligned.length} with Results`;
+    syncButton.style.display = isAdmin() ? '' : 'none';
 
     const queryText = String(searchInput.value || '').trim().toLowerCase();
     const selectedStatus = statusFilter.value;
@@ -1078,7 +1134,7 @@ export async function renderEnrollmentManager(container, options){
             <div class="em-meta">ULI ${enrollmentEscape(row.ULI || '—')}${parentFlag(row)}</div>
           </div>
         </div></td>
-        <td data-label="Assessment No"><span class="em-mono">${enrollmentEscape(row['Assessment No'] || '—')}</span></td>
+        <td data-label="Assessment No"><span class="em-mono">${enrollmentEscape(row['Assessment No'] || '—')}</span>${row._resultsNo && enrollmentKey(row._resultsNo) !== enrollmentKey(row['Assessment No']) ? `<div style="font-size:.68rem;color:var(--orange,#e67e22);font-weight:700" title="The Results portal uses a different spelling">Results: ${enrollmentEscape(row._resultsNo)}</div>` : ''}</td>
         <td data-label="Grade"><span class="em-grade${(confirmed || fromExam) ? '' : ' em-grade--warn'}" title="${enrollmentEscape(gradeTip)}">${enrollmentEscape(gradeLabel)}</span></td>
         <td data-label="Status"><span class="em-pill em-pill--${status}">${label}</span></td>
         <td data-label="Departure">${row.exitAt ? enrollmentEscape(formatDate(row.exitAt)) : '<span class="em-muted">—</span>'}</td>
@@ -1119,10 +1175,11 @@ export async function renderEnrollmentManager(container, options){
      the latest exam. When a learner moves up (Grade 4 -> Grade 5) the stored grade
      goes stale and the new class teacher is denied. An admin load keeps the stored
      grade in step with the latest exam so access follows the learner. */
-  async function syncStoredGrades(rows){
+  function staleGradeUpdates(rows, skip = () => false){
     const updates = {};
     let count = 0;
     rows.forEach(row => {
+      if(skip(row)) return;
       if(row._gradeSource !== 'exam' || !row.Grade) return;
       if(row._storage !== 'registry' && row._storage !== 'legacy') return;
       const storageKey = String(row._storageKey || row.key || '').trim();
@@ -1135,6 +1192,11 @@ export async function renderEnrollmentManager(container, options){
       updates[`${path}/enrollmentGrade`] = row.Grade;
       count += 1;
     });
+    return { updates, count };
+  }
+
+  async function syncStoredGrades(rows){
+    const { updates, count } = staleGradeUpdates(rows);
     const paths = Object.keys(updates);
     for(let i = 0; i < paths.length; i += 300){
       const chunk = {};
@@ -1151,6 +1213,28 @@ export async function renderEnrollmentManager(container, options){
       root = snapshot.exists() ? snapshot.val() || {} : {};
       data = enrollmentRows(root);
       if(isAdmin()){
+        // The Results portal's Assessment No always wins: realign every differing learner in ONE bulk update.
+        const mismatched = alignState.blocked ? [] : misalignedRows();
+        const dupDeletes = alignState.blocked ? {} : duplicateDeletes();
+        if(mismatched.length || Object.keys(dupDeletes).length){
+          try{
+            const { aligned, failures, removed } = await alignRowsToResults(mismatched, dupDeletes);
+            if(aligned || removed){
+              const fresh = await get(ref(db, resultsPath));
+              root = fresh.exists() ? fresh.val() || {} : {};
+              data = enrollmentRows(root);
+            }
+            if(aligned) notify(`${aligned} Assessment No${aligned === 1 ? '' : 's'} updated to match the Results portal.`, 'success');
+            if(removed) notify(`${removed} duplicate record${removed === 1 ? '' : 's'} deleted.`, 'success');
+            if(failures.length){
+              notify(`${failures.length} Assessment No${failures.length === 1 ? '' : 's'} could not be matched to Results. First: ${failures[0]}`, 'error');
+            }
+          }catch(error){
+            alignState.blocked = true;
+            console.warn('Assessment No alignment failed', error);
+            notify('Could not match Assessment Nos to the Results portal: ' + error.message, 'error');
+          }
+        }
         try{
           const synced = await syncStoredGrades(data.rows);
           if(synced) notify(`${synced} learner(s) moved to the grade on their latest exam record, so their class teacher can now open them.`, 'success');
@@ -1167,7 +1251,12 @@ export async function renderEnrollmentManager(container, options){
   }
 
   function existingAssessmentNumbers(){
-    return new Set(data.rows.map(row => String(row['Assessment No'] || '').trim().toLowerCase()).filter(Boolean));
+    const numbers = new Set();
+    data.rows.forEach(row => [row, ...(row._duplicates || [])].forEach(r => {
+      const k = enrollmentMatchKey(r['Assessment No']);
+      if(k) numbers.add(k);
+    }));
+    return numbers;
   }
 
   async function createEnrollment(student){
@@ -1272,7 +1361,7 @@ export async function renderEnrollmentManager(container, options){
         };
         const student = {
           name: value('enrollment-add-name'),
-          assessmentNo: value('enrollment-add-assessment'),
+          assessmentNo: enrollmentCleanNo(value('enrollment-add-assessment')),
           grade: value('enrollment-add-grade'),
           uli: value('enrollment-add-uli'),
           dob: value('enrollment-add-dob'),
@@ -1284,7 +1373,7 @@ export async function renderEnrollmentManager(container, options){
           return invalid('Official name, Assessment No, and current grade are required.');
         }
         const duplicate = data.rows.find(row =>
-          String(row['Assessment No'] || '').trim().toLowerCase() === student.assessmentNo.toLowerCase()
+          enrollmentMatchKey(row['Assessment No']) === enrollmentMatchKey(student.assessmentNo)
         );
         if(duplicate){
           return invalid(duplicate._pendingBackfill
@@ -1346,7 +1435,7 @@ export async function renderEnrollmentManager(container, options){
     rows.forEach((row, index) => {
       const student = {
         name: importField(row, ['officialstudentname','studentname','name','officialname']),
-        assessmentNo: importField(row, ['assessmentno','assessmentnumber','assno']),
+        assessmentNo: enrollmentCleanNo(importField(row, ['assessmentno','assessmentnumber','assno'])),
         grade: importField(row, ['currentgrade','enrollmentgrade','grade','class']),
         uli: importField(row, ['uli','learneridentifier']),
         dob: importField(row, ['dateofbirth','dob']),
@@ -1355,7 +1444,7 @@ export async function renderEnrollmentManager(container, options){
         photoPath: enrollmentPhotoPath(importField(row, ['photopath','photourl','photourlpath','photo','image']))
       };
       let problem = '';
-      const normalizedAssessmentNo = student.assessmentNo.toLowerCase();
+      const normalizedAssessmentNo = enrollmentMatchKey(student.assessmentNo);
       if(!student.name || !student.assessmentNo || !student.grade){
         problem = 'name, Assessment No, and current grade are required';
       }else if(existing.has(normalizedAssessmentNo) || seen.has(normalizedAssessmentNo)){
@@ -1433,6 +1522,378 @@ export async function renderEnrollmentManager(container, options){
       XLSX.writeFile(workbook, 'student-enrollment-template.xlsx');
     }catch(error){
       notify('Could not create the enrollment template: ' + error.message, 'error');
+    }
+  }
+
+  // Results portal's number wins; otherwise the number without "/" and "-".
+  function targetNo(row){
+    return row._resultsNo || enrollmentCleanNo(row['Assessment No']);
+  }
+
+  function misalignedRows(){
+    return data.rows.filter(row => !row._pendingBackfill &&
+      enrollmentKey(targetNo(row)) !== enrollmentKey(row['Assessment No']));
+  }
+
+  // Builds (without writing) the multi-path changes that move one learner to newNo (the Results spelling).
+  async function prepareResultsMove(row, newNo, conflicts = null){
+    const oldNo = String(row['Assessment No'] || '').trim();
+    const storageKey = String(row._storageKey || row.key || '').trim();
+    const isLegacy = row._storage === 'legacy';
+    const registry = (root && root[ENROLLMENT_NODE]) || {};
+    const oldPath = isLegacy ? `${resultsPath}/${storageKey}` : `${resultsPath}/${ENROLLMENT_NODE}/${storageKey}`;
+    const updates = {};
+    const mergedProfileKeys = new Set();
+    const mergedPaths = new Set();
+    (row._duplicates || []).forEach(dup => {
+      if(enrollmentKey(dup['Assessment No']) !== enrollmentKey(newNo)) return;
+      if((dup.enrollmentStatus || 'active') !== 'needs_review') throw new Error(`${newNo} is already used by a ${dup.enrollmentStatus || 'active'} record`);
+      const dupPath = dup._storage === 'legacy' ? `${resultsPath}/${dup._storageKey}` : `${resultsPath}/${ENROLLMENT_NODE}/${dup._storageKey}`;
+      mergedPaths.add(dupPath);
+      mergedProfileKeys.add(enrollmentProfileKey(dup['Assessment No']));
+      updates[dupPath] = null;
+    });
+    if(isLegacy){
+      updates[`${oldPath}/Assessment No`] = newNo;
+    }else{
+      const newStorageKey = storageKey === enrollmentKey(oldNo) ? enrollmentKey(newNo) : enrollmentProfileKey(newNo);
+      const newPath = `${resultsPath}/${ENROLLMENT_NODE}/${newStorageKey}`;
+      if(newPath !== oldPath){
+        if(registry[newStorageKey] && !mergedPaths.has(newPath)) throw new Error('A record already uses that number');
+        updates[oldPath] = null;
+        updates[newPath] = { ...(registry[storageKey] || {}), 'Assessment No': newNo };
+      }else{
+        updates[`${oldPath}/Assessment No`] = newNo;
+      }
+    }
+    const overwriteOk = mergedProfileKeys.has(enrollmentProfileKey(newNo));
+    const moves = [
+      [`enrollmentProfiles/${enrollmentProfileKey(oldNo)}`, `enrollmentProfiles/${enrollmentProfileKey(newNo)}`],
+      [`enrollmentMedical/${enrollmentProfileKey(oldNo)}`, `enrollmentMedical/${enrollmentProfileKey(newNo)}`],
+      [`studentContacts/${enrollmentContactKey(oldNo)}`, `studentContacts/${enrollmentContactKey(newNo)}`]
+    ].filter(([from, to]) => from !== to);
+    const oldPrivate = enrollmentKey(oldNo);
+    const newPrivate = enrollmentKey(newNo);
+    const [moveReads, events] = await Promise.all([
+      Promise.all(moves.map(([from, to]) => Promise.all([get(ref(db, from)), get(ref(db, to))]))),
+      oldPrivate !== newPrivate ? get(ref(db, `${ENROLLMENT_PRIVATE_PATH}/${oldPrivate}/events`)) : Promise.resolve(null)
+    ]);
+    moves.forEach(([from, to], i) => {
+      const [src, dst] = moveReads[i];
+      if(!src.exists()) return;
+      if(dst.exists() && !overwriteOk){
+        if(conflicts){
+          conflicts.push({ node: from.split('/')[0], fromPath: from, toPath: to, fromVal: src.val(), toVal: dst.val(), variant: oldNo, target: newNo });
+          return;
+        }
+        throw new Error('Existing profile data already uses that number');
+      }
+      updates[to] = src.val();
+      updates[from] = null;
+    });
+    if(events){
+      Object.entries(events.val() || {}).forEach(([id, event]) => {
+        // Rules require an event's assessmentNo to equal its parent key (the encoded number).
+        updates[`${ENROLLMENT_PRIVATE_PATH}/${newPrivate}/events/${id}`] = { ...event, assessmentNo: newPrivate };
+        updates[`${ENROLLMENT_PRIVATE_PATH}/${oldPrivate}/events/${id}`] = null;
+      });
+    }
+    return updates;
+  }
+
+  // ONE bulk write for every misaligned learner (instead of one write per learner).
+  async function alignRowsToResults(list, extra = {}){
+    const failures = [];
+    const merged = { ...extra };
+    let aligned = 0;
+    const prepared = await Promise.all(list.map(async row => {
+      try{
+        return await prepareResultsMove(row, targetNo(row));
+      }catch(error){
+        failures.push(`${row['Assessment No']}: ${error.message}`);
+        return null;
+      }
+    }));
+    prepared.forEach(changes => {
+      if(!changes) return;
+      Object.assign(merged, changes);
+      aligned++;
+    });
+    if(aligned || Object.keys(extra).length) await update(ref(db), merged);
+    return { aligned, failures, removed: Object.keys(extra).length };
+  }
+
+  async function alignAssessmentNos(){
+    if(!isAdmin()) return;
+    const list = misalignedRows();
+    if(!list.length) return;
+    const items = list.map(row =>
+      `<li>${enrollmentEscape(row['Official Student Name'] || row.Name || 'Unnamed')}: <strong>${enrollmentEscape(row['Assessment No'])}</strong> → <strong>${enrollmentEscape(targetNo(row))}</strong></li>`).join('');
+    const confirmed = await enrollmentDialog(MicroModal, {
+      title: 'Align Assessment Nos with Results?',
+      html: `<p>These learners’ numbers differ from the Results portal, or contain “/” or “-”. Their enrollment record, profile, contacts and history will move to the Results number. Exam results are not changed.</p><ul style="text-align:left;max-height:40vh;overflow:auto">${items}</ul>`,
+      confirmText: `Align ${list.length}`,
+      width: 620,
+      onConfirm: () => true
+    });
+    if(!confirmed) return;
+    const { aligned, failures } = await alignRowsToResults(list);
+    notify(failures.length
+      ? `${aligned} aligned; ${failures.length} skipped. First: ${failures[0]}`
+      : `${aligned} Assessment No${aligned === 1 ? '' : 's'} now match the Results portal.`, failures.length ? 'error' : 'success');
+    await load();
+  }
+
+  // Checks every learner against every path that stores their data and returns ONE set of changes
+  // so the same learner has the same Assessment No / grade everywhere.
+  async function buildSyncPlan(){
+    const updates = {};
+    const stats = { duplicates: 0, numbers: 0, exams: 0, profiles: 0, medical: 0, contacts: 0, requests: 0, history: 0, grades: 0, orphans: 0, blocked: [] };
+    const conflicts = [];
+    const safeRead = async path => {
+      try{ return (await get(ref(db, path))).val() || {}; }catch(error){ return {}; }
+    };
+    const [profiles, contacts, requests] = await Promise.all([
+      safeRead('enrollmentProfiles'), safeRead('studentContacts'), safeRead(PARENT_REQUEST_PATH)
+    ]);
+    const dupDeletes = duplicateDeletes();
+    Object.assign(updates, dupDeletes);
+    stats.duplicates = Object.keys(dupDeletes).length;
+
+    const storedRows = data.rows.filter(row => !row._pendingBackfill);
+    const knownProfile = new Set();
+    const knownContact = new Set();
+    const tasks = [];
+    const renumberedRegistry = new Set();
+    const targets = new Map();
+
+    for(const row of data.rows){
+      const target = targetNo(row);
+      targets.set(enrollmentMatchKey(row['Assessment No']), target);
+      knownProfile.add(enrollmentProfileKey(target));
+      knownContact.add(enrollmentContactKey(target));
+      if(row._pendingBackfill) continue;
+      const oldNo = String(row['Assessment No'] || '').trim();
+      const renumbered = enrollmentKey(target) !== enrollmentKey(oldNo);
+      if(renumbered){
+        try{
+          Object.assign(updates, await prepareResultsMove(row, target, conflicts));
+          stats.numbers++;
+          if(row._storage !== 'legacy') renumberedRegistry.add(row);
+        }catch(error){
+          stats.blocked.push(`${oldNo} → ${target}: ${error.message}`);
+          continue;
+        }
+      }
+      if(renumbered){
+        const reqFrom = enrollmentContactKey(oldNo);
+        const reqTo = enrollmentContactKey(target);
+        if(reqFrom !== reqTo && requests[reqFrom] && !requests[reqTo]){
+          updates[`${PARENT_REQUEST_PATH}/${reqTo}`] = requests[reqFrom];
+          updates[`${PARENT_REQUEST_PATH}/${reqFrom}`] = null;
+          stats.requests++;
+        }
+      }
+      const variants = new Set([oldNo]);
+      (row._duplicates || []).forEach(dup => variants.add(String(dup['Assessment No'] || '').trim()));
+      (data.resultsSpellings.get(enrollmentMatchKey(oldNo)) || new Map()).forEach((count, spelling) => variants.add(spelling));
+      Array.from(variants).forEach(v => variants.add(enrollmentCleanNo(v)));
+      variants.delete(''); variants.delete(target);
+      if(renumbered) variants.delete(oldNo);
+      variants.forEach(variant => {
+        knownProfile.add(enrollmentProfileKey(variant));
+        knownContact.add(enrollmentContactKey(variant));
+        const move = (node, store, fromKey, toKey, counter) => {
+          if(fromKey === toKey || !store[fromKey]) return;
+          const from = `${node}/${fromKey}`;
+          const to = `${node}/${toKey}`;
+          if(store[toKey] || updates[to] !== undefined){
+            conflicts.push({ node, fromPath: from, toPath: to, fromVal: store[fromKey], toVal: store[toKey] !== undefined ? store[toKey] : updates[to], variant, target });
+            return;
+          }
+          updates[to] = store[fromKey];
+          updates[from] = null;
+          stats[counter]++;
+        };
+        move('enrollmentProfiles', profiles, enrollmentProfileKey(variant), enrollmentProfileKey(target), 'profiles');
+        move('studentContacts', contacts, enrollmentContactKey(variant), enrollmentContactKey(target), 'contacts');
+        move(PARENT_REQUEST_PATH, requests, enrollmentContactKey(variant), enrollmentContactKey(target), 'requests');
+        tasks.push((async () => {
+          const fromMed = `enrollmentMedical/${enrollmentProfileKey(variant)}`;
+          const toMed = `enrollmentMedical/${enrollmentProfileKey(target)}`;
+          const privFrom = enrollmentKey(variant);
+          const privTo = enrollmentKey(target);
+          const [medSrc, medDst, events] = await Promise.all([
+            fromMed !== toMed ? get(ref(db, fromMed)) : Promise.resolve(null),
+            fromMed !== toMed ? get(ref(db, toMed)) : Promise.resolve(null),
+            privFrom !== privTo ? get(ref(db, `${ENROLLMENT_PRIVATE_PATH}/${privFrom}/events`)) : Promise.resolve(null)
+          ]);
+          if(medSrc && medSrc.exists()){
+            if(medDst.exists() || updates[toMed] !== undefined){
+              conflicts.push({ node: 'enrollmentMedical', fromPath: fromMed, toPath: toMed, fromVal: medSrc.val(), toVal: medDst.exists() ? medDst.val() : updates[toMed], variant, target });
+            }else{
+              updates[toMed] = medSrc.val();
+              updates[fromMed] = null;
+              stats.medical++;
+            }
+          }
+          if(events){
+            Object.entries(events.val() || {}).forEach(([id, event]) => {
+              updates[`${ENROLLMENT_PRIVATE_PATH}/${privTo}/events/${id}`] = { ...event, assessmentNo: privTo };
+              updates[`${ENROLLMENT_PRIVATE_PATH}/${privFrom}/events/${id}`] = null;
+              stats.history++;
+            });
+          }
+        })());
+      });
+    }
+    await Promise.all(tasks);
+
+    // Exam records: every record of a learner carries the same Assessment No.
+    Object.entries(root || {}).forEach(([id, record]) => {
+      if(id === ENROLLMENT_NODE || !record || typeof record !== 'object' || enrollmentOnlyRecord(record)) return;
+      const asm = enrollmentAssessmentNo(record);
+      const target = targets.get(enrollmentMatchKey(asm));
+      if(target && enrollmentKey(asm) !== enrollmentKey(target) && String(record['Assessment No'] || '') !== target){
+        updates[`${resultsPath}/${id}/Assessment No`] = target;
+        stats.exams++;
+      }
+    });
+
+    // Stored grade follows the latest exam record (skipped for rows whose registry record is moving).
+    const grade = staleGradeUpdates(storedRows, row => renumberedRegistry.has(row));
+    Object.assign(updates, grade.updates);
+    stats.grades = grade.count;
+
+    stats.orphans = Object.keys(profiles).filter(k => !knownProfile.has(k)).length +
+      Object.keys(contacts).filter(k => !knownContact.has(k)).length;
+    conflicts.forEach((conflict, index) => { conflict.id = String(index); });
+    return { updates, stats, conflicts };
+  }
+
+  // Which copy of the data to keep when an old spelling and the learner's number both have data.
+  function conflictStamp(value){
+    const v = value && typeof value === 'object' ? value : {};
+    return Math.max(0, ...['updatedAt', 'createdAt', 'sentAt', 'requestedAt', 'statusUpdatedAt'].map(k => Number(v[k]) || 0));
+  }
+
+  function applyConflictChoice(updates, conflict, choice){
+    if(choice === 'skip') return;
+    const resolved = choice === 'newest'
+      ? (conflictStamp(conflict.fromVal) > conflictStamp(conflict.toVal) ? 'old' : 'current')
+      : choice;
+    if(resolved === 'old') updates[conflict.toPath] = conflict.fromVal;
+    updates[conflict.fromPath] = null;
+  }
+
+  async function syncAllData(){
+    if(!isAdmin()) return;
+    syncButton.disabled = true;
+    try{
+      const { updates, stats, conflicts } = await buildSyncPlan();
+      const lines = [
+        [stats.numbers, 'learner Assessment No(s) aligned (record, profile, medical alert, contacts, history)'],
+        [stats.duplicates, 'duplicate record(s) deleted'],
+        [stats.exams, 'exam record(s) given the learner’s Assessment No'],
+        [stats.profiles + stats.medical + stats.contacts + stats.requests + stats.history, 'profile / medical / contact / request / history item(s) moved to the right number'],
+        [stats.grades, 'stored grade(s) updated from the latest exam']
+      ].filter(([n]) => n > 0);
+      if(!Object.keys(updates).length && !conflicts.length){
+        notify(stats.blocked.length
+          ? `Nothing could be changed. ${stats.blocked.length} blocked. First: ${stats.blocked[0]}`
+          : 'All student data is already in sync.', stats.blocked.length ? 'error' : 'success');
+        return;
+      }
+      const nodeNames = { enrollmentProfiles: 'Profile', enrollmentMedical: 'Medical alert', studentContacts: 'Home contacts', enrollmentRequests: 'Parent request' };
+      const choiceOptions = (selected) => [
+        ['newest', 'Keep the newest'], ['current', 'Keep the current number’s data'], ['old', 'Keep the old spelling’s data'], ['skip', 'Skip (leave both)']
+      ].map(([value, label]) => `<option value="${value}"${value === selected ? ' selected' : ''}>${label}</option>`).join('');
+      const conflictHtml = conflicts.length ? `
+        <p><strong>${conflicts.length} item(s) exist under both spellings.</strong> Choose which copy to keep; the other copy is deleted.</p>
+        <p><label>Apply to all: <select data-conflict-all>${choiceOptions('newest')}</select></label></p>
+        <div style="max-height:30vh;overflow:auto;text-align:left">${conflicts.map(c => `
+          <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;padding:4px 0;border-bottom:1px solid rgba(0,0,0,.08)">
+            <span style="font-size:.85rem">${enrollmentEscape(nodeNames[c.node] || c.node)}: <strong>${enrollmentEscape(c.variant)}</strong> and <strong>${enrollmentEscape(c.target)}</strong></span>
+            <select data-conflict="${c.id}">${choiceOptions('newest')}</select>
+          </div>`).join('')}</div>` : '';
+      const blockedHtml = stats.blocked.length
+        ? `<p><strong>${stats.blocked.length} learner(s) cannot be moved automatically:</strong></p><ul style="text-align:left;max-height:15vh;overflow:auto">${stats.blocked.slice(0, 10).map(c => `<li>${enrollmentEscape(c)}</li>`).join('')}</ul>` : '';
+      const orphanHtml = stats.orphans ? `<p>${stats.orphans} profile/contact entr${stats.orphans === 1 ? 'y' : 'ies'} match no learner and are left untouched.</p>` : '';
+      const result = await enrollmentDialog(MicroModal, {
+        title: 'Sync all student data?',
+        html: `${lines.length ? `<p>This applies these changes in one update:</p><ul style="text-align:left">${lines.map(([n, t]) => `<li><strong>${n}</strong> ${enrollmentEscape(t)}</li>`).join('')}</ul>` : ''}${conflictHtml}${blockedHtml}${orphanHtml}`,
+        confirmText: 'Sync now',
+        width: 680,
+        onOpen: modal => {
+          const all = modal.querySelector('[data-conflict-all]');
+          if(all) all.addEventListener('change', () => modal.querySelectorAll('[data-conflict]').forEach(sel => { sel.value = all.value; }));
+        },
+        onConfirm: form => {
+          const choices = {};
+          form.querySelectorAll('[data-conflict]').forEach(sel => { choices[sel.dataset.conflict] = sel.value; });
+          return { choices };
+        }
+      });
+      if(!result) return;
+      const final = { ...updates };
+      conflicts.forEach(conflict => applyConflictChoice(final, conflict, result.choices[conflict.id] || 'newest'));
+      if(!Object.keys(final).length){
+        notify('Nothing was changed.', 'success');
+        return;
+      }
+      await update(ref(db), final);
+      notify('Student data synchronized across all records.', 'success');
+      await load();
+    }finally{
+      syncButton.disabled = false;
+    }
+  }
+
+  // Hidden same-learner copies (differing only by "/", "-" or spaces) are deleted, not just hidden.
+  function duplicateDeletes(){
+    const deletes = {};
+    data.rows.forEach(row => (row._duplicates || []).forEach(dup => {
+      deletes[dup._storage === 'legacy'
+        ? `${resultsPath}/${dup._storageKey}`
+        : `${resultsPath}/${ENROLLMENT_NODE}/${dup._storageKey}`] = null;
+    }));
+    return deletes;
+  }
+
+  function removableDuplicates(){
+    const list = [];
+    data.rows.forEach(keep => (keep._duplicates || []).forEach(dup => {
+      if((dup.enrollmentStatus || 'active') === 'needs_review') list.push({ keep, dup });
+    }));
+    return list;
+  }
+
+  async function removeDuplicates(){
+    if(!isAdmin()) return;
+    const list = removableDuplicates();
+    if(!list.length) return;
+    const items = list.map(({ keep, dup }) =>
+      `<li>${enrollmentEscape(dup['Official Student Name'] || dup.Name || 'Unnamed')}: remove <strong>${enrollmentEscape(dup['Assessment No'])}</strong> (Needs review), keep <strong>${enrollmentEscape(keep['Assessment No'])}</strong></li>`).join('');
+    const confirmed = await enrollmentDialog(MicroModal, {
+      title: 'Remove duplicate records?',
+      html: `<p>These records are the same learner as another record, spelled differently. Only the unconfirmed “Needs review” copy is removed. Exam results are not touched.</p><ul style="text-align:left;max-height:40vh;overflow:auto">${items}</ul>`,
+      confirmText: `Remove ${list.length}`,
+      width: 620,
+      onConfirm: () => true
+    });
+    if(!confirmed) return;
+    const updates = {};
+    list.forEach(({ dup }) => {
+      updates[dup._storage === 'legacy'
+        ? `${resultsPath}/${dup._storageKey}`
+        : `${resultsPath}/${ENROLLMENT_NODE}/${dup._storageKey}`] = null;
+    });
+    try{
+      await update(ref(db), updates);
+      notify(`${list.length} duplicate record(s) removed.`, 'success');
+      await load();
+    }catch(error){
+      notify('Could not remove duplicates: ' + error.message, 'error');
     }
   }
 
@@ -1566,6 +2027,10 @@ export async function renderEnrollmentManager(container, options){
           ${section('learner', '🪪', 'Learner details', 'Identity as it appears on official records.',
             `<div class="ep-grid">
               ${field('official-name', 'Official / legal name', publicName, { required: true, span: true, placeholder: 'As on the birth certificate' })}
+              ${field('assessment-no', 'Assessment No', row['Assessment No'], { required: true, max: 80, hint: 'Changing this moves the learner’s profile, contacts, history and results to the new number.' })}
+              <label class="ep-field ep-span2" id="enrollment-profile-merge-wrap" for="enrollment-profile-merge" style="display:none">
+                <span class="ep-label"><input type="checkbox" id="enrollment-profile-merge"> <span data-ep-merge-text>Replace the other record with this one</span></span>
+              </label>
               ${field('preferred-name', 'Preferred name', existing.preferredName, { optional: true, max: 80 })}
               ${field('uli', 'ULI / learner identifier', existing.uli || row.ULI, { max: 80 })}
               ${field('date-of-birth', 'Date of birth', profileOrLegacyContact('dateOfBirth', 'dob'), { type: 'date', max: 10, maxToday: true })}
@@ -1647,6 +2112,7 @@ export async function renderEnrollmentManager(container, options){
         };
         const profileValues = {
           officialName: getValue('official-name'),
+          assessmentNo: enrollmentCleanNo(getValue('assessment-no')),
           preferredName: getValue('preferred-name'),
           uli: getValue('uli'),
           dateOfBirth: getValue('date-of-birth'),
@@ -1671,6 +2137,47 @@ export async function renderEnrollmentManager(container, options){
         if(!profileValues.officialName){
           return invalid('Enter the learner’s official / legal name.', 'official-name');
         }
+        if(!profileValues.assessmentNo){
+          return invalid('Enter the Assessment No.', 'assessment-no');
+        }
+        const resultsSpelling = data.resultsNumbers && data.resultsNumbers.get(enrollmentMatchKey(profileValues.assessmentNo));
+        if(resultsSpelling) profileValues.assessmentNo = resultsSpelling;
+        const nameOf = r => String(r['Official Student Name'] || r.Name || '').trim().toLowerCase();
+        const typedMatch = enrollmentMatchKey(profileValues.assessmentNo);
+        const clashes = [];
+        data.rows.forEach(r => {
+          if(r === row || enrollmentKey(r['Assessment No']) === enrollmentKey(row['Assessment No'])) return;
+          [r, ...(r._duplicates || [])].forEach(x => {
+            if(enrollmentMatchKey(x['Assessment No']) === typedMatch) clashes.push(x);
+          });
+        });
+        (row._duplicates || []).forEach(x => {
+          if(enrollmentKey(x['Assessment No']) === enrollmentKey(profileValues.assessmentNo)) clashes.push(x);
+        });
+        if(clashes.length){
+          const otherName = clashes.find(c => nameOf(c) !== profileValues.officialName.toLowerCase());
+          if(otherName){
+            return invalid(`Another learner (${otherName['Official Student Name'] || otherName.Name || 'unnamed'}) already uses this Assessment No.`, 'assessment-no');
+          }
+          const stored = clashes.filter(c => !c._pendingBackfill);
+          if(stored.length){
+            if(stored.some(c => (c.enrollmentStatus || 'active') === 'active')){
+              return invalid('An Active learner with the same name already has this Assessment No. Edit or keep that record instead; use “Remove duplicates” to clear this one.', 'assessment-no');
+            }
+            const wrap = form.querySelector('#enrollment-profile-merge-wrap');
+            const box = form.querySelector('#enrollment-profile-merge');
+            if(!box || !box.checked){
+              if(wrap){
+                wrap.style.display = '';
+                const label = wrap.querySelector('[data-ep-merge-text]');
+                if(label) label.textContent = `A record with the same name (${stored.map(c => c['Assessment No']).join(', ')}) already uses this Assessment No. Replace it with this learner.`;
+              }
+              return invalid('A record with the same name already uses this Assessment No. Tick the box to replace it with this one.', 'assessment-no');
+            }
+            profileValues.mergeClashes = stored;
+          }
+        }
+
         if(!profileValues.currentGrade){
           return invalid('Enter and verify the current enrollment grade.', 'current-grade');
         }
@@ -1741,19 +2248,89 @@ export async function renderEnrollmentManager(container, options){
     };
     const gradeKey = enrollmentGrade(values.currentGrade);
     const gradeChanged = !!existing.currentGrade && existing.currentGrade !== values.currentGrade;
-    const updates = {
-      [`enrollmentProfiles/${enrollmentProfileKey(row['Assessment No'])}`]: storedProfile,
-      [`enrollmentMedical/${enrollmentProfileKey(row['Assessment No'])}`]: storedMedical,
-      [`${profilePath}/Official Student Name`]: values.officialName,
-      [`${profilePath}/Grade`]: values.currentGrade,
-      [`${profilePath}/Class`]: values.classStream || values.currentGrade,
-      [`${profilePath}/enrollmentGrade`]: gradeKey || null,
-      [`${profilePath}/enrollmentProfileConfirmed`]: true,
-      [`${profilePath}/ULI`]: values.uli || null
+    const oldNo = String(row['Assessment No'] || '').trim();
+    const newNo = values.assessmentNo;
+    const renamed = enrollmentKey(newNo) !== enrollmentKey(oldNo);
+    const oldProfileKey = enrollmentProfileKey(oldNo);
+    const newProfileKey = enrollmentProfileKey(newNo);
+    const fieldUpdates = {
+      'Official Student Name': values.officialName,
+      Grade: values.currentGrade,
+      Class: values.classStream || values.currentGrade,
+      enrollmentGrade: gradeKey || null,
+      enrollmentProfileConfirmed: true,
+      ULI: values.uli || null
     };
+    const updates = {
+      [`enrollmentProfiles/${newProfileKey}`]: storedProfile,
+      [`enrollmentMedical/${newProfileKey}`]: storedMedical
+    };
+    if(!renamed){
+      Object.entries(fieldUpdates).forEach(([k, v]) => { updates[`${profilePath}/${k}`] = v; });
+    }else{
+      try{
+        const mergedPaths = new Set();
+        (values.mergeClashes || []).forEach(c => {
+          const mergedPath = c._storage === 'legacy'
+            ? `${resultsPath}/${c._storageKey}`
+            : `${resultsPath}/${ENROLLMENT_NODE}/${c._storageKey}`;
+          mergedPaths.add(mergedPath);
+          updates[mergedPath] = null;
+        });
+        const mergedProfileKeys = new Set((values.mergeClashes || []).map(c => enrollmentProfileKey(c['Assessment No'])));
+        let targetPath = profilePath;
+        if(row._storage !== 'legacy'){
+          const newStorageKey = storageKey === enrollmentKey(oldNo) ? enrollmentKey(newNo) : newProfileKey;
+          targetPath = `${resultsPath}/${ENROLLMENT_NODE}/${newStorageKey}`;
+          const [clash, current] = await Promise.all([get(ref(db, targetPath)), get(ref(db, profilePath))]);
+          if(clash.exists() && targetPath !== profilePath && !mergedPaths.has(targetPath)) throw new Error('An enrollment record already uses this Assessment No.');
+          const currentRecord = current.exists() ? current.val() || {} : {};
+          if(targetPath !== profilePath) updates[profilePath] = null;
+          updates[targetPath] = { ...currentRecord, ...fieldUpdates, 'Assessment No': newNo };
+        }else{
+          Object.entries(fieldUpdates).forEach(([k, v]) => { updates[`${profilePath}/${k}`] = v; });
+          updates[`${profilePath}/Assessment No`] = newNo;
+        }
+        if(newProfileKey !== oldProfileKey){
+          const profileClash = await get(ref(db, `enrollmentProfiles/${newProfileKey}`));
+          if(profileClash.exists() && !mergedProfileKeys.has(newProfileKey)) throw new Error('A profile already exists for this Assessment No.');
+          updates[`enrollmentProfiles/${oldProfileKey}`] = null;
+          updates[`enrollmentMedical/${oldProfileKey}`] = null;
+        }
+        const oldContactKey = enrollmentContactKey(oldNo);
+        const newContactKey = enrollmentContactKey(newNo);
+        if(newContactKey !== oldContactKey && contactSnapshot.exists()){
+          updates[`studentContacts/${newContactKey}`] = contactSnapshot.val();
+          updates[`studentContacts/${oldContactKey}`] = null;
+        }
+        const oldPrivateKey = enrollmentKey(oldNo);
+        const newPrivateKey = enrollmentKey(newNo);
+        if(newPrivateKey !== oldPrivateKey){
+          // Rules only allow writes per event (enrollmentPrivate/<no>/events/<id>), not on the whole node,
+          // and each event's assessmentNo must equal its parent key — so move event by event.
+          const eventsSnapshot = await get(ref(db, `${ENROLLMENT_PRIVATE_PATH}/${oldPrivateKey}/events`));
+          Object.entries(eventsSnapshot.val() || {}).forEach(([eventId, event]) => {
+            updates[`${ENROLLMENT_PRIVATE_PATH}/${newPrivateKey}/events/${eventId}`] = { ...event, assessmentNo: newPrivateKey };
+            updates[`${ENROLLMENT_PRIVATE_PATH}/${oldPrivateKey}/events/${eventId}`] = null;
+          });
+        }
+        Object.entries(root || {}).forEach(([id, record]) => {
+          if(id === ENROLLMENT_NODE || !record || typeof record !== 'object' || enrollmentOnlyRecord(record)) return;
+          if(enrollmentMatchKey(enrollmentAssessmentNo(record)) === enrollmentMatchKey(oldNo)){
+            updates[`${resultsPath}/${id}/Assessment No`] = newNo;
+          }
+        });
+      }catch(error){
+        notify('Could not change Assessment No: ' + error.message, 'error');
+        return;
+      }
+    }
     await update(ref(db), updates);
     notify(
-      gradeChanged
+      renamed
+        ? 'Enrollment profile saved. Assessment No changed and the learner’s records were moved to the new number.' +
+          ((values.mergeClashes || []).length ? ' The duplicate record was replaced.' : '')
+        : gradeChanged
         ? 'Enrollment profile saved. Teacher class access follows Results Portal → Settings → Grade Assignments, and refreshes when an Advanced Admin opens Student Contacts. Medical alert remains administrator-only.'
         : 'Enrollment profile saved. Medical alert remains administrator-only.',
       'success'
@@ -1859,7 +2436,7 @@ export async function renderEnrollmentManager(container, options){
           recordedBy: currentUser.name || currentUser.displayName || currentUser.email || 'Staff',
           recordedByUid: currentUser.uid || '',
           grade: row.Grade || row.Class || '',
-          assessmentNo,
+          assessmentNo: privateKey,
           studentName: personName
         }
       });
@@ -1980,7 +2557,7 @@ export async function renderEnrollmentManager(container, options){
           recordedBy: actor,
           recordedByUid: actorUid,
           grade: row.Grade || row.Class || '',
-          assessmentNo: row['Assessment No']
+          assessmentNo: privateKey
         }
       };
       if(nextStatus === 'inactive') updates[`${profilePath}/exitAt`] = now;
@@ -2045,6 +2622,15 @@ export async function renderEnrollmentManager(container, options){
     if(file) importStudents(file).catch(error => notify('Could not import students: ' + error.message, 'error'));
   });
   templateButton.addEventListener('click', downloadTemplate);
+  syncButton.addEventListener('click', () => {
+    syncAllData().catch(error => notify('Could not sync student data: ' + error.message, 'error'));
+  });
+  alignButton.addEventListener('click', () => {
+    alignAssessmentNos().catch(error => notify('Could not align Assessment Nos: ' + error.message, 'error'));
+  });
+  dedupeButton.addEventListener('click', () => {
+    removeDuplicates().catch(error => notify('Could not remove duplicates: ' + error.message, 'error'));
+  });
   backfillButton.addEventListener('click', () => {
     backfill().catch(error => notify('Enrollment backfill failed: ' + error.message, 'error'));
   });

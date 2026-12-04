@@ -2,7 +2,8 @@
 <html lang="en" data-theme="light">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#2980b9">
 <title>Kanyadet — Bulk Record Updater</title>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -522,7 +523,113 @@ tbody tr{border-bottom-color:rgba(170,135,60,.12);}
 /* Toasts */
 .notif-item{background:var(--clay-fill);border-radius:var(--clay-r-sm);box-shadow:var(--clay-raised-sm);}
 
-@media print{.card,.header,#gate{background:#fff!important;box-shadow:none!important;}}
+
+/* ══════════════════════════════════════════
+   PRO RESPONSIVE LAYER — mobile-first polish, placed last so it wins
+   Scrollable tab bar, stepper, stat cards, card-style tables on phones,
+   44px touch targets, safe-area insets, focus rings, reduced motion.
+══════════════════════════════════════════ */
+html{-webkit-text-size-adjust:100%;}
+body{min-height:100vh;min-height:100dvh;}
+.header{gap:12px;padding:max(12px,env(safe-area-inset-top)) clamp(14px,3vw,28px) 12px;}
+.header-brand,.header-title{min-width:0;}
+.container{max-width:1040px;padding:clamp(18px,4vw,32px) clamp(14px,4vw,24px) calc(80px + env(safe-area-inset-bottom));}
+.hero p{max-width:640px;}
+
+/* Tabs → one swipeable pill bar (never crushed, however many tabs) */
+.tabs{display:flex;gap:6px;padding:6px;overflow-x:auto;overflow-y:hidden;border:none;
+  border-radius:var(--clay-r-md);background:var(--clay-fill-soft);box-shadow:var(--clay-pressed);
+  scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
+.tabs::-webkit-scrollbar{display:none;}
+.tab-btn{flex:1 0 auto;white-space:nowrap;border-right:none;border-radius:var(--clay-r-sm);
+  padding:11px 16px;min-height:44px;scroll-snap-align:center;}
+.tab-btn.active{box-shadow:var(--clay-raised-sm),inset 0 -2px 0 var(--blue-lt);}
+
+/* Cards */
+.card-head{padding:14px clamp(14px,3vw,22px);}
+.card-head > div:last-child{min-width:0;}
+.card-head-sub{overflow-wrap:anywhere;line-height:1.4;}
+.card-body{padding:clamp(14px,3.5vw,24px);}
+.info-box{padding:clamp(12px,3vw,18px);}
+
+/* Stepper (Excel Import + Bulk KNEC) */
+.steps{list-style:none;display:flex;gap:8px;margin:0 0 18px;padding:0;counter-reset:st;}
+.steps li{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:10px 12px;
+  border-radius:var(--clay-r-sm);background:var(--clay-fill-soft);box-shadow:var(--clay-pressed);
+  font-size:12px;font-weight:700;color:var(--text3);transition:var(--transition);}
+.steps li::before{counter-increment:st;content:counter(st);flex:none;width:24px;height:24px;border-radius:50%;
+  display:grid;place-items:center;font:700 11px 'JetBrains Mono',monospace;background:var(--surface3);color:var(--text3);}
+.steps li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.steps li.on{color:var(--text);box-shadow:var(--clay-raised-sm);}
+.steps li.on::before{background:linear-gradient(145deg,#2ec4a8,var(--teal));color:#fff;}
+.steps li.done{color:var(--text2);}
+.steps li.done::before{content:'✓';background:var(--green);color:#fff;}
+
+/* Drop zone */
+.file-drop{padding:16px 14px;min-height:58px;display:flex;align-items:center;justify-content:center;text-align:center;border-radius:var(--clay-r-sm);}
+.file-drop:focus-within{border-color:var(--teal);box-shadow:0 0 0 3px rgba(22,160,133,.22);}
+.file-drop.drag{border-color:var(--teal);background:rgba(22,160,133,.1);transform:scale(1.01);}
+.file-drop-text{justify-content:center;flex-wrap:wrap;overflow-wrap:anywhere;}
+
+/* Stat cards (any count-row that contains .stat) */
+.count-row:has(.stat){display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:12px;margin-bottom:14px;}
+.count-row .stat{background:var(--clay-fill-soft);box-shadow:var(--clay-raised-sm);border-radius:var(--clay-r-sm);padding:12px 14px;}
+.count-row .stat-n{font-size:clamp(20px,4.5vw,26px);}
+
+/* Tables: contained scroll, sticky header, never push the page sideways */
+.preview-table-wrap{max-height:min(62vh,540px);overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
+thead th{position:sticky;top:0;z-index:2;}
+tbody td{overflow-wrap:anywhere;}
+.log-box{height:clamp(180px,34vh,260px);}
+
+/* Focus + touch */
+:where(button,select,input,a):focus-visible{outline:3px solid var(--blue-lt);outline-offset:2px;}
+.btn,.db-pill label,.tab-btn{-webkit-tap-highlight-color:transparent;touch-action:manipulation;}
+@media(hover:none){.btn:hover,.btn-update:hover,.btn-clear:hover,.btn-google-lg:hover{transform:none;}}
+
+/* ≤900px — tab badges go, controls stack */
+@media(max-width:900px){
+  .tab-btn .tab-badge{display:none;}
+  .uli-controls{grid-template-columns:1fr;}
+}
+
+/* ≤640px — phone layout */
+@media(max-width:640px){
+  .header-title{font-size:13px;}
+  .header-title span{font-size:9px;}
+  .user-name{display:none;}
+  .user-chip{padding:4px;}
+  .hero{padding-bottom:18px;}
+  #gate{padding:36px 18px;}
+  .tab-btn{padding:10px 14px;font-size:12.5px;}
+  .steps{gap:6px;}
+  .steps li{padding:9px;justify-content:center;}
+  .steps li:not(.on) span{display:none;}
+  .steps li.on{flex:2.2;}
+  .db-grid{display:grid;grid-template-columns:1fr;gap:8px;}
+  .db-pill label{width:100%;min-height:44px;}
+  .field input,.field select,.uli-controls .field select{min-height:46px;font-size:16px;}
+  .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .actions .btn{width:100%;justify-content:center;min-height:46px;}
+  .actions .btn-update{grid-column:1/-1;}
+  .summary-banner.on{flex-direction:column;gap:8px;}
+  .summary-stats{gap:14px;}
+  /* Card-style rows for tables marked .rt */
+  table.rt,table.rt tbody,table.rt tr,table.rt td{display:block;width:100%;}
+  table.rt thead{position:absolute;left:-9999px;}
+  table.rt tr{padding:12px 14px;border-bottom:1px solid var(--border);}
+  table.rt td{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:4px 0;text-align:right;white-space:normal;}
+  table.rt td::before{content:attr(data-label);flex:none;text-align:left;font:700 10px 'JetBrains Mono',monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--text3);}
+  table.rt td:first-child{display:none;}
+  /* Toasts span the screen bottom */
+  #notif{left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));align-items:stretch;}
+  .notif-item{max-width:none;}
+}
+
+@media(min-width:1280px){.container{max-width:1120px;}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;scroll-behavior:auto!important;}}
+
+@media print{.card,.header,#gate{background:#fff!important;box-shadow:none!important;}.tabs,.actions{display:none!important;}}
 </style>
 </head>
 <body>
@@ -601,6 +708,22 @@ tbody tr{border-bottom-color:rgba(170,135,60,.12);}
       <button class="tab-btn" id="tab-uli-btn" onclick="switchTab('uli')">
         🪪 <span>ULI Import</span>
         <span class="tab-badge">BULK IMPORT</span>
+      </button>
+      <button class="tab-btn" id="tab-clean-btn" onclick="switchTab('clean')">
+        🧹 <span>Clean Numbers</span>
+        <span class="tab-badge">PERMANENT</span>
+      </button>
+      <button class="tab-btn" id="tab-fix-btn" onclick="switchTab('fix')">
+        🔀 <span>Shared Numbers</span>
+        <span class="tab-badge">AUTO-ASSIGN</span>
+      </button>
+      <button class="tab-btn" id="tab-imp-btn" onclick="switchTab('imp')">
+        📥 <span>Excel Import</span>
+        <span class="tab-badge">ASSIGN &amp; DOWNLOAD</span>
+      </button>
+      <button class="tab-btn" id="tab-knec-btn" onclick="switchTab('knec')">
+        🔁 <span>Bulk KNEC Replace</span>
+        <span class="tab-badge">BULK</span>
       </button>
     </div>
 
@@ -850,6 +973,176 @@ tbody tr{border-bottom-color:rgba(170,135,60,.12);}
       </div>
     </div>
 
+    <!-- TAB 4: CLEAN ASSESSMENT NUMBERS -->
+    <div class="tab-panel" id="tab-clean">
+      <div class="card">
+        <div class="card-head">
+          <div class="card-head-icon">①</div>
+          <div>
+            <div class="card-head-title">Remove “/” and “-” from Assessment Nos</div>
+            <div class="card-head-sub">Permanently cleans every Assessment No in the selected databases (e.g. 2026/001 → 2026001)</div>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="info-box">
+            <strong>How it works:</strong> Scan finds every Assessment No containing “/” or “-”. Exam and birth records get the cleaned number. Enrollment registry records are moved to the cleaned number together with their profile, medical alert, home contacts, parent request and history. Nothing is written until you confirm, and everything is applied in one all-or-nothing update. Learners whose cleaned number is already used by another registry record or profile are skipped and listed, so no data is overwritten.
+          </div>
+          <div class="section-label" style="margin-bottom:12px;">Databases to clean</div>
+          <div class="db-grid">
+            <div class="db-pill">
+              <input type="checkbox" id="clean-db-results" checked>
+              <label for="clean-db-results"><span class="dot"></span>📋 Results DB (incl. Enrollment registry)</label>
+            </div>
+            <div class="db-pill">
+              <input type="checkbox" id="clean-db-birth" checked>
+              <label for="clean-db-birth"><span class="dot"></span>🎂 Birth Registration DB</label>
+            </div>
+          </div>
+          <div class="actions">
+            <button class="btn btn-preview" id="clean-btn-scan" onclick="runCleanScan()">
+              <span id="clean-scan-icon">🔍</span> Scan
+            </button>
+            <button class="btn btn-update" id="clean-btn-update" disabled onclick="runCleanUpdate()">
+              <span id="clean-update-icon">🧹</span> Clean permanently
+            </button>
+            <button class="btn btn-clear" onclick="clearClean()">✕ Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="preview-section" id="clean-preview-section">
+        <div class="card">
+          <div class="card-head">
+            <div class="card-head-icon">②</div>
+            <div>
+              <div class="card-head-title">Preview — Numbers To Clean</div>
+              <div class="card-head-sub" id="clean-preview-sub">0 records</div>
+            </div>
+          </div>
+          <div class="card-body" style="padding:18px;">
+            <div class="count-row" id="clean-count-row"></div>
+            <div class="preview-table-wrap">
+              <table>
+                <thead><tr><th>#</th><th>Student Name</th><th>Grade</th><th>Old No.</th><th>New No.</th><th>Where</th></tr></thead>
+                <tbody id="clean-tbody"></tbody>
+              </table>
+              <div class="preview-empty" id="clean-empty" style="display:none;">Nothing to clean — no Assessment No contains “/” or “-”.</div>
+            </div>
+            <div id="clean-skipped" style="margin-top:12px;font-size:13px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="log-section" id="clean-log-section">
+        <div class="card">
+          <div class="card-head">
+            <div class="card-head-icon">③</div>
+            <div>
+              <div class="card-head-title">Clean Log</div>
+              <div class="card-head-sub">Real-time operation output</div>
+            </div>
+          </div>
+          <div class="card-body" style="padding:18px;">
+            <div class="log-box" id="clean-log"></div>
+            <div class="summary-banner" id="clean-summary">
+              <div class="summary-icon" id="clean-sum-icon"></div>
+              <div class="summary-body">
+                <h3 id="clean-sum-title"></h3>
+                <p id="clean-sum-desc"></p>
+                <div class="summary-stats" id="clean-sum-stats"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 5: DIFFERENT STUDENTS SHARING ONE ASSESSMENT NO -->
+    <div class="tab-panel" id="tab-fix">
+      <div class="card">
+        <div class="card-head">
+          <div class="card-head-icon">①</div>
+          <div>
+            <div class="card-head-title">Students Sharing One Assessment No.</div>
+            <div class="card-head-sub">Finds different students who use the same number and gives each extra student a unique KAN number (e.g. KAN000000001)</div>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="info-box">
+            <strong>How it works:</strong> Scan groups every record by Assessment No. (ignoring “/” and “-”) and compares student names. When one number belongs to different students, you choose who keeps it (default: the learner who is in the Enrollment registry, otherwise the one with most records); everyone else gets a new unique number made of <strong>KAN</strong> + 9 digits. All of that student’s records in both databases change together, in one atomic update. If the same learner appears with a misspelt name, use “Misspelt? Same learner as” on that row to merge them: the wrong spelling is corrected everywhere and that learner is not given a new number.
+          </div>
+          <div class="field-grid" style="grid-template-columns:1fr;">
+            <div class="field">
+              <label>Start KAN numbering from (optional — leave blank to continue after the highest existing KAN number)</label>
+              <input type="text" id="fix-start" placeholder="e.g. 2198634" autocomplete="off" spellcheck="false" inputmode="numeric">
+            </div>
+          </div>
+          <div class="section-label" style="margin-bottom:12px;">Databases to scan</div>
+          <div class="db-grid">
+            <div class="db-pill">
+              <input type="checkbox" id="fix-db-results" checked>
+              <label for="fix-db-results"><span class="dot"></span>📋 Results DB (incl. Enrollment registry)</label>
+            </div>
+            <div class="db-pill">
+              <input type="checkbox" id="fix-db-birth" checked>
+              <label for="fix-db-birth"><span class="dot"></span>🎂 Birth Registration DB</label>
+            </div>
+          </div>
+          <div class="actions">
+            <button class="btn btn-preview" id="fix-btn-scan" onclick="runFixScan()">
+              <span id="fix-scan-icon">🔍</span> Scan
+            </button>
+            <button class="btn btn-update" id="fix-btn-update" disabled onclick="runFixUpdate()">
+              <span id="fix-update-icon">🔀</span> Assign new numbers
+            </button>
+            <button class="btn btn-clear" id="fix-btn-csv" disabled onclick="downloadFixCsv()">⬇ Download list (CSV)</button>
+            <button class="btn btn-clear" onclick="clearFix()">✕ Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="preview-section" id="fix-preview-section">
+        <div class="card">
+          <div class="card-head">
+            <div class="card-head-icon">②</div>
+            <div>
+              <div class="card-head-title">Preview — Shared Numbers</div>
+              <div class="card-head-sub" id="fix-preview-sub">0 shared numbers</div>
+            </div>
+          </div>
+          <div class="card-body" style="padding:18px;">
+            <div class="count-row" id="fix-count-row"></div>
+            <div id="fix-groups"></div>
+            <div class="preview-empty" id="fix-empty" style="display:none;">No Assessment No is shared by different students.</div>
+            <div id="fix-skipped" style="margin-top:12px;font-size:13px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="log-section" id="fix-log-section">
+        <div class="card">
+          <div class="card-head">
+            <div class="card-head-icon">③</div>
+            <div>
+              <div class="card-head-title">Assignment Log</div>
+              <div class="card-head-sub">Real-time operation output</div>
+            </div>
+          </div>
+          <div class="card-body" style="padding:18px;">
+            <div class="log-box" id="fix-log"></div>
+            <div class="summary-banner" id="fix-summary">
+              <div class="summary-icon" id="fix-sum-icon"></div>
+              <div class="summary-body">
+                <h3 id="fix-sum-title"></h3>
+                <p id="fix-sum-desc"></p>
+                <div class="summary-stats" id="fix-sum-stats"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- TAB 3: ULI IMPORT -->
     <div class="tab-panel" id="tab-uli">
       <div class="card">
@@ -978,6 +1271,176 @@ tbody tr{border-bottom-color:rgba(170,135,60,.12);}
                   <thead><tr><th>#</th><th>Student Name</th><th>Assessment No.</th><th>Grade</th><th>Database</th></tr></thead>
                   <tbody id="uli-new-tbody"></tbody>
                 </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 6: EXCEL IMPORT (new learners → unique KAN assessment numbers) -->
+    <div class="tab-panel" id="tab-imp">
+      <div class="card">
+        <div class="card-head" style="background:linear-gradient(135deg,var(--teal),#0e6655);">
+          <div class="card-head-icon" style="background:rgba(255,255,255,.2);">①</div>
+          <div>
+            <div class="card-head-title">Import Learners from Excel</div>
+            <div class="card-head-sub">Upload a Grade 1, 2 or 3 class list — get it back with unique Assessment Nos. that exist nowhere in the database. Nothing is saved to the database.</div>
+          </div>
+        </div>
+        <div class="card-body">
+          <ol class="steps" data-for="imp"><li class="on"><span>Upload file</span></li><li><span>Check database</span></li><li><span>Download</span></li></ol>
+          <div class="info-box teal">
+            <strong>How it works:</strong> Pick the grade and upload the Excel file (needs a <em>Name</em> column, or First / Middle / Last name columns; an optional <em>ULI</em> column is carried over). The tool reads <strong>every path</strong> that holds assessment numbers — Results DB (incl. Enrollment registry), Birth Registration DB, enrollment profiles, contacts, requests, medical, private events and photo/cert nodes — and gives each learner the next free <strong>KAN</strong> + 9-digit number. <strong>Nothing is written to the database.</strong> Download the Excel file and upload it later; numbers issued in this session never repeat across files. Grade 1–3 learners usually have no KNEC number yet, so these <strong>KAN</strong> numbers are temporary placeholders. The download has a blank <em>KNEC Assessment No</em> column to fill in once KNEC issues them; then use the <em>Assessment No.</em> tab to replace each KAN number with the real one across all databases. Learners already in the database (same name) are flagged and keep their existing number.
+          </div>
+
+          <div class="uli-controls">
+            <div class="field">
+              <label>Grade</label>
+              <select id="imp-grade">
+                <option value="1">Grade 1</option>
+                <option value="2">Grade 2</option>
+                <option value="3">Grade 3</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Learners file (.xls / .xlsx / .csv)</label>
+              <div class="file-drop">
+                <input type="file" id="imp-file" accept=".xls,.xlsx,.csv">
+                <div class="file-drop-text" id="imp-file-text">📄 Click to choose file…</div>
+              </div>
+              <div class="file-status" id="imp-file-status"></div>
+            </div>
+          </div>
+
+          <div class="field-grid" style="grid-template-columns:1fr;margin-top:6px;">
+            <div class="field">
+              <label>Start KAN numbering from (optional — leave blank to continue after the highest existing KAN number)</label>
+              <input type="text" id="imp-start" placeholder="e.g. 2198634" autocomplete="off" spellcheck="false" inputmode="numeric">
+            </div>
+          </div>
+
+          <div class="section-label" style="margin-bottom:12px;">Options</div>
+          <div class="db-grid">
+            <div class="db-pill teal">
+              <input type="checkbox" id="imp-upper">
+              <label for="imp-upper"><span class="dot"></span>🔠 Save names in UPPERCASE</label>
+            </div>
+            <div class="db-pill teal">
+              <input type="checkbox" id="imp-allow-dups">
+              <label for="imp-allow-dups"><span class="dot"></span>➕ Give new numbers to learners already in DB too</label>
+            </div>
+          </div>
+
+          <div class="actions">
+            <button class="btn btn-preview" id="imp-btn-preview" onclick="runImpPreview()">
+              <span id="imp-preview-icon">🔍</span> Check DB &amp; Preview
+            </button>
+            <button class="btn btn-update teal-btn" id="imp-btn-xlsx" disabled onclick="downloadImpXlsx()">⬇ Download Excel with numbers</button>
+            <button class="btn btn-clear" onclick="clearImp()">✕ Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="preview-section" id="imp-preview-section">
+        <div class="card">
+          <div class="card-head" style="background:linear-gradient(135deg,var(--teal),#0e6655);">
+            <div class="card-head-icon" style="background:rgba(255,255,255,.2);">②</div>
+            <div>
+              <div class="card-head-title">Preview — Learners &amp; New Numbers</div>
+              <div class="card-head-sub" id="imp-preview-sub">0 learners</div>
+            </div>
+          </div>
+          <div class="card-body" style="padding:18px;">
+            <div class="count-row" id="imp-count-row"></div>
+            <div id="imp-scan-note" style="font-size:12.5px;color:var(--text2);line-height:1.7;margin-bottom:12px;"></div>
+            <div class="preview-table-wrap">
+              <table class="rt">
+                <thead><tr><th>#</th><th>Learner Name</th><th>Grade</th><th>New Assessment No.</th><th>ULI</th><th>Status</th></tr></thead>
+                <tbody id="imp-tbody"></tbody>
+              </table>
+              <div class="preview-empty" id="imp-empty" style="display:none;">No learners found in the file.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 7: BULK KNEC REPLACE (temporary KAN numbers → real KNEC numbers) -->
+    <div class="tab-panel" id="tab-knec">
+      <div class="card">
+        <div class="card-head" style="background:linear-gradient(135deg,var(--teal),#0e6655);">
+          <div class="card-head-icon" style="background:rgba(255,255,255,.2);">①</div>
+          <div>
+            <div class="card-head-title">Bulk Replace with KNEC Assessment Nos.</div>
+            <div class="card-head-sub">Upload the Excel with the KNEC column filled in — every temporary number is replaced in all databases at once</div>
+          </div>
+        </div>
+        <div class="card-body">
+          <ol class="steps" data-for="kn"><li class="on"><span>Upload file</span></li><li><span>Check</span></li><li><span>Replace</span></li></ol>
+          <div class="info-box teal">
+            <strong>How it works:</strong> Upload the Excel you downloaded from <em>Excel Import</em>, with the <em>KNEC Assessment No</em> column filled in (learners whose KNEC number is still blank are left alone). Each <em>Temporary Assessment No</em> is found in the Results DB, the Birth Registration DB and the Enrollment registry (with its profile, contacts, requests, medical alert and history) and changed to the KNEC number. Slashes and dashes are removed from KNEC numbers, as in <em>Clean Numbers</em>. A learner is <strong>skipped and listed</strong> if the temporary number isn't found, the KNEC number is already used by someone else, or the same number appears twice in the file — nothing is overwritten. Preview first; the update is one all-or-nothing write and the database is re-checked just before it.
+          </div>
+          <div class="field">
+            <label>Excel file with KNEC numbers (.xls / .xlsx / .csv)</label>
+            <div class="file-drop">
+              <input type="file" id="kn-file" accept=".xls,.xlsx,.csv">
+              <div class="file-drop-text" id="kn-file-text">📄 Click to choose file…</div>
+            </div>
+            <div class="file-status" id="kn-file-status"></div>
+          </div>
+          <div class="actions">
+            <button class="btn btn-preview" id="kn-btn-preview" onclick="runKnPreview()">
+              <span id="kn-preview-icon">🔍</span> Check &amp; Preview
+            </button>
+            <button class="btn btn-update teal-btn" id="kn-btn-update" disabled onclick="runKnUpdate()">
+              <span id="kn-update-icon">⚡</span> Replace numbers
+            </button>
+            <button class="btn btn-clear" id="kn-btn-report" disabled onclick="downloadKnReport()">⬇ Download skipped list (Excel)</button>
+            <button class="btn btn-clear" onclick="clearKn()">✕ Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="preview-section" id="kn-preview-section">
+        <div class="card">
+          <div class="card-head" style="background:linear-gradient(135deg,var(--teal),#0e6655);">
+            <div class="card-head-icon" style="background:rgba(255,255,255,.2);">②</div>
+            <div>
+              <div class="card-head-title">Preview — Replacements</div>
+              <div class="card-head-sub" id="kn-preview-sub">0 learners</div>
+            </div>
+          </div>
+          <div class="card-body" style="padding:18px;">
+            <div class="count-row" id="kn-count-row"></div>
+            <div class="preview-table-wrap">
+              <table class="rt">
+                <thead><tr><th>#</th><th>Learner</th><th>Temporary No.</th><th>KNEC No.</th><th>Status</th></tr></thead>
+                <tbody id="kn-tbody"></tbody>
+              </table>
+              <div class="preview-empty" id="kn-empty" style="display:none;">No rows with a KNEC number found.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="log-section" id="kn-log-section">
+        <div class="card">
+          <div class="card-head" style="background:linear-gradient(135deg,var(--teal),#0e6655);">
+            <div class="card-head-icon" style="background:rgba(255,255,255,.2);">③</div>
+            <div>
+              <div class="card-head-title">Replacement Log</div>
+              <div class="card-head-sub">Real-time operation output</div>
+            </div>
+          </div>
+          <div class="card-body" style="padding:18px;">
+            <div class="log-box" id="kn-log"></div>
+            <div class="summary-banner" id="kn-summary">
+              <div class="summary-icon" id="kn-sum-icon"></div>
+              <div class="summary-body">
+                <h3 id="kn-sum-title"></h3>
+                <p id="kn-sum-desc"></p>
+                <div class="summary-stats" id="kn-sum-stats"></div>
               </div>
             </div>
           </div>
@@ -1468,11 +1931,14 @@ window.signOutUser = async () => {
 
 // ── Tab switching ──────────────────────────────────────────────
 window.switchTab = tab => {
-  ['adm','name','uli'].forEach(t => {
+  ['adm','name','uli','clean','fix','imp','knec'].forEach(t => {
     document.getElementById(`tab-${t}`).classList.toggle('active', t === tab);
     document.getElementById(`tab-${t}-btn`).classList.toggle('active', t === tab);
   });
   if (tab === 'uli') populateUliGradeSelect();
+  const activeBtn = document.getElementById(`tab-${tab}-btn`);
+  document.querySelectorAll('.tab-btn').forEach(x => x.setAttribute('aria-selected', String(x === activeBtn)));
+  activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
 };
 
 // ── Helpers ───────────────────────────────────────────────────
@@ -2199,6 +2665,585 @@ window.runUpdate = async pan => {
 };
 
 
+// ── CLEAN ASSESSMENT NOS: permanently remove "/" and "-" ───────────
+state.clean = { updates: null };
+const CLEAN_REG_NODE = '__enrollment_registry_v1__';
+const cleanNeeds      = v => /[\/\-]/.test(String(v == null ? '' : v));
+const cleanNo         = v => { const t = String(v == null ? '' : v).trim(); return t.replace(/[\/\-]/g, '') || t; };
+// Same key rules as the Enrollment tool, so the moved records are found there.
+const cleanRegKey     = v => encodeURIComponent(String(v || '').trim()).replace(/[.!'()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+const cleanProfKey    = v => String(v || '').trim().replace(/[.#$\/\[\]]/g, '_');
+const cleanContactKey = v => String(v || '').trim().replace(/[.#$\/\[\]\s]/g, '_');
+
+async function cleanReadNode(path){
+  try { return (await get(ref(db, path))).val() || {}; }
+  catch(e){ throw new Error(`Cannot read ${path}: ${e.message}`); }
+}
+
+// Plans the move of ONE enrollment-registry learner to the cleaned number.
+// Returns { skipped } when it would overwrite existing data, otherwise { updates, ... }.
+async function cleanPlanRegistry(key, rec, registry, nodes, claimed, forcedNo = null){
+  const fieldNo = String(rec['Assessment No'] || rec.AssessmentNo || rec.assessmentNo || '').trim();
+  let decoded = key;
+  try { decoded = decodeURIComponent(key); } catch(e) {}
+  const oldNo = fieldNo || decoded;
+  if (!forcedNo && !cleanNeeds(oldNo) && !cleanNeeds(decoded)) return null;
+  const newNo = forcedNo || cleanNo(oldNo);
+  const rawKeyStyle = key === cleanRegKey(oldNo) || key === cleanRegKey(decoded);
+  const newKey = rawKeyStyle ? cleanRegKey(newNo) : cleanProfKey(newNo);
+  const base = `${DB_CONFIGS.results.path}/${CLEAN_REG_NODE}`;
+  const label = `${oldNo} → ${newNo}`;
+  const up = {};
+  const claim = path => { if (claimed.has(path)) return false; claimed.add(path); return true; };
+
+  if (newKey !== key) {
+    if (registry[newKey] || !claim(`${base}/${newKey}`)) return { skipped: `${label}: another registry record already uses ${newNo}` };
+    up[`${base}/${key}`] = null;
+    up[`${base}/${newKey}`] = { ...rec, 'Assessment No': newNo };
+  } else {
+    up[`${base}/${key}/Assessment No`] = newNo;
+  }
+
+  let items = 0;
+  const moveNode = (node, store, fromKey, toKey) => {
+    if (fromKey === toKey || !store[fromKey]) return null;
+    const to = `${node}/${toKey}`;
+    if (store[toKey] || !claim(to)) return `${label}: ${node} already has data under ${newNo}`;
+    up[to] = store[fromKey];
+    up[`${node}/${fromKey}`] = null;
+    items++;
+    return null;
+  };
+  const oldProf = cleanProfKey(oldNo), newProf = cleanProfKey(newNo);
+  const oldCont = cleanContactKey(oldNo), newCont = cleanContactKey(newNo);
+  for (const conflict of [
+    moveNode('enrollmentProfiles', nodes.profiles, oldProf, newProf),
+    moveNode('studentContacts', nodes.contacts, oldCont, newCont),
+    moveNode('enrollmentRequests', nodes.requests, oldCont, newCont)
+  ]) { if (conflict) return { skipped: conflict }; }
+
+  // Medical alert and history events can only be read per learner.
+  const oldPriv = cleanRegKey(oldNo), newPriv = cleanRegKey(newNo);
+  const [medSrc, medDst, events] = await Promise.all([
+    oldProf !== newProf ? get(ref(db, `enrollmentMedical/${oldProf}`)) : null,
+    oldProf !== newProf ? get(ref(db, `enrollmentMedical/${newProf}`)) : null,
+    oldPriv !== newPriv ? get(ref(db, `enrollmentPrivate/${oldPriv}/events`)) : null
+  ]);
+  if (medSrc && medSrc.exists()) {
+    if (medDst.exists() || !claim(`enrollmentMedical/${newProf}`)) return { skipped: `${label}: enrollmentMedical already has data under ${newNo}` };
+    up[`enrollmentMedical/${newProf}`] = medSrc.val();
+    up[`enrollmentMedical/${oldProf}`] = null;
+    items++;
+  }
+  if (events && events.exists()) {
+    Object.entries(events.val() || {}).forEach(([id, ev]) => {
+      // Database rules require an event's assessmentNo to equal its parent key.
+      up[`enrollmentPrivate/${newPriv}/events/${id}`] = { ...ev, assessmentNo: newPriv };
+      up[`enrollmentPrivate/${oldPriv}/events/${id}`] = null;
+      items++;
+    });
+  }
+  return {
+    updates: up, oldNo, newNo, items, moved: newKey !== key,
+    name: rec['Official Student Name'] || rec.Name || '', grade: rec.Grade || rec.Class || ''
+  };
+}
+
+window.runCleanScan = async () => {
+  if (!auth.currentUser) { notify('Please sign in first.', 'error'); return; }
+  const useResults = document.getElementById('clean-db-results').checked;
+  const useBirth   = document.getElementById('clean-db-birth').checked;
+  if (!useResults && !useBirth) { notify('Select at least one database.', 'error'); return; }
+
+  const btnScan = document.getElementById('clean-btn-scan');
+  const btnUpd  = document.getElementById('clean-btn-update');
+  const icon    = document.getElementById('clean-scan-icon');
+  btnScan.disabled = true; btnUpd.disabled = true;
+  icon.className = 'spin'; icon.textContent = '⏳';
+  state.clean.updates = null;
+  document.getElementById('clean-summary').className = 'summary-banner';
+  document.getElementById('clean-log-section').classList.remove('on');
+
+  try {
+    const updates = {}, rows = [], skipped = [];
+    let fieldCount = 0, movedCount = 0;
+
+    const scanPlain = (dbCfg, root) => {
+      Object.entries(root).forEach(([key, rec]) => {
+        if (key === CLEAN_REG_NODE || !rec || typeof rec !== 'object') return;
+        const no = rec[dbCfg.assessmentField];
+        if (no === undefined || !cleanNeeds(no)) return;
+        const newNo = cleanNo(no);
+        updates[`${dbCfg.path}/${key}/${dbCfg.assessmentField}`] = newNo;
+        fieldCount++;
+        rows.push({ name: rec[dbCfg.nameField] || key, grade: rec[dbCfg.gradeField] || '', oldNo: String(no), newNo, where: dbCfg.label });
+      });
+    };
+
+    if (useResults) {
+      const root = (await get(ref(db, DB_CONFIGS.results.path))).val() || {};
+      scanPlain(DB_CONFIGS.results, root);
+      const registry = root[CLEAN_REG_NODE] || {};
+      const needsRegistry = Object.entries(registry).some(([key, rec]) => {
+        if (!rec || typeof rec !== 'object') return false;
+        let decoded = key; try { decoded = decodeURIComponent(key); } catch(e) {}
+        return cleanNeeds(rec['Assessment No'] || rec.AssessmentNo || rec.assessmentNo || '') || cleanNeeds(decoded);
+      });
+      if (needsRegistry) {
+        const [profiles, contacts, requests] = await Promise.all([
+          cleanReadNode('enrollmentProfiles'), cleanReadNode('studentContacts'), cleanReadNode('enrollmentRequests')
+        ]);
+        const claimed = new Set();
+        const plans = [];
+        for (const [key, rec] of Object.entries(registry)) {
+          if (!rec || typeof rec !== 'object') continue;
+          plans.push(await cleanPlanRegistry(key, rec, registry, { profiles, contacts, requests }, claimed));
+        }
+        plans.forEach(plan => {
+          if (!plan) return;
+          if (plan.skipped) { skipped.push(plan.skipped); return; }
+          Object.assign(updates, plan.updates);
+          movedCount++;
+          rows.push({
+            name: plan.name || plan.newNo, grade: plan.grade, oldNo: plan.oldNo, newNo: plan.newNo,
+            where: `Enrollment registry${plan.moved ? ' (record moved' + (plan.items ? ` + ${plan.items} related item(s)` : '') + ')' : ''}`
+          });
+        });
+      }
+    }
+    if (useBirth) scanPlain(DB_CONFIGS.birth, (await get(ref(db, DB_CONFIGS.birth.path))).val() || {});
+
+    state.clean.updates = Object.keys(updates).length ? updates : null;
+
+    const tbody = document.getElementById('clean-tbody');
+    const shown = rows.slice(0, 500);
+    tbody.innerHTML = shown.map((r, i) => `
+      <tr><td>${i + 1}</td><td>${esc(r.name)}</td><td>${esc(r.grade)}</td>
+      <td style="font-family:'JetBrains Mono',monospace;">${esc(r.oldNo)}</td>
+      <td style="font-family:'JetBrains Mono',monospace;">${esc(r.newNo)}</td>
+      <td>${esc(r.where)}</td></tr>`).join('') +
+      (rows.length > shown.length ? `<tr><td colspan="6">… and ${rows.length - shown.length} more</td></tr>` : '');
+    document.getElementById('clean-empty').style.display = rows.length || skipped.length ? 'none' : 'block';
+    document.getElementById('clean-preview-sub').textContent = `${rows.length} number(s) will be cleaned`;
+    document.getElementById('clean-count-row').innerHTML = `
+      <div class="stat"><span class="stat-n total">${fieldCount}</span>Number fields</div>
+      <div class="stat"><span class="stat-n ok">${movedCount}</span>Registry learners</div>
+      <div class="stat"><span class="stat-n fail">${skipped.length}</span>Skipped</div>
+      <div class="stat"><span class="stat-n total">${Object.keys(updates).length}</span>Database paths</div>`;
+    document.getElementById('clean-skipped').innerHTML = skipped.length
+      ? `<strong style="color:var(--red);">${skipped.length} skipped (nothing overwritten):</strong><ul style="margin:6px 0 0 18px;">${skipped.slice(0, 20).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+         <div style="margin-top:6px;opacity:.8;">Resolve these in Enrollment → “Sync all data”, then scan again.</div>` : '';
+    document.getElementById('clean-preview-section').classList.add('on');
+    btnUpd.disabled = !state.clean.updates;
+    if (!state.clean.updates) notify(skipped.length ? 'Nothing could be cleaned — see the skipped list.' : '✅ No Assessment No contains “/” or “-”.', skipped.length ? 'error' : 'success');
+  } catch (e) {
+    notify('Scan failed: ' + e.message, 'error');
+  } finally {
+    btnScan.disabled = false;
+    icon.className = ''; icon.textContent = '🔍';
+  }
+};
+
+window.runCleanUpdate = async () => {
+  const updates = state.clean.updates;
+  if (!updates) { notify('Run a scan first.', 'error'); return; }
+  const paths = Object.keys(updates).length;
+  if (!confirm(`⚠️ This permanently removes “/” and “-” from Assessment Nos (${paths} database path(s), one atomic update).\n\nThis cannot be automatically undone. Continue?`)) return;
+
+  const btnUpd  = document.getElementById('clean-btn-update');
+  const btnScan = document.getElementById('clean-btn-scan');
+  const icon    = document.getElementById('clean-update-icon');
+  btnUpd.disabled = true; btnScan.disabled = true;
+  icon.className = 'spin'; icon.textContent = '⏳';
+  document.getElementById('clean-log-section').classList.add('on');
+  const logId = 'clean-log';
+  document.getElementById(logId).innerHTML = '';
+  addLog(logId, `Cleaning Assessment Nos — ${paths} database path(s) in one atomic update`, 'bold');
+
+  let ok = false;
+  try {
+    await update(ref(db), updates);
+    ok = true;
+    addLog(logId, '✓ All changes written.', 'ok');
+    const auditTs = Date.now();
+    update(ref(db), { [`AuditLog/${auditTs}_clean_numbers`]: {
+      timestamp: auditTs,
+      user: auth.currentUser.email || auth.currentUser.uid,
+      action: 'clean_assessment_numbers',
+      field: 'Assessment No',
+      detail: `Removed "/" and "-" (${paths} database paths)`
+    } }).catch(e => console.warn('Audit log write skipped (rules may not allow it):', e.message));
+  } catch (e) {
+    addLog(logId, `✗ Update failed — ${e.message}`, 'err');
+    addLog(logId, 'No records were changed (all-or-nothing write).', 'err');
+  }
+
+  const banner = document.getElementById('clean-summary');
+  banner.className = `summary-banner on ${ok ? 'success' : 'error'}`;
+  document.getElementById('clean-sum-icon').textContent  = ok ? '✅' : '❌';
+  document.getElementById('clean-sum-title').textContent = ok ? 'Assessment Nos cleaned permanently!' : 'Clean failed — no records changed.';
+  document.getElementById('clean-sum-desc').textContent  = ok ? '“/” and “-” were removed everywhere that was scanned.' : 'Check the log, then scan again.';
+  document.getElementById('clean-sum-stats').innerHTML   = `<div class="stat"><span class="stat-n ${ok ? 'ok' : 'fail'}">${paths}</span>${ok ? 'Paths updated' : 'Paths failed'}</div>`;
+  notify(ok ? `✅ ${paths} database path(s) cleaned.` : '⚠️ Clean failed — nothing changed.', ok ? 'success' : 'error');
+
+  if (ok) {
+    state.clean.updates = null;
+    document.getElementById('clean-preview-section').classList.remove('on');
+    document.getElementById('clean-tbody').innerHTML = '';
+    document.getElementById('clean-count-row').innerHTML = '';
+    document.getElementById('clean-skipped').innerHTML = '';
+  } else {
+    btnUpd.disabled = false;
+  }
+  btnScan.disabled = false;
+  icon.className = ''; icon.textContent = '🧹';
+};
+
+window.clearClean = () => {
+  state.clean.updates = null;
+  ['clean-preview-section', 'clean-log-section'].forEach(id => document.getElementById(id).classList.remove('on'));
+  document.getElementById('clean-summary').className = 'summary-banner';
+  document.getElementById('clean-tbody').innerHTML = '';
+  document.getElementById('clean-count-row').innerHTML = '';
+  document.getElementById('clean-skipped').innerHTML = '';
+  document.getElementById('clean-btn-update').disabled = true;
+};
+
+// ── SHARED ASSESSMENT NOS: different students on one number → unique KAN numbers ──
+state.fix = { groups: [], owners: {}, merges: {}, existing: new Set(), registryObj: {}, plan: [], skipped: [] };
+const fixCanon = v => String(v == null ? '' : v).toLowerCase().replace(/[\s\/\-]/g, '');
+const fixNameKey = v => String(v || '').toLowerCase().split(/[^a-z]+/).filter(Boolean).sort().join(' ');
+
+// Follows "same learner as…" links to the student that carries the correct spelling.
+function fixTarget(f, gi, si){
+  const links = f.merges[gi] || {};
+  let cur = si, guard = 0;
+  while (links[cur] !== undefined && links[cur] !== '' && guard++ < 10) cur = Number(links[cur]);
+  return cur;
+}
+
+// Plan who keeps each shared number, what the others get, and which misspelt names get corrected.
+function fixBuildPlan(){
+  const f = state.fix;
+  const existing = new Set(f.existing);
+  const startRaw = document.getElementById('fix-start').value.replace(/\D/g, '');
+  let counter = startRaw ? parseInt(startRaw, 10) : 0;
+  if (!startRaw) {
+    existing.forEach(c => { const m = /^kan(\d{9})$/.exec(c); if (m) counter = Math.max(counter, parseInt(m[1], 10)); });
+    counter += 1;
+  }
+  const nextKan = () => {
+    for (;;) {
+      const n = 'KAN' + String(counter++).padStart(9, '0');
+      if (!existing.has(n.toLowerCase())) { existing.add(n.toLowerCase()); return n; }
+    }
+  };
+  const plan = [], renames = [];
+  f.groups.forEach((group, gi) => {
+    const combined = new Map();   // target index -> students merged into one learner
+    group.students.forEach((st, si) => {
+      const t = fixTarget(f, gi, si);
+      if (!combined.has(t)) {
+        const base = group.students[t];
+        combined.set(t, { name: base.name, grade: base.grade, records: [], registry: null, where: new Set() });
+      }
+      const c = combined.get(t);
+      c.records.push(...st.records);
+      if (st.registry && !c.registry) c.registry = st.registry;
+      st.where.forEach(w => c.where.add(w));
+      c.grade = c.grade || st.grade;
+      if (t !== si) renames.push({ group, student: st, toName: group.students[t].name });
+    });
+    const owner = f.owners[gi];
+    if (owner === 'ignore') return;
+    const ownerT = owner === 'none' ? -1 : fixTarget(f, gi, Number(owner));
+    combined.forEach((c, t) => {
+      if (t === ownerT) return;
+      plan.push({ group, student: c, oldNo: group.number, newNo: nextKan() });
+    });
+  });
+  return { plan, renames };
+}
+
+function fixRender(){
+  const f = state.fix;
+  const { plan, renames } = fixBuildPlan();
+  f.plan = plan;
+  const newNoOf = new Map();
+  plan.forEach(a => a.student.records.forEach(r => newNoOf.set(r, a.newNo)));
+  plan.forEach(a => { if (a.student.registry) newNoOf.set(a.student.registry, a.newNo); });
+  const renameOf = new Map(renames.map(r => [r.student, r.toName]));
+  const wrap = document.getElementById('fix-groups');
+  wrap.innerHTML = f.groups.map((group, gi) => {
+    const ownerSel = f.owners[gi] === 'none' || f.owners[gi] === 'ignore' ? f.owners[gi] : String(fixTarget(f, gi, Number(f.owners[gi])));
+    const resultFor = (st, si) => {
+      if (renameOf.has(st)) return `same learner → name becomes <strong>${esc(renameOf.get(st))}</strong>`;
+      const t = fixTarget(f, gi, si);
+      const assigned = plan.find(a => a.group === group && (a.student.registry && a.student.registry === st.registry || a.student.records.some(r => st.records.includes(r))));
+      if (assigned) return `→ <strong>${esc(assigned.newNo)}</strong>`;
+      return f.owners[gi] === 'ignore' ? 'ignored' : 'keeps ' + esc(group.number);
+    };
+    return `
+    <div style="border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:12px;">
+      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px;">
+        <strong style="font-family:'JetBrains Mono',monospace;">${esc(group.number)}</strong>
+        <label style="font-size:13px;">Keeps this number:
+          <select data-fix-owner="${gi}">
+            ${group.students.map((st, si) => fixTarget(f, gi, si) === si ? `<option value="${si}"${ownerSel === String(si) ? ' selected' : ''}>${esc(st.name)}</option>` : '').join('')}
+            <option value="none"${f.owners[gi] === 'none' ? ' selected' : ''}>Nobody — everyone gets a new number</option>
+            <option value="ignore"${f.owners[gi] === 'ignore' ? ' selected' : ''}>Ignore this number</option>
+          </select>
+        </label>
+      </div>
+      <div class="preview-table-wrap"><table>
+        <thead><tr><th>Student</th><th>Grade</th><th>Records</th><th>Where</th><th>Misspelt? Same learner as</th><th>Result</th></tr></thead>
+        <tbody>${group.students.map((st, si) => `
+          <tr><td>${esc(st.name)}</td><td>${esc(st.grade)}</td><td>${st.records.length + (st.registry ? 1 : 0)}</td>
+          <td>${esc(Array.from(st.where).join(', '))}</td>
+          <td><select data-fix-merge="${gi}:${si}">
+            <option value="">— different learner —</option>
+            ${group.students.map((other, oi) => oi !== si && fixTarget(f, gi, oi) !== si ? `<option value="${oi}"${(f.merges[gi] || {})[si] === String(oi) ? ' selected' : ''}>${esc(other.name)}</option>` : '').join('')}
+          </select></td>
+          <td style="font-family:'JetBrains Mono',monospace;">${resultFor(st, si)}</td></tr>`).join('')}
+        </tbody></table></div>
+    </div>`;
+  }).join('');
+  wrap.querySelectorAll('[data-fix-owner]').forEach(sel => sel.addEventListener('change', () => {
+    f.owners[sel.dataset.fixOwner] = sel.value;
+    fixRender();
+  }));
+  wrap.querySelectorAll('[data-fix-merge]').forEach(sel => sel.addEventListener('change', () => {
+    const [gi, si] = sel.dataset.fixMerge.split(':');
+    f.merges[gi] = f.merges[gi] || {};
+    if (sel.value === '') delete f.merges[gi][si]; else f.merges[gi][si] = sel.value;
+    // The owner must stay a student that is not merged away.
+    if (f.owners[gi] !== 'none' && f.owners[gi] !== 'ignore') f.owners[gi] = String(fixTarget(f, Number(gi), Number(f.owners[gi])));
+    fixRender();
+  }));
+  document.getElementById('fix-preview-sub').textContent = `${f.groups.length} shared number(s), ${plan.length} student(s) will get a new number, ${renames.length} misspelt name(s) merged`;
+  document.getElementById('fix-count-row').innerHTML = `
+    <div class="stat"><span class="stat-n total">${f.groups.length}</span>Shared numbers</div>
+    <div class="stat"><span class="stat-n ok">${plan.length}</span>New KAN numbers</div>
+    <div class="stat"><span class="stat-n total">${renames.length}</span>Names merged</div>`;
+  document.getElementById('fix-btn-update').disabled = !(plan.length || renames.length);
+  document.getElementById('fix-btn-csv').disabled = !plan.length;
+}
+
+window.runFixScan = async () => {
+  if (!auth.currentUser) { notify('Please sign in first.', 'error'); return; }
+  const useResults = document.getElementById('fix-db-results').checked;
+  const useBirth   = document.getElementById('fix-db-birth').checked;
+  if (!useResults && !useBirth) { notify('Select at least one database.', 'error'); return; }
+  const btnScan = document.getElementById('fix-btn-scan');
+  const icon = document.getElementById('fix-scan-icon');
+  btnScan.disabled = true; document.getElementById('fix-btn-update').disabled = true;
+  icon.className = 'spin'; icon.textContent = '⏳';
+  document.getElementById('fix-summary').className = 'summary-banner';
+  document.getElementById('fix-log-section').classList.remove('on');
+  try {
+    const f = state.fix;
+    const groups = new Map();
+    const existing = new Set();
+    f.registryObj = {};
+
+    const addRecord = (dbCfg, key, rec, isRegistry) => {
+      if (!rec || typeof rec !== 'object') return;
+      let no = String(rec[dbCfg.assessmentField] || rec.AssessmentNo || rec.assessmentNo || '').trim();
+      if (!no && isRegistry) { try { no = decodeURIComponent(key); } catch(e) { no = key; } }
+      if (!no) return;
+      const canon = fixCanon(no);
+      existing.add(canon);
+      const name = String(rec[dbCfg.nameField] || rec.Name || '').trim();
+      const nameKey = fixNameKey(name);
+      if (!nameKey) return;
+      if (!groups.has(canon)) groups.set(canon, { number: no, students: new Map() });
+      const group = groups.get(canon);
+      if (!group.students.has(nameKey)) group.students.set(nameKey, { name, grade: '', records: [], registry: null, where: new Set() });
+      const st = group.students.get(nameKey);
+      st.grade = st.grade || String(rec[dbCfg.gradeField] || rec.Class || '').trim();
+      st.where.add(isRegistry ? 'Enrollment registry' : dbCfg.label);
+      if (isRegistry) st.registry = { key, rec };
+      else st.records.push({ path: `${dbCfg.path}/${key}`, field: dbCfg.assessmentField, nameField: dbCfg.nameField });
+    };
+
+    if (useResults) {
+      const root = (await get(ref(db, DB_CONFIGS.results.path))).val() || {};
+      Object.entries(root).forEach(([key, rec]) => { if (key !== CLEAN_REG_NODE) addRecord(DB_CONFIGS.results, key, rec, false); });
+      f.registryObj = root[CLEAN_REG_NODE] || {};
+      Object.entries(f.registryObj).forEach(([key, rec]) => addRecord(DB_CONFIGS.results, key, rec, true));
+    }
+    if (useBirth) {
+      const root = (await get(ref(db, DB_CONFIGS.birth.path))).val() || {};
+      Object.entries(root).forEach(([key, rec]) => addRecord(DB_CONFIGS.birth, key, rec, false));
+    }
+
+    f.existing = existing;
+    f.groups = Array.from(groups.values())
+      .filter(g => g.students.size > 1)
+      .map(g => ({ number: g.number, students: Array.from(g.students.values()) }))
+      .sort((a, b) => a.number.localeCompare(b.number, undefined, { numeric: true }));
+    f.owners = {};
+    f.merges = {};
+    f.groups.forEach((group, gi) => {
+      let best = 0;
+      const weight = st => (st.registry ? 1000 : 0) + st.records.length;
+      group.students.forEach((st, si) => { if (weight(st) > weight(group.students[best])) best = si; });
+      f.owners[gi] = String(best);
+    });
+    f.skipped = [];
+    document.getElementById('fix-skipped').innerHTML = '';
+    document.getElementById('fix-empty').style.display = f.groups.length ? 'none' : 'block';
+    document.getElementById('fix-preview-section').classList.add('on');
+    fixRender();
+    if (!f.groups.length) notify('✅ No Assessment No is shared by different students.', 'success');
+  } catch (e) {
+    notify('Scan failed: ' + e.message, 'error');
+  } finally {
+    btnScan.disabled = false;
+    icon.className = ''; icon.textContent = '🔍';
+  }
+};
+
+window.runFixUpdate = async () => {
+  const f = state.fix;
+  const { plan, renames } = fixBuildPlan();
+  if (!plan.length && !renames.length) { notify('Nothing to change.', 'error'); return; }
+  if (!confirm(`⚠️ ${plan.length} student(s) will get a new unique KAN number and ${renames.length} misspelt name(s) will be merged into the correct spelling (all their records in the selected databases change).\n\nThis cannot be automatically undone. Continue?`)) return;
+
+  const btnUpd = document.getElementById('fix-btn-update');
+  const btnScan = document.getElementById('fix-btn-scan');
+  const icon = document.getElementById('fix-update-icon');
+  btnUpd.disabled = true; btnScan.disabled = true;
+  icon.className = 'spin'; icon.textContent = '⏳';
+  document.getElementById('fix-log-section').classList.add('on');
+  const logId = 'fix-log';
+  document.getElementById(logId).innerHTML = '';
+  addLog(logId, `Assigning KAN numbers to ${plan.length} student(s); merging ${renames.length} misspelt name(s)`, 'bold');
+
+  const updates = {};
+  const done = [];
+  const skipped = [];
+  let ok = false;
+  try {
+    let nodes = { profiles: {}, contacts: {}, requests: {} };
+    if (plan.some(a => a.student.registry) || renames.some(r => r.student.registry)) {
+      const [profiles, contacts, requests] = await Promise.all([
+        cleanReadNode('enrollmentProfiles'), cleanReadNode('studentContacts'), cleanReadNode('enrollmentRequests')
+      ]);
+      nodes = { profiles, contacts, requests };
+    }
+    const regNumber = reg => String(reg.rec['Assessment No'] || reg.rec.AssessmentNo || reg.rec.assessmentNo || (() => { try { return decodeURIComponent(reg.key); } catch(e) { return reg.key; } })()).trim();
+    const renameForReg = reg => renames.find(r => r.student.registry && r.student.registry === reg);
+    const base = `${DB_CONFIGS.results.path}/${CLEAN_REG_NODE}`;
+    const claimed = new Set();
+    const movedRegistries = new Set();
+
+    for (const a of plan) {
+      const up = {};
+      if (a.student.registry) {
+        const reg = a.student.registry;
+        const rn = renameForReg(reg);
+        let rec = reg.rec;
+        if (rn) {
+          rec = { ...rec, 'Official Student Name': rn.toName };
+          const pk = cleanProfKey(regNumber(reg));
+          if (nodes.profiles[pk]) nodes.profiles[pk] = { ...nodes.profiles[pk], officialName: rn.toName };
+        }
+        const res = await cleanPlanRegistry(reg.key, rec, f.registryObj, nodes, claimed, a.newNo);
+        if (res && res.skipped) { skipped.push(`${a.student.name} (${a.oldNo}): ${res.skipped}`); continue; }
+        if (res) Object.assign(up, res.updates);
+        movedRegistries.add(reg);
+      }
+      a.student.records.forEach(r => { up[`${r.path}/${r.field}`] = a.newNo; });
+      Object.assign(updates, up);
+      done.push(a);
+    }
+
+    // Misspelt names → the correct spelling (numbers untouched).
+    const merged = [];
+    renames.forEach(r => {
+      r.student.records.forEach(rec => { updates[`${rec.path}/${rec.nameField}`] = r.toName; });
+      const reg = r.student.registry;
+      if (reg && !movedRegistries.has(reg)) {
+        updates[`${base}/${reg.key}/Official Student Name`] = r.toName;
+        const pk = cleanProfKey(regNumber(reg));
+        if (nodes.profiles[pk]) updates[`enrollmentProfiles/${pk}/officialName`] = r.toName;
+      }
+      merged.push(r);
+    });
+
+    if (Object.keys(updates).length) {
+      await update(ref(db), updates);
+      const auditTs = Date.now();
+      update(ref(db), { [`AuditLog/${auditTs}_kan_numbers`]: {
+        timestamp: auditTs,
+        user: auth.currentUser.email || auth.currentUser.uid,
+        action: 'assign_unique_assessment_numbers',
+        field: 'Assessment No',
+        detail: `${done.length} student(s) given KAN numbers, ${merged.length} misspelt name(s) merged`
+      } }).catch(e => console.warn('Audit log write skipped (rules may not allow it):', e.message));
+    }
+    ok = true;
+    done.forEach(a => addLog(logId, `✓ ${a.student.name}: ${a.oldNo} → ${a.newNo}`, 'ok'));
+    merged.forEach(r => addLog(logId, `✓ name merged: ${r.student.name} → ${r.toName} (${r.group.number})`, 'ok'));
+    skipped.forEach(msg => addLog(logId, `⚠ skipped — ${msg}`, 'err'));
+    f.mergedCount = merged.length;
+  } catch (e) {
+    addLog(logId, `✗ Update failed — ${e.message}`, 'err');
+    addLog(logId, 'No records were changed (all-or-nothing write).', 'err');
+  }
+
+  f.skipped = skipped;
+  f.plan = done;
+  const mergedCount = ok ? (f.mergedCount || 0) : 0;
+  const banner = document.getElementById('fix-summary');
+  banner.className = `summary-banner on ${ok ? (skipped.length ? 'partial' : 'success') : 'error'}`;
+  document.getElementById('fix-sum-icon').textContent  = ok ? (skipped.length ? '⚠️' : '✅') : '❌';
+  document.getElementById('fix-sum-title').textContent = ok ? 'Records updated!' : 'Update failed — no records changed.';
+  document.getElementById('fix-sum-desc').textContent  = ok ? 'Download the list to tell the affected learners’ teachers the new numbers.' : 'Check the log, then scan again.';
+  document.getElementById('fix-sum-stats').innerHTML = `
+    <div class="stat"><span class="stat-n ok">${ok ? done.length : 0}</span>KAN assigned</div>
+    <div class="stat"><span class="stat-n ok">${mergedCount}</span>Names merged</div>
+    <div class="stat"><span class="stat-n fail">${ok ? skipped.length : plan.length}</span>Skipped / failed</div>`;
+  notify(ok ? `✅ ${done.length} KAN number(s) assigned, ${mergedCount} name(s) merged.` : '⚠️ Update failed — nothing changed.', ok ? 'success' : 'error');
+
+  if (ok) {
+    document.getElementById('fix-preview-section').classList.remove('on');
+    document.getElementById('fix-groups').innerHTML = '';
+    btnUpd.disabled = true;
+    document.getElementById('fix-btn-csv').disabled = !done.length;
+  } else {
+    btnUpd.disabled = false;
+  }
+  btnScan.disabled = false;
+  icon.className = ''; icon.textContent = '🔀';
+};
+
+window.downloadFixCsv = () => {
+  const plan = state.fix.plan || [];
+  if (!plan.length) { notify('Nothing to export.', 'error'); return; }
+  const cell = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+  const lines = ['Student,Grade,Old Assessment No,New Assessment No'].concat(
+    plan.map(a => [a.student.name, a.student.grade, a.oldNo, a.newNo].map(cell).join(',')));
+  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url; link.download = 'new-assessment-numbers.csv';
+  document.body.appendChild(link); link.click(); link.remove();
+  URL.revokeObjectURL(url);
+};
+
+window.clearFix = () => {
+  state.fix = { groups: [], owners: {}, merges: {}, existing: new Set(), registryObj: {}, plan: [], skipped: [] };
+  ['fix-preview-section', 'fix-log-section'].forEach(id => document.getElementById(id).classList.remove('on'));
+  document.getElementById('fix-summary').className = 'summary-banner';
+  document.getElementById('fix-groups').innerHTML = '';
+  document.getElementById('fix-count-row').innerHTML = '';
+  document.getElementById('fix-skipped').innerHTML = '';
+  document.getElementById('fix-btn-update').disabled = true;
+  document.getElementById('fix-btn-csv').disabled = true;
+};
+
 // ── Enter key shortcuts ───────────────────────────────────────
 document.addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
@@ -2211,7 +3256,498 @@ document.addEventListener('keydown', e => {
 initSearch('adm');
 initSearch('name');
 
+
+// Stepper state: n = current step (1-3); 4 = all done.
+function setSteps(prefix, n) {
+  document.querySelectorAll(`.steps[data-for="${prefix}"] li`).forEach((li, i) => {
+    li.classList.toggle('done', i + 1 < n);
+    li.classList.toggle('on', i + 1 === n);
+  });
+}
+
+// ── EXCEL IMPORT: class list → unique KAN numbers checked against EVERY path ──
+state.imp = { rows: [], plan: [], scan: null, issued: new Set() };
+const impCanon   = v => String(v == null ? '' : v).toLowerCase().replace(/[\s\/\-]/g, '');
+const impNameKey = v => String(v || '').toLowerCase().split(/[^a-z]+/).filter(Boolean).sort().join(' ');
+const impDecode  = k => { try { return decodeURIComponent(k); } catch(e) { return k; } };
+// Nodes keyed by Assessment No. (read with ?shallow=true so no private data is downloaded).
+const IMP_KEY_PATHS = ['enrollmentProfiles','studentContacts','enrollmentRequests','enrollmentPrivate','enrollmentMedical','studentPhotos','studentCerts'];
+
+// Grade is stored in the same style the database already uses (e.g. "1" or "Grade 1").
+function impGradeValue(n) {
+  const re = new RegExp('^(grade\\s*)?0?' + n + '$', 'i');
+  const tally = {};
+  searchCache.records.forEach(r => { const g = (r.grade || '').trim(); if (re.test(g)) tally[g] = (tally[g] || 0) + 1; });
+  const best = Object.entries(tally).sort((a, b) => b[1] - a[1])[0];
+  return best ? best[0] : String(n);
+}
+
+async function impShallowKeys(path) {
+  const token = await auth.currentUser.getIdToken();
+  const url = `${firebaseConfig.databaseURL}/${path}.json?shallow=true&auth=${encodeURIComponent(token)}`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const j = await res.json();
+  return j && typeof j === 'object' ? Object.keys(j) : [];
+}
+
+// Reads every place an Assessment No. can live. Returns the set of numbers in use + existing learner names.
+async function impScanAll() {
+  const used = new Set();
+  const names = new Map();                 // nameKey -> [{no, grade, db}]
+  const checked = [], unreadable = [];
+  const roots = {};
+  const addNo = v => { const c = impCanon(v); if (c) used.add(c); };
+
+  const visit = (dbCfg, label, key, rec, isReg) => {
+    if (!rec || typeof rec !== 'object') return;
+    const nos = [rec[dbCfg.assessmentField], rec['Assessment No'], rec.AssessmentNo, rec.assessmentNo];
+    nos.forEach(addNo);
+    if (isReg) addNo(impDecode(key));
+    const nk = impNameKey(rec[dbCfg.nameField] || rec.Name || '');
+    if (nk) {
+      if (!names.has(nk)) names.set(nk, []);
+      names.get(nk).push({ no: String(nos.find(x => x) || (isReg ? impDecode(key) : '') || '').trim(), grade: String(rec[dbCfg.gradeField] || rec.Class || '').trim(), db: label });
+    }
+  };
+
+  const jobs = [
+    get(ref(db, DB_CONFIGS.results.path)).then(s => {
+      const root = s.val() || {}; let n = 0; roots.results = root;
+      Object.entries(root).forEach(([k, rec]) => { if (k !== CLEAN_REG_NODE) { visit(DB_CONFIGS.results, 'Results DB', k, rec, false); n++; } });
+      const reg = root[CLEAN_REG_NODE] || {};
+      Object.entries(reg).forEach(([k, rec]) => visit(DB_CONFIGS.results, 'Enrollment registry', k, rec, true));
+      checked.push(`Results DB (${n})`, `Enrollment registry (${Object.keys(reg).length})`);
+    }).catch(e => unreadable.push(`Results DB — ${e.message}`)),
+    get(ref(db, DB_CONFIGS.birth.path)).then(s => {
+      const root = s.val() || {}; let n = 0; roots.birth = root;
+      Object.entries(root).forEach(([k, rec]) => { visit(DB_CONFIGS.birth, 'Birth Registration DB', k, rec, false); n++; });
+      checked.push(`Birth Registration DB (${n})`);
+    }).catch(e => unreadable.push(`Birth Registration DB — ${e.message}`))
+  ];
+  IMP_KEY_PATHS.forEach(p => jobs.push(
+    impShallowKeys(p).then(keys => { keys.forEach(k => addNo(impDecode(k))); checked.push(`${p} (${keys.length})`); })
+      .catch(e => unreadable.push(`${p} — ${e.message}`))
+  ));
+  await Promise.all(jobs);
+  // Results/Birth are essential: if either could not be read, numbers cannot be guaranteed unique.
+  const critical = unreadable.some(u => /^(Results DB|Birth Registration DB)/.test(u));
+  return { used, names, checked, unreadable, critical, roots };
+}
+
+async function handleImpFile(e) {
+  const file = e.target.files[0];
+  const statusEl = document.getElementById('imp-file-status');
+  const textEl = document.getElementById('imp-file-text');
+  state.imp.rows = []; state.imp.plan = [];
+  document.getElementById('imp-btn-xlsx').disabled = true;
+  if (!file) { textEl.innerHTML = '📄 Click to choose file…'; statusEl.className = 'file-status'; statusEl.textContent = ''; return; }
+  textEl.innerHTML = `📄 <span class="fname">${esc(file.name)}</span>`;
+  statusEl.className = 'file-status'; statusEl.textContent = 'Reading file…';
+  try {
+    if (typeof XLSX === 'undefined') throw new Error('Spreadsheet library failed to load — check your connection and reload.');
+    const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+    let rows = [], headerIdx = -1, nameCols = [], uliCol = -1, usedFallback = false;
+    for (const sn of wb.SheetNames) {
+      const r = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, defval: '', raw: false });
+      for (let i = 0; i < Math.min(r.length, 15); i++) {
+        const cells = r[i].map(c => String(c).trim().toLowerCase());
+        const full = cells.findIndex(c => /^(learner|student|pupil|full|official)s?'?s?\s*names?$/.test(c) || /^names?$/.test(c) || /(learner|student|pupil|official).*name/.test(c));
+        const parts = [];
+        cells.forEach((c, idx) => { if (/^(first|middle|second|other|given|sur|last|family)\s*-?\s*names?$|^(surname|firstname|lastname|middlename)$/.test(c)) parts.push(idx); });
+        if (full !== -1 || parts.length) {
+          headerIdx = i; nameCols = full !== -1 ? [full] : parts;
+          uliCol = cells.findIndex(c => /unique learner identifier|^uli$|\buli\b/.test(c));
+          break;
+        }
+      }
+      if (headerIdx !== -1) { rows = r; break; }
+      if (!rows.length) rows = r;
+    }
+    if (headerIdx === -1) {
+      // No recognisable header: use the first column as the name column.
+      nameCols = [0]; usedFallback = true;
+      headerIdx = rows.length && /name|learner|student|pupil|no\.?$/i.test(String(rows[0][0] || '')) ? 0 : -1;
+    }
+    const out = [], seen = new Set();
+    let dupInFile = 0;
+    for (let i = headerIdx + 1; i < rows.length; i++) {
+      const row = rows[i];
+      let name = nameCols.map(c => String(row[c] ?? '').trim()).filter(Boolean).join(' ').replace(/\s+/g, ' ');
+      if (!name || (name.match(/[A-Za-z]/g) || []).length < 2) continue;
+      if (/^(total|totals|boys|girls|name|names|learner|learners)\b/i.test(name)) continue;
+      const nk = impNameKey(name);
+      if (!nk) continue;
+      if (seen.has(nk)) { dupInFile++; out.push({ name, uli: '', dupInFile: true }); continue; }
+      seen.add(nk);
+      out.push({ name, uli: uliCol !== -1 ? String(row[uliCol] ?? '').trim() : '', dupInFile: false });
+    }
+    if (!out.length) throw new Error('No learner names found — check the file has a Name column.');
+    state.imp.rows = out; setSteps('imp', 2);
+    statusEl.className = 'file-status ok';
+    statusEl.textContent = `✓ ${out.length - dupInFile} learner(s) loaded` + (dupInFile ? `, ${dupInFile} repeated name(s) in the file will be skipped` : '') + (usedFallback ? ' — no "Name" header found, used the first column.' : '.');
+  } catch (err) {
+    state.imp.rows = []; setSteps('imp', 1);
+    statusEl.className = 'file-status err';
+    statusEl.textContent = '✗ ' + err.message;
+    notify('File read failed: ' + err.message, 'error');
+  }
+}
+
+// Assigns the next free KAN number to every learner that will be added.
+function impBuildPlan(scan) {
+  const allowDups = document.getElementById('imp-allow-dups').checked;
+  const upper = document.getElementById('imp-upper').checked;
+  const gradeNo = document.getElementById('imp-grade').value;
+  const grade = impGradeValue(gradeNo);
+  const used = new Set(scan.used);
+  state.imp.issued.forEach(c => used.add(c));
+  const startRaw = document.getElementById('imp-start').value.replace(/\D/g, '');
+  let counter = startRaw ? parseInt(startRaw, 10) : 0;
+  if (!startRaw) {
+    used.forEach(c => { const m = /^kan(\d{9})$/.exec(c); if (m) counter = Math.max(counter, parseInt(m[1], 10)); });
+    counter += 1;
+  }
+  const nextKan = () => {
+    for (;;) {
+      const n = 'KAN' + String(counter++).padStart(9, '0');
+      if (!used.has(n.toLowerCase())) { used.add(n.toLowerCase()); return n; }
+    }
+  };
+  return state.imp.rows.map(r => {
+    const name = upper ? r.name.toUpperCase() : r.name;
+    if (r.dupInFile) return { name, grade, uli: r.uli, status: 'DUPFILE', number: '' };
+    const hits = scan.names.get(impNameKey(r.name)) || [];
+    if (hits.length && !allowDups) {
+      const h = hits[0];
+      return { name, grade, uli: r.uli, status: 'EXISTS', number: h.no || '', keep: true, existing: `${h.no || '—'}${h.grade ? ' · Grade ' + h.grade : ''} (${h.db})` };
+    }
+    return { name, grade, uli: r.uli, status: 'NEW', number: nextKan() };
+  });
+}
+
+function impRender(plan, scan) {
+  const tbody = document.getElementById('imp-tbody');
+  tbody.innerHTML = '';
+  const badge = { NEW: ['badge-new', '🆕 ASSIGNED'], EXISTS: ['badge-existing', 'ALREADY IN DB'], DUPFILE: ['badge-existing', 'REPEATED IN FILE'] };
+  plan.forEach((p, i) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td style="color:rgba(10,15,26,.3);font-family:var(--mono);font-size:11px;">${i + 1}</td>
+      <td data-label="Learner" style="font-weight:500;">${esc(p.name)}</td>
+      <td data-label="Grade">${esc(p.grade)}</td>
+      <td data-label="Assessment No." class="td-new" style="font-family:'JetBrains Mono',monospace;">${p.number ? esc(p.number) : '—'}${p.keep ? ' <span style="font-size:10px;color:var(--text3);">(existing)</span>' : ''}</td>
+      <td data-label="ULI" class="td-old">${esc(p.uli || '—')}</td>
+      <td data-label="Status"><span class="badge ${badge[p.status][0]}">${badge[p.status][1]}</span>${p.existing ? `<div style="font-size:11px;color:var(--text3);margin-top:3px;">${esc(p.existing)}</div>` : ''}</td>`;
+    tbody.appendChild(tr);
+  });
+  const nNew = plan.filter(p => p.status === 'NEW').length;
+  const nEx = plan.filter(p => p.status === 'EXISTS').length;
+  const nDup = plan.filter(p => p.status === 'DUPFILE').length;
+  document.getElementById('imp-preview-sub').textContent = `${nNew} learner(s) assigned a unique number — nothing saved to the database`;
+  document.getElementById('imp-count-row').innerHTML =
+    `<div class="count-chip"><b>${nNew}</b> new</div><div class="count-chip"><b>${nEx}</b> already in DB</div><div class="count-chip"><b>${nDup}</b> repeated in file</div><div class="count-chip"><b>${scan.used.size}</b> numbers checked</div>`;
+  const note = [`<strong>Paths checked:</strong> ${esc(scan.checked.join(', ') || 'none')}.`];
+  if (scan.unreadable.length) note.push(`<span style="color:var(--red);"><strong>Could not read:</strong> ${esc(scan.unreadable.join('; '))}</span>`);
+  document.getElementById('imp-scan-note').innerHTML = note.join('<br>');
+  document.getElementById('imp-empty').style.display = plan.length ? 'none' : 'block';
+  document.getElementById('imp-preview-section').classList.add('on');
+}
+
+window.runImpPreview = async () => {
+  if (!auth.currentUser) { notify('Please sign in first.', 'error'); return; }
+  if (!state.imp.rows.length) { notify('Upload a learners file first.', 'error'); return; }
+  const btn = document.getElementById('imp-btn-preview'), icon = document.getElementById('imp-preview-icon');
+  btn.disabled = true; icon.className = 'spin'; icon.textContent = '⏳';
+  document.getElementById('imp-btn-xlsx').disabled = true;
+  try {
+    if (!searchCache.records.length) await loadSearchCache();
+    const scan = await impScanAll();
+    state.imp.scan = scan;
+    const plan = impBuildPlan(scan);
+    state.imp.plan = plan;
+    impRender(plan, scan);
+    const nNew = plan.filter(p => p.status === 'NEW').length;
+    if (scan.critical) {
+      state.imp.plan = [];
+      notify('Could not read the Results or Birth database — numbers cannot be guaranteed unique. Nothing can be saved.', 'error');
+    } else {
+      document.getElementById('imp-btn-xlsx').disabled = !state.imp.plan.length; setSteps('imp', 3);
+      notify(nNew ? `${nNew} unique number(s) assigned — download the Excel file.` : 'No new numbers needed.', nNew ? 'success' : '');
+    }
+  } catch (e) {
+    notify('Preview failed: ' + e.message, 'error'); console.error(e);
+  }
+  btn.disabled = false; icon.className = ''; icon.textContent = '🔍';
+};
+
+window.downloadImpXlsx = () => {
+  const list = state.imp.plan.filter(p => p.status !== 'DUPFILE');
+  if (!list.length) { notify('Nothing to download yet.', 'error'); return; }
+  const aoa = [['#', 'Learner Name', 'Grade', 'Temporary Assessment No', 'KNEC Assessment No (fill when issued)', 'ULI', 'Note']].concat(list.map((p, i) =>
+    [i + 1, p.name, p.grade, p.number, '', p.uli || '', p.status === 'EXISTS' ? 'Already in database — existing number kept' : '']));
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols'] = [{ wch: 5 }, { wch: 36 }, { wch: 8 }, { wch: 24 }, { wch: 36 }, { wch: 22 }, { wch: 40 }];
+  XLSX.utils.book_append_sheet(wb, ws, 'Assessment Nos');
+  XLSX.writeFile(wb, `grade-${list[0].grade}-assessment-numbers.xlsx`.replace(/\s+/g, '-'));
+  setSteps('imp', 4);
+  // Reserve these numbers for this session so the next file never reuses them.
+  list.forEach(p => { if (p.status === 'NEW') state.imp.issued.add(p.number.toLowerCase()); });
+  notify(`✅ Downloaded ${list.length} learner(s). Numbers reserved for the rest of this session.`, 'success');
+};
+
+window.clearImp = () => {
+  state.imp.rows = []; state.imp.plan = []; state.imp.scan = null; setSteps('imp', 1);
+  document.getElementById('imp-file').value = '';
+  document.getElementById('imp-file-text').innerHTML = '📄 Click to choose file…';
+  const st = document.getElementById('imp-file-status'); st.className = 'file-status'; st.textContent = '';
+  document.getElementById('imp-btn-xlsx').disabled = true;
+  document.getElementById('imp-preview-section').classList.remove('on');
+  document.getElementById('imp-tbody').innerHTML = '';
+};
+
+
+// ── BULK KNEC REPLACE: temporary KAN numbers → real KNEC numbers (from Excel) ──
+state.kn = { rows: [], issues: [], updates: null, ready: 0 };
+
+async function handleKnFile(e) {
+  const file = e.target.files[0];
+  const statusEl = document.getElementById('kn-file-status');
+  const textEl = document.getElementById('kn-file-text');
+  state.kn.rows = []; state.kn.updates = null;
+  document.getElementById('kn-btn-update').disabled = true;
+  if (!file) { textEl.innerHTML = '📄 Click to choose file…'; statusEl.className = 'file-status'; statusEl.textContent = ''; return; }
+  textEl.innerHTML = `📄 <span class="fname">${esc(file.name)}</span>`;
+  statusEl.className = 'file-status'; statusEl.textContent = 'Reading file…';
+  try {
+    if (typeof XLSX === 'undefined') throw new Error('Spreadsheet library failed to load — check your connection and reload.');
+    const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+    let rows = [], h = -1, oldCol = -1, newCol = -1, nameCol = -1;
+    for (const sn of wb.SheetNames) {
+      const r = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, defval: '', raw: false });
+      for (let i = 0; i < Math.min(r.length, 15); i++) {
+        const cells = r[i].map(c => String(c).trim().toLowerCase());
+        const nc = cells.findIndex(c => /knec|new assessment|official assessment|^new\b/.test(c));
+        if (nc === -1) continue;
+        let oc = cells.findIndex((c, idx) => idx !== nc && /temporary|temp\b|placeholder|old|current|\bkan\b/.test(c));
+        if (oc === -1) oc = cells.findIndex((c, idx) => idx !== nc && /assessment|index/.test(c));
+        if (oc === -1) continue;
+        h = i; oldCol = oc; newCol = nc;
+        nameCol = cells.findIndex(c => /learner name|student name|^names?$/.test(c));
+        break;
+      }
+      if (h !== -1) { rows = r; break; }
+    }
+    if (h === -1) throw new Error('Could not find the "Temporary Assessment No" and "KNEC Assessment No" columns.');
+    const out = [];
+    for (let i = h + 1; i < rows.length; i++) {
+      const row = rows[i];
+      const oldNo = String(row[oldCol] ?? '').trim();
+      const newNo = String(row[newCol] ?? '').trim();
+      if (!oldNo && !newNo) continue;
+      out.push({ name: nameCol !== -1 ? String(row[nameCol] ?? '').trim() : '', oldNo, newNo: newNo ? cleanNo(newNo.replace(/\s+/g, '')) : '' });
+    }
+    if (!out.length) throw new Error('No rows found below the header.');
+    state.kn.rows = out; setSteps('kn', 2);
+    const filled = out.filter(r => r.newNo).length;
+    statusEl.className = 'file-status ok';
+    statusEl.textContent = `✓ ${out.length} row(s) loaded — ${filled} with a KNEC number, ${out.length - filled} still blank.`;
+  } catch (err) {
+    state.kn.rows = []; setSteps('kn', 1);
+    statusEl.className = 'file-status err';
+    statusEl.textContent = '✗ ' + err.message;
+    notify('File read failed: ' + err.message, 'error');
+  }
+}
+
+// Builds the full replacement plan from the current database state.
+async function knBuildPlan() {
+  const scan = await impScanAll();
+  if (scan.critical) throw new Error('Could not read the Results or Birth database — nothing can be replaced safely.');
+  const rowsIn = state.kn.rows.filter(r => r.newNo);
+  const canon = impCanon;
+  const oldSet = new Set(rowsIn.map(r => canon(r.oldNo)));
+  const used = new Set([...scan.used].filter(c => !oldSet.has(c)));     // numbers held by anyone else
+
+  // Index every record by its current number.
+  const idx = new Map();
+  const add = (no, t) => { const c = canon(no); if (!c) return; if (!idx.has(c)) idx.set(c, []); idx.get(c).push(t); };
+  [['results', DB_CONFIGS.results], ['birth', DB_CONFIGS.birth]].forEach(([k, cfg]) => {
+    Object.entries(scan.roots[k] || {}).forEach(([key, rec]) => {
+      if (key === CLEAN_REG_NODE || !rec || typeof rec !== 'object') return;
+      add(rec[cfg.assessmentField], { type: 'plain', cfg, key });
+    });
+  });
+  const registry = (scan.roots.results || {})[CLEAN_REG_NODE] || {};
+  Object.entries(registry).forEach(([key, rec]) => {
+    if (!rec || typeof rec !== 'object') return;
+    add(rec['Assessment No'] || rec.AssessmentNo || rec.assessmentNo || impDecode(key), { type: 'reg', key, rec });
+  });
+
+  const count = (arr) => arr.reduce((m, x) => m.set(x, (m.get(x) || 0) + 1), new Map());
+  const oldCount = count(rowsIn.map(r => canon(r.oldNo)));
+  const newCount = count(rowsIn.map(r => canon(r.newNo)));
+
+  const result = [];   // {row, status, reason, targets}
+  rowsIn.forEach(r => {
+    const oc = canon(r.oldNo), nc = canon(r.newNo);
+    const res = { row: r, status: 'READY', reason: '', targets: [] };
+    if (!oc) { res.status = 'SKIP'; res.reason = 'No temporary number on this row'; }
+    else if (oc === nc) { res.status = 'SKIP'; res.reason = 'Already has this number'; }
+    else if (oldCount.get(oc) > 1) { res.status = 'SKIP'; res.reason = 'Temporary number appears more than once in the file'; }
+    else if (newCount.get(nc) > 1) { res.status = 'SKIP'; res.reason = 'KNEC number appears more than once in the file'; }
+    else if (!idx.has(oc)) { res.status = 'SKIP'; res.reason = 'Temporary number not found in any database'; }
+    else if (used.has(nc)) { res.status = 'SKIP'; res.reason = 'KNEC number is already used by another record'; }
+    else res.targets = idx.get(oc);
+    result.push(res);
+  });
+
+  // Plain Results/Birth fields, plus enrollment-registry learners (moved with all their related data).
+  const ready = result.filter(x => x.status === 'READY');
+  const needsReg = ready.some(x => x.targets.some(t => t.type === 'reg'));
+  let nodes = { profiles: {}, contacts: {}, requests: {} };
+  if (needsReg) {
+    const [profiles, contacts, requests] = await Promise.all([cleanReadNode('enrollmentProfiles'), cleanReadNode('studentContacts'), cleanReadNode('enrollmentRequests')]);
+    nodes = { profiles, contacts, requests };
+  }
+  const claimed = new Set();
+  const updates = {};
+  const regJobs = [];
+  ready.forEach(x => {
+    x.up = {};
+    x.targets.forEach(t => { if (t.type === 'plain') x.up[`${t.cfg.path}/${t.key}/${t.cfg.assessmentField}`] = x.row.newNo; });
+    x.targets.filter(t => t.type === 'reg').forEach(t => regJobs.push({ x, t }));
+  });
+  for (let i = 0; i < regJobs.length; i += 20) {
+    await Promise.all(regJobs.slice(i, i + 20).map(async ({ x, t }) => {
+      const plan = await cleanPlanRegistry(t.key, t.rec, registry, nodes, claimed, x.row.newNo);
+      if (!plan) return;
+      if (plan.skipped) { x.status = 'SKIP'; x.reason = plan.skipped; return; }
+      Object.assign(x.up, plan.updates);
+    }));
+  }
+  ready.forEach(x => { if (x.status === 'READY') Object.assign(updates, x.up); });
+  return { result, updates, ready: result.filter(x => x.status === 'READY').length };
+}
+
+window.runKnPreview = async () => {
+  if (!auth.currentUser) { notify('Please sign in first.', 'error'); return; }
+  if (!state.kn.rows.length) { notify('Upload the Excel file first.', 'error'); return; }
+  const btn = document.getElementById('kn-btn-preview'), icon = document.getElementById('kn-preview-icon');
+  btn.disabled = true; icon.className = 'spin'; icon.textContent = '⏳';
+  document.getElementById('kn-btn-update').disabled = true;
+  document.getElementById('kn-btn-report').disabled = true;
+  document.getElementById('kn-summary').className = 'summary-banner';
+  document.getElementById('kn-log-section').classList.remove('on');
+  try {
+    const plan = await knBuildPlan();
+    const pending = state.kn.rows.filter(r => !r.newNo).length;
+    state.kn.updates = Object.keys(plan.updates).length ? plan.updates : null;
+    state.kn.ready = plan.ready;
+    state.kn.issues = plan.result.filter(x => x.status !== 'READY');
+    const shown = plan.result.slice(0, 500);
+    document.getElementById('kn-tbody').innerHTML = shown.map((x, i) => `
+      <tr><td>${i + 1}</td><td data-label="Learner">${esc(x.row.name || '—')}</td>
+      <td data-label="Temporary No." style="font-family:'JetBrains Mono',monospace;">${esc(x.row.oldNo)}</td>
+      <td data-label="KNEC No." class="td-new" style="font-family:'JetBrains Mono',monospace;">${esc(x.row.newNo)}</td>
+      <td data-label="Status">${x.status === 'READY' ? '<span class="badge badge-new">WILL REPLACE</span>' : `<span class="badge badge-existing">SKIPPED</span><div style="font-size:11px;color:var(--text3);margin-top:3px;">${esc(x.reason)}</div>`}</td></tr>`).join('')
+      + (plan.result.length > shown.length ? `<tr><td colspan="5">… and ${plan.result.length - shown.length} more (all are processed)</td></tr>` : '');
+    document.getElementById('kn-empty').style.display = plan.result.length ? 'none' : 'block';
+    document.getElementById('kn-preview-sub').textContent = `${plan.ready} learner(s) will be updated`;
+    document.getElementById('kn-count-row').innerHTML = `
+      <div class="stat"><span class="stat-n ok">${plan.ready}</span>To replace</div>
+      <div class="stat"><span class="stat-n fail">${state.kn.issues.length}</span>Skipped</div>
+      <div class="stat"><span class="stat-n total">${pending}</span>KNEC still blank</div>
+      <div class="stat"><span class="stat-n total">${Object.keys(plan.updates).length}</span>Database paths</div>`;
+    document.getElementById('kn-preview-section').classList.add('on');
+    document.getElementById('kn-btn-update').disabled = !state.kn.updates; setSteps('kn', state.kn.updates ? 3 : 2);
+    document.getElementById('kn-btn-report').disabled = !state.kn.issues.length;
+    notify(plan.ready ? `${plan.ready} learner(s) ready to replace.` : 'Nothing can be replaced — see the skipped reasons.', plan.ready ? 'success' : 'error');
+  } catch (e) {
+    notify('Preview failed: ' + e.message, 'error'); console.error(e);
+  }
+  btn.disabled = false; icon.className = ''; icon.textContent = '🔍';
+};
+
+window.runKnUpdate = async () => {
+  if (!auth.currentUser) { notify('Please sign in first.', 'error'); return; }
+  if (!state.kn.updates) { notify('Run a preview first.', 'error'); return; }
+  const expected = state.kn.ready;
+  if (!confirm(`⚠️ ${expected} learner(s) will have their temporary Assessment No replaced by the KNEC number in all databases (one all-or-nothing update).\n\nThis cannot be automatically undone. Continue?`)) return;
+  const btnUpd = document.getElementById('kn-btn-update'), btnPrev = document.getElementById('kn-btn-preview');
+  const icon = document.getElementById('kn-update-icon');
+  btnUpd.disabled = true; btnPrev.disabled = true; icon.className = 'spin'; icon.textContent = '⏳';
+  document.getElementById('kn-log-section').classList.add('on');
+  const logId = 'kn-log';
+  document.getElementById(logId).innerHTML = '';
+  addLog(logId, `Replacing ${expected} temporary number(s) with KNEC numbers`, 'bold');
+  addLog(logId, 'Re-checking the database before writing…', 'info');
+  let ok = false, done = 0;
+  try {
+    const fresh = await knBuildPlan();
+    if (fresh.ready !== expected) throw new Error(`The database changed since the preview (${fresh.ready} ready now, ${expected} before). Run Check & Preview again.`);
+    await update(ref(db), fresh.updates);
+    done = fresh.ready; ok = true;
+    const auditTs = Date.now();
+    update(ref(db), { [`AuditLog/${auditTs}_knec_bulk`]: {
+      timestamp: auditTs, user: auth.currentUser.email || auth.currentUser.uid,
+      action: 'bulk_knec_replace', field: 'Assessment No',
+      detail: `${done} temporary number(s) replaced by KNEC numbers (bulk Excel)`
+    } }).catch(e => console.warn('Audit log write skipped (rules may not allow it):', e.message));
+    _cacheInvalidate();
+    fresh.result.filter(x => x.status === 'READY').slice(0, 40).forEach(x => addLog(logId, `✓ ${x.row.name || ''} ${x.row.oldNo} → ${x.row.newNo}`, 'ok'));
+    if (done > 40) addLog(logId, `… and ${done - 40} more`, 'info');
+  } catch (e) {
+    addLog(logId, `✗ ${e.message}`, 'err');
+    addLog(logId, 'No records were changed (all-or-nothing write).', 'err');
+  }
+  addLog(logId, '─'.repeat(50), 'info');
+  addLog(logId, ok ? `Done — ${done} learner(s) updated.` : 'Done — nothing written.', 'bold');
+  document.getElementById('kn-summary').className = `summary-banner on ${ok ? 'success' : 'error'}`;
+  document.getElementById('kn-sum-icon').textContent = ok ? '✅' : '❌';
+  document.getElementById('kn-sum-title').textContent = ok ? 'KNEC numbers applied!' : 'Replacement failed — no records changed.';
+  document.getElementById('kn-sum-desc').textContent = ok ? 'Temporary numbers were replaced in all selected paths. Download the skipped list for anything left.' : 'See the log above.';
+  document.getElementById('kn-sum-stats').innerHTML = `
+    <div class="stat"><span class="stat-n ok">${done}</span>Updated</div>
+    <div class="stat"><span class="stat-n fail">${state.kn.issues.length}</span>Skipped</div>`;
+  notify(ok ? `✅ ${done} learner(s) updated with KNEC numbers.` : '⚠️ Replacement failed — nothing changed.', ok ? 'success' : 'error');
+  if (ok) { setSteps('kn', 4); state.kn.updates = null; document.getElementById('kn-preview-section').classList.remove('on'); }
+  icon.className = ''; icon.textContent = '⚡'; btnPrev.disabled = false; btnUpd.disabled = true;
+};
+
+window.downloadKnReport = () => {
+  if (!state.kn.issues.length) { notify('Nothing skipped.', 'error'); return; }
+  const aoa = [['Learner', 'Temporary Assessment No', 'KNEC Assessment No', 'Reason skipped']].concat(
+    state.kn.issues.map(x => [x.row.name, x.row.oldNo, x.row.newNo, x.reason]));
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols'] = [{ wch: 36 }, { wch: 24 }, { wch: 22 }, { wch: 52 }];
+  XLSX.utils.book_append_sheet(wb, ws, 'Skipped');
+  XLSX.writeFile(wb, 'knec-replace-skipped.xlsx');
+};
+
+window.clearKn = () => {
+  state.kn = { rows: [], issues: [], updates: null, ready: 0 }; setSteps('kn', 1);
+  document.getElementById('kn-file').value = '';
+  document.getElementById('kn-file-text').innerHTML = '📄 Click to choose file…';
+  const st = document.getElementById('kn-file-status'); st.className = 'file-status'; st.textContent = '';
+  document.getElementById('kn-btn-update').disabled = true;
+  document.getElementById('kn-btn-report').disabled = true;
+  ['kn-preview-section','kn-log-section'].forEach(id => document.getElementById(id).classList.remove('on'));
+  document.getElementById('kn-summary').className = 'summary-banner';
+  document.getElementById('kn-tbody').innerHTML = '';
+};
+
 // ── Init ULI Import tab ─────────────────────────────────────────
+document.getElementById('kn-file').addEventListener('change', handleKnFile);
+document.getElementById('imp-file').addEventListener('change', handleImpFile);
+document.querySelector('.tabs').setAttribute('role', 'tablist');
+document.querySelectorAll('.tab-btn').forEach(b => { b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(b.classList.contains('active'))); });
+document.querySelectorAll('.file-drop').forEach(d => {
+  ['dragenter', 'dragover'].forEach(ev => d.addEventListener(ev, () => d.classList.add('drag')));
+  ['dragleave', 'drop', 'dragend'].forEach(ev => d.addEventListener(ev, () => d.classList.remove('drag')));
+});
 document.getElementById('uli-file').addEventListener('change', handleUliFile);
 populateUliGradeSelect();
 </script>
