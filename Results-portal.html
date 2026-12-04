@@ -136,11 +136,22 @@ document.addEventListener('DOMContentLoaded', () => {
  
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+<script>
+/* Export libs (xlsx, jsPDF, autotable) are only needed on button clicks — load them after first paint, off the critical path. */
+(function(){
+  function add(src){ return new Promise(function(res){ var t=document.createElement("script"); t.src=src; t.async=false; t.onload=t.onerror=res; document.head.appendChild(t); }); }
+  function go(){
+    add("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js");
+    add("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js").then(function(){
+      add("https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js");
+    });
+  }
+  function idle(){ (window.requestIdleCallback||function(f){setTimeout(f,1500);})(go,{timeout:4000}); }
+  if(document.readyState==="complete") idle(); else window.addEventListener("load",idle);
+})();
+</script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.js"></script>
 <!-- DataTables + ColumnControl — powers the Quick Entry score sheet (sort / search / per-column filter list) -->
 <link rel="stylesheet" href="https://cdn.datatables.net/2.3.8/css/dataTables.dataTables.min.css">
 <link rel="stylesheet" href="https://cdn.datatables.net/columncontrol/1.2.1/css/columnControl.dataTables.min.css">
@@ -322,6 +333,65 @@ body::before{
 ══════════════════════════════════════════ */
 .view{display:none;}
 .view.active{display:block;}
+/* ══ Sidebar-click build-up animation (class .vt-enter is added by _vtEnter() for ~1.6s; transform/opacity only = GPU-cheap) ══ */
+@keyframes vtFade{from{opacity:0}to{opacity:1}}
+@keyframes vtRise{from{opacity:0;transform:translate3d(0,22px,0)}to{opacity:1;transform:none}}
+@keyframes vtPop{from{opacity:0;transform:translate3d(0,20px,0) scale(.92)}60%{opacity:1;transform:translate3d(0,-3px,0) scale(1.02)}to{opacity:1;transform:none}}
+@keyframes vtIcon{from{opacity:0;transform:scale(0) rotate(-30deg)}to{opacity:1;transform:none}}
+@keyframes vtSlide{from{opacity:0;transform:translate3d(-16px,0,0)}to{opacity:1;transform:none}}
+@keyframes vtRow{from{opacity:0;transform:translate3d(0,10px,0)}to{opacity:1;transform:none}}
+@keyframes vtSweep{0%{transform:scaleX(0);opacity:1}70%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:0}}
+@keyframes vtNav{0%{transform:scale(.7) rotate(-12deg)}55%{transform:scale(1.18)}100%{transform:none}}
+.view.vt-enter{animation:vtFade .3s ease both;}
+.vt-enter > *{animation:vtRise .6s cubic-bezier(.2,.8,.2,1) backwards;}
+.vt-enter > *:nth-child(1){animation-delay:0.03s;}
+.vt-enter > *:nth-child(2){animation-delay:0.10s;}
+.vt-enter > *:nth-child(3){animation-delay:0.17s;}
+.vt-enter > *:nth-child(4){animation-delay:0.24s;}
+.vt-enter > *:nth-child(5){animation-delay:0.31s;}
+.vt-enter > *:nth-child(6){animation-delay:0.38s;}
+.vt-enter > *:nth-child(7){animation-delay:0.45s;}
+.vt-enter > *:nth-child(8){animation-delay:0.52s;}
+.vt-enter > *:nth-child(n+9){animation-delay:.55s;}
+.vt-enter > .kpi-grid,.vt-enter > .grid-2,.vt-enter > .grid-3{animation:none;}
+.vt-enter .kpi-card{animation:vtPop .65s cubic-bezier(.2,.8,.2,1) backwards;}
+.vt-enter .kpi-card:nth-child(1){animation-delay:0.10s;}
+.vt-enter .kpi-card:nth-child(2){animation-delay:0.17s;}
+.vt-enter .kpi-card:nth-child(3){animation-delay:0.24s;}
+.vt-enter .kpi-card:nth-child(4){animation-delay:0.31s;}
+.vt-enter .kpi-card:nth-child(5){animation-delay:0.38s;}
+.vt-enter .kpi-card:nth-child(6){animation-delay:0.45s;}
+.vt-enter .kpi-card:nth-child(7){animation-delay:0.52s;}
+.vt-enter .kpi-card:nth-child(8){animation-delay:0.59s;}
+.vt-enter .kpi-card:nth-child(n+9){animation-delay:.7s;}
+.vt-enter .kpi-icon{animation:vtIcon .7s cubic-bezier(.34,1.56,.64,1) .35s backwards;}
+.vt-enter .grid-2 > .card,.vt-enter .grid-3 > .card{animation:vtRise .65s cubic-bezier(.2,.8,.2,1) backwards;}
+.vt-enter .grid-2 > .card:nth-child(1),.vt-enter .grid-3 > .card:nth-child(1){animation-delay:.2s;}
+.vt-enter .grid-2 > .card:nth-child(2),.vt-enter .grid-3 > .card:nth-child(2){animation-delay:.3s;}
+.vt-enter .grid-2 > .card:nth-child(n+3),.vt-enter .grid-3 > .card:nth-child(n+3){animation-delay:.4s;}
+.vt-enter .data-table tbody tr{animation:vtRow .4s ease backwards;}
+.vt-enter .data-table tbody tr:nth-child(1){animation-delay:0.30s;}
+.vt-enter .data-table tbody tr:nth-child(2){animation-delay:0.33s;}
+.vt-enter .data-table tbody tr:nth-child(3){animation-delay:0.37s;}
+.vt-enter .data-table tbody tr:nth-child(4){animation-delay:0.41s;}
+.vt-enter .data-table tbody tr:nth-child(5){animation-delay:0.44s;}
+.vt-enter .data-table tbody tr:nth-child(6){animation-delay:0.47s;}
+.vt-enter .data-table tbody tr:nth-child(7){animation-delay:0.51s;}
+.vt-enter .data-table tbody tr:nth-child(8){animation-delay:0.55s;}
+.vt-enter .data-table tbody tr:nth-child(9){animation-delay:0.58s;}
+.vt-enter .data-table tbody tr:nth-child(10){animation-delay:0.61s;}
+.vt-enter .data-table tbody tr:nth-child(11){animation-delay:0.65s;}
+.vt-enter .data-table tbody tr:nth-child(12){animation-delay:0.69s;}
+.vt-enter .data-table tbody tr:nth-child(n+13){animation:none;}
+#view-quickentry.vt-enter .data-table tbody tr{animation:none;}
+.vt-enter > [class*="modal"],.vt-enter > [id*="modal"]{animation:none;}
+html[data-fx="lite"] .vt-enter > *,html[data-fx="lite"] .vt-enter .kpi-card,html[data-fx="lite"] .vt-enter .kpi-icon,html[data-fx="lite"] .vt-enter .data-table tbody tr,html[data-fx="lite"] .vt-enter .grid-2 > .card{animation:none;}
+#topbar-title.vt-t,#topbar-crumb.vt-t{animation:vtSlide .5s cubic-bezier(.2,.8,.2,1) backwards;}
+#topbar-crumb.vt-t{animation-delay:.08s;}
+.nav-item.active .nav-icon{animation:vtNav .5s cubic-bezier(.34,1.56,.64,1);}
+#vt-bar{position:fixed;top:0;left:0;right:0;height:3px;z-index:100001;pointer-events:none;transform-origin:left;transform:scaleX(0);background:linear-gradient(90deg,var(--blue-lt,#2980b9),var(--green,#27ae60),var(--gold,#f39c12));border-radius:0 3px 3px 0;}
+#vt-bar.go{animation:vtSweep .85s cubic-bezier(.4,0,.2,1);}
+@media (prefers-reduced-motion:reduce){#vt-bar{display:none;}.nav-item.active .nav-icon{animation:none;}}
 
 /* ══════════════════════════════════════════
    SECTION HEADER
@@ -3306,7 +3376,7 @@ function _rotateAuthTip(){
   }, 350);
 }
 _renderAuthTipDots();
-setInterval(_rotateAuthTip, 5000);
+setInterval(function(){ if(!document.hidden) _rotateAuthTip(); }, 5000);
 </script>
 
 <!-- SIDEBAR TOOLTIP (fixed, for collapsed state) -->
@@ -12149,7 +12219,14 @@ const CACHE_KEY = 'kanyadet_students_cache';
 const CACHE_TS_KEY = 'kanyadet_students_cache_ts';
 const CACHE_MAX_AGE = 24 * 60 * 60 * 1000; // 24 hours — safety expiry
 
-function _saveCache(data) {
+let _cacheT = null, _cachePending = null;
+function _flushCache(){ if(_cachePending){ const d=_cachePending; _cachePending=null; clearTimeout(_cacheT); _saveCacheNow(d); } }
+function _saveCache(data) { // debounced — JSON.stringify of every record on every live write was a main-thread hog
+  _cachePending = data; clearTimeout(_cacheT); _cacheT = setTimeout(_flushCache, 4000);
+}
+window.addEventListener('pagehide', _flushCache);
+document.addEventListener('visibilitychange', ()=>{ if(document.hidden) _flushCache(); });
+function _saveCacheNow(data) {
   try {
     localStorage.setItem(CACHE_KEY, JSON.stringify(data));
     localStorage.setItem(CACHE_TS_KEY, Date.now().toString());
@@ -12172,6 +12249,7 @@ function _loadCache() {
 }
 
 function _clearCache() {
+  _cachePending = null; clearTimeout(_cacheT);
   try {
     _kssCacheClear();
     localStorage.removeItem(CACHE_KEY);
@@ -12362,7 +12440,7 @@ function _scheduleRenderAll(){
     return;
   }
   clearTimeout(_renderAllDebounceTimer);
-  _renderAllDebounceTimer = setTimeout(renderAll, 400);
+  _renderAllDebounceTimer = setTimeout(renderAll, 1200);
 }
 
 function renderAll(){
@@ -16797,6 +16875,7 @@ function _peDeadlineInfo(deadlineMs){
 // big-digit countdown cards — cheap no-op when none are mounted (Settings
 // closed, no exam selected in Quick Entry, etc).
 setInterval(() => {
+  if(document.hidden) return;
   document.querySelectorAll('.pe-countdown-badge').forEach(el=>{
     const dl = parseInt(el.dataset.deadline||'0',10);
     if(!dl){ el.textContent=''; return; }
@@ -17283,7 +17362,7 @@ function _trShowModal(items, urgent){
 
   // live clock + count-up
   clearInterval(window._trClockT);
-  if(first){ _trClockTick(); window._trClockT = setInterval(_trClockTick, 1000); }
+  if(first){ _trClockTick(); window._trClockT = setInterval(function(){ if(!document.hidden) _trClockTick(); }, 1000); }
   const cnt = m.querySelector('.trm-count');
   if(cnt){
     const to = +cnt.dataset.to, t0 = performance.now();
@@ -18076,7 +18155,7 @@ function _ccGateTiles(){
     var want=_ccAdv()?'':'none'; if(t.style.display!==want) t.style.display=want;
   });
 }
-setInterval(_ccGateTiles,2000);
+setInterval(function(){ if(!document.hidden) _ccGateTiles(); },2000);
 /* ── Data Backup (format v2: SHA-256 checksum, counts, settings nodes, staff profiles, device copies, auto-backup) ── */
 var BK_FORMAT='kanyadet-results-backup', BK_VERSION=2, BK_USER_SKIP=/pass|cred|secret|mfa|totp|token/i, BK_USER_VOLATILE=/last|seen|login|session|heartbeat|online|presence|activity|device|updated/i;
 var BK_NODES=['gradingScale','termLocks','pendingExams','extraSubjects','announcements','enrollmentProfiles','studentContacts','quickEntrySubjectMarking','quickEntryRosterOverrides','dashboardSettings/targetMean','staff'];
@@ -18197,7 +18276,7 @@ function _ccMaintStart(){
     _ccMaintOff=function(){ _ccUnsub(r,h); };
   }catch(e){ _ccMaintOff=null; }
 }
-setInterval(function(){ _ccMaintStart(); _ccMaintRender(); },2500);
+setInterval(function(){ if(document.hidden) return; _ccMaintStart(); _ccMaintRender(); },2500);
 async function ccMaintSave(on){
   if(!_ccAdv()) return false;
   var msg=(document.getElementById('maint-msg').value||'').trim().slice(0,300), from=_ccMs('maint-from'), until=_ccMs('maint-until'), next=on===undefined?_ccMaint.on:on, now=Date.now();
@@ -18670,15 +18749,15 @@ async function bkRollback(auto){
 async function _bkUndoState(){ var b=document.getElementById('bk-undo'); if(!b) return; var t=await _bkHasSafety(); b.disabled=!t; b.title=t?'Safety copy from '+_ccFmt(t):'No safety copy on this device yet'; }
 window.bkLoad=bkLoad; window.bkAnalyse=bkAnalyse; window.bkApply=bkApply; window.bkVerify=bkVerify; window.bkRollback=bkRollback;
 /* ── Grading Scale ── (saved at RTDB /gradingScale {mins:[8]}; GRADE_SCALE is edited in place) */
-var _gsDefault=GRADE_SCALE.map(function(g){return g.min;}), _gsOff=null;
+var _gsDefault=GRADE_SCALE.map(function(g){return g.min;}), _gsOff=null, _gsSig=_gsDefault.join(',');
 function _gsValid(m){ if(!Array.isArray(m)||m.length!==8) return false; for(var i=0;i<8;i++){ if(typeof m[i]!=='number'||isNaN(m[i])) return false; if(i&&m[i]>=m[i-1]) return false; } return m[0]<=100&&m[7]>=1&&m[6]>m[7]; }
 function _gsApply(m){ m.forEach(function(v,i){ GRADE_SCALE[i].min=v; GRADE_SCALE[i].max=i===0?100:Math.round((m[i-1]-0.1)*10)/10; }); }
 function _gsStart(){
   if(_gsOff||typeof db==='undefined'||!db||!window._fb||!window._fb.onValue) return;
-  try{ var r=window._fb.ref(db,'gradingScale'), h=window._fb.onValue(r,function(sn){ var d=sn.val(); _gsApply(d&&_gsValid(d.mins)?d.mins:_gsDefault); try{ if(typeof renderAll==='function') renderAll(); }catch(e){} var l=document.getElementById('gs-list'); if(l&&l.offsetParent) gsRender(); },function(){ _gsOff=null; });
+  try{ var r=window._fb.ref(db,'gradingScale'), h=window._fb.onValue(r,function(sn){ var d=sn.val(), _m=d&&_gsValid(d.mins)?d.mins:_gsDefault, _sig=_m.join(','), _chg=(_sig!==_gsSig); _gsSig=_sig; _gsApply(_m); if(_chg){ try{ if(typeof renderAll==='function') renderAll(); }catch(e){} } var l=document.getElementById('gs-list'); if(l&&l.offsetParent) gsRender(); },function(){ _gsOff=null; });
     _gsOff=function(){ _ccUnsub(r,h); }; }catch(e){ _gsOff=null; }
 }
-setInterval(_gsStart,3000);
+setInterval(function(){ if(!document.hidden) _gsStart(); },3000);
 function gsRender(){ var l=document.getElementById('gs-list'); if(!l) return; l.innerHTML='';
   GRADE_SCALE.forEach(function(g,i){ var r=document.createElement('div'); r.className='setting-row';
     r.innerHTML='<div class="setting-info"><h4></h4><p></p></div><span style="display:flex;align-items:center;gap:6px"><span style="font-size:11px">from</span><input class="cc-in" type="number" step="0.1" style="width:80px"><span style="font-size:11px">%</span></span>';
@@ -18806,6 +18885,7 @@ function navTo(view,el){
   if(document.getElementById('qlinks-modal')?.classList.contains('on')) closeQuickLinksModal();
   const viewEl=document.getElementById('view-'+view);
   if(viewEl)viewEl.classList.add('active');
+  if(typeof _vtEnter==='function') _vtEnter(viewEl,_prevActiveView);
   if(el)el.classList.add('active');
   const crumbs={dashboard:'Overview & Analytics',students:'Student Directory',results:'Results & Grades',analytics:'Charts & Insights',duplicates:'Same name or ULI across records',reports:'Report Cards & Export',import:'CSV / Excel Import',announcements:'School Notices',messages:'Chat with teachers & staff',settings:'Portal Configuration',auditlog:'Full Admin Audit Trail',profile:'Edit Your Profile & Password',progressrecords:'Download score history by subject & class'};
   const titles={dashboard:'Dashboard',students:'Students',results:'Results',analytics:'Analytics',duplicates:'Duplicates',reports:'Report Cards',import:'Import Data',announcements:'Announcements',messages:'Messages',settings:'Settings',auditlog:'Audit Log',profile:'My Profile',progressrecords:'Progress Records'};
@@ -18827,6 +18907,54 @@ function navTo(view,el){
   if(window.innerWidth<768) closeSidebar();
 }
 window.navTo=navTo;
+
+/* ── Sidebar-click build-up animation ────────────────────────────────────
+   navTo() calls _vtEnter(): restarts the CSS stagger (.vt-enter), sweeps the
+   top progress bar, slides the topbar title, counts KPI numbers up and replays
+   each chart's draw-in. Skipped for prefers-reduced-motion; low-end devices
+   (<=2GB RAM / <=2 cores) get the light version (fade + stagger only). */
+const _VT_REDUCE = !!(window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches);
+if((navigator.deviceMemory && navigator.deviceMemory<=2) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency<=2)) document.documentElement.dataset.fx='lite';
+function _vtCountUp(root){
+  root.querySelectorAll('.kpi-val').forEach(el=>{
+    if(el.children.length) return;
+    const orig=el.textContent, m=orig.match(/^([^\d-]*)(-?\d[\d,]*\.?\d*)(.*)$/);
+    if(!m) return;
+    const num=parseFloat(m[2].replace(/,/g,'')); if(!isFinite(num)||num===0) return;
+    const dec=(m[2].split('.')[1]||'').length, comma=m[2].indexOf(',')>-1;
+    const fmt=v=>{ let t=v.toFixed(dec); if(comma){ const q=t.split('.'); q[0]=q[0].replace(/\B(?=(\d{3})+(?!\d))/g,','); t=q.join('.'); } return m[1]+t+m[3]; };
+    const t0=performance.now()+150, dur=900, tok=(el._vtTok=(el._vtTok||0)+1);
+    let last=null;
+    (function step(now){
+      if(el._vtTok!==tok) return;
+      if(last!==null && el.textContent!==last) return; // re-rendered by app meanwhile: leave its value alone
+      if(now>=t0+dur){ el.textContent=orig; return; }
+      const e=now<t0?0:1-Math.pow(1-(now-t0)/dur,3);
+      last=fmt(num*e); el.textContent=last;
+      requestAnimationFrame(step);
+    })(performance.now());
+  });
+}
+function _vtCharts(root){
+  if(typeof Chart==='undefined' || !Chart.getChart) return;
+  root.querySelectorAll('canvas').forEach(cv=>{
+    const c=Chart.getChart(cv);
+    if(c) try{ c.reset(); c.update(); }catch(e){}
+  });
+}
+function _vtEnter(viewEl, prevEl){
+  if(_VT_REDUCE || !viewEl || viewEl===prevEl) return;
+  const restart=(node,cls)=>{ node.classList.remove(cls); void node.offsetWidth; node.classList.add(cls); };
+  restart(viewEl,'vt-enter');
+  clearTimeout(viewEl._vtT); viewEl._vtT=setTimeout(()=>viewEl.classList.remove('vt-enter'),1600);
+  let bar=document.getElementById('vt-bar');
+  if(!bar){ bar=document.createElement('div'); bar.id='vt-bar'; document.body.appendChild(bar); }
+  restart(bar,'go');
+  ['topbar-title','topbar-crumb'].forEach(id=>{ const t=document.getElementById(id); if(t) restart(t,'vt-t'); });
+  if(document.documentElement.dataset.fx==='lite') return;
+  if(viewEl.querySelector('.kpi-val')) _vtCountUp(viewEl);
+  setTimeout(()=>_vtCharts(viewEl),90);
+}
 /* ══════════════════════════════════════════════════════════════
    REAL-TIME MESSAGING SYSTEM
    - User list loaded from Firestore 'users' collection
