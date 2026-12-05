@@ -13184,6 +13184,7 @@ function loadAllData(){
         window._perfMark && window._perfMark('First onValue payload received from Firebase');
       }
       const data = snap.val();
+      window._enrollmentRoot = data || {}; // full snapshot incl. registry — feeds the shared learner count
       _legacyEnrollmentProfiles = data
         ? Object.entries(data)
             .filter(([key, record]) => key !== ENROLLMENT_NODE && isEnrollmentOnlyResultRecord(record))
@@ -13500,6 +13501,15 @@ function populatePrintSelectors(){populateFilters();}
 /* ══════════════════════════════════════════
    KPIs
 ══════════════════════════════════════════ */
+/* Shared learner count — same module Enrollment and the Admin dashboard use, so the numbers cannot differ.
+   Tries this site's /js folder first, then the main site. If neither loads, the old count is used. */
+let _enrollCore = null;
+(function(){
+  const done = m => { _enrollCore = m; try{ if(typeof allData !== 'undefined' && allData.length) renderKPIs(); }catch(e){} };
+  import('./js/enrollment-core.js').then(done).catch(() =>
+    import('https://kanyadet-school-admin.web.app/js/enrollment-core.js').then(done).catch(() => {}));
+})();
+
 function renderKPIs(){
   // Scope data to assigned grade for non-advanced-admin teachers
   const scopedData = (currentAssignedGrade === '__NONE__' && !currentAssignedGrades.length)
@@ -13509,13 +13519,23 @@ function renderKPIs(){
     : allData;
 
   const unique=new Set(scopedData.map(r=>String(r['Assessment No']||r['Official Student Name']||'').trim()).filter(Boolean)).size;
-  document.getElementById('kpi-students').textContent=unique||scopedData.length;
+  let _stuN = unique||scopedData.length, _stuTip = '';
+  if(_enrollCore && window._enrollmentRoot){
+    try{
+      const s = _enrollCore.summarizeLearners(window._enrollmentRoot, { canSeeGrade: g => _teacherCanSeeGrade(g) });
+      _stuN = s.active;
+      _stuTip = s.active+' active · '+s.needsReview+' need review · '+s.inactive+' inactive (Enrollment)';
+    }catch(e){ console.warn('[KPIs] enrollment count failed, using results count', e); }
+  }
+  const _kS = document.getElementById('kpi-students');
+  _kS.textContent = _stuN; _kS.title = _stuTip;
 
-  const avgs=scopedData.map(r=>parseFloat(calcStats(r).avg)).filter(x=>!isNaN(x));
+  // Records with no scores have no average — leave them out instead of counting them as 0 (matches the Admin dashboard).
+  const avgs=scopedData.filter(r=>calcStats(r).assessed>0).map(r=>parseFloat(calcStats(r).avg)).filter(x=>!isNaN(x));
   const schoolAvg=avgs.length?(avgs.reduce((a,b)=>a+b,0)/avgs.length).toFixed(1):'N/A';
   document.getElementById('kpi-avg').textContent=schoolAvg+'%';
 
-  const eeCount=scopedData.filter(r=>{ const a=parseFloat(calcStats(r).avg); return a>=75; }).length;
+  const eeCount=avgs.filter(a=>a>=75).length;
   document.getElementById('kpi-ee').textContent=eeCount;
   const _km=document.getElementById('kpi-meet'); if(_km) _km.textContent=avgs.length?Math.round(avgs.filter(a=>a>=41).length/avgs.length*100)+'%':'—';
 
@@ -17938,12 +17958,13 @@ async function computeLiveMissingScoresForExam(grade, compound){
   // Dedup exactly like loadQuickEntry: Assessment No → ULI → name.
   const seenAsmNo = new Set(), seenULI = new Set(), seenNoIdName = new Set();
   const students = [];
-  rosterRows.forEach(r => {
+  const _inact = useExact ? null : _qeInactiveKeys();
+  rosterRows.filter(r => !_inact || !_inact.has(_qeAsmKey(r['Assessment No']))).forEach(r => {
     const asmNo = _qeRealId(r['Assessment No']);
     const uli = _qeRealId(r['ULI']);
     const name = String(r['Official Student Name']||'').trim().toLowerCase();
     if(!name) return;
-    if(asmNo){ if(seenAsmNo.has(asmNo)) return; seenAsmNo.add(asmNo); }
+    if(asmNo){ const _ak = _qeAsmKey(asmNo); if(seenAsmNo.has(_ak)) return; seenAsmNo.add(_ak); }
     else if(uli){ if(seenULI.has(uli)) return; seenULI.add(uli); }
     else { if(seenNoIdName.has(name)) return; seenNoIdName.add(name); }
     students.push(r);
@@ -22751,7 +22772,7 @@ async function commitImport(){
       for(const row of _importData){
         const name     = String(row['Official Student Name']||'').trim();
         const uli      = String(row['ULI']||'').trim();
-        const asmNo    = String(row['Assessment No']||'').trim();
+        const asmNo    = _qeCanonAsm(row['Assessment No']); // stored without "/" and "-" (Enrollment's rule)
         const compound = stripIndexSuffix(compoundCol ? String(row[compoundCol]||'').trim()
           : String(row['Grade']||row['Term']||'').trim());
 
@@ -25201,7 +25222,7 @@ async function loadQuickEntry(){
     rosterRows = _qeBorrowedFromTerm ? allData.filter(r => getRecordTerm(r) === _qeBorrowedFromTerm) : [];
   }
   let enrollmentRows = [];
-  if(!useExact){
+  if(!useExact || !locked){ // new exam, or an OPEN one: learners enrolled since still get a row (a locked exam never changes)
     enrollmentRows = _legacyEnrollmentProfiles.filter(record =>
       (record.recordType === 'enrollment' || record.enrolledFromAdmissionKey) &&
       (record.enrollmentStatus || 'active') === 'active' &&
@@ -25225,7 +25246,26 @@ async function loadQuickEntry(){
     }
     if(mySeq !== _qeLoadSeq) return;
   }
-  const rosterSourceRows = [...rosterRows, ...enrollmentRows];
+  // Enrollment is the master list: a learner marked inactive there must not be carried into a NEW exam's roster.
+  let _inactiveKeys = null;
+  if(!useExact && _enrollCore && window._enrollmentRoot){
+    try{ _inactiveKeys = _enrollCore.inactiveMatchKeys(window._enrollmentRoot); }
+    catch(e){ console.warn('[Quick Entry] inactive filter skipped', e); }
+  }
+  // A borrowed roster (new exam) only keeps learners whose CURRENT grade in Enrollment is this grade.
+  let _gradeByKey = null;
+  if(!useExact && _enrollCore && window._enrollmentRoot){
+    try{ _gradeByKey = _enrollCore.learnerGradeByKey(window._enrollmentRoot); }
+    catch(e){ console.warn('[Quick Entry] grade filter skipped', e); }
+  }
+  const _wantGrade = _enrollCore ? _enrollCore.shortGrade(pendingGrade) : '';
+  const _inThisGrade = r => {
+    if(!_gradeByKey || !_wantGrade) return true;
+    const g = _gradeByKey.get(_qeAsmKey(r['Assessment No']));
+    return !g || g === _wantGrade;
+  };
+  const rosterSourceRows = [...rosterRows.filter(_inThisGrade), ...enrollmentRows]
+    .filter(r => !_inactiveKeys || !_inactiveKeys.size || !_inactiveKeys.has(_qeAsmKey(r['Assessment No'])));
   _qeWasPending = !useExact; // remembered so submitQuickEntry can double-check with the user
 
   const seenAsmNo = new Set(), seenULI = new Set(), seenNoIdName = new Set();
@@ -25235,7 +25275,7 @@ async function loadQuickEntry(){
     const uli = _qeRealId(r['ULI']);
     const name = String(r['Official Student Name']||'').trim().toLowerCase();
     if(!name) return;
-    if(asmNo){ if(seenAsmNo.has(asmNo)) return; seenAsmNo.add(asmNo); }
+    if(asmNo){ const _ak = _qeAsmKey(asmNo); if(seenAsmNo.has(_ak)) return; seenAsmNo.add(_ak); }
     else if(uli){ if(seenULI.has(uli)) return; seenULI.add(uli); }
     else { if(seenNoIdName.has(name)) return; seenNoIdName.add(name); }
     students.push(r);
@@ -25576,6 +25616,23 @@ function _qeChangeSortMode(v){
 }
 window._qeChangeSortMode = _qeChangeSortMode;
 
+/* Same-learner key for Assessment Nos: 2026/001 = 2026001 = 2026-001 (shared Enrollment rule; plain value if the module is not loaded). */
+function _qeAsmKey(v){
+  const s = _qeRealId(v);
+  if(!s) return '';
+  return (typeof _enrollCore !== 'undefined' && _enrollCore) ? _enrollCore.enrollmentMatchKey(s) : s;
+}
+function _qeInactiveKeys(){
+  if(!_enrollCore || !window._enrollmentRoot) return null;
+  try{ const k = _enrollCore.inactiveMatchKeys(window._enrollmentRoot); return k.size ? k : null; }
+  catch(e){ console.warn('[Quick Entry] inactive filter skipped', e); return null; }
+}
+/* What gets STORED on a new record: "/" and "-" removed, matching Enrollment's rule. */
+function _qeCanonAsm(v){
+  const t = String(v||'').trim();
+  return t.replace(/[\/\-]/g,'') || t;
+}
+
 function _qeStudentKey(rec){
   return _qeRealId(rec['Assessment No']) || _qeRealId(rec['ULI']) || rec.id
     || ('name:'+String(rec['Official Student Name']||'').trim().toLowerCase());
@@ -25592,7 +25649,7 @@ function _qeFindExisting(r){
   const name = String(r['Official Student Name']||'').trim().toLowerCase();
   return allData.find(x => {
     if(getRecordTerm(x) !== _qeCompound) return false;
-    if(asm) return _qeRealId(x['Assessment No']) === asm;
+    if(asm) return _qeAsmKey(x['Assessment No']) === _qeAsmKey(asm);
     if(uli) return _qeRealId(x['ULI']) === uli;
     return String(x['Official Student Name']||'').trim().toLowerCase() === name;
   });
@@ -28014,7 +28071,7 @@ async function submitQuickEntry(){
       dbUpdates[`${DB_PATH}/${newKey}`] = {
         'Official Student Name': r['Official Student Name']||'',
         'ULI': r['ULI']||'',
-        'Assessment No': r['Assessment No']||'',
+        'Assessment No': _qeCanonAsm(r['Assessment No']),
         'Gender': r['Gender']||'',
         'Grade': _qeCompound,
         'Term': suffixedVal,

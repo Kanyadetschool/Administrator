@@ -2436,6 +2436,7 @@
     import { SessionManager } from './js/session-manager.js';
     import { mountHomeContacts } from './js/home-contacts-view.js?v=20261203-11';
     import { renderEnrollmentManager } from './js/enrollment-manager.js';
+    import { summarizeLearners, enrollmentRows as coreEnrollmentRows, learnerStatus, enrollmentMatchKey as coreMatchKey } from './js/enrollment-core.js';
     // import { SessionManager } from 'https://kanyadet-school-admin.web.app/js/session-manager.js';
 
     import { FIREBASE_CONFIG, APP_ID, PATHS } from './js/config.js';
@@ -2860,7 +2861,7 @@
       return s['Official Student Name'] || s.StudentFullName || s.name || s.Name || 'Unnamed';
     }
     function studentGrade(s){
-      return gShortRes(s.Grade || s.CurrentGrade || s.grade || 'N/A');
+      return gShortRes(s._enrolledGrade || s.Grade || s.CurrentGrade || s.grade || 'N/A');
     }
     function studentGender(s){
       const g = String(s.Gender || s.gender || '').trim();
@@ -2999,9 +3000,11 @@
     // Results records don't carry Assessment No/Class/etc. score data — this
     // is the same set of non-subject "meta" fields used across the school's
     // other tools to tell subject-score fields apart from record metadata.
+    // Must stay identical to META_KEYS in Results-portal.html: any field listed there is NOT a subject score.
     const RESULTS_META_FIELDS = new Set([
-      'Assessment No','Class','Closing Date','Gender','Grade','Official Student Name',
-      'Opening Date','Position','Remarks','Term','ULI'
+      'id','Term','Grade','Class','Gender','ULI','Official Student Name',
+      'Assessment No','Position','Stream','Year','School','Remarks',
+      'Class Teacher','Opening Date','Closing Date','Total','Average','Points','Level'
     ]);
     function gShortRes(raw){
       const s = String(raw||'');
@@ -3038,22 +3041,21 @@
       if(uli && !/^-+$/.test(uli)) return 'ULI:' + uli;
       return 'NAME:' + String(rec?.['Official Student Name'] || '').trim().toUpperCase();
     }
+    // Same rule as the Results portal's calcStats(): the mean of the record's own subject scores,
+    // rounded to 1 decimal. A stored Average/Total field is never used (a Total is not an average),
+    // and a record with no scores has NO average (it is left out, not counted as 0).
     function avgOf(rec){
-      const a = parseFloat(rec.Average ?? rec.average);
-      if(!isNaN(a)) return a;
-      const t = parseFloat(rec.Total ?? rec.total);
-      if(!isNaN(t)) return t;
-      // No precomputed Average/Total on real Results records — derive one
-      // from whatever numeric, non-meta fields are present (raw subject
-      // scores), so this adapts automatically to whichever subjects exist.
+      if(!rec) return null;
       let sum = 0, count = 0;
-      Object.entries(rec || {}).forEach(([field, v]) => {
-        if(RESULTS_META_FIELDS.has(field)) return;
-        const num = Number(v);
-        if(v === '' || v === null || v === undefined || !Number.isFinite(num)) return;
+      Object.keys(rec).forEach(field => {
+        if(RESULTS_META_FIELDS.has(field) || field.startsWith('_')) return;
+        const v = rec[field];
+        if(v === '' || v === null || v === undefined) return;
+        const num = parseFloat(v);
+        if(isNaN(num)) return;
         sum += num; count++;
       });
-      return count ? sum / count : null;
+      return count ? parseFloat((sum / count).toFixed(1)) : null;
     }
 
     /* ── Auth UI ── */
@@ -4027,6 +4029,34 @@
         id: key,
         ...v
       }));
+      // Enrollment is the master list: when its snapshot is available, the roster IS its active learners
+      // (so counts, grades and gender splits all agree). Scores/other fields come from each learner's latest exam record.
+      try{
+        if(state.enrollmentRoot){
+          const latest = new Map();
+          records.forEach(rec => {
+            const k = coreMatchKey(rec['Assessment No']);
+            if(!k) return;
+            const hk = gradeTermSortKey(String(rec.Grade || rec.grade || ''));
+            const prev = latest.get(k);
+            if(!prev || hk.localeCompare(prev.hk) > 0) latest.set(k, { rec, hk });
+          });
+          state.students = coreEnrollmentRows(state.enrollmentRoot).rows
+            .filter(r => learnerStatus(r) === 'active')
+            .map(r => {
+              // Start from the learner's latest exam record (keeps its own id, so editing/deleting in the student
+              // detail still targets the right Results record), then layer Enrollment's identity and CURRENT grade on top.
+              const merged = { ...((latest.get(coreMatchKey(r['Assessment No'])) || {}).rec || {}) };
+              merged.firebaseKey = r.key;
+              if(!merged.id) merged.id = r.key;
+              ['Official Student Name', 'Gender', 'ULI', 'Assessment No'].forEach(f => {
+                if(r[f] !== undefined && r[f] !== null && r[f] !== '') merged[f] = r[f];
+              });
+              merged._enrolledGrade = r.Grade || r.Class || '';
+              return merged;
+            });
+        }
+      }catch(e){ console.warn('Roster from Enrollment failed, using Results-derived roster', e); }
       renderStudents();
       updateStudentKpis();
     }
@@ -4051,7 +4081,19 @@
         (record.enrolledFromAdmissionKey && !String(record.Term || '').trim())
       );
     }
+    // Headline student count = Enrollment's Active count (the single source of truth).
+    // state.students stays the Results-derived roster for the tables/charts below.
+    function enrolledSummary(){
+      try{ if(state.enrollmentRoot) return summarizeLearners(state.enrollmentRoot); }
+      catch(e){ console.warn('enrolledSummary', e); }
+      return null;
+    }
+    function enrolledStudentCount(){
+      const s = enrolledSummary();
+      return s ? s.active : state.students.length;
+    }
     function computeResults(data){
+      state.enrollmentRoot = data;
       state.results = Object.entries(data)
         .filter(([id, record]) => id !== STUDENT_ENROLLMENT_NODE && !isEnrollmentOnlyResultRecord(record))
         .map(([id, v]) => ({ id, ...v }));
@@ -5634,9 +5676,9 @@
     function updateDashboard(){
       try{ renderAttention(); maybeAutoBrief(); }catch(e){}
       const grades = new Set(state.students.map(studentGrade));
-      $('kpi-students').textContent = state.students.length.toLocaleString();
+      $('kpi-students').textContent = enrolledStudentCount().toLocaleString();
       $('kpi-grades-count').textContent = `${grades.size} grades`;
-      $('nav-students').textContent = String(state.students.length);
+      $('nav-students').textContent = String(enrolledStudentCount());
 
       const staff = state.teachers.filter(t => t.Advancedadmin !== true);
       $('kpi-teachers').textContent = String(staff.length || state.teachers.length);
@@ -6224,7 +6266,9 @@
       const boys = state.students.filter(s => studentGender(s)==='Male').length;
       const girls = state.students.filter(s => studentGender(s)==='Female').length;
       const grades = new Set(state.students.map(studentGrade));
-      $('stu-total').textContent = state.students.length.toLocaleString();
+      $('stu-total').textContent = enrolledStudentCount().toLocaleString();
+      const _es = enrolledSummary();
+      $('stu-total').title = _es ? `${_es.active} active · ${_es.needsReview} need review · ${_es.inactive} inactive (Enrollment)` : '';
       $('stu-boys').textContent = String(boys);
       $('stu-girls').textContent = String(girls);
       $('stu-grades').textContent = String(grades.size);
@@ -6452,7 +6496,7 @@
         ['Remarks', s.Remarks || '—']
       ];
       const subjectFields = Object.keys(s).filter(k =>
-        !RESULTS_META_FIELDS.has(k) && !['id','firebaseKey'].includes(k) && s[k] !== '' && s[k] != null);
+        !RESULTS_META_FIELDS.has(k) && !k.startsWith('_') && !['id','firebaseKey'].includes(k) && s[k] !== '' && s[k] != null);
       const viewHtml = `
         <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">${makePhotoAvatar(studentName(s), studentGrade(s), 'stu-av-lg')}<div style="font-weight:900;font-size:14px;color:var(--text);">${escapeHtml(studentName(s))}</div></div>
         ${metaRows.map(([k,v]) => `<div class="dfield-row"><div class="dfk">${escapeHtml(k)}</div><div class="dfv">${escapeHtml(v)}</div></div>`).join('')}
@@ -8581,8 +8625,8 @@
       });
     });
   </script>
-<!-- <script src="https://kanyadet-school-portal.web.app/js/landingNotifications.js" ></script>
-<script src="https://kanyadet-school-admin.web.app/js/nav-buttons.js"></script> -->
+<script src="https://kanyadet-school-portal.web.app/js/landingNotifications.js" ></script>
+<script src="https://kanyadet-school-admin.web.app/js/nav-buttons.js"></script>
 
 
 </body>

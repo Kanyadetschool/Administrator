@@ -1,0 +1,363 @@
+/**
+ * enrollment-core.js — the ONE definition of "who is a student".
+ *
+ * Pure functions (no DOM, no Firebase calls). Given the snapshot of the Results path
+ * (which holds the enrollment registry under ENROLLMENT_NODE plus every score record),
+ * enrollmentRows() returns one row per learner, deduplicated on enrollmentMatchKey
+ * (so 2026/001 and 2026001 are one learner). Enrollment, the Results portal dashboard
+ * and the Admin dashboard all count learners through this file, so they cannot drift apart.
+ */
+
+export const ENROLLMENT_NODE = '__enrollment_registry_v1__';
+
+/* ── Grade from the latest exam record ───────────────────────────────────────
+   Exam identities look like "Grade 4-2026-B2-End-Term 2". "Latest" uses the
+   same ordering as the Results Portal (year -> cycle letter -> cycle number ->
+   term). The learner's grade is simply the grade on that latest record; it is
+   never moved up automatically. */
+
+
+export function enrollmentAssessmentNo(record){
+  return String(record && (
+    record['Assessment No'] || record.AssessmentNo || record.assessmentNo || record.assessmentNumber || ''
+  )).trim();
+}
+
+export function enrollmentKey(value){
+  return encodeURIComponent(String(value || '').trim()).replace(/[.!'()*]/g, char =>
+    '%' + char.charCodeAt(0).toString(16).toUpperCase()
+  );
+}
+
+// Identity used to decide whether two Assessment Nos are the same learner:
+// ignores case, "/", "-", dots and spaces, so 2026/001 and 2026001 match.
+export function enrollmentMatchKey(value){
+  const text = String(value || '').trim();
+  return text.toLowerCase().replace(/[^a-z0-9]/g, '') || enrollmentKey(text);
+}
+
+export function examSortKey(compound){
+  const c = String(compound || '');
+  const year = (c.match(/(\d{4})/) || ['', '0'])[1];
+  const cyc = c.match(/-([A-Za-z])(\d+)-/);
+  const letter = cyc ? cyc[1].toUpperCase() : 'A';
+  const num = cyc ? parseInt(cyc[2], 10) : 0;
+  const term = (c.match(/Term\s*(\d+)/i) || ['', '0'])[1];
+  return `${year}_${letter}_${String(num).padStart(2, '0')}_${String(term).padStart(2, '0')}`;
+}
+
+export function examGradeInfo(record){
+  const label = String(record.Grade || record.Term || '').trim();
+  const gradeMatch = label.match(/Grade\s*(\d+)/i) || String(record.Class || '').match(/Grade\s*(\d+)/i);
+  if(!gradeMatch) return null;
+  const yearMatch = label.match(/(\d{4})/);
+  return {
+    label,
+    sortKey: examSortKey(label),
+    gradeNum: parseInt(gradeMatch[1], 10),
+    year: yearMatch ? parseInt(yearMatch[1], 10) : 0
+  };
+}
+
+export function applyLatestExamGrade(row, exam){
+  if(!exam) return row;
+  const grade = `Grade ${exam.gradeNum}`;
+  const stored = String(row.Class || '').trim();
+  const stream = stored.match(/^Grade\s*\d+\s+(.+)$/i);
+  row._storedGrade = row.Grade || row.Class || '';
+  row.Grade = grade;
+  row.Class = stream ? `${grade} ${stream[1]}` : grade;
+  row._gradeSource = 'exam';
+  row._gradeExam = exam.label;
+  row._gradeBase = grade;
+  return row;
+}
+
+export function enrollmentOnlyRecord(record){
+  return !!record && !!(
+    record.recordType === 'enrollment' ||
+    (record.enrolledFromAdmissionKey && !String(record.Term || '').trim())
+  );
+}
+
+export function enrollmentRows(root){
+  const rows = new Map();
+  const addStored = (record, storage, storageKey) => {
+    const assessmentNo = enrollmentAssessmentNo(record) || String(storageKey || '').trim();
+    const key = enrollmentKey(assessmentNo);
+    if(!key) return;
+    const matchKey = enrollmentMatchKey(assessmentNo);
+    const next = {
+      ...record,
+      key,
+      'Assessment No': assessmentNo,
+      _storage: storage,
+      _storageKey: storageKey,
+      _pendingBackfill: false
+    };
+    const prev = rows.get(matchKey);
+    if(!prev){
+      rows.set(matchKey, next);
+      return;
+    }
+    // Same learner saved under two spellings (e.g. 2026/001 and 2026001): show one row,
+    // prefer the confirmed / active record, and keep the other in _duplicates for cleanup.
+    const rank = r => (r.enrollmentProfileConfirmed === true ? 4 : 0) +
+      ((r.enrollmentStatus || 'active') !== 'needs_review' ? 2 : 0) + (r._storage === 'registry' ? 1 : 0);
+    const [keep, drop] = rank(next) > rank(prev) ? [next, prev] : [prev, next];
+    const { _duplicates: droppedDupes = [], ...dropRow } = drop;
+    keep._duplicates = [...(keep._duplicates || []), ...droppedDupes, dropRow];
+    rows.set(matchKey, keep);
+  };
+
+  Object.entries(root || {}).forEach(([id, record]) => {
+    if(id !== ENROLLMENT_NODE && enrollmentOnlyRecord(record)) addStored(record, 'legacy', id);
+  });
+  const registry = root && root[ENROLLMENT_NODE] && typeof root[ENROLLMENT_NODE] === 'object'
+    ? root[ENROLLMENT_NODE]
+    : {};
+  Object.entries(registry).forEach(([key, record]) => {
+    if(record && typeof record === 'object') addStored(record, 'registry', key);
+  });
+
+  const scoreProfiles = new Map();
+  const latestExam = new Map();
+  const spellings = new Map();
+  let missingAssessmentNo = 0;
+  Object.entries(root || {}).forEach(([id, record]) => {
+    if(id === ENROLLMENT_NODE || !record || typeof record !== 'object' || enrollmentOnlyRecord(record)) return;
+    const assessmentNo = enrollmentAssessmentNo(record);
+    if(!assessmentNo){
+      missingAssessmentNo++;
+      return;
+    }
+    const key = enrollmentMatchKey(assessmentNo);
+    let profile = scoreProfiles.get(key);
+    if(!profile){
+      profile = {
+        key: enrollmentKey(assessmentNo),
+        'Assessment No': assessmentNo,
+        _pendingBackfill: true,
+        recordType: 'enrollment',
+        enrollmentStatus: 'needs_review'
+      };
+      scoreProfiles.set(key, profile);
+    }
+    const tally = spellings.get(key) || new Map();
+    tally.set(assessmentNo, (tally.get(assessmentNo) || 0) + 1);
+    spellings.set(key, tally);
+    const exam = examGradeInfo(record);
+    if(exam){
+      const seen = latestExam.get(key);
+      if(!seen || exam.sortKey > seen.sortKey) latestExam.set(key, exam);
+    }
+    if(!profile['Official Student Name']) profile['Official Student Name'] = record['Official Student Name'] || record.Name || '';
+    if(!profile.ULI && record.ULI) profile.ULI = record.ULI;
+  });
+
+  scoreProfiles.forEach((profile, key) => {
+    if(!rows.has(key)){
+      rows.set(key, profile);
+    }
+  });
+  // The Results portal's spelling of each Assessment No is the reference (most used wins).
+  const resultsNumbers = new Map();
+  spellings.forEach((tally, key) => {
+    resultsNumbers.set(key, Array.from(tally.entries()).sort((a, b) => b[1] - a[1])[0][0]);
+  });
+  rows.forEach((row, key) => {
+    // A year-end promotion (promotedForYear) holds the learner's new grade until they sit an exam in that new year.
+    const exam = latestExam.get(key);
+    const heldByPromotion = Number(row.promotedForYear) > 0 && (!exam || !exam.year || exam.year < Number(row.promotedForYear));
+    if(!heldByPromotion) applyLatestExamGrade(row, exam);
+    if(resultsNumbers.has(key)) row._resultsNo = resultsNumbers.get(key);
+  });
+  return { rows: Array.from(rows.values()), missingAssessmentNo, resultsNumbers, resultsSpellings: spellings };
+}
+
+
+/** The one stored form of an Assessment No: "/" and "-" removed (2026/001 -> 2026001). Use at every write. */
+export function canonicalAssessmentNo(value){
+  const text = String(value || '').trim();
+  return text.replace(/[\/\-]/g, '') || text;
+}
+
+/** Match keys of learners marked inactive in Enrollment — used to keep them off new exam rosters. */
+export function inactiveMatchKeys(root){
+  const out = new Set();
+  enrollmentRows(root || {}).rows.forEach(row => {
+    if(learnerStatus(row) === 'inactive') out.add(enrollmentMatchKey(row['Assessment No']));
+  });
+  return out;
+}
+
+/** Status of one enrollment row: 'active' | 'needs_review' | 'inactive'. */
+export function learnerStatus(row){
+  return row.enrollmentStatus || (row._pendingBackfill ? 'needs_review' : 'active');
+}
+
+/**
+ * Headline numbers for a dashboard.
+ *   root       — the full Results-path snapshot value (registry + score records)
+ *   canSeeGrade — optional (gradeText) => boolean, to scope a class teacher to their grades
+ * Returns { active, needsReview, inactive, total } — "active" is THE student count.
+ */
+export function summarizeLearners(root, { canSeeGrade } = {}){
+  const { rows } = enrollmentRows(root || {});
+  const out = { active: 0, needsReview: 0, inactive: 0, total: 0 };
+  rows.forEach(row => {
+    if(canSeeGrade && !canSeeGrade(row.Grade || row.Class)) return;
+    const s = learnerStatus(row);
+    out.total++;
+    if(s === 'needs_review') out.needsReview++;
+    else if(s === 'inactive') out.inactive++;
+    else out.active++;
+  });
+  return out;
+}
+
+/* "Grade 7 East" -> "Grade 7" ('' when there is no grade). */
+export function shortGrade(value){
+  const m = String(value || '').match(/\bGrade\s*\d+\b/i);
+  return m ? m[0].replace(/\s+/g, ' ').trim() : '';
+}
+
+/** matchKey -> current "Grade N" for every learner Enrollment knows (promotion-aware). */
+export function learnerGradeByKey(root){
+  const out = new Map();
+  enrollmentRows(root || {}).rows.forEach(row => {
+    const g = shortGrade(row.Grade || row.Class);
+    if(g) out.set(enrollmentMatchKey(row['Assessment No']), g);
+  });
+  return out;
+}
+
+/** Data-health report: the problems that make two screens disagree. */
+export function reconcileReport(root){
+  const res = enrollmentRows(root || {});
+  const unregistered = [], noScores = [], spelled = [];
+  res.rows.forEach(row => {
+    if(row._pendingBackfill) unregistered.push(row);
+    else if(learnerStatus(row) === 'active' && !res.resultsNumbers.has(enrollmentMatchKey(row['Assessment No']))) noScores.push(row);
+  });
+  res.resultsSpellings.forEach((tally, key) => {
+    if(tally.size > 1) spelled.push({ key, spellings: Array.from(tally.entries()).sort((a, b) => b[1] - a[1]) });
+  });
+  return { unregistered, noScores, spelled, missingAssessmentNo: res.missingAssessmentNo, total: res.rows.length };
+}
+
+/**
+ * Results records whose Assessment No still carries "/" or "-". Returns { changes, conflicts }.
+ * A change is skipped (reported as a conflict) when the cleaned number would land on a DIFFERENT learner's
+ * number (different name) — e.g. "1-23" and "12-3" must never be merged by accident.
+ */
+export function cleanResultsPlan(root){
+  const entries = [];
+  Object.entries(root || {}).forEach(([id, rec]) => {
+    if(id === ENROLLMENT_NODE || !rec || typeof rec !== 'object' || enrollmentOnlyRecord(rec)) return;
+    const no = String(rec['Assessment No'] || '').trim();
+    if(!no) return;
+    const clean = canonicalAssessmentNo(no);
+    const name = String(rec['Official Student Name'] || rec.Name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    entries.push({ id, from: no, to: clean, name, display: rec['Official Student Name'] || rec.Name || 'Unnamed' });
+  });
+  const namesByClean = new Map();
+  entries.forEach(e => {
+    const k = e.to.toLowerCase();
+    const set = namesByClean.get(k) || new Set();
+    if(e.name) set.add(e.name);
+    namesByClean.set(k, set);
+  });
+  const changes = [], conflicts = [];
+  entries.forEach(e => {
+    if(e.to === e.from || !/[A-Za-z0-9]/.test(e.to)) return;
+    if((namesByClean.get(e.to.toLowerCase()) || new Set()).size > 1) conflicts.push(e);
+    else changes.push(e);
+  });
+  return { changes, conflicts };
+}
+
+/** Year-end promotion plan: every ACTIVE learner moves up one grade; the top grade graduates (becomes inactive). */
+export function planPromotion(root, newYear, topGrade = 9){
+  const items = [];
+  enrollmentRows(root || {}).rows.forEach(row => {
+    if(row._pendingBackfill || learnerStatus(row) !== 'active') return;
+    if(Number(row.promotedForYear) === Number(newYear)) return; // already promoted for this year
+    const from = shortGrade(row.Grade || row.Class);
+    if(!from) return;
+    const n = parseInt(from.replace(/\D+/g, ''), 10);
+    const sub = row._storage === 'legacy' ? String(row._storageKey) : `${ENROLLMENT_NODE}/${row._storageKey}`;
+    if(n >= topGrade){ items.push({ row, sub, from, graduate: true }); return; }
+    const to = `Grade ${n + 1}`;
+    const cls = String(row.Class || '').replace(/^Grade\s*\d+/i, to) || to;
+    items.push({ row, sub, from, to, cls });
+  });
+  return items;
+}
+
+/** Flat Firebase multi-path update for a promotion plan. resultsPath is the Results path (no trailing slash). */
+export function promotionUpdates(items, newYear, resultsPath, now = Date.now()){
+  const u = {};
+  items.forEach(it => {
+    const p = `${resultsPath}/${it.sub}`;
+    u[`${p}/promotedForYear`] = Number(newYear);
+    u[`${p}/promotedFrom`] = it.from;
+    u[`${p}/promotedAt`] = now;
+    if(it.graduate){
+      u[`${p}/enrollmentStatus`] = 'inactive';
+      u[`${p}/graduatedYear`] = Number(newYear) - 1;
+      u[`${p}/graduatedAt`] = now;
+    }else{
+      u[`${p}/Grade`] = it.to;
+      u[`${p}/enrollmentGrade`] = it.to;
+      u[`${p}/Class`] = it.cls;
+    }
+  });
+  return u;
+}
+
+/** Years that have a promotion on file (newest first) — drives the Undo button. */
+export function promotionYears(root){
+  const ys = new Set();
+  enrollmentRows(root || {}).rows.forEach(r => { const y = Number(r.promotedForYear); if(y) ys.add(y); });
+  return Array.from(ys).sort((a, b) => b - a);
+}
+
+/**
+ * Undo plan for one promotion year. Learners who have ALREADY sat an exam in that new year are skipped
+ * (their grade is now set by that exam, so rolling it back would be wrong). Returns { items, skipped }.
+ */
+export function planUndoPromotion(root, year){
+  const items = [], skipped = [];
+  enrollmentRows(root || {}).rows.forEach(row => {
+    if(Number(row.promotedForYear) !== Number(year)) return;
+    if(row._gradeSource === 'exam'){ skipped.push(row); return; }
+    const from = shortGrade(row.promotedFrom);
+    if(!from){ skipped.push(row); return; }
+    const sub = row._storage === 'legacy' ? String(row._storageKey) : `${ENROLLMENT_NODE}/${row._storageKey}`;
+    const graduated = !!row.graduatedAt && Number(row.graduatedYear) === Number(year) - 1;
+    const cls = String(row.Class || '').replace(/^Grade\s*\d+/i, from) || from;
+    items.push({ row, sub, from, graduated, cls });
+  });
+  return { items, skipped };
+}
+
+export function undoPromotionUpdates(items, resultsPath){
+  const u = {};
+  items.forEach(it => {
+    const p = `${resultsPath}/${it.sub}`;
+    u[`${p}/promotedForYear`] = null;
+    u[`${p}/promotedFrom`] = null;
+    u[`${p}/promotedAt`] = null;
+    if(it.graduated){
+      u[`${p}/enrollmentStatus`] = 'active';
+      u[`${p}/graduatedYear`] = null;
+      u[`${p}/graduatedAt`] = null;
+    }else{
+      u[`${p}/Grade`] = it.from;
+      u[`${p}/enrollmentGrade`] = it.from;
+      u[`${p}/Class`] = it.cls;
+    }
+  });
+  return u;
+}

@@ -1,4 +1,9 @@
-const ENROLLMENT_NODE = '__enrollment_registry_v1__';
+import {
+  ENROLLMENT_NODE, enrollmentAssessmentNo, enrollmentKey, enrollmentMatchKey, enrollmentOnlyRecord,
+  examSortKey, examGradeInfo, applyLatestExamGrade, enrollmentRows,
+  canonicalAssessmentNo, reconcileReport, cleanResultsPlan, planPromotion, promotionUpdates,
+  promotionYears, planUndoPromotion, undoPromotionUpdates
+} from './enrollment-core.js';
 const ENROLLMENT_PRIVATE_PATH = 'enrollmentPrivate';
 const PARENT_REQUEST_PATH = 'enrollmentRequests';      // admin writes  → parents read   (keyed by child)
 const PARENT_SUBMISSION_PATH = 'enrollmentSubmissions'; // parents write → admin reviews (keyed by parent uid / child)
@@ -28,65 +33,15 @@ const PARENT_FIELDS = [
 
 ].filter(def => !HOME_CONTACTS_OWNED.has(def.key));
 
-function enrollmentAssessmentNo(record){
-  return String(record && (
-    record['Assessment No'] || record.AssessmentNo || record.assessmentNo || record.assessmentNumber || ''
-  )).trim();
-}
 
 function enrollmentGrade(grade){
   const match = String(grade || '').match(/\bGrade\s*\d+\b/i);
   return match ? match[0].replace(/\s+/g, ' ').trim() : '';
 }
 
-/* ── Grade from the latest exam record ───────────────────────────────────────
-   Exam identities look like "Grade 4-2026-B2-End-Term 2". "Latest" uses the
-   same ordering as the Results Portal (year -> cycle letter -> cycle number ->
-   term). The learner's grade is simply the grade on that latest record; it is
-   never moved up automatically. */
 
-function examSortKey(compound){
-  const c = String(compound || '');
-  const year = (c.match(/(\d{4})/) || ['', '0'])[1];
-  const cyc = c.match(/-([A-Za-z])(\d+)-/);
-  const letter = cyc ? cyc[1].toUpperCase() : 'A';
-  const num = cyc ? parseInt(cyc[2], 10) : 0;
-  const term = (c.match(/Term\s*(\d+)/i) || ['', '0'])[1];
-  return `${year}_${letter}_${String(num).padStart(2, '0')}_${String(term).padStart(2, '0')}`;
-}
 
-function examGradeInfo(record){
-  const label = String(record.Grade || record.Term || '').trim();
-  const gradeMatch = label.match(/Grade\s*(\d+)/i) || String(record.Class || '').match(/Grade\s*(\d+)/i);
-  if(!gradeMatch) return null;
-  const yearMatch = label.match(/(\d{4})/);
-  return {
-    label,
-    sortKey: examSortKey(label),
-    gradeNum: parseInt(gradeMatch[1], 10),
-    year: yearMatch ? parseInt(yearMatch[1], 10) : 0
-  };
-}
 
-function applyLatestExamGrade(row, exam){
-  if(!exam) return row;
-  const grade = `Grade ${exam.gradeNum}`;
-  const stored = String(row.Class || '').trim();
-  const stream = stored.match(/^Grade\s*\d+\s+(.+)$/i);
-  row._storedGrade = row.Grade || row.Class || '';
-  row.Grade = grade;
-  row.Class = stream ? `${grade} ${stream[1]}` : grade;
-  row._gradeSource = 'exam';
-  row._gradeExam = exam.label;
-  row._gradeBase = grade;
-  return row;
-}
-
-function enrollmentKey(value){
-  return encodeURIComponent(String(value || '').trim()).replace(/[.!'()*]/g, char =>
-    '%' + char.charCodeAt(0).toString(16).toUpperCase()
-  );
-}
 
 // Assessment Nos are stored without "/" or "-" (so keys never need encoding).
 function enrollmentCleanNo(value){
@@ -94,12 +49,6 @@ function enrollmentCleanNo(value){
   return text.replace(/[\/\-]/g, '') || text;
 }
 
-// Identity used to decide whether two Assessment Nos are the same learner:
-// ignores case, "/", "-", dots and spaces, so 2026/001 and 2026001 match.
-function enrollmentMatchKey(value){
-  const text = String(value || '').trim();
-  return text.toLowerCase().replace(/[^a-z0-9]/g, '') || enrollmentKey(text);
-}
 
 function enrollmentProfileKey(value){
   return String(value || '').trim().replace(/[.#$\/\[\]]/g, '_');
@@ -449,104 +398,7 @@ function enrollmentPageStyles(){
   document.head.appendChild(style);
 }
 
-function enrollmentOnlyRecord(record){
-  return !!record && !!(
-    record.recordType === 'enrollment' ||
-    (record.enrolledFromAdmissionKey && !String(record.Term || '').trim())
-  );
-}
 
-function enrollmentRows(root){
-  const rows = new Map();
-  const addStored = (record, storage, storageKey) => {
-    const assessmentNo = enrollmentAssessmentNo(record) || String(storageKey || '').trim();
-    const key = enrollmentKey(assessmentNo);
-    if(!key) return;
-    const matchKey = enrollmentMatchKey(assessmentNo);
-    const next = {
-      ...record,
-      key,
-      'Assessment No': assessmentNo,
-      _storage: storage,
-      _storageKey: storageKey,
-      _pendingBackfill: false
-    };
-    const prev = rows.get(matchKey);
-    if(!prev){
-      rows.set(matchKey, next);
-      return;
-    }
-    // Same learner saved under two spellings (e.g. 2026/001 and 2026001): show one row,
-    // prefer the confirmed / active record, and keep the other in _duplicates for cleanup.
-    const rank = r => (r.enrollmentProfileConfirmed === true ? 4 : 0) +
-      ((r.enrollmentStatus || 'active') !== 'needs_review' ? 2 : 0) + (r._storage === 'registry' ? 1 : 0);
-    const [keep, drop] = rank(next) > rank(prev) ? [next, prev] : [prev, next];
-    const { _duplicates: droppedDupes = [], ...dropRow } = drop;
-    keep._duplicates = [...(keep._duplicates || []), ...droppedDupes, dropRow];
-    rows.set(matchKey, keep);
-  };
-
-  Object.entries(root || {}).forEach(([id, record]) => {
-    if(id !== ENROLLMENT_NODE && enrollmentOnlyRecord(record)) addStored(record, 'legacy', id);
-  });
-  const registry = root && root[ENROLLMENT_NODE] && typeof root[ENROLLMENT_NODE] === 'object'
-    ? root[ENROLLMENT_NODE]
-    : {};
-  Object.entries(registry).forEach(([key, record]) => {
-    if(record && typeof record === 'object') addStored(record, 'registry', key);
-  });
-
-  const scoreProfiles = new Map();
-  const latestExam = new Map();
-  const spellings = new Map();
-  let missingAssessmentNo = 0;
-  Object.entries(root || {}).forEach(([id, record]) => {
-    if(id === ENROLLMENT_NODE || !record || typeof record !== 'object' || enrollmentOnlyRecord(record)) return;
-    const assessmentNo = enrollmentAssessmentNo(record);
-    if(!assessmentNo){
-      missingAssessmentNo++;
-      return;
-    }
-    const key = enrollmentMatchKey(assessmentNo);
-    let profile = scoreProfiles.get(key);
-    if(!profile){
-      profile = {
-        key: enrollmentKey(assessmentNo),
-        'Assessment No': assessmentNo,
-        _pendingBackfill: true,
-        recordType: 'enrollment',
-        enrollmentStatus: 'needs_review'
-      };
-      scoreProfiles.set(key, profile);
-    }
-    const tally = spellings.get(key) || new Map();
-    tally.set(assessmentNo, (tally.get(assessmentNo) || 0) + 1);
-    spellings.set(key, tally);
-    const exam = examGradeInfo(record);
-    if(exam){
-      const seen = latestExam.get(key);
-      if(!seen || exam.sortKey > seen.sortKey) latestExam.set(key, exam);
-    }
-    if(!profile['Official Student Name']) profile['Official Student Name'] = record['Official Student Name'] || record.Name || '';
-    if(!profile.ULI && record.ULI) profile.ULI = record.ULI;
-  });
-
-  scoreProfiles.forEach((profile, key) => {
-    if(!rows.has(key)){
-      rows.set(key, profile);
-    }
-  });
-  // The Results portal's spelling of each Assessment No is the reference (most used wins).
-  const resultsNumbers = new Map();
-  spellings.forEach((tally, key) => {
-    resultsNumbers.set(key, Array.from(tally.entries()).sort((a, b) => b[1] - a[1])[0][0]);
-  });
-  rows.forEach((row, key) => {
-    applyLatestExamGrade(row, latestExam.get(key));
-    if(resultsNumbers.has(key)) row._resultsNo = resultsNumbers.get(key);
-  });
-  return { rows: Array.from(rows.values()), missingAssessmentNo, resultsNumbers, resultsSpellings: spellings };
-}
 
 export async function renderEnrollmentManager(container, options){
   const {
@@ -576,6 +428,10 @@ export async function renderEnrollmentManager(container, options){
           <button type="button" class="em-btn" data-enrollment-dedupe style="display:none">Remove duplicates</button>
           <button type="button" class="em-btn" data-enrollment-align style="display:none" title="Make Assessment Nos match the Results portal">Align with Results</button>
           <button type="button" class="em-btn" data-enrollment-sync style="display:none" title="Check every learner's records across all paths and synchronize them in one update">Sync all data</button>
+          <button type="button" class="em-btn" data-enrollment-clean style="display:none" title="Remove “/” and “-” from Assessment Nos on exam records">🧹 Clean Results numbers</button>
+          <button type="button" class="em-btn" data-enrollment-reconcile style="display:none" title="Find learners that do not match between Enrollment and Results">🔍 Reconcile</button>
+          <button type="button" class="em-btn" data-enrollment-promote style="display:none" title="Move every active learner up one grade (year end)">⬆️ Year-end promotion</button>
+          <button type="button" class="em-btn" data-enrollment-undo-promo style="display:none" title="Roll a year-end promotion back">↩ Undo promotion</button>
           <button type="button" class="em-btn" data-em-inbox style="display:none">📥 Parent responses <span class="em-badge" data-em-inbox-n hidden></span></button>
           <button type="button" class="em-btn" data-em-request style="display:none" title="Ask parents to fill in their child’s details">📨 Request from parents</button>
           <button type="button" class="em-btn em-btn--primary" data-enrollment-add style="display:none">＋ Add student</button>
@@ -638,6 +494,10 @@ export async function renderEnrollmentManager(container, options){
   const dedupeButton = container.querySelector('[data-enrollment-dedupe]');
   const alignButton = container.querySelector('[data-enrollment-align]');
   const syncButton = container.querySelector('[data-enrollment-sync]');
+  const cleanButton = container.querySelector('[data-enrollment-clean]');
+  const reconcileButton = container.querySelector('[data-enrollment-reconcile]');
+  const promoteButton = container.querySelector('[data-enrollment-promote]');
+  const undoPromoButton = container.querySelector('[data-enrollment-undo-promo]');
   const addButton = container.querySelector('[data-enrollment-add]');
   const bulkButton = container.querySelector('[data-enrollment-bulk]');
   const templateButton = container.querySelector('[data-enrollment-template]');
@@ -1053,6 +913,10 @@ export async function renderEnrollmentManager(container, options){
     alignButton.style.display = isAdmin() && misaligned.length ? '' : 'none';
     alignButton.textContent = `Align ${misaligned.length} with Results`;
     syncButton.style.display = isAdmin() ? '' : 'none';
+    cleanButton.style.display = isAdmin() && cleanResultsPlan(root).changes.length ? '' : 'none';
+    reconcileButton.style.display = isAdmin() ? '' : 'none';
+    promoteButton.style.display = isAdmin() ? '' : 'none';
+    undoPromoButton.style.display = isAdmin() && promotionYears(root).length ? '' : 'none';
 
     const queryText = String(searchInput.value || '').trim().toLowerCase();
     const selectedStatus = statusFilter.value;
@@ -1784,6 +1648,146 @@ export async function renderEnrollmentManager(container, options){
       : choice;
     if(resolved === 'old') updates[conflict.toPath] = conflict.fromVal;
     updates[conflict.fromPath] = null;
+  }
+
+  // ── Data-health tools ────────────────────────────────────────────────────────────────────────
+  async function writeInChunks(updates, size = 300){
+    const paths = Object.keys(updates);
+    for(let i = 0; i < paths.length; i += size){
+      const chunk = {};
+      paths.slice(i, i + size).forEach(path => { chunk[path] = updates[path]; });
+      await update(ref(db), chunk);
+    }
+    return paths.length;
+  }
+
+  // Results records keep the Assessment No they were typed with. Strip "/" and "-" so every screen
+  // sees one spelling; the normal admin load then moves each learner's Enrollment data to match.
+  async function cleanResultsNumbers(){
+    if(!isAdmin()){ notify('Only an Advanced Admin can clean Results numbers.', 'error'); return; }
+    const { changes, conflicts } = cleanResultsPlan(root);
+    if(!changes.length && !conflicts.length){ notify('Every Assessment No on the Results records is already clean.', 'success'); return; }
+    const sample = changes.slice(0, 12).map(c =>
+      `<li>${enrollmentEscape(c.display)}: <strong>${enrollmentEscape(c.from)}</strong> → <strong>${enrollmentEscape(c.to)}</strong></li>`).join('');
+    const skipped = conflicts.length
+      ? `<p><strong>${conflicts.length} record(s) skipped</strong>: the cleaned number would clash with a different learner’s name. Fix these by hand: ${enrollmentEscape(conflicts.slice(0, 5).map(c => `${c.display} (${c.from})`).join(', '))}${conflicts.length > 5 ? '…' : ''}</p>` : '';
+    const ok = await enrollmentDialog(MicroModal, {
+      title: `Clean ${changes.length} Results number${changes.length === 1 ? '' : 's'}?`,
+      html: `<p>Only the Assessment No field changes (“/” and “-” removed). Scores, grades and names are untouched. Do this when nobody is typing in Quick Entry.</p>
+        <ul style="text-align:left;max-height:220px;overflow:auto">${sample}${changes.length > 12 ? `<li>…and ${changes.length - 12} more</li>` : ''}</ul>${skipped}`,
+      confirmText: `Clean ${changes.length}`,
+      width: 620,
+      onConfirm: () => changes.length > 0
+    });
+    if(!ok) return;
+    const updates = {};
+    changes.forEach(c => { updates[`${resultsPath}/${c.id}/Assessment No`] = c.to; });
+    await writeInChunks(updates);
+    notify(`${changes.length} Results number${changes.length === 1 ? '' : 's'} cleaned.`, 'success');
+    await load();
+  }
+
+  // Read-only report of everything that makes Enrollment and Results disagree.
+  async function openReconcile(){
+    const rep = reconcileReport(root);
+    const table = (rows, empty) => rows.length
+      ? `<table style="width:100%;font-size:.8rem;text-align:left;border-collapse:collapse">${rows.slice(0, 60).map(r =>
+          `<tr><td style="padding:3px 6px">${enrollmentEscape(r['Official Student Name'] || r.Name || 'Unnamed')}</td><td style="padding:3px 6px"><strong>${enrollmentEscape(r['Assessment No'])}</strong></td><td style="padding:3px 6px">${enrollmentEscape(r.Grade || r.Class || '')}</td></tr>`).join('')}
+          ${rows.length > 60 ? `<tr><td colspan="3" style="padding:3px 6px">…and ${rows.length - 60} more</td></tr>` : ''}</table>`
+      : `<p style="color:#27ae60;margin:4px 0">✓ ${empty}</p>`;
+    const spelled = rep.spelled.length
+      ? `<table style="width:100%;font-size:.8rem;text-align:left">${rep.spelled.slice(0, 40).map(s =>
+          `<tr><td style="padding:3px 6px">${s.spellings.map(([n, c]) => `<strong>${enrollmentEscape(n)}</strong> ×${c}`).join(' · ')}</td></tr>`).join('')}</table>`
+      : '<p style="color:#27ae60;margin:4px 0">✓ Every learner has one spelling across exam records.</p>';
+    await enrollmentDialog(MicroModal, {
+      title: 'Reconcile Enrollment and Results',
+      html: `<div style="text-align:left;max-height:62vh;overflow:auto">
+        <h4 style="margin:6px 0">1 · Scored in Results but not in the registry (${rep.unregistered.length})</h4>
+        <p style="font-size:.78rem;margin:0 0 4px">Import them with “Import learners for review”, or the number is mistyped.</p>${table(rep.unregistered, 'Every scored learner has an enrollment record.')}
+        <h4 style="margin:12px 0 6px">2 · Active in the registry but no exam scores (${rep.noScores.length})</h4>
+        <p style="font-size:.78rem;margin:0 0 4px">New joiners are normal. Otherwise the number differs from their exam records, or they left.</p>${table(rep.noScores, 'Every active learner has exam records.')}
+        <h4 style="margin:12px 0 6px">3 · Exam records with different spellings of one number (${rep.spelled.length})</h4>${spelled}
+        <h4 style="margin:12px 0 6px">4 · Exam records with no Assessment No (${rep.missingAssessmentNo})</h4>
+        <p style="font-size:.78rem;margin:0">${rep.missingAssessmentNo ? 'These cannot be matched to anyone; add the number in Results.' : '✓ None.'}</p>
+        </div>`,
+      confirmText: 'Close',
+      cancelText: false,
+      width: 760,
+      onConfirm: () => true
+    });
+  }
+
+  // Year-end: every active learner moves up one grade in the REGISTRY (the grade then holds until they
+  // sit an exam in the new year). The top grade graduates and becomes inactive. Past exams are untouched.
+  async function promoteGrades(){
+    if(!isAdmin()){ notify('Only an Advanced Admin can run the year-end promotion.', 'error'); return; }
+    const defaultYear = new Date().getFullYear() + 1;
+    const preview = planPromotion(root, defaultYear);
+    if(!preview.length){ notify(`Nobody to promote for ${defaultYear}: everyone is already promoted, or there are no active learners.`, 'info'); return; }
+    const tally = new Map();
+    preview.forEach(it => { const k = it.graduate ? `${it.from} → graduates` : `${it.from} → ${it.to}`; tally.set(k, (tally.get(k) || 0) + 1); });
+    const lines = Array.from(tally.entries()).sort((a, b) => collator.compare(a[0], b[0]))
+      .map(([k, n]) => `<li>${enrollmentEscape(k)}: <strong>${n}</strong></li>`).join('');
+    const year = await enrollmentDialog(MicroModal, {
+      title: 'Year-end promotion',
+      html: `<label>Academic year they are moving INTO<input id="em-promo-year" type="number" min="2000" max="2100" value="${defaultYear}" required></label>
+        <ul style="text-align:left">${lines}</ul>
+        <p style="font-size:.8rem">Run this once, after the last exam of the year. Learners already promoted for that year are skipped. Graduating learners are marked inactive. Exam records are not changed.</p>`,
+      confirmText: `Promote ${preview.length} learner${preview.length === 1 ? '' : 's'}`,
+      width: 560,
+      onConfirm: (form, errorBox) => {
+        const y = Number(form.querySelector('#em-promo-year')?.value);
+        if(!Number.isInteger(y) || y < 2000 || y > 2100){
+          errorBox.textContent = 'Enter a valid year, e.g. ' + defaultYear + '.';
+          errorBox.hidden = false;
+          return false;
+        }
+        return y;
+      }
+    });
+    if(!year) return;
+    const items = planPromotion(root, year);
+    if(!items.length){ notify(`Nobody to promote for ${year}.`, 'info'); return; }
+    const n = await writeInChunks(promotionUpdates(items, year, resultsPath));
+    notify(`${items.length} learner${items.length === 1 ? '' : 's'} promoted for ${year} (${n} fields written).`, 'success');
+    await load();
+  }
+
+  // Rolls one year's promotion back: grades return to promotedFrom, graduates become active again.
+  // Learners who already sat an exam in the new year are left alone (that exam now decides their grade).
+  async function undoPromotion(){
+    if(!isAdmin()){ notify('Only an Advanced Admin can undo a promotion.', 'error'); return; }
+    const years = promotionYears(root);
+    if(!years.length){ notify('There is no promotion to undo.', 'info'); return; }
+    const first = planUndoPromotion(root, years[0]);
+    const tally = new Map();
+    first.items.forEach(it => { const k = it.graduated ? `back from graduated → ${it.from}` : `→ ${it.from}`; tally.set(k, (tally.get(k) || 0) + 1); });
+    const lines = Array.from(tally.entries()).sort((a, b) => collator.compare(a[0], b[0]))
+      .map(([k, n]) => `<li>${enrollmentEscape(k)}: <strong>${n}</strong></li>`).join('');
+    const year = await enrollmentDialog(MicroModal, {
+      title: 'Undo year-end promotion',
+      html: `<label>Promotion year to undo (the year they moved INTO)<input id="em-undo-year" type="number" min="2000" max="2100" value="${years[0]}" required></label>
+        <p style="font-size:.8rem;text-align:left">Preview for ${years[0]}: ${first.items.length} learner(s) go back${first.skipped.length ? `, ${first.skipped.length} skipped (already sat an exam that year)` : ''}.</p>
+        <ul style="text-align:left">${lines}</ul>
+        <p style="font-size:.8rem;text-align:left">Exam records are not touched. Changing the year recalculates the list when you confirm.</p>`,
+      confirmText: 'Undo promotion',
+      width: 540,
+      onConfirm: (form, errorBox) => {
+        const y = Number(form.querySelector('#em-undo-year')?.value);
+        if(!years.includes(y)){
+          errorBox.textContent = 'No promotion on file for that year. Years on file: ' + years.join(', ') + '.';
+          errorBox.hidden = false;
+          return false;
+        }
+        return y;
+      }
+    });
+    if(!year) return;
+    const { items, skipped } = planUndoPromotion(root, year);
+    if(!items.length){ notify(`Nothing could be undone for ${year}${skipped.length ? ` (${skipped.length} already sat an exam)` : ''}.`, 'info'); return; }
+    await writeInChunks(undoPromotionUpdates(items, resultsPath));
+    notify(`${items.length} learner${items.length === 1 ? '' : 's'} restored to their previous grade${skipped.length ? `; ${skipped.length} skipped because they already sat an exam in ${year}` : ''}.`, 'success');
+    await load();
   }
 
   async function syncAllData(){
@@ -2624,6 +2628,18 @@ export async function renderEnrollmentManager(container, options){
   templateButton.addEventListener('click', downloadTemplate);
   syncButton.addEventListener('click', () => {
     syncAllData().catch(error => notify('Could not sync student data: ' + error.message, 'error'));
+  });
+  cleanButton.addEventListener('click', () => {
+    cleanResultsNumbers().catch(error => notify('Could not clean Results numbers: ' + error.message, 'error'));
+  });
+  reconcileButton.addEventListener('click', () => {
+    openReconcile().catch(error => notify('Could not open the reconcile report: ' + error.message, 'error'));
+  });
+  undoPromoButton.addEventListener('click', () => {
+    undoPromotion().catch(error => notify('Could not undo the promotion: ' + error.message, 'error'));
+  });
+  promoteButton.addEventListener('click', () => {
+    promoteGrades().catch(error => notify('Could not run the promotion: ' + error.message, 'error'));
   });
   alignButton.addEventListener('click', () => {
     alignAssessmentNos().catch(error => notify('Could not align Assessment Nos: ' + error.message, 'error'));
