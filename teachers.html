@@ -1054,6 +1054,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
 import { mountHomeContacts } from "./js/home-contacts-view.js?v=20261203-11";
 import { renderEnrollmentManager } from "./js/enrollment-manager.js";
+import { ENROLLMENT_NODE, enrollmentRows, learnerStatus, enrollmentMatchKey, shortGrade } from "./js/enrollment-core.js";
 
 /* ══════════════════════════════════════════
    CONFIG — same Firebase project as the Results Portal / KSS,
@@ -1085,6 +1086,43 @@ try{
 }
 
 // Student records store a compound Grade field (e.g. "Grade 9-Term 1-2024-Opener-IND01").
+// ── Shared rules (identical to the Admin dashboard and the Results Portal) ──────────────────
+// Fields that are NOT subject scores — must match META_KEYS in Results-portal.html.
+const SCORE_META_FIELDS = new Set([
+  'id','Term','Grade','Class','Gender','ULI','Official Student Name',
+  'Assessment No','Position','Stream','Year','School','Remarks',
+  'Class Teacher','Opening Date','Closing Date','Total','Average','Points','Level'
+]);
+// One record's average: mean of its subject scores, 1 decimal, null when it has no scores.
+function recordAverage(rec){
+  let sum = 0, count = 0;
+  Object.entries(rec || {}).forEach(([field, v]) => {
+    if(SCORE_META_FIELDS.has(field) || field.startsWith('_')) return;
+    if(v === '' || v === null || v === undefined) return;
+    const num = parseFloat(v);
+    if(isNaN(num)) return;
+    sum += num; count++;
+  });
+  return count ? parseFloat((sum / count).toFixed(1)) : null;
+}
+// Same learner under 2026/001, 2026-001 or 2026001 -> one id.
+function idKey(v){ const s = String(v == null ? '' : v).trim(); return enrollmentMatchKey(s) || s; }
+// Enrollment is the master learner list. Returns null (old behaviour) when the registry is not in this snapshot.
+function getEnrolled(val){
+  try{
+    const reg = val && val[ENROLLMENT_NODE];
+    if(!reg || typeof reg !== 'object' || !Object.keys(reg).length) return null;
+    const active = [], inactive = new Set(), gradeOf = new Map();
+    enrollmentRows(val).rows.forEach(r => {
+      const mk = enrollmentMatchKey(r['Assessment No']);
+      const st = learnerStatus(r);
+      if(st === 'inactive') inactive.add(mk);
+      else if(st === 'active'){ active.push(r); const g = shortGrade(r.Grade || r.Class); if(g) gradeOf.set(mk, g); }
+    });
+    return { active, inactive, gradeOf };
+  }catch(e){ console.warn('Enrollment lookup failed, using Results-derived roster', e); return null; }
+}
+
 // Extract just the "Grade N" part the same way the Results Portal does, so
 // grade matching here lines up with assignedGrades values like "Grade 9".
 function gShortJS(raw){
@@ -2368,10 +2406,7 @@ VIEW_RENDERERS['dashboard'] = async function(area){
   // fields exist on a Results record, so this adapts automatically if the
   // subject list changes (e.g. different subjects per grade level) instead
   // of hardcoding a subject name list.
-  const RESULTS_META_FIELDS = new Set([
-    'Assessment No','Class','Closing Date','Gender','Grade','Official Student Name',
-    'Opening Date','Position','Remarks','Term','ULI'
-  ]);
+  const RESULTS_META_FIELDS = SCORE_META_FIELDS; // shared with the Admin dashboard and Results Portal
   const subjectTotals = {}; // subject -> { sum, count }
   const gradeScoreTotals = {}; // short grade -> { sum, count } of per-record average score
   const studentBestScore = new Map(); // identity -> { name, grade, avg } — keeps each student's best sitting
@@ -2390,7 +2425,7 @@ VIEW_RENDERERS['dashboard'] = async function(area){
   // unique students instead of exam sittings.
   const studentIdentityKey = (rec) => {
     const an = String(rec?.['Assessment No'] || '').trim();
-    if(an && !/^-+$/.test(an) && !/^pending/i.test(an)) return 'AN:' + an;
+    if(an && !/^-+$/.test(an) && !/^pending/i.test(an)) return 'AN:' + idKey(an);
     const uli = String(rec?.ULI || '').trim();
     if(uli && !/^-+$/.test(uli)) return 'ULI:' + uli;
     return 'NAME:' + String(rec?.['Official Student Name'] || '').trim().toUpperCase();
@@ -2422,6 +2457,8 @@ VIEW_RENDERERS['dashboard'] = async function(area){
         const current = latestHeaderByGrade.get(gradeKey);
         if(!current || sortKey.localeCompare(current.key) > 0) latestHeaderByGrade.set(gradeKey, { header, key: sortKey });
       });
+      const _enr = getEnrolled(val);
+      const genderByKey = new Map();
       const latestEntries = Object.entries(val).filter(([, rec])=>{
         const header = String((rec && rec['Grade']) || '').trim();
         if(!header) return false;
@@ -2432,6 +2469,10 @@ VIEW_RENDERERS['dashboard'] = async function(area){
         const g = gShortJS(rec && rec['Grade']);
         const gradeKey = String(g || '').trim();
         const identity = studentIdentityKey(rec);
+        if(_enr){
+          const mk = enrollmentMatchKey(rec['Assessment No']);
+          if(mk){ if(_enr.inactive.has(mk)) return; genderByKey.set(mk, rec['Gender'] || rec['gender'] || ''); }
+        }
         if(gradeKey){
           const list = rosterByGrade.get(gradeKey) || [];
           list.push({
@@ -2464,15 +2505,15 @@ VIEW_RENDERERS['dashboard'] = async function(area){
         // value on this record is treated as a subject score.
         let scoreSum = 0, scoreCount = 0;
         Object.entries(rec || {}).forEach(([field, fv]) => {
-          if(RESULTS_META_FIELDS.has(field)) return;
-          const num = Number(fv);
-          if(fv === '' || fv === null || fv === undefined || !Number.isFinite(num)) return;
+          if(RESULTS_META_FIELDS.has(field) || field.startsWith('_')) return;
+          const num = parseFloat(fv);
+          if(fv === '' || fv === null || fv === undefined || isNaN(num)) return;
           const bucket = subjectTotals[field] || (subjectTotals[field] = { sum:0, count:0 });
           bucket.sum += num; bucket.count++;
           scoreSum += num; scoreCount++;
         });
         if(scoreCount){
-          const avgScore = scoreSum / scoreCount;
+          const avgScore = parseFloat((scoreSum / scoreCount).toFixed(1)); // same 1-dp rounding as the Results Portal
           if(gradeKey){
             const gBucket = gradeScoreTotals[gradeKey] || (gradeScoreTotals[gradeKey] = { sum:0, count:0 });
             gBucket.sum += avgScore; gBucket.count++;
@@ -2492,13 +2533,36 @@ VIEW_RENDERERS['dashboard'] = async function(area){
         const seen = new Set();
         const dedup = [];
         list.forEach(s => {
-          const id = s.assessmentNo || s.key;
+          const id = idKey(s.assessmentNo || s.key);
           if(!seen.has(id)) {
             seen.add(id);
             dedup.push(s);
           }
         });
         rosterByGrade.set(grade, dedup);
+      }
+      // Enrollment is the master list: headcount, enrollment by grade, gender split and class rosters all come from
+      // its ACTIVE learners (current grade, de-duplicated across number spellings), so every dashboard agrees.
+      if(_enr){
+        seenIds.clear();
+        Object.keys(gradeCountMap).forEach(k => delete gradeCountMap[k]);
+        rosterByGrade.clear();
+        genderCounts.male = 0; genderCounts.female = 0; genderCounts.other = 0;
+        _enr.active.forEach(r => {
+          const gradeKey = shortGrade(r.Grade || r.Class);
+          if(!gradeKey) return;
+          const mk = enrollmentMatchKey(r['Assessment No']);
+          gradeCountMap[gradeKey] = (gradeCountMap[gradeKey] || 0) + 1;
+          const list = rosterByGrade.get(gradeKey) || [];
+          list.push({ key: r.key, name: r['Official Student Name'] || '—', gender: r.Gender || '', assessmentNo: r['Assessment No'] || r.key });
+          rosterByGrade.set(gradeKey, list);
+          if(grades.some(mg => gradeKey.toLowerCase() === String(mg).toLowerCase())) seenIds.add(mk);
+          const gender = String(r.Gender || genderByKey.get(mk) || '').trim().toLowerCase();
+          if(gender === 'male' || gender === 'm') genderCounts.male++;
+          else if(gender === 'female' || gender === 'f') genderCounts.female++;
+          else if(gender) genderCounts.other++;
+        });
+        rosterByGrade.forEach(list => list.sort((a, b) => (a.name || '').localeCompare(b.name || '')));
       }
     }
     totalAssignedStudents = seenIds.size || 0;
@@ -2927,6 +2991,7 @@ async function fetchRoster(grade, snapOverride){
     // student who has left, or an older term's header, still shows up
     // alongside the current class. Find the latest header for THIS grade
     // first, then only take records under it.
+    const _enr = getEnrolled(val);
     let latestHeader = null, latestKey = null;
     Object.values(val).forEach(rec=>{
       const g = gShortJS(rec && rec['Grade']);
@@ -2941,6 +3006,12 @@ async function fetchRoster(grade, snapOverride){
       if(g.toLowerCase() !== String(grade).toLowerCase()) return;
       const header = String((rec && rec['Grade']) || '').trim();
       if(latestHeader !== null && header !== latestHeader) return;
+      if(_enr){
+        const mk = enrollmentMatchKey(rec['Assessment No']);
+        if(mk && _enr.inactive.has(mk)) return;                       // left the school / graduated
+        const cur = mk && _enr.gradeOf.get(mk);
+        if(cur && cur.toLowerCase() !== String(grade).toLowerCase()) return; // promoted/moved: belongs to another class now
+      }
       out.push({
         key,
         name: rec['Official Student Name']||'—',
@@ -2958,10 +3029,28 @@ async function fetchRoster(grade, snapOverride){
       });
     });
   }
+  // Learners Enrollment has in this grade but who have no record under the latest exam header yet.
+  if(snap.exists()){
+    const _enr2 = getEnrolled(snap.val());
+    if(_enr2){
+      const have = new Set(out.map(s => idKey(s.contactAssessmentNo || s.assessmentNo)));
+      _enr2.active.forEach(r => {
+        if(shortGrade(r.Grade || r.Class).toLowerCase() !== String(grade).toLowerCase()) return;
+        const id = idKey(r['Assessment No']);
+        if(!id || have.has(id)) return;
+        have.add(id);
+        out.push({
+          key: r.key, name: r['Official Student Name'] || '—', gender: r.Gender || '',
+          assessmentNo: r['Assessment No'] || r.key, contactAssessmentNo: r['Assessment No'] || '', ULI: r.ULI || '',
+          biodata: { gender: r.Gender || '', dob: r.DOB || r['Date of Birth'] || '', uli: r.ULI || '', className: r.Class || '', birthCertificateNo: '' }
+        });
+      });
+    }
+  }
   out.sort((a,b)=> (a.name||'').localeCompare(b.name||''));
   // de-duplicate by assessment number — guards against dup rows within the same header
   const seen = new Set(); const dedup = [];
-  out.forEach(s=>{ const id = s.assessmentNo||s.key; if(!seen.has(id)){ seen.add(id); dedup.push(s); } });
+  out.forEach(s=>{ const id = idKey(s.assessmentNo||s.key); if(!seen.has(id)){ seen.add(id); dedup.push(s); } });
   return dedup;
 }
 window._KTP_fetchRoster = fetchRoster;
@@ -3355,13 +3444,10 @@ function timeAgo3(ts){ if(!ts) return ''; const s=Math.floor((Date.now()-ts)/100
    plus a quick link out to the full Quick Entry / Results Portal
    (the source of truth for entering marks).
 ══════════════════════════════════════════ */
-const GB_META_FIELDS = new Set([
-  'Assessment No','Class','Closing Date','Gender','Grade','Official Student Name',
-  'Opening Date','Position','Remarks','Term','ULI'
-]);
+const GB_META_FIELDS = SCORE_META_FIELDS; // shared with the dashboards
 function gbIdentity(rec){
   const an = String(rec?.['Assessment No'] || '').trim();
-  if(an && !/^-+$/.test(an) && !/^pending/i.test(an)) return 'AN:' + an;
+  if(an && !/^-+$/.test(an) && !/^pending/i.test(an)) return 'AN:' + idKey(an);
   const uli = String(rec?.ULI || '').trim();
   if(uli && !/^-+$/.test(uli)) return 'ULI:' + uli;
   return 'NAME:' + String(rec?.['Official Student Name'] || '').trim().toUpperCase();
@@ -3391,21 +3477,17 @@ VR3['gradebook'] = async function(area){
     let recordsSeen = 0;
 
     if(snap.exists()){
-      Object.values(snap.val()).forEach(rec=>{
+      const _gbVal = snap.val();
+      const _gbEnr = getEnrolled(_gbVal);
+      Object.values(_gbVal).forEach(rec=>{
         const g = gShortJS(rec && rec['Grade']);
         if(!grades.some(mg=>String(g).toLowerCase() === String(mg).toLowerCase())) return;
+        if(_gbEnr && _gbEnr.inactive.has(enrollmentMatchKey(rec['Assessment No']))) return;
         const term = String(rec['Term'] || '').trim() || 'Unspecified';
         const identity = gbIdentity(rec);
-        let recSum = 0, recCount = 0;
-        Object.entries(rec).forEach(([k,v])=>{
-          if(GB_META_FIELDS.has(k)) return;
-          const num = Number(v);
-          if(v === '' || v === null || v === undefined || !Number.isFinite(num)) return;
-          recSum += num; recCount++;
-        });
-        if(!recCount) return;
+        const recAvg = recordAverage(rec);
+        if(recAvg === null) return;
         recordsSeen++;
-        const recAvg = recSum / recCount;
         const sa = studentAgg.get(identity) || { name: rec['Official Student Name']||'—', grade:g, overallSum:0, overallCount:0, byTerm:new Map() };
         sa.overallSum += recAvg; sa.overallCount++;
         const tb = sa.byTerm.get(term) || { sum:0, count:0 };
@@ -3519,19 +3601,13 @@ VR3['insights'] = async function(area){
       Object.entries(resultsSnap.val()).forEach(([key, rec])=>{
         const g = gShortJS(rec && rec['Grade']);
         if(!grades.some(mg=>String(g).toLowerCase()===String(mg).toLowerCase())) return;
-        let sum=0, count=0;
-        Object.entries(rec).forEach(([k,v])=>{
-          if(GB_META_FIELDS.has(k)) return;
-          const num = Number(v);
-          if(v==='' || v===null || v===undefined || !Number.isFinite(num)) return;
-          sum += num; count++;
-        });
-        if(!count) return;
+        const recAvg = recordAverage(rec);
+        if(recAvg === null) return;
         const an = String(rec['Assessment No']||'').trim();
         const uli = String(rec['ULI']||'').trim();
-        const id = 'ID:' + (an || uli || key);
+        const id = 'ID:' + idKey(an || uli || key);
         const b = scoreById[id] || (scoreById[id] = { sum:0, count:0, name: rec['Official Student Name']||'—', grade: g });
-        b.sum += sum/count; b.count++;
+        b.sum += recAvg; b.count++;
       });
     }
 
@@ -3543,7 +3619,7 @@ VR3['insights'] = async function(area){
     rosters.forEach(([g, roster])=>{
       const attByKey = attMap[g] || {};
       roster.forEach(s=>{
-        const id = 'ID:' + (s.assessmentNo || s.key);
+        const id = 'ID:' + idKey(s.assessmentNo || s.key);
         const scoreStat = scoreById[id];
         const scoreAvg = scoreStat && scoreStat.count ? scoreStat.sum/scoreStat.count : null;
         const att = attByKey[s.key];
