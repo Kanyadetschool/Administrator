@@ -658,6 +658,14 @@ tr.row-off{background:rgba(231,76,60,.05);}
 .dup-use{padding:7px 12px;border:1.5px solid var(--teal);border-radius:var(--radius-sm);background:var(--surface2);color:var(--text);font:700 12px 'JetBrains Mono',monospace;cursor:pointer;transition:var(--transition);}
 .dup-use:hover{background:rgba(41,128,185,.12);}
 .dup-card.hidden{display:none;}
+.order-strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:14px;font-size:12px;}
+.ord-t{font-weight:800;color:var(--text2);}
+.ord{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border:1.5px solid var(--border);border-radius:99px;background:var(--surface2);color:var(--text);font:700 12px 'Plus Jakarta Sans',sans-serif;cursor:pointer;}
+.ord b{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--blue);color:#fff;font-size:11px;}
+.ord span{font:600 11px 'JetBrains Mono',monospace;color:var(--text2);}
+.ord.cur{border-color:var(--teal);}
+.ord-sep{color:var(--text3);}
+#aud-tbody td{white-space:normal;word-break:break-word;vertical-align:top;}
 .nf-hide{display:none;}
 .fmt-wrap,.fmt-scroll{overflow-x:auto;margin:6px 0;}
 table.xl{border-collapse:collapse;font:12px 'JetBrains Mono',monospace;background:var(--surface);}
@@ -865,6 +873,9 @@ table.xl td.blank i{color:var(--text3);font-size:11px;}
       </button>
       <button class="tab-btn" id="tab-nf-btn" onclick="switchTab('nf')">
         <span class="nav-ico">🔧</span><span class="nav-txt">Fix Number Format<small>Non-standard → KAN</small></span>
+      </button>
+      <button class="tab-btn" id="tab-aud-btn" onclick="switchTab('aud')">
+        <span class="nav-ico">📜</span><span class="nav-txt">Audit Log<small>Who changed what</small></span>
       </button>
     </nav>
     <div class="sb-backdrop" id="sb-backdrop"></div>
@@ -1125,6 +1136,7 @@ table.xl td.blank i{color:var(--text3);font-size:11px;}
 
     <!-- TAB 5: DIFFERENT STUDENTS SHARING ONE ASSESSMENT NO -->
     <div class="tab-panel" id="tab-fix">
+      <div class="order-strip" data-strip="fix"></div>
       <div class="card">
         <div class="card-head">
           <div class="card-head-icon">①</div>
@@ -1536,6 +1548,7 @@ table.xl td.blank i{color:var(--text3);font-size:11px;}
 
     <!-- TAB 8: DUPLICATE LEARNERS (same learner, different numbers / misspelt names) -->
     <div class="tab-panel" id="tab-dup">
+      <div class="order-strip" data-strip="dup"></div>
       <div class="card">
         <div class="card-head" style="background:linear-gradient(135deg,var(--teal),#0e6655);">
           <div class="card-head-icon" style="background:rgba(255,255,255,.2);">🧬</div>
@@ -1558,6 +1571,7 @@ table.xl td.blank i{color:var(--text3);font-size:11px;}
           <div class="actions">
             <button class="btn btn-preview" id="dup-btn-scan" onclick="runDupScan()"><span id="dup-scan-icon">🔍</span> Scan for duplicates</button>
             <button class="btn btn-update teal-btn" id="dup-btn-update" disabled onclick="runDupUpdate()"><span id="dup-update-icon">⚡</span> Apply fixes</button>
+            <button class="btn btn-clear" onclick="runDupScan(true)" title="Ignore the saved scan and read the databases again">↻ Fresh scan</button>
             <button class="btn btn-clear" id="dup-btn-xlsx" disabled onclick="downloadDupXlsx()">⬇ Download list (Excel)</button>
             <button class="btn btn-clear" onclick="document.getElementById('dup-restore-file').click()">↩ Restore from backup</button>
             <input type="file" id="dup-restore-file" accept=".json,application/json" style="display:none">
@@ -1615,6 +1629,7 @@ table.xl td.blank i{color:var(--text3);font-size:11px;}
 
     <!-- TAB 9: NUMBER FORMAT (Assessment Nos. that are not KNEC/KAN format → KAN) -->
     <div class="tab-panel" id="tab-nf">
+      <div class="order-strip" data-strip="nf"></div>
       <div class="card">
         <div class="card-head" style="background:linear-gradient(135deg,var(--teal),#0e6655);">
           <div class="card-head-icon" style="background:rgba(255,255,255,.2);">🔧</div>
@@ -1626,7 +1641,7 @@ table.xl td.blank i{color:var(--text3);font-size:11px;}
         <div class="card-body">
           <details class="info-box teal how" open>
             <summary>How it works</summary>
-            Scan reads the Results DB, Birth Registration DB and the Enrollment registry and checks every Assessment No. A number in <strong>KNEC format</strong> (one capital letter + 9 digits, e.g. <em>B003460339</em>, <em>A002764900</em>) or already a <strong>KAN</strong> number is left alone. Anything else — short codes, <em>Pending</em>, lower-case, numbers with dashes or slashes — is listed with the <strong>KAN number it will get</strong>. <strong>One KAN per child, the same in every database:</strong> all of a child's odd records get one KAN, and a child who already has a KAN keeps it. Different children sharing one odd number get a KAN each. Tick the rows you want, then apply: the new number is written everywhere that learner appears (registry entries move with their profile, contacts and medical data). A backup file downloads first. Records with no number or no name are ignored.
+            Scan reads the Results DB, Birth Registration DB and the Enrollment registry and checks every Assessment No. A number in <strong>KNEC format</strong> (one capital letter + 9 digits, e.g. <em>B003460339</em>, <em>A002764900</em>) or already a <strong>KAN</strong> number is left alone. Anything else — short codes, <em>Pending</em>, lower-case, numbers with dashes or slashes — is listed with the <strong>KAN number it will get</strong>. <strong>One KAN per child, the same in every database:</strong> all of a child's odd records get one KAN, and a child who already has a KAN keeps it. Different children sharing one odd number get a KAN each. Tick the rows you want, then apply: the new number is written everywhere that learner appears (registry entries move with their profile, contacts and medical data). A backup file downloads first. Records with a name but no number are only counted unless you tick the option below; records with neither are ignored.
             <div id="nf-fmt-clip"></div>
           </details>
           <div class="field-grid" style="grid-template-columns:1fr;margin-top:6px;">
@@ -1637,9 +1652,11 @@ table.xl td.blank i{color:var(--text3);font-size:11px;}
           </div>
           <label class="dup-show-l" style="margin:6px 0;display:flex;"><input type="checkbox" id="nf-clean" checked> Fix by cleaning when possible (<em>b003-460339</em> → <em>B003460339</em>) instead of issuing a KAN number</label>
           <label class="dup-show-l" style="margin:6px 0;display:flex;"><input type="checkbox" id="nf-join"> If the learner already has a KNEC-format number elsewhere, use that number instead of a new KAN</label>
+          <label class="dup-show-l" style="margin:6px 0;display:flex;"><input type="checkbox" id="nf-blank"> Also give a KAN number to learners who have a name but <strong>no</strong> number</label>
           <div class="actions">
             <button class="btn btn-preview" id="nf-btn-scan" onclick="runNfScan()"><span id="nf-scan-icon">🔍</span> Scan all databases</button>
             <button class="btn btn-update teal-btn" id="nf-btn-update" disabled onclick="runNfUpdate()"><span id="nf-update-icon">⚡</span> Apply replacements</button>
+            <button class="btn btn-clear" onclick="runNfScan(true)" title="Ignore the saved scan and read the databases again">↻ Fresh scan</button>
             <button class="btn btn-clear" id="nf-btn-xlsx" disabled onclick="downloadNfXlsx()">⬇ Download list (Excel)</button>
             <button class="btn btn-clear" onclick="document.getElementById('dup-restore-file').click()">↩ Restore from backup</button>
           </div>
@@ -1679,6 +1696,40 @@ table.xl td.blank i{color:var(--text3);font-size:11px;}
       </div>
     </div>
 
+    <!-- TAB 10: AUDIT LOG viewer -->
+    <div class="tab-panel" id="tab-aud">
+      <div class="card">
+        <div class="card-head" style="background:linear-gradient(135deg,var(--purple),var(--purple-dk));">
+          <div class="card-head-icon" style="background:rgba(255,255,255,.2);">📜</div>
+          <div>
+            <div class="card-head-title">Audit Log</div>
+            <div class="card-head-sub">Every change made with these tools — newest first</div>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="actions" style="margin-bottom:10px;">
+            <select id="aud-n" class="dup-select" aria-label="How many entries"><option value="100">Last 100 entries</option><option value="300" selected>Last 300 entries</option><option value="1000">Last 1,000 entries</option><option value="3000">Last 3,000 entries</option></select>
+            <button class="btn btn-update purple-btn" id="aud-btn-load" onclick="runAudLoad()"><span id="aud-load-icon">📥</span> Load audit log</button>
+            <button class="btn btn-clear" id="aud-btn-xlsx" disabled onclick="downloadAudXlsx()">⬇ Download (Excel)</button>
+          </div>
+          <div class="actions" style="margin-bottom:10px;">
+            <select id="aud-action" class="dup-select" aria-label="Action"><option value="">All actions</option></select>
+            <input type="date" id="aud-from" class="dup-select" aria-label="From date">
+            <input type="date" id="aud-to" class="dup-select" aria-label="To date">
+            <input type="text" id="aud-search" class="dup-search" placeholder="🔍 Search user, action or detail…" autocomplete="off">
+          </div>
+          <div class="count-row" id="aud-count-row"></div>
+          <div class="preview-table-wrap">
+            <table class="rt">
+              <thead><tr><th>When</th><th>User</th><th>Action</th><th>Field</th><th>Detail</th></tr></thead>
+              <tbody id="aud-tbody"></tbody>
+            </table>
+            <div class="preview-empty" id="aud-empty" style="display:none;">No entries match.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
   </div>
 </div>
 
@@ -1689,7 +1740,7 @@ table.xl td.blank i{color:var(--text3);font-size:11px;}
 import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
   from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
-import { getDatabase, ref, get, update, onValue, push, query, orderByChild, equalTo }
+import { getDatabase, ref, get, update, onValue, push, query, orderByChild, equalTo, orderByKey, limitToLast }
   from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
 import { getFirestore, doc, getDoc } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
 
@@ -1756,8 +1807,11 @@ function _cacheWrite(records) {
     localStorage.setItem(_CACHE_META, JSON.stringify({ ts: Date.now(), count: records.length }));
   } catch(e) { console.warn('[Updater cache] write failed:', e.message); }
 }
+let _scanMemo = null;          // last full scan, reused by every tab for a few minutes
+const SCAN_TTL = 180000;
 // Call after any destructive op (a real update) so the next load always fetches fresh.
 function _cacheInvalidate() {
+  _scanMemo = null;
   try { localStorage.removeItem(_CACHE_KEY); localStorage.removeItem(_CACHE_META); } catch {}
 }
 
@@ -2164,7 +2218,7 @@ window.signOutUser = async () => {
 
 // ── Tab switching ──────────────────────────────────────────────
 window.switchTab = tab => {
-  ['adm','name','uli','fix','imp','knec','dup','nf'].forEach(t => {
+  ['adm','name','uli','fix','imp','knec','dup','nf','aud'].forEach(t => {
     document.getElementById(`tab-${t}`).classList.toggle('active', t === tab);
     document.getElementById(`tab-${t}-btn`).classList.toggle('active', t === tab);
   });
@@ -2518,7 +2572,7 @@ window.runUliUpdate = async () => {
 
   let ok = 0, fail = 0;
   try {
-    await update(ref(db), batch);
+    await update(ref(db), batch); _scanMemo = null;
     ok = items.length;
     items.forEach(item => {
       if (item.isNew) {
@@ -2947,7 +3001,7 @@ window.runUpdate = async pan => {
 
   let ok = 0, fail = 0;
   try {
-    await update(ref(db), batch);
+    await update(ref(db), batch); _scanMemo = null;
     ok = items.length;
     items.forEach(item => {
       const displayName = item.record[item.dbConfig.nameField] || item.recordKey;
@@ -3377,7 +3431,7 @@ window.runFixUpdate = async () => {
     });
 
     if (Object.keys(updates).length) {
-      await update(ref(db), updates);
+      await update(ref(db), updates); _scanMemo = null;
       const auditTs = Date.now();
       update(ref(db), { [`AuditLog/${auditTs}_kan_numbers`]: {
         timestamp: auditTs,
@@ -3558,8 +3612,15 @@ function scanProgress(title, labels) {
 }
 
 // Reads every place an Assessment No. can live. Returns the set of numbers in use + existing learner names.
-async function impScanAll(prog = SCAN_NOP, autoFinish = false) {
+async function impScanAll(prog = SCAN_NOP, autoFinish = false, force = false) {
+  if (!force && _scanMemo && Date.now() - _scanMemo.t < SCAN_TTL) {
+    const m = _scanMemo, ago = Math.max(1, Math.round((Date.now() - m.t) / 1000));
+    ['Syncing live data', 'Results database', 'Birth registration database', 'Other number lists'].forEach(l => prog.done(l, `recent scan (${ago} s ago)`));
+    if (autoFinish) prog.finish(`${m.scan.used.size} numbers in use (scan from ${ago} s ago)`);
+    return { ...m.scan, used: new Set(m.scan.used), names: new Map(m.scan.names) };   // copies, so callers can't change the saved scan
+  }
   const used = new Set();
+  const keysByPath = {};
   const names = new Map();                 // nameKey -> [{no, grade, db}]
   const checked = [], unreadable = [];
   const roots = {};
@@ -3605,7 +3666,7 @@ async function impScanAll(prog = SCAN_NOP, autoFinish = false) {
     }).catch(e => { unreadable.push(`Birth Registration DB — ${e.message}`); prog.fail('Birth registration database', e.message); })
   ];
   IMP_KEY_PATHS.forEach(p => jobs.push(
-    impShallowKeys(p).then(keys => { keys.forEach(k => addNo(impDecode(k))); checked.push(`${p} (${keys.length})`); })
+    impShallowKeys(p).then(keys => { keysByPath[p] = new Set(keys); keys.forEach(k => addNo(impDecode(k))); checked.push(`${p} (${keys.length})`); })
       .catch(e => unreadable.push(`${p} — ${e.message}`))
       .finally(() => prog.note('Other number lists', `${++shDone}/${IMP_KEY_PATHS.length}`))
   ));
@@ -3614,7 +3675,9 @@ async function impScanAll(prog = SCAN_NOP, autoFinish = false) {
   // Results/Birth are essential: if either could not be read, numbers cannot be guaranteed unique.
   const critical = unreadable.some(u => /^(Results DB|Birth Registration DB)/.test(u));
   if (autoFinish) { if (critical) prog.error('Could not read the Results or Birth database.'); else prog.finish(`${used.size} numbers in use`); }
-  return { used, names, checked, unreadable, critical, roots };
+  const result = { used, names, checked, unreadable, critical, roots, keysByPath };
+  if (!critical) _scanMemo = { t: Date.now(), scan: result };
+  return result;
 }
 
 async function handleImpFile(e) {
@@ -3980,8 +4043,8 @@ async function handleKnFile(e) {
 }
 
 // Builds the full replacement plan from the current database state.
-async function knBuildPlan() {
-  const scan = await impScanAll(scanProgress('Checking which numbers are already used'), true);
+async function knBuildPlan(force = false) {
+  const scan = await impScanAll(scanProgress('Checking which numbers are already used'), true, force);
   if (scan.critical) throw new Error('Could not read the Results or Birth database — nothing can be replaced safely.');
   const rowsIn = state.kn.rows.filter(r => r.newNo);
   const canon = impCanon;
@@ -4136,6 +4199,7 @@ window.runKnUpdate = async () => {
   if (!state.kn.updates) { notify('Run a preview first.', 'error'); return; }
   const expected = state.kn.ready;
   if (!confirm(`⚠️ ${expected} learner(s) will have their temporary Assessment No replaced by the KNEC number in all databases (one all-or-nothing update).\n\nThis cannot be automatically undone. Continue?`)) return;
+  if (!bigGuard(expected, 'learner(s)')) return;
   const btnUpd = document.getElementById('kn-btn-update'), btnPrev = document.getElementById('kn-btn-preview');
   const icon = document.getElementById('kn-update-icon');
   btnUpd.disabled = true; btnPrev.disabled = true; icon.className = 'spin'; icon.textContent = '⏳';
@@ -4146,7 +4210,7 @@ window.runKnUpdate = async () => {
   addLog(logId, 'Re-checking the database before writing…', 'info');
   let ok = false, done = 0;
   try {
-    const fresh = await knBuildPlan();
+    const fresh = await knBuildPlan(true);
     const pick = knPick(fresh);                      // only the learners the user left ticked
     if (pick.rows.length !== expected) throw new Error(`The database changed since the preview (${pick.rows.length} ready now, ${expected} before). Run Check & Preview again.`);
     await update(ref(db), pick.updates);
@@ -4282,7 +4346,7 @@ function dupDownloadBackup(entries, groups) {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
-const DUP_RESTORE_ROOTS = () => [DB_CONFIGS.results.path, DB_CONFIGS.birth.path, 'enrollmentProfiles', 'studentContacts', 'enrollmentRequests', 'enrollmentMedical', 'enrollmentPrivate'];
+const DUP_RESTORE_ROOTS = () => [DB_CONFIGS.results.path, DB_CONFIGS.birth.path, 'enrollmentProfiles', 'studentContacts', 'enrollmentRequests', 'enrollmentMedical', 'enrollmentPrivate', 'studentPhotos', 'studentCerts'];
 
 // One "combo" = one exact spelling + one number, with every record that carries it.
 function dupCollect(scan) {
@@ -4322,6 +4386,19 @@ const DUP_PLACEHOLDER = /^\s*(pending|n\/?a|none|tbd|unknown|nil|-+)?\s*$/i;
 const dupNoScore = t => { t = String(t == null ? '' : t).trim(); return DUP_PLACEHOLDER.test(t) ? -1 : /^[A-Za-z]\d{9}$/.test(t) ? 3 : /^[A-Za-z]\d{6,}$/.test(t) ? 2 : /^\d{5,}$/.test(t) ? 1 : 0; };
 const dupBestNo = list => { let best = -1, top = -1; list.forEach((t, i) => { const sc = dupNoScore(t); if (sc > top) { top = sc; best = i; } }); return best; };   // ties keep the heavier (earlier) one
 
+// One name sits inside the other (BRYAN OCHIENG ⊂ BRIAN ONYANGO OCHIENG), allowing a one-letter slip in a word.
+function dupPartMatch(a, b) {
+  const ta = a.split(' ').filter(Boolean), tb = b.split(' ').filter(Boolean);
+  const [sm, lg] = ta.length <= tb.length ? [ta, tb] : [tb, ta];
+  if (sm.length < 2 || sm.length === lg.length) return false;
+  const taken = new Set();
+  return sm.every(t => {
+    const k = lg.findIndex((u, i) => !taken.has(i) && (u === t || (t.length >= 4 && u.length >= 4 && dupLev(t, u, 1) <= 1)));
+    if (k < 0) return false;
+    taken.add(k); return true;
+  });
+}
+
 function dupBuildGroups(list, fuzzy) {
   const byNk = new Map();
   list.forEach((c, i) => { if (!byNk.has(c.nk)) byNk.set(c.nk, []); byNk.get(c.nk).push(i); });
@@ -4349,6 +4426,11 @@ function dupBuildGroups(list, fuzzy) {
         if (dupLev(a, b, max) <= max) uni(byNk.get(a)[0], byNk.get(b)[0]);
       }
     });
+  }
+  if (fuzzy) {   // a name inside another name AND the same Assessment No. → very likely one learner
+    const byCanon = new Map();
+    list.forEach((c, i) => { if (!byCanon.has(c.canon)) byCanon.set(c.canon, []); byCanon.get(c.canon).push(i); });
+    byCanon.forEach(ix => { for (let i = 0; i < ix.length; i++) for (let j = i + 1; j < ix.length; j++) if (list[ix[i]].nk !== list[ix[j]].nk && dupPartMatch(list[ix[i]].nk, list[ix[j]].nk)) uni(ix[i], ix[j]); });
   }
   const comp = new Map();
   list.forEach((c, i) => { const r = find(i); if (!comp.has(r)) comp.set(r, []); comp.get(r).push(c); });
@@ -4628,7 +4710,7 @@ window.dupDismiss = async (gi, on) => {
   notify(on ? (saved ? 'Group hidden — it will stay hidden on future scans.' : 'Group hidden on this device only (the database did not accept the list).') : 'Group restored.', saved ? 'success' : '');
 };
 
-window.runDupScan = async () => {
+window.runDupScan = async force => {
   if (!auth.currentUser) { notify('Please sign in first.', 'error'); return; }
   const btn = document.getElementById('dup-btn-scan'), icon = document.getElementById('dup-scan-icon');
   btn.disabled = true; icon.className = 'spin'; icon.textContent = '⏳';
@@ -4639,7 +4721,7 @@ window.runDupScan = async () => {
     'Results database', 'Birth registration database', 'Other number lists',
     'Finding duplicate groups', 'Loading dismissed list', 'Drawing results']);
   try {
-    const scan = await impScanAll(prog);
+    const scan = await impScanAll(prog, false, force === true);
     if (scan.critical) throw new Error('Could not read the Results or Birth database.');
     prog.start('Finding duplicate groups', 'comparing names…'); await paintTick();
     const col = dupCollect(scan);
@@ -4659,6 +4741,7 @@ window.runDupScan = async () => {
     document.getElementById('dup-search').value = '';
     dupBind();
     dupSummary();
+    state.order.dup = groups.filter(g => !g.dismissed).length; orderStripUpdate();
     document.getElementById('dup-btn-xlsx').disabled = !groups.length;
     document.getElementById('dup-preview-section').classList.add('on');
     prog.done('Drawing results');
@@ -4678,13 +4761,14 @@ window.runDupUpdate = async () => {
   if (!picks.length) { notify('Tick at least one group to fix.', 'error'); return; }
   const total = picks.reduce((n, x) => n + x.chk.changes, 0);
   if (!confirm(`⚠️ ${picks.length} group(s) will be merged to one correct name and number, changing ${total} record(s).\n\nRows you left unticked are not touched. A backup file downloads first — use Restore from backup to undo. Continue?`)) return;
+  if (!bigGuard(picks.length, 'duplicate group(s)')) return;
   const btn = document.getElementById('dup-btn-update'), prev = document.getElementById('dup-btn-scan'), icon = document.getElementById('dup-update-icon');
   btn.disabled = true; prev.disabled = true; icon.className = 'spin'; icon.textContent = '⏳';
   let ok = false, nRec = 0, msg = '';
-  const regSkips = [], regNotes = [], auditLines = [], regJobs = [];
+  const regSkips = [], regNotes = [], auditLines = [], regJobs = [], moves = [];
   const prog = scanProgress('Applying fixes');
   try {
-    const fresh = await impScanAll(prog);
+    const fresh = await impScanAll(prog, false, true);
     if (fresh.critical) throw new Error('Could not re-read the Results/Birth database — nothing was written.');
     prog.start('Checking groups against the latest data', `${picks.length} group(s)`); await paintTick();
     const col = dupCollect(fresh);
@@ -4712,6 +4796,7 @@ window.runDupUpdate = async () => {
         });
       });
       const rowsDone = g.rows.filter(r => r.on && (r.targets.length || (g.fixReg && r.regTargets.length)) && (r.name !== chk.name || r.canon !== impCanon(chk.no)));
+      rowsDone.forEach(r => { if (r.canon !== impCanon(chk.no)) moves.push([r.number, chk.no]); });
       auditLines.push(`${rowsDone.map(r => `“${r.name}” [${r.number}] ×${r.targets.length + (g.fixReg ? r.regTargets.length : 0)} (${Object.keys(r.dbs).concat(g.fixReg && r.regCount ? ['Enrollment registry'] : []).join(', ')})`).join('; ')} → “${chk.name}” [${chk.no}]`.slice(0, 1500));
     }
     prog.done('Checking groups against the latest data');
@@ -4754,14 +4839,17 @@ window.runDupUpdate = async () => {
     if (regJobs.length) prog.done('Moving registry entries');
     if (!Object.keys(updates).length) throw new Error('Nothing to change.');
     // Backup first: the old value of every path about to be written.
+    const { xUp, xEntries, xNotes } = await planExtrasFor(moves, fresh, prog);
+    regNotes.push(...xNotes);
     prog.start('Saving backup file', `${Object.keys(updates).length} value(s)`);
     const entries = [];
     for (const [path, val] of Object.entries(updates)) entries.push({ path, old: await dupOldValue(path, fresh, nodes), new: val === undefined ? null : val });
-    dupDownloadBackup(entries, picks.map(x => ({ names: x.g.names, to: { name: x.chk.name, no: x.chk.no } })));
+    dupDownloadBackup(entries.concat(xEntries), picks.map(x => ({ names: x.g.names, to: { name: x.chk.name, no: x.chk.no } })));
     prog.done('Saving backup file');
     prog.start('Writing changes to the database');
     await update(ref(db), updates);
     prog.done('Writing changes to the database');
+    if (Object.keys(xUp).length) { try { await update(ref(db), xUp); } catch (e) { regNotes.push('photos/certificates could not be moved: ' + e.message); } }
     const ts = Date.now();
     update(ref(db), { [`AuditLog/${ts}_duplicate_learners`]: { timestamp: ts, user: auth.currentUser.email || auth.currentUser.uid, action: 'merge_duplicate_learners', detail: `${picks.length} group(s), ${nRec} record(s) set to one correct name and Assessment No.` } })
       .catch(e => console.warn('Audit log write skipped:', e.message));
@@ -4771,6 +4859,7 @@ window.runDupUpdate = async () => {
     if (auditLines.length) update(ref(db), detailUpd).catch(e => console.warn('Audit detail write skipped:', e.message));
     _cacheInvalidate();
     prog.finish(`${nRec} record(s) fixed`);
+    state.order.dup = null; orderStripUpdate();
     ok = true;
   } catch (e) { msg = e.message; prog.error(msg); }
   document.getElementById('dup-summary').className = `summary-banner on ${ok ? 'success' : 'error'}`;
@@ -4794,6 +4883,66 @@ window.downloadDupXlsx = () => {
   XLSX.writeFile(wb, 'duplicate-learners.xlsx');
 };
 
+const stableJson = v => JSON.stringify(v === undefined ? null : v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x)) ? Object.keys(x).sort().reduce((o, kk) => { o[kk] = x[kk]; return o; }, {}) : x);
+// Sorts backup entries: safe to restore (still as the fix left it), edited since the fix, or already back to the old value.
+function dupRestoreSplit(entries, cur) {
+  const safe = [], edited = []; let already = 0;
+  entries.forEach(x => {
+    const now = stableJson(cur.get(x.path));
+    if (now === stableJson(x.old)) already++;
+    else if (x.new === undefined || now === stableJson(x.new)) safe.push(x);
+    else edited.push(x);
+  });
+  return { safe, edited, already };
+}
+
+// Asks for a typed confirmation before a big batch.
+function bigGuard(n, what) {
+  if (n <= 50) return true;
+  const ans = prompt(`You are about to change ${n} ${what} in one go.\n\nType  FIX ${n}  to confirm.`);
+  if ((ans || '').trim().toUpperCase() !== `FIX ${n}`) { notify('Cancelled — nothing was changed.', ''); return false; }
+  return true;
+}
+
+// Photos / certificates are stored under the learner's Assessment No. — move them with the number.
+const EXTRA_KEYED = ['studentPhotos', 'studentCerts'];
+const EXTRA_STYLES = [cleanRegKey, cleanProfKey, cleanContactKey, v => String(v || '').trim()];
+async function planKeyedExtras(oldNo, newNo, scan, claimed) {
+  const out = { updates: {}, entries: [], notes: [] };
+  if (!oldNo || !newNo || impCanon(oldNo) === impCanon(newNo)) return out;
+  for (const path of EXTRA_KEYED) {
+    const keys = (scan.keysByPath || {})[path];
+    if (!keys || !keys.size) continue;
+    for (const st of EXTRA_STYLES) {
+      const from = st(oldNo); if (!keys.has(from)) continue;
+      const to = st(newNo);
+      if (from === to) break;
+      const dst = `${path}/${to}`;
+      if (keys.has(to) || claimed.has(dst)) { out.notes.push(`${path} under ${oldNo} was left (${newNo} already has one)`); break; }
+      const val = (await get(ref(db, `${path}/${from}`))).val();
+      if (val == null) break;
+      claimed.add(dst);
+      const nv = (val && typeof val === 'object') ? Object.fromEntries(Object.entries(val).map(([k, v]) => [k, /^assessment ?no$/i.test(k) && impCanon(v) === impCanon(oldNo) ? newNo : v])) : val;
+      out.updates[dst] = nv; out.updates[`${path}/${from}`] = null;
+      out.entries.push({ path: dst, old: null, new: nv }, { path: `${path}/${from}`, old: val, new: null });
+      break;
+    }
+  }
+  return out;
+}
+async function planExtrasFor(moves, scan, prog) {
+  const xUp = {}, xEntries = [], xNotes = [], claimed = new Set(), seen = new Set();
+  if (!moves.length) return { xUp, xEntries, xNotes };
+  prog.start('Photos and certificates', `${moves.length} number(s)`);
+  for (const [o, n] of moves) {
+    const k = o + '>' + n; if (seen.has(k)) continue; seen.add(k);
+    const px = await planKeyedExtras(o, n, scan, claimed);
+    Object.assign(xUp, px.updates); xEntries.push(...px.entries); xNotes.push(...px.notes);
+  }
+  prog.done('Photos and certificates', `${xEntries.length / 2 | 0} to move`);
+  return { xUp, xEntries, xNotes };
+}
+
 window.dupRestoreFile = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   if (!auth.currentUser) { notify('Please sign in first.', 'error'); return; }
@@ -4802,24 +4951,38 @@ window.dupRestoreFile = async e => {
   const roots = DUP_RESTORE_ROOTS();
   if (!data || data.type !== 'dup-learner-backup' || !Array.isArray(data.entries) || !data.entries.length
     || data.entries.some(x => !x || typeof x.path !== 'string' || !roots.some(b => x.path.startsWith(b + '/')))) { notify('That file is not a duplicate-learner backup.', 'error'); return; }
-  if (!confirm(`↩ Restore ${data.entries.length} database value(s) saved on ${String(data.created || '').slice(0, 16).replace('T', ' ')}?\n\nThe fixed names and numbers go back to what they were before. Anything edited in those records since then is also rolled back. Continue?`)) return;
+  const prog = scanProgress('Checking the backup against the database');
   try {
-    const back = {};
-    data.entries.forEach(x => { back[x.path] = x.old === undefined ? null : x.old; });
-    await update(ref(db), back);
+    const n = data.entries.length, cur = new Map();
+    prog.start('Reading current values', `0/${n}`);
+    for (let i = 0; i < n; i += 25) {
+      await Promise.all(data.entries.slice(i, i + 25).map(async x => { cur.set(x.path, (await get(ref(db, x.path))).val()); }));
+      prog.note('Reading current values', `${Math.min(i + 25, n)}/${n}`);
+    }
+    prog.done('Reading current values');
+    const { safe, edited, already } = dupRestoreSplit(data.entries, cur);
+    prog.finish(`${safe.length} to restore, ${edited.length} edited since, ${already} already back`);
+    if (!safe.length && !edited.length) { notify('Everything in this backup is already back to its old value.', 'success'); return; }
+    if (!confirm(`↩ Backup of ${String(data.created || '').slice(0, 16).replace('T', ' ')}\n\n• ${safe.length} value(s) will be restored\n• ${edited.length} value(s) were edited AFTER the fix and will be left alone\n• ${already} value(s) are already back\n\nRestore the ${safe.length}?`)) return;
+    let back = safe;
+    if (edited.length && confirm(`Also roll back the ${edited.length} value(s) edited after the fix?\n\nOK = overwrite those edits too.  Cancel = leave them as they are.`)) back = safe.concat(edited);
+    if (!back.length) { notify('Nothing restored.', ''); return; }
+    const upd = {};
+    back.forEach(x => { upd[x.path] = x.old === undefined ? null : x.old; });
+    await update(ref(db), upd);
     const ts = Date.now();
-    update(ref(db), { [`AuditLog/${ts}_duplicate_learners_restore`]: { timestamp: ts, user: auth.currentUser.email || auth.currentUser.uid, action: 'restore_duplicate_learners', detail: `${data.entries.length} value(s) restored from backup of ${data.created || 'unknown date'}` } })
+    update(ref(db), { [`AuditLog/${ts}_duplicate_learners_restore`]: { timestamp: ts, user: auth.currentUser.email || auth.currentUser.uid, action: 'restore_duplicate_learners', detail: `${back.length} value(s) restored from backup of ${data.created || 'unknown date'} (${edited.length} edited-since value(s) ${back.length > safe.length ? 'also rolled back' : 'left alone'})` } })
       .catch(err => console.warn('Audit log write skipped:', err.message));
     _cacheInvalidate();
-    notify(`✅ ${data.entries.length} value(s) restored. Scan again to refresh the list.`, 'success');
-  } catch (err) { notify('⚠️ Restore failed: ' + err.message, 'error'); }
+    notify(`✅ ${back.length} value(s) restored. Scan again to refresh the list.`, 'success');
+  } catch (err) { prog.error(err.message); notify('⚠️ Restore failed: ' + err.message, 'error'); }
 };
 
 // ── FIX NUMBER FORMAT: anything that is not KNEC (B003460339) or KAN (KAN002198634) → KAN ──
 state.nf = { items: [], stats: null, opts: null };
 const NF_KNEC = /^[A-Z]\d{9}$/, NF_KAN = /^KAN\d{9}$/;
 const nfCleaned = v => String(v).replace(/[\s\/\-]/g, '').toUpperCase();
-const nfOpts = () => ({ start: document.getElementById('nf-start').value.replace(/\D/g, ''), clean: document.getElementById('nf-clean').checked, join: document.getElementById('nf-join').checked });
+const nfOpts = () => ({ start: document.getElementById('nf-start').value.replace(/\D/g, ''), clean: document.getElementById('nf-clean').checked, join: document.getElementById('nf-join').checked, blank: document.getElementById('nf-blank').checked });
 
 // Every record that carries a number, one row per record (so odd spellings of a number are judged one by one).
 function nfCollect(scan) {
@@ -4829,7 +4992,6 @@ function nfCollect(scan) {
     const name = dupSpell(rec[cfg.nameField] || rec.Name || '');
     let raw = String(rec[cfg.assessmentField] || rec['Assessment No'] || rec.AssessmentNo || rec.assessmentNo || '').trim();
     if (!raw && isReg) raw = impDecode(key);
-    if (!raw) return;
     recs.push({ cfg, label, key, rec, isReg, name, nk: impNameKey(name), raw, canon: impCanon(raw), grade: String(rec[cfg.gradeField] || rec.Class || '').trim() });
   };
   const res = (scan.roots || {}).results || {}, birth = (scan.roots || {}).birth || {};
@@ -4841,9 +5003,13 @@ function nfCollect(scan) {
 
 function nfBuildPlan(scan, o) {
   const recs = nfCollect(scan);
-  const stats = { checked: recs.length, knec: 0, kan: 0, bad: 0 };
+  const stats = { checked: recs.length, knec: 0, kan: 0, bad: 0, blank: 0, unnamed: 0 };
   const owners = new Map(), stdByNk = new Map(), bad = [];
   recs.forEach(r => {
+    if (!r.raw) {                                          // no number at all
+      if (!r.nk) stats.unnamed++; else { stats.blank++; if (o.blank) bad.push(r); }
+      return;
+    }
     if (!owners.has(r.canon)) owners.set(r.canon, new Set());
     owners.get(r.canon).add(r.nk);
     const isKnec = NF_KNEC.test(r.raw), isKan = NF_KAN.test(r.raw);
@@ -4872,7 +5038,7 @@ function nfBuildPlan(scan, o) {
   const items = [...byKey.values()].sort((a, b) => [...a.names][0].localeCompare([...b.names][0]) || a.id.localeCompare(b.id));
   items.forEach(it => {
     it.name = [...it.names].join(' / ') || '(no name)';
-    it.number = [...it.numbers].join(' / ');
+    it.number = [...it.numbers].map(n => n || '(none)').join(' / ');
     it.shared = Math.max(...[...it.canons].map(c => (owners.get(c) || new Set()).size));
     const std = it.apart ? new Set() : (stdByNk.get(it.nk) || new Set());       // the child's own good number, if any
     const goodOne = std.size === 1 ? [...std][0] : '';
@@ -4909,6 +5075,7 @@ function nfRender() {
     <div class="stat"><span class="stat-n ok">${st.knec}</span>KNEC format</div>
     <div class="stat"><span class="stat-n ok">${st.kan}</span>Already KAN</div>
     <div class="stat"><span class="stat-n fail">${st.bad}</span>Non-standard</div>
+    <div class="stat" title="Records with a name but no number${st.unnamed ? `; ${st.unnamed} more have neither name nor number and are ignored` : ''}"><span class="stat-n ${st.blank ? 'fail' : 'ok'}">${st.blank}</span>No number</div>
     <div class="stat"><span class="stat-n ok">${recs}</span>Records to change</div>`;
   const all = document.getElementById('nf-chk-all');
   all.checked = items.length > 0 && sel.length === items.length; all.indeterminate = sel.length > 0 && sel.length < items.length;
@@ -4938,7 +5105,7 @@ function nfInit() {
   document.getElementById('nf-search').addEventListener('input', nfFilter);
 }
 
-window.runNfScan = async () => {
+window.runNfScan = async force => {
   if (!auth.currentUser) { notify('Please sign in first.', 'error'); return; }
   const btn = document.getElementById('nf-btn-scan'), icon = document.getElementById('nf-scan-icon');
   btn.disabled = true; icon.className = 'spin'; icon.textContent = '⏳';
@@ -4948,13 +5115,14 @@ window.runNfScan = async () => {
     ...(_initialSyncPromise && !_syncDone ? ['Syncing live data'] : []),
     'Results database', 'Birth registration database', 'Other number lists', 'Checking number formats']);
   try {
-    const scan = await impScanAll(prog);
+    const scan = await impScanAll(prog, false, force === true);
     if (scan.critical) throw new Error('Could not read the Results or Birth database.');
     prog.start('Checking number formats', 'looking at every record…'); await paintTick();
     const opts = nfOpts(), plan = nfBuildPlan(scan, opts);
     state.nf = { items: plan.items, stats: plan.stats, opts };
     prog.done('Checking number formats', `${plan.stats.bad} non-standard of ${plan.stats.checked}`);
     nfRender();
+    state.order.nf = plan.items.length; orderStripUpdate();
     document.getElementById('nf-preview-section').classList.add('on');
     prog.finish(plan.items.length ? `${plan.items.length} learner(s) need a new number` : 'All numbers are in KNEC or KAN format');
     notify(plan.items.length ? `${plan.items.length} learner(s) have a non-standard number.` : '✅ Every Assessment No. is already in KNEC or KAN format.', plan.items.length ? '' : 'success');
@@ -4970,13 +5138,14 @@ window.runNfUpdate = async () => {
   if (!picks.length) { notify('Tick at least one learner.', 'error'); return; }
   const nRecs = picks.reduce((a, x) => a + x.recs.length, 0);
   if (!confirm(`⚠️ ${picks.length} learner(s) (${nRecs} record(s)) will get a new Assessment No in every database.\n\nA backup file downloads first — use Restore from backup to undo. Continue?`)) return;
+  if (!bigGuard(picks.length, 'learner(s)')) return;
   const btn = document.getElementById('nf-btn-update'), prev = document.getElementById('nf-btn-scan'), icon = document.getElementById('nf-update-icon');
   btn.disabled = true; prev.disabled = true; icon.className = 'spin'; icon.textContent = '⏳';
   const prog = scanProgress('Fixing number formats');
   let ok = false, done = 0, msg = '';
-  const skipped = [];
+  const skipped = [], moves = [], notes = [];
   try {
-    const fresh = await impScanAll(prog);
+    const fresh = await impScanAll(prog, false, true);
     if (fresh.critical) throw new Error('Could not re-read the Results/Birth database — nothing was written.');
     prog.start('Checking the plan against the latest data'); await paintTick();
     const plan = nfBuildPlan(fresh, state.nf.opts || nfOpts());
@@ -5003,20 +5172,24 @@ window.runNfUpdate = async () => {
           Object.assign(up, rp.updates);
         }
         Object.assign(updates, up);
+        it.numbers.forEach(raw => { if (raw && impCanon(raw) !== impCanon(it.newNo)) moves.push([raw, it.newNo]); });
         auditLines.push(`“${it.name}” [${it.number}] ×${it.recs.length} (${Object.keys(it.dbs).join(', ')}) → [${it.newNo}]`.slice(0, 1500));
       }));
     }
     if (nodes.profiles) prog.done('Moving registry entries', skipped.length ? `${skipped.length} skipped` : '');
     if (!Object.keys(updates).length) throw new Error(skipped.length ? 'Every selected learner was skipped — ' + skipped[0] : 'Nothing to change.');
     done = auditLines.length;
+    const { xUp, xEntries, xNotes } = await planExtrasFor(moves, fresh, prog);
+    notes.push(...xNotes);
     prog.start('Saving backup file', `${Object.keys(updates).length} value(s)`);
     const entries = [];
     for (const [path, val] of Object.entries(updates)) entries.push({ path, old: await dupOldValue(path, fresh, nodes), new: val === undefined ? null : val });
-    dupDownloadBackup(entries, chosen.map(x => ({ names: [...x.names], to: { name: x.name, no: x.newNo } })));
+    dupDownloadBackup(entries.concat(xEntries), chosen.map(x => ({ names: [...x.names], to: { name: x.name, no: x.newNo } })));
     prog.done('Saving backup file');
     prog.start('Writing changes to the database');
     await update(ref(db), updates);
     prog.done('Writing changes to the database');
+    if (Object.keys(xUp).length) { try { await update(ref(db), xUp); } catch (e) { notes.push('photos/certificates could not be moved: ' + e.message); } }
     const ts = Date.now(), who = auth.currentUser.email || auth.currentUser.uid;
     update(ref(db), { [`AuditLog/${ts}_number_format`]: { timestamp: ts, user: who, action: 'fix_number_format', field: 'Assessment No', detail: `${done} learner(s) moved to KAN/KNEC-format numbers (Fix Number Format)` } })
       .catch(e => console.warn('Audit log write skipped:', e.message));
@@ -5031,11 +5204,11 @@ window.runNfUpdate = async () => {
   document.getElementById('nf-sum-icon').textContent = ok ? '✅' : '❌';
   document.getElementById('nf-sum-title').textContent = ok ? 'Numbers fixed!' : 'Update failed — no records changed.';
   document.getElementById('nf-sum-desc').textContent = ok
-    ? 'The new numbers are in every database. A backup file was downloaded — keep it until you have checked the results.' + (skipped.length ? ` ${skipped.length} learner(s) were skipped: ${skipped.slice(0, 2).join('; ')}.` : '') + ' Scan again to check for more.'
+    ? 'The new numbers are in every database. A backup file was downloaded — keep it until you have checked the results.' + (skipped.length ? ` ${skipped.length} learner(s) were skipped: ${skipped.slice(0, 2).join('; ')}.` : '') + (notes.length ? ` Note: ${notes.slice(0, 2).join('; ')}.` : '') + ' Scan again to check for more.'
     : msg;
   document.getElementById('nf-sum-stats').innerHTML = `<div class="stat"><span class="stat-n ok">${done}</span>Learners updated</div>` + (skipped.length ? `<div class="stat"><span class="stat-n fail">${skipped.length}</span>Skipped</div>` : '');
   notify(ok ? `✅ ${done} learner(s) updated.` : '⚠️ Update failed — ' + msg, ok ? 'success' : 'error');
-  if (ok) { state.nf = { items: [], stats: null, opts: null }; document.getElementById('nf-preview-section').classList.remove('on'); }
+  if (ok) { state.nf = { items: [], stats: null, opts: null }; state.order.nf = null; orderStripUpdate(); document.getElementById('nf-preview-section').classList.remove('on'); }
   icon.className = ''; icon.textContent = '⚡'; prev.disabled = false; btn.disabled = !ok ? false : true;
 };
 
@@ -5046,6 +5219,65 @@ window.downloadNfXlsx = () => {
   const wb = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet(aoa);
   ws['!cols'] = [{ wch: 36 }, { wch: 30 }, { wch: 24 }, { wch: 20 }, { wch: 16 }, { wch: 44 }, { wch: 9 }, { wch: 9 }];
   XLSX.utils.book_append_sheet(wb, ws, 'Number format'); XLSX.writeFile(wb, 'assessment-no-format-fix.xlsx');
+};
+
+// ── Recommended run order strip ──
+state.order = { nf: null, dup: null };
+function orderStripUpdate() {
+  const label = k => state.order[k] == null ? 'not scanned' : state.order[k] === 0 ? '✓ clean' : `${state.order[k]} to fix`;
+  document.querySelectorAll('[data-strip]').forEach(el => {
+    const cur = el.dataset.strip;
+    const step = (n, tab, text, c) => `<button type="button" class="ord ${cur === tab ? 'cur' : ''}" onclick="switchTab('${tab}')"><b>${n}</b>${text}<span>${c}</span></button>`;
+    el.innerHTML = `<span class="ord-t">Recommended order:</span>${step(1, 'nf', 'Fix Number Format', label('nf'))}<span class="ord-sep">›</span>${step(2, 'dup', 'Duplicate Learners', label('dup'))}<span class="ord-sep">›</span>${step(3, 'fix', 'Shared Numbers', 'separate scan')}`;
+  });
+}
+
+// ── Audit log viewer ──
+state.aud = { rows: [] };
+const audWhen = r => r.ts > 1e11 ? new Date(r.ts).toLocaleString() : r.k;
+function audFiltered() {
+  const act = document.getElementById('aud-action').value, q = document.getElementById('aud-search').value.trim().toLowerCase();
+  const f = document.getElementById('aud-from').value, t = document.getElementById('aud-to').value;
+  const from = f ? new Date(f + 'T00:00:00').getTime() : 0, to = t ? new Date(t + 'T23:59:59').getTime() : Infinity;
+  return state.aud.rows.filter(r => (!act || r.action === act) && r.ts >= from && r.ts <= to && (!q || (r.user + ' ' + r.action + ' ' + r.detail + ' ' + r.field).toLowerCase().includes(q)));
+}
+function audRender() {
+  const rows = audFiltered(), shown = rows.slice(0, 1500);
+  document.getElementById('aud-tbody').innerHTML = shown.map(r => `<tr><td data-label="When">${esc(audWhen(r))}</td><td data-label="User">${esc(r.user)}</td><td data-label="Action">${esc(r.action)}</td><td data-label="Field">${esc(r.field)}</td><td data-label="Detail">${esc(r.detail)}</td></tr>`).join('');
+  document.getElementById('aud-empty').style.display = rows.length ? 'none' : 'block';
+  document.getElementById('aud-count-row').innerHTML = `<div class="stat"><span class="stat-n total">${state.aud.rows.length}</span>Loaded</div><div class="stat"><span class="stat-n ok">${rows.length}</span>Matching${rows.length > shown.length ? ' (first 1,500 shown)' : ''}</div>`;
+  document.getElementById('aud-btn-xlsx').disabled = !rows.length;
+}
+function audInit() {
+  ['aud-action', 'aud-from', 'aud-to'].forEach(id => document.getElementById(id).addEventListener('change', audRender));
+  document.getElementById('aud-search').addEventListener('input', audRender);
+}
+window.runAudLoad = async () => {
+  if (!auth.currentUser) { notify('Please sign in first.', 'error'); return; }
+  const btn = document.getElementById('aud-btn-load'), n = +document.getElementById('aud-n').value;
+  btn.disabled = true;
+  const prog = scanProgress('Loading the audit log');
+  try {
+    prog.start('Reading AuditLog', `last ${n} entries`);
+    const v = (await get(query(ref(db, 'AuditLog'), orderByKey(), limitToLast(n)))).val() || {};
+    const rows = Object.entries(v).map(([k, r]) => { r = (r && typeof r === 'object') ? r : {}; return { k, ts: Number(r.timestamp) || parseInt(k, 10) || 0, user: String(r.user || ''), action: String(r.action || ''), field: String(r.field || ''), detail: String(r.detail || r.message || '') }; })
+      .sort((a, b) => b.ts - a.ts || b.k.localeCompare(a.k));
+    state.aud.rows = rows;
+    const sel = document.getElementById('aud-action'), keep = sel.value;
+    sel.innerHTML = '<option value="">All actions</option>' + [...new Set(rows.map(r => r.action).filter(Boolean))].sort().map(a => `<option value="${esc(a)}">${esc(a)}</option>`).join('');
+    sel.value = [...sel.options].some(o => o.value === keep) ? keep : '';
+    prog.done('Reading AuditLog', `${rows.length} entries`);
+    audRender();
+    prog.finish(`${rows.length} entries loaded`);
+  } catch (e) { prog.error('Could not load: ' + e.message); notify('Could not load the audit log: ' + e.message, 'error'); }
+  btn.disabled = false;
+};
+window.downloadAudXlsx = () => {
+  const rows = audFiltered(); if (!rows.length) return;
+  const aoa = [['When', 'User', 'Action', 'Field', 'Detail']].concat(rows.map(r => [audWhen(r), r.user, r.action, r.field, r.detail]));
+  const wb = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols'] = [{ wch: 22 }, { wch: 30 }, { wch: 28 }, { wch: 16 }, { wch: 100 }];
+  XLSX.utils.book_append_sheet(wb, ws, 'Audit log'); XLSX.writeFile(wb, 'audit-log.xlsx');
 };
 
 window.clearDup = () => {
@@ -5062,6 +5294,8 @@ document.getElementById('kn-file').addEventListener('change', handleKnFile);
 document.getElementById('dup-restore-file').addEventListener('change', dupRestoreFile);
 fmtInitClips();
 nfInit();
+audInit();
+orderStripUpdate();
 document.getElementById('imp-file').addEventListener('change', handleImpFile);
 if (window.innerWidth < 700) document.querySelectorAll('details.how').forEach(d => { d.open = false; });
 document.getElementById('nav-toggle').addEventListener('click', openNav);
