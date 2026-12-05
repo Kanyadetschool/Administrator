@@ -536,15 +536,6 @@ body{min-height:100vh;min-height:100dvh;}
 .container{max-width:1040px;padding:clamp(18px,4vw,32px) clamp(14px,4vw,24px) calc(80px + env(safe-area-inset-bottom));}
 .hero p{max-width:640px;}
 
-/* Tabs → one swipeable pill bar (never crushed, however many tabs) */
-.tabs{display:flex;gap:6px;padding:6px;overflow-x:auto;overflow-y:hidden;border:none;
-  border-radius:var(--clay-r-md);background:var(--clay-fill-soft);box-shadow:var(--clay-pressed);
-  scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
-.tabs::-webkit-scrollbar{display:none;}
-.tab-btn{flex:1 0 auto;white-space:nowrap;border-right:none;border-radius:var(--clay-r-sm);
-  padding:11px 16px;min-height:44px;scroll-snap-align:center;}
-.tab-btn.active{box-shadow:var(--clay-raised-sm),inset 0 -2px 0 var(--blue-lt);}
-
 /* Cards */
 .card-head{padding:14px clamp(14px,3vw,22px);}
 .card-head > div:last-child{min-width:0;}
@@ -589,7 +580,6 @@ tbody td{overflow-wrap:anywhere;}
 
 /* ≤900px — tab badges go, controls stack */
 @media(max-width:900px){
-  .tab-btn .tab-badge{display:none;}
   .uli-controls{grid-template-columns:1fr;}
 }
 
@@ -598,10 +588,10 @@ tbody td{overflow-wrap:anywhere;}
   .header-title{font-size:13px;}
   .header-title span{font-size:9px;}
   .user-name{display:none;}
+  .btn-google-sm{font-size:0;gap:0;padding:10px;}
   .user-chip{padding:4px;}
   .hero{padding-bottom:18px;}
   #gate{padding:36px 18px;}
-  .tab-btn{padding:10px 14px;font-size:12.5px;}
   .steps{gap:6px;}
   .steps li{padding:9px;justify-content:center;}
   .steps li:not(.on) span{display:none;}
@@ -620,22 +610,167 @@ tbody td{overflow-wrap:anywhere;}
   table.rt tr{padding:12px 14px;border-bottom:1px solid var(--border);}
   table.rt td{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:4px 0;text-align:right;white-space:normal;}
   table.rt td::before{content:attr(data-label);flex:none;text-align:left;font:700 10px 'JetBrains Mono',monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--text3);}
-  table.rt td:first-child{display:none;}
+  table.rt td.td-num{display:none;}
   /* Toasts span the screen bottom */
   #notif{left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));align-items:stretch;}
   .notif-item{max-width:none;}
 }
 
-@media(min-width:1280px){.container{max-width:1120px;}}
+details.how > summary{cursor:pointer;font-weight:800;list-style:none;display:flex;align-items:center;gap:8px;min-height:32px;}
+details.how > summary::-webkit-details-marker{display:none;}
+details.how > summary::after{content:'▾';margin-left:auto;transition:transform .2s;}
+details.how:not([open]) > summary::after{transform:rotate(-90deg);}
+details.how[open] > summary{margin-bottom:8px;}
+
+/* Preview selection (leave records out of a bulk update) */
+.sel-bar{margin:6px 0 14px;}
+.sel-hint{font-size:12.5px;color:var(--text2);line-height:1.5;margin-bottom:10px;}
+.learner-chips{display:flex;flex-wrap:wrap;gap:8px;}
+.learner-chip{display:inline-flex;align-items:center;gap:8px;padding:7px 13px;min-height:38px;border:none;border-radius:20px;cursor:pointer;
+  font:600 12px 'Plus Jakarta Sans',sans-serif;color:var(--text);background:var(--clay-fill-soft);box-shadow:var(--clay-raised-sm);
+  max-width:100%;text-align:left;touch-action:manipulation;}
+.learner-chip::before{content:'✓';color:var(--green);font-weight:800;}
+.learner-chip b{font:700 10px 'JetBrains Mono',monospace;padding:2px 7px;border-radius:10px;background:var(--surface3);color:var(--text2);}
+.learner-chip.off{box-shadow:var(--clay-pressed);color:var(--text3);text-decoration:line-through;}
+.learner-chip.off::before{content:'✕';color:var(--red);text-decoration:none;}
+.learner-chip.part::before{content:'–';color:var(--gold);}
+th.th-chk,td.td-chk{width:44px;text-align:center;padding-left:10px;padding-right:6px;}
+.row-chk,.chk-all{width:18px;height:18px;accent-color:var(--blue);cursor:pointer;vertical-align:middle;}
+tr.row-off td:not(.td-chk){opacity:.4;text-decoration:line-through;}
+tr.row-off{background:rgba(231,76,60,.05);}
+
+/* Duplicate Learners */
+.dup-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px;}
+.dup-search{flex:1 1 240px;min-width:0;padding:11px 14px;border:1.5px solid var(--border);border-radius:var(--radius-sm);background:var(--surface2);color:var(--text);font:500 14px 'Plus Jakarta Sans',sans-serif;}
+.dup-card{border-radius:var(--clay-r-md);background:var(--clay-fill);box-shadow:var(--clay-raised-sm);padding:14px;margin-bottom:16px;}
+.dup-card.picked{box-shadow:var(--clay-raised-sm),inset 5px 0 0 var(--teal);}
+.dup-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px;}
+.dup-apply-l{display:inline-flex;align-items:center;gap:10px;font-weight:800;font-size:13px;cursor:pointer;min-height:36px;}
+.dup-apply-l input{width:20px;height:20px;accent-color:var(--teal);}
+.dup-meta{font:700 10.5px 'JetBrains Mono',monospace;color:var(--text3);letter-spacing:.04em;}
+.dup-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;}
+.dup-fields select,.dup-fields input{width:100%;padding:10px 12px;border:1.5px solid var(--border);border-radius:var(--radius-sm);background:var(--surface2);color:var(--text);font:600 13px 'JetBrains Mono',monospace;min-height:42px;}
+.dup-fields input{margin-top:8px;}
+.dup-note{margin-top:10px;font-size:12.5px;color:var(--text2);line-height:1.5;}
+.dup-note.bad{color:var(--red);font-weight:700;}
+.dup-note.warn{color:var(--gold);}
+.dup-use-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;font-size:12.5px;color:var(--text2);}
+.dup-use{padding:7px 12px;border:1.5px solid var(--teal);border-radius:var(--radius-sm);background:var(--surface2);color:var(--text);font:700 12px 'JetBrains Mono',monospace;cursor:pointer;transition:var(--transition);}
+.dup-use:hover{background:rgba(41,128,185,.12);}
+.dup-card.hidden{display:none;}
+.nf-hide{display:none;}
+.fmt-wrap,.fmt-scroll{overflow-x:auto;margin:6px 0;}
+table.xl{border-collapse:collapse;font:12px 'JetBrains Mono',monospace;background:var(--surface);}
+table.xl th,table.xl td{border:1px solid var(--border);padding:5px 10px;text-align:left;white-space:nowrap;color:var(--text);}
+table.xl .rc{background:var(--surface2);color:var(--text3);text-align:center;font-weight:600;min-width:28px;}
+table.xl .colh{background:var(--surface2);color:var(--text3);text-align:center;font-weight:700;}
+table.xl .hdr{background:rgba(22,160,133,.14);font-weight:800;}
+table.xl td.blank i{color:var(--text3);font-size:11px;}
+.fmt-tag{display:inline-block;margin-left:8px;padding:1px 7px;border-radius:99px;font:700 9.5px 'Plus Jakarta Sans',sans-serif;letter-spacing:.04em;text-transform:uppercase;border:1.5px solid currentColor;vertical-align:middle;}
+.fmt-tag.required{color:var(--red);}
+.fmt-tag.optional{color:var(--text3);}
+.fmt-legend{margin:8px 0 2px 18px;padding:0;font-size:12.5px;color:var(--text2);line-height:1.6;}
+.fmt-alt{font-size:12px;font-weight:700;color:var(--text2);margin-top:12px;}
+.fmt-live{margin-top:10px;border:1.5px solid var(--teal);border-radius:var(--radius-sm);padding:10px 12px;background:var(--surface2);}
+.fmt-live.err{border-color:var(--red);}
+.fmt-live-t{font-weight:800;font-size:12.5px;margin-bottom:8px;}
+.fmt-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;}
+.fmt-det{display:inline-block;padding:3px 10px;border-radius:99px;font:600 11.5px 'Plus Jakarta Sans',sans-serif;border:1.5px solid var(--border);color:var(--text2);}
+.fmt-det.ok{border-color:var(--teal);color:var(--teal);}
+.fmt-det.warn{border-color:var(--gold);color:var(--gold);}
+.fmt-det.bad{border-color:var(--red);color:var(--red);}
+.fmt-more{font-size:11.5px;color:var(--text3);margin-top:4px;}
+#scan-progress{position:fixed;right:18px;bottom:18px;z-index:9999;width:min(390px,calc(100vw - 36px));display:none;background:var(--surface);color:var(--text);border:1.5px solid var(--border);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.35);padding:14px 16px 12px;font-size:12.5px;}
+#scan-progress.on{display:block;}
+.sp-head{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+.sp-title{flex:1;font-weight:800;font-size:13px;}
+.sp-time{font:700 12px 'JetBrains Mono',monospace;color:var(--text2);}
+.sp-x{border:none;background:none;color:var(--text2);font-size:14px;cursor:pointer;padding:0 2px;}
+.sp-bar{height:6px;border-radius:99px;background:var(--surface2);overflow:hidden;margin-bottom:10px;}
+.sp-bar i{display:block;height:100%;width:0;background:var(--teal);border-radius:99px;transition:width .3s;}
+.sp-bar.ind i{width:35%;animation:spbar 1.1s ease-in-out infinite;}
+@keyframes spbar{0%{margin-left:-35%;}100%{margin-left:100%;}}
+.sp-row{display:flex;gap:8px;align-items:baseline;padding:3px 0;color:var(--text3);}
+.sp-row.active{color:var(--text);font-weight:700;}
+.sp-row.done{color:var(--text2);}
+.sp-row.fail{color:var(--red);font-weight:700;}
+.sp-ic{display:inline-block;width:16px;flex:none;text-align:center;}
+.sp-row.active .sp-ic{animation:spin .8s linear infinite;}
+.sp-lb{flex:1;}
+.sp-nt{font:600 11px 'JetBrains Mono',monospace;color:var(--text2);text-align:right;}
+.sp-foot{margin-top:8px;font-weight:700;}
+#scan-progress.ok .sp-foot{color:var(--teal);}
+#scan-progress.bad .sp-foot{color:var(--red);}
+.dup-card.dismissed{display:none;}
+#dup-groups.show-dismissed .dup-card.dismissed:not(.hidden){display:block;opacity:.65;}
+.dup-select{flex:0 1 200px;min-width:0;padding:11px 12px;border:1.5px solid var(--border);border-radius:var(--radius-sm);background:var(--surface2);color:var(--text);font:600 13px 'Plus Jakarta Sans',sans-serif;}
+.dup-show-l{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:var(--text2);cursor:pointer;}
+.dup-head-r{display:flex;flex-wrap:wrap;gap:10px;align-items:center;}
+.dup-conf{display:inline-block;padding:3px 10px;border-radius:99px;border:1.5px solid currentColor;font:800 10px 'JetBrains Mono',monospace;letter-spacing:.06em;text-transform:uppercase;cursor:help;}
+.dup-conf.high{color:var(--teal);}
+.dup-conf.medium{color:var(--gold);}
+.dup-conf.low{color:var(--red);}
+.dup-link{padding:6px 10px;border:1.5px solid var(--border);border-radius:var(--radius-sm);background:var(--surface2);color:var(--text2);font:700 11.5px 'Plus Jakarta Sans',sans-serif;cursor:pointer;}
+.dup-link:hover{border-color:var(--blue-lt);color:var(--text);}
+.dup-reg-l{display:flex;align-items:flex-start;gap:8px;margin-top:10px;font-size:12.5px;color:var(--text2);cursor:pointer;line-height:1.45;}
+.dup-reg-l input{width:18px;height:18px;flex:none;accent-color:var(--teal);}
+@media(max-width:640px){.dup-fields{grid-template-columns:1fr;}}
+@media(min-width:1280px){.container{max-width:1280px;}}
+
+/* ══════════════════════════════════════════
+   SIDEBAR NAV — sticky column on desktop, slide-out drawer on phones/tablets
+══════════════════════════════════════════ */
+:root{--sb-w:256px;}
+.container{max-width:1280px;}
+#app-content{display:grid;grid-template-columns:var(--sb-w) minmax(0,1fr);column-gap:clamp(16px,2.4vw,28px);align-items:start;}
+#app-content > *{grid-column:2;min-width:0;}
+#app-content > .sidebar{grid-column:1;grid-row:1 / span 40;}
+#app-content > .sb-backdrop{grid-column:1;grid-row:1;}
+
+.sidebar{position:sticky;top:88px;max-height:calc(100vh - 108px);max-height:calc(100dvh - 108px);overflow-y:auto;
+  display:flex;flex-direction:column;gap:3px;padding:12px 10px 14px;
+  background:var(--clay-fill);box-shadow:var(--clay-raised-sm);border-radius:var(--clay-r-md);scrollbar-width:thin;}
+.sb-head{display:flex;align-items:center;justify-content:space-between;padding:4px 8px 2px;}
+.sb-title{font:700 10px 'JetBrains Mono',monospace;letter-spacing:.2em;text-transform:uppercase;color:var(--blue-lt);}
+.sb-close,.nav-toggle{display:none;}
+.nav-group{font:700 10px 'JetBrains Mono',monospace;letter-spacing:.16em;text-transform:uppercase;color:var(--text3);padding:14px 10px 6px;}
+.sidebar .nav-group:first-of-type{padding-top:8px;}
+.sidebar .tab-btn{flex:none;width:100%;justify-content:flex-start;text-align:left;gap:12px;
+  padding:9px 10px;min-height:52px;border:none;border-right:none;border-radius:var(--clay-r-sm);
+  background:transparent;color:var(--text2);white-space:normal;box-shadow:none;}
+.sidebar .tab-btn:hover{background:var(--surface3);color:var(--text);}
+.nav-ico{width:36px;height:36px;flex:none;display:grid;place-items:center;border-radius:11px;background:var(--surface3);font-size:17px;transition:var(--transition);}
+.nav-txt{display:flex;flex-direction:column;min-width:0;font-size:13px;font-weight:700;line-height:1.25;}
+.nav-txt small{margin-top:2px;font:600 10px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--text3);}
+.sidebar .tab-btn.active{background:linear-gradient(135deg,var(--blue),var(--blue-dk));color:#fff;box-shadow:var(--clay-raised-sm),inset 0 -2px 0 var(--blue-lt);}
+.sidebar .tab-btn.active .nav-ico{background:rgba(255,255,255,.2);}
+.sidebar .tab-btn.active .nav-txt small{color:rgba(255,255,255,.72);}
+
+@media(max-width:900px){
+  #app-content{display:block;}
+  .nav-toggle{display:inline-grid;place-items:center;width:44px;height:44px;flex:none;border:none;cursor:pointer;
+    border-radius:var(--clay-r-sm);background:var(--clay-fill-soft);box-shadow:var(--clay-raised-sm);color:var(--text);font-size:20px;}
+  .nav-toggle:active{box-shadow:var(--clay-pressed);}
+  .header-brand{gap:10px;}
+  .sidebar{position:fixed;inset:0 auto 0 0;top:0;z-index:700;width:min(86vw,320px);max-height:none;height:100%;height:100dvh;
+    border-radius:0 var(--clay-r-md) var(--clay-r-md) 0;padding:max(14px,env(safe-area-inset-top)) 12px max(14px,env(safe-area-inset-bottom));
+    transform:translateX(-108%);visibility:hidden;transition:transform .28s cubic-bezier(.4,0,.2,1),visibility 0s .28s;}
+  .sidebar.open{transform:none;visibility:visible;transition:transform .28s cubic-bezier(.4,0,.2,1),visibility 0s;}
+  .sb-close{display:grid;place-items:center;width:38px;height:38px;border:none;border-radius:50%;cursor:pointer;background:var(--surface3);color:var(--text2);font-size:15px;}
+  .sb-backdrop{position:fixed;inset:0;z-index:690;background:rgba(6,12,22,.55);backdrop-filter:blur(2px);opacity:0;pointer-events:none;transition:opacity .25s;}
+  .sb-backdrop.show{opacity:1;pointer-events:auto;}
+}
+
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;scroll-behavior:auto!important;}}
 
-@media print{.card,.header,#gate{background:#fff!important;box-shadow:none!important;}.tabs,.actions{display:none!important;}}
+@media print{.card,.header,#gate{background:#fff!important;box-shadow:none!important;}.sidebar,.nav-toggle,.sb-backdrop,.actions{display:none!important;}}
 </style>
 </head>
 <body>
 
 <header class="header">
   <div class="header-brand">
+    <button class="nav-toggle" id="nav-toggle" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false">☰</button>
     <div class="header-logo">🏫</div>
     <div class="header-title">
       Kanyadet School Admin
@@ -646,7 +781,7 @@ tbody td{overflow-wrap:anywhere;}
     <button class="theme-toggle" id="theme-toggle-btn" title="Toggle theme" aria-label="Toggle theme">
       <span class="theme-icon moon">🌙</span><span class="theme-icon sun">☀️</span>
     </button>
-    <button class="btn-google-sm" id="btn-signin" onclick="signInWithGoogle()">
+    <button class="btn-google-sm" id="btn-signin" onclick="signInWithGoogle()" aria-label="Sign in with Google">
       <svg width="16" height="16" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.18 1.48-4.97 2.36-8.16 2.36-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
       Sign in with Google
     </button>
@@ -696,36 +831,43 @@ tbody td{overflow-wrap:anywhere;}
 
   <div id="app-content" class="locked">
 
-    <div class="tabs">
-      <button class="tab-btn active" id="tab-adm-btn" onclick="switchTab('adm')">
-        🆔 <span>Assessment No.</span>
-        <span class="tab-badge">BULK UPDATE</span>
+    <nav class="sidebar" id="sidebar" aria-label="Tools">
+      <div class="sb-head">
+        <span class="sb-title">Tools</span>
+        <button class="sb-close" id="sb-close" aria-label="Close menu">✕</button>
+      </div>
+
+      <div class="nav-group">Update records</div>
+      <button class="tab-btn active" id="tab-adm-btn" onclick="switchTab('adm')" aria-current="page">
+        <span class="nav-ico">🆔</span><span class="nav-txt">Assessment No.<small>Bulk update</small></span>
       </button>
       <button class="tab-btn" id="tab-name-btn" onclick="switchTab('name')">
-        ✏️ <span>Official Student Name</span>
-        <span class="tab-badge">BULK UPDATE</span>
+        <span class="nav-ico">✏️</span><span class="nav-txt">Official Student Name<small>Bulk update</small></span>
       </button>
+
+      <div class="nav-group">Import</div>
       <button class="tab-btn" id="tab-uli-btn" onclick="switchTab('uli')">
-        🪪 <span>ULI Import</span>
-        <span class="tab-badge">BULK IMPORT</span>
-      </button>
-      <button class="tab-btn" id="tab-clean-btn" onclick="switchTab('clean')">
-        🧹 <span>Clean Numbers</span>
-        <span class="tab-badge">PERMANENT</span>
-      </button>
-      <button class="tab-btn" id="tab-fix-btn" onclick="switchTab('fix')">
-        🔀 <span>Shared Numbers</span>
-        <span class="tab-badge">AUTO-ASSIGN</span>
+        <span class="nav-ico">🪪</span><span class="nav-txt">ULI Import<small>Bulk import</small></span>
       </button>
       <button class="tab-btn" id="tab-imp-btn" onclick="switchTab('imp')">
-        📥 <span>Excel Import</span>
-        <span class="tab-badge">ASSIGN &amp; DOWNLOAD</span>
+        <span class="nav-ico">📥</span><span class="nav-txt">Excel Import<small>Assign &amp; download</small></span>
+      </button>
+
+      <div class="nav-group">Fix &amp; replace</div>
+      <button class="tab-btn" id="tab-fix-btn" onclick="switchTab('fix')">
+        <span class="nav-ico">🔀</span><span class="nav-txt">Shared Numbers<small>Auto-assign</small></span>
       </button>
       <button class="tab-btn" id="tab-knec-btn" onclick="switchTab('knec')">
-        🔁 <span>Bulk KNEC Replace</span>
-        <span class="tab-badge">BULK</span>
+        <span class="nav-ico">🔁</span><span class="nav-txt">Bulk KNEC Replace<small>Bulk</small></span>
       </button>
-    </div>
+      <button class="tab-btn" id="tab-dup-btn" onclick="switchTab('dup')">
+        <span class="nav-ico">🧬</span><span class="nav-txt">Duplicate Learners<small>Find &amp; merge</small></span>
+      </button>
+      <button class="tab-btn" id="tab-nf-btn" onclick="switchTab('nf')">
+        <span class="nav-ico">🔧</span><span class="nav-txt">Fix Number Format<small>Non-standard → KAN</small></span>
+      </button>
+    </nav>
+    <div class="sb-backdrop" id="sb-backdrop"></div>
 
     <!-- TAB 1: ASSESSMENT NO -->
     <div class="tab-panel active" id="tab-adm">
@@ -819,9 +961,13 @@ tbody td{overflow-wrap:anywhere;}
           </div>
           <div class="card-body" style="padding:18px;">
             <div class="count-row" id="adm-count-row"></div>
+            <div class="sel-bar" id="adm-sel-bar" style="display:none;">
+              <div class="sel-hint">☑ Untick any record you <strong>don't</strong> want updated, or tap a learner below to leave out all of their rows.</div>
+              <div class="learner-chips" id="adm-learners"></div>
+            </div>
             <div class="preview-table-wrap">
               <table>
-                <thead><tr><th>#</th><th>Student Name</th><th>Grade</th><th>Old No.</th><th>New No.</th><th>Database</th><th>Key</th></tr></thead>
+                <thead><tr><th class="th-chk"><input type="checkbox" class="chk-all" id="adm-chk-all" checked aria-label="Select all records"></th><th>#</th><th>Student Name</th><th>Grade</th><th>Old No.</th><th>New No.</th><th>Database</th><th>Key</th></tr></thead>
                 <tbody id="adm-tbody"></tbody>
               </table>
               <div class="preview-empty" id="adm-empty" style="display:none;">No matching records found.</div>
@@ -938,9 +1084,13 @@ tbody td{overflow-wrap:anywhere;}
           </div>
           <div class="card-body" style="padding:18px;">
             <div class="count-row" id="name-count-row"></div>
+            <div class="sel-bar" id="name-sel-bar" style="display:none;">
+              <div class="sel-hint">☑ Untick any record you <strong>don't</strong> want updated, or tap a learner below to leave out all of their rows.</div>
+              <div class="learner-chips" id="name-learners"></div>
+            </div>
             <div class="preview-table-wrap">
               <table>
-                <thead><tr><th>#</th><th>Current Name (in DB)</th><th>Corrected Name</th><th>Adm No.</th><th>Grade</th><th>Database</th><th>Key</th></tr></thead>
+                <thead><tr><th class="th-chk"><input type="checkbox" class="chk-all" id="name-chk-all" checked aria-label="Select all records"></th><th>#</th><th>Current Name (in DB)</th><th>Corrected Name</th><th>Adm No.</th><th>Grade</th><th>Database</th><th>Key</th></tr></thead>
                 <tbody id="name-tbody"></tbody>
               </table>
               <div class="preview-empty" id="name-empty" style="display:none;">No matching records found.</div>
@@ -966,90 +1116,6 @@ tbody td{overflow-wrap:anywhere;}
                 <h3 id="name-sum-title"></h3>
                 <p id="name-sum-desc"></p>
                 <div class="summary-stats" id="name-sum-stats"></div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- TAB 4: CLEAN ASSESSMENT NUMBERS -->
-    <div class="tab-panel" id="tab-clean">
-      <div class="card">
-        <div class="card-head">
-          <div class="card-head-icon">①</div>
-          <div>
-            <div class="card-head-title">Remove “/” and “-” from Assessment Nos</div>
-            <div class="card-head-sub">Permanently cleans every Assessment No in the selected databases (e.g. 2026/001 → 2026001)</div>
-          </div>
-        </div>
-        <div class="card-body">
-          <div class="info-box">
-            <strong>How it works:</strong> Scan finds every Assessment No containing “/” or “-”. Exam and birth records get the cleaned number. Enrollment registry records are moved to the cleaned number together with their profile, medical alert, home contacts, parent request and history. Nothing is written until you confirm, and everything is applied in one all-or-nothing update. Learners whose cleaned number is already used by another registry record or profile are skipped and listed, so no data is overwritten.
-          </div>
-          <div class="section-label" style="margin-bottom:12px;">Databases to clean</div>
-          <div class="db-grid">
-            <div class="db-pill">
-              <input type="checkbox" id="clean-db-results" checked>
-              <label for="clean-db-results"><span class="dot"></span>📋 Results DB (incl. Enrollment registry)</label>
-            </div>
-            <div class="db-pill">
-              <input type="checkbox" id="clean-db-birth" checked>
-              <label for="clean-db-birth"><span class="dot"></span>🎂 Birth Registration DB</label>
-            </div>
-          </div>
-          <div class="actions">
-            <button class="btn btn-preview" id="clean-btn-scan" onclick="runCleanScan()">
-              <span id="clean-scan-icon">🔍</span> Scan
-            </button>
-            <button class="btn btn-update" id="clean-btn-update" disabled onclick="runCleanUpdate()">
-              <span id="clean-update-icon">🧹</span> Clean permanently
-            </button>
-            <button class="btn btn-clear" onclick="clearClean()">✕ Clear</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="preview-section" id="clean-preview-section">
-        <div class="card">
-          <div class="card-head">
-            <div class="card-head-icon">②</div>
-            <div>
-              <div class="card-head-title">Preview — Numbers To Clean</div>
-              <div class="card-head-sub" id="clean-preview-sub">0 records</div>
-            </div>
-          </div>
-          <div class="card-body" style="padding:18px;">
-            <div class="count-row" id="clean-count-row"></div>
-            <div class="preview-table-wrap">
-              <table>
-                <thead><tr><th>#</th><th>Student Name</th><th>Grade</th><th>Old No.</th><th>New No.</th><th>Where</th></tr></thead>
-                <tbody id="clean-tbody"></tbody>
-              </table>
-              <div class="preview-empty" id="clean-empty" style="display:none;">Nothing to clean — no Assessment No contains “/” or “-”.</div>
-            </div>
-            <div id="clean-skipped" style="margin-top:12px;font-size:13px;"></div>
-          </div>
-        </div>
-      </div>
-
-      <div class="log-section" id="clean-log-section">
-        <div class="card">
-          <div class="card-head">
-            <div class="card-head-icon">③</div>
-            <div>
-              <div class="card-head-title">Clean Log</div>
-              <div class="card-head-sub">Real-time operation output</div>
-            </div>
-          </div>
-          <div class="card-body" style="padding:18px;">
-            <div class="log-box" id="clean-log"></div>
-            <div class="summary-banner" id="clean-summary">
-              <div class="summary-icon" id="clean-sum-icon"></div>
-              <div class="summary-body">
-                <h3 id="clean-sum-title"></h3>
-                <p id="clean-sum-desc"></p>
-                <div class="summary-stats" id="clean-sum-stats"></div>
               </div>
             </div>
           </div>
@@ -1234,9 +1300,13 @@ tbody td{overflow-wrap:anywhere;}
           </div>
           <div class="card-body" style="padding:18px;">
             <div class="count-row" id="uli-count-row"></div>
+            <div class="sel-bar" id="uli-sel-bar" style="display:none;">
+              <div class="sel-hint">☑ Untick any record you <strong>don't</strong> want applied, or tap a learner below to leave out all of their rows.</div>
+              <div class="learner-chips" id="uli-learners"></div>
+            </div>
             <div class="preview-table-wrap">
               <table>
-                <thead><tr><th>#</th><th>Student Name</th><th>Assessment No.</th><th>Old ULI</th><th>New ULI</th><th>Status</th><th>Database</th><th>Key</th></tr></thead>
+                <thead><tr><th class="th-chk"><input type="checkbox" class="chk-all" id="uli-chk-all" checked aria-label="Select all records"></th><th>#</th><th>Student Name</th><th>Assessment No.</th><th>Old ULI</th><th>New ULI</th><th>Status</th><th>Database</th><th>Key</th></tr></thead>
                 <tbody id="uli-tbody"></tbody>
               </table>
               <div class="preview-empty" id="uli-empty" style="display:none;">No matching records found.</div>
@@ -1290,9 +1360,14 @@ tbody td{overflow-wrap:anywhere;}
         </div>
         <div class="card-body">
           <ol class="steps" data-for="imp"><li class="on"><span>Upload file</span></li><li><span>Check database</span></li><li><span>Download</span></li></ol>
-          <div class="info-box teal">
-            <strong>How it works:</strong> Pick the grade and upload the Excel file (needs a <em>Name</em> column, or First / Middle / Last name columns; an optional <em>ULI</em> column is carried over). The tool reads <strong>every path</strong> that holds assessment numbers — Results DB (incl. Enrollment registry), Birth Registration DB, enrollment profiles, contacts, requests, medical, private events and photo/cert nodes — and gives each learner the next free <strong>KAN</strong> + 9-digit number. <strong>Nothing is written to the database.</strong> Download the Excel file and upload it later; numbers issued in this session never repeat across files. Grade 1–3 learners usually have no KNEC number yet, so these <strong>KAN</strong> numbers are temporary placeholders. The download has a blank <em>KNEC Assessment No</em> column to fill in once KNEC issues them; then use the <em>Assessment No.</em> tab to replace each KAN number with the real one across all databases. Learners already in the database (same name) are flagged and keep their existing number.
-          </div>
+          <details class="info-box teal how" open>
+            <summary>How it works</summary>
+            Pick the grade and upload the Excel file (needs a <em>Name</em> column, or First / Middle / Last name columns; an optional <em>ULI</em> column is carried over). The tool reads <strong>every path</strong> that holds assessment numbers — Results DB (incl. Enrollment registry), Birth Registration DB, enrollment profiles, contacts, requests, medical, private events and photo/cert nodes — and gives each learner the next free <strong>KAN</strong> + 9-digit number. <strong>Nothing is written to the database.</strong> Download the Excel file and upload it later; numbers issued in this session never repeat across files. Grade 1–3 learners usually have no KNEC number yet, so these <strong>KAN</strong> numbers are temporary placeholders. The download has a blank <em>KNEC Assessment No</em> column to fill in once KNEC issues them; then use the <em>Assessment No.</em> tab to replace each KAN number with the real one across all databases. Learners already in the database (same name) are flagged and keep their existing number.
+          </details>
+          <details class="info-box teal how" open>
+            <summary>📋 Expected file format — example</summary>
+            <div id="imp-fmt-clip"></div>
+          </details>
 
           <div class="uli-controls">
             <div class="field">
@@ -1310,6 +1385,9 @@ tbody td{overflow-wrap:anywhere;}
                 <div class="file-drop-text" id="imp-file-text">📄 Click to choose file…</div>
               </div>
               <div class="file-status" id="imp-file-status"></div>
+              <div id="imp-fmt-live"></div>
+              <button type="button" class="btn btn-clear" style="margin-top:8px;" onclick="downloadImpTemplate()">⬇ Download template</button>
+              <div style="font-size:11.5px;color:var(--text3);margin-top:4px;">Exact columns this tool reads, with examples and a how-to sheet.</div>
             </div>
           </div>
 
@@ -1356,7 +1434,7 @@ tbody td{overflow-wrap:anywhere;}
             <div id="imp-scan-note" style="font-size:12.5px;color:var(--text2);line-height:1.7;margin-bottom:12px;"></div>
             <div class="preview-table-wrap">
               <table class="rt">
-                <thead><tr><th>#</th><th>Learner Name</th><th>Grade</th><th>New Assessment No.</th><th>ULI</th><th>Status</th></tr></thead>
+                <thead><tr><th class="th-chk"><input type="checkbox" class="chk-all" id="imp-chk-all" checked aria-label="Include all learners"></th><th>#</th><th>Learner Name</th><th>Grade</th><th>New Assessment No.</th><th>ULI</th><th>Status</th></tr></thead>
                 <tbody id="imp-tbody"></tbody>
               </table>
               <div class="preview-empty" id="imp-empty" style="display:none;">No learners found in the file.</div>
@@ -1378,9 +1456,14 @@ tbody td{overflow-wrap:anywhere;}
         </div>
         <div class="card-body">
           <ol class="steps" data-for="kn"><li class="on"><span>Upload file</span></li><li><span>Check</span></li><li><span>Replace</span></li></ol>
-          <div class="info-box teal">
-            <strong>How it works:</strong> Upload the Excel you downloaded from <em>Excel Import</em>, with the <em>KNEC Assessment No</em> column filled in (learners whose KNEC number is still blank are left alone). Each <em>Temporary Assessment No</em> is found in the Results DB, the Birth Registration DB and the Enrollment registry (with its profile, contacts, requests, medical alert and history) and changed to the KNEC number. Slashes and dashes are removed from KNEC numbers, as in <em>Clean Numbers</em>. A learner is <strong>skipped and listed</strong> if the temporary number isn't found, the KNEC number is already used by someone else, or the same number appears twice in the file — nothing is overwritten. Preview first; the update is one all-or-nothing write and the database is re-checked just before it.
-          </div>
+          <details class="info-box teal how" open>
+            <summary>How it works</summary>
+            Upload the Excel you downloaded from <em>Excel Import</em>, with the <em>KNEC Assessment No</em> column filled in (learners whose KNEC number is still blank are left alone). Each <em>Temporary Assessment No</em> is found in the Results DB, the Birth Registration DB and the Enrollment registry (with its profile, contacts, requests, medical alert and history) and changed to the KNEC number. Slashes and dashes are removed from KNEC numbers. A learner is <strong>skipped and listed</strong> if the temporary number isn't found, the KNEC number is already used by someone else, or the same number appears twice in the file — nothing is overwritten. Preview first; the update is one all-or-nothing write and the database is re-checked just before it.
+          </details>
+          <details class="info-box teal how" open>
+            <summary>📋 Expected file format — example</summary>
+            <div id="kn-fmt-clip"></div>
+          </details>
           <div class="field">
             <label>Excel file with KNEC numbers (.xls / .xlsx / .csv)</label>
             <div class="file-drop">
@@ -1388,6 +1471,9 @@ tbody td{overflow-wrap:anywhere;}
               <div class="file-drop-text" id="kn-file-text">📄 Click to choose file…</div>
             </div>
             <div class="file-status" id="kn-file-status"></div>
+            <div id="kn-fmt-live"></div>
+            <button type="button" class="btn btn-clear" style="margin-top:8px;" onclick="downloadKnTemplate()">⬇ Download template</button>
+            <div style="font-size:11.5px;color:var(--text3);margin-top:4px;">Exact columns this tool reads, with examples and a how-to sheet. The file from Excel Import also works once its KNEC column is filled.</div>
           </div>
           <div class="actions">
             <button class="btn btn-preview" id="kn-btn-preview" onclick="runKnPreview()">
@@ -1415,7 +1501,7 @@ tbody td{overflow-wrap:anywhere;}
             <div class="count-row" id="kn-count-row"></div>
             <div class="preview-table-wrap">
               <table class="rt">
-                <thead><tr><th>#</th><th>Learner</th><th>Temporary No.</th><th>KNEC No.</th><th>Status</th></tr></thead>
+                <thead><tr><th class="th-chk"><input type="checkbox" class="chk-all" id="kn-chk-all" checked aria-label="Include all learners"></th><th>#</th><th>Learner</th><th>Temporary No.</th><th>KNEC No.</th><th>Status</th></tr></thead>
                 <tbody id="kn-tbody"></tbody>
               </table>
               <div class="preview-empty" id="kn-empty" style="display:none;">No rows with a KNEC number found.</div>
@@ -1444,6 +1530,151 @@ tbody td{overflow-wrap:anywhere;}
               </div>
             </div>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 8: DUPLICATE LEARNERS (same learner, different numbers / misspelt names) -->
+    <div class="tab-panel" id="tab-dup">
+      <div class="card">
+        <div class="card-head" style="background:linear-gradient(135deg,var(--teal),#0e6655);">
+          <div class="card-head-icon" style="background:rgba(255,255,255,.2);">🧬</div>
+          <div>
+            <div class="card-head-title">Find &amp; Fix Duplicate Learners</div>
+            <div class="card-head-sub">Same learner with different Assessment Nos. or a misspelt name — merged to one correct name and number</div>
+          </div>
+        </div>
+        <div class="card-body">
+          <details class="info-box teal how" open>
+            <summary>How it works</summary>
+            Scan reads the Results DB, Birth Registration DB and the Enrollment registry and groups learners whose names are the same <em>or look alike</em> (e.g. <em>ABIGAEL</em> / <em>ABIGAIL</em>) but who appear with more than one spelling or more than one Assessment No. For each group, tick the rows that really are the <strong>same learner</strong>, choose the correct name and number (or type your own), then tick <strong>Fix this group</strong>. Groups start unticked, so nothing changes until you choose. A number that already belongs to a different learner is blocked. Real look-alikes (two different children with similar names) are simply left unticked. Groups are tagged <strong>High / Medium / Low</strong> confidence and sorted that way. Use <strong>Not the same learner</strong> to hide real look-alikes for good. Enrollment-registry entries are only changed when you tick <strong>Also fix enrollment registry</strong> on a group. A backup file downloads before every fix — use <strong>Restore from backup</strong> to undo.
+          </details>
+          <div class="db-grid">
+            <div class="db-pill teal">
+              <input type="checkbox" id="dup-fuzzy" checked>
+              <label for="dup-fuzzy"><span class="dot"></span>🔎 Include look-alike names (misspellings)</label>
+            </div>
+          </div>
+          <div class="actions">
+            <button class="btn btn-preview" id="dup-btn-scan" onclick="runDupScan()"><span id="dup-scan-icon">🔍</span> Scan for duplicates</button>
+            <button class="btn btn-update teal-btn" id="dup-btn-update" disabled onclick="runDupUpdate()"><span id="dup-update-icon">⚡</span> Apply fixes</button>
+            <button class="btn btn-clear" id="dup-btn-xlsx" disabled onclick="downloadDupXlsx()">⬇ Download list (Excel)</button>
+            <button class="btn btn-clear" onclick="document.getElementById('dup-restore-file').click()">↩ Restore from backup</button>
+            <input type="file" id="dup-restore-file" accept=".json,application/json" style="display:none">
+            <button class="btn btn-clear" onclick="clearDup()">✕ Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="preview-section" id="dup-preview-section">
+        <div class="card">
+          <div class="card-head" style="background:linear-gradient(135deg,var(--teal),#0e6655);">
+            <div class="card-head-icon" style="background:rgba(255,255,255,.2);">②</div>
+            <div>
+              <div class="card-head-title">Groups Found</div>
+              <div class="card-head-sub" id="dup-preview-sub">0 groups</div>
+            </div>
+          </div>
+          <div class="card-body" style="padding:18px;">
+            <div class="count-row" id="dup-count-row"></div>
+            <div class="dup-toolbar">
+              <input type="text" id="dup-search" class="dup-search" placeholder="🔍 Filter groups by name or number…" autocomplete="off">
+              <select id="dup-filter" class="dup-select" aria-label="Show groups">
+                <option value="all">All groups</option>
+                <option value="ready">Ready to fix only</option>
+                <option value="blocked">Blocked only</option>
+                <option value="registry">Has registry entries</option>
+                <option value="high">High confidence</option>
+                <option value="medium">Medium confidence</option>
+                <option value="low">Low confidence</option>
+              </select>
+              <label class="dup-show-l"><input type="checkbox" id="dup-show-dismissed"> Show dismissed</label>
+              <button type="button" class="btn btn-clear" onclick="dupTickAll(true)">☑ Tick ready High-confidence groups</button>
+              <button type="button" class="btn btn-clear" onclick="dupTickAll(false)">☐ Untick all</button>
+              <button type="button" class="btn btn-clear" title="Re-pick the Assessment No. in every visible group: KNEC format (e.g. B004637358) first, never “Pending”" onclick="dupSmartPick()">🎯 Smart-pick numbers</button>
+              <button type="button" class="btn btn-clear" onclick="dupBulkAll()">☑ Select ALL ready (any confidence)</button>
+              <button type="button" class="btn btn-clear" onclick="dupBulkReg(true)">🗂 Registry fix: all on</button>
+              <button type="button" class="btn btn-clear" onclick="dupBulkReg(false)">🗂 Registry fix: all off</button>
+              <button type="button" class="btn btn-clear" onclick="dupBulkAdd()">➕ Add owners to all blocked</button>
+            </div>
+            <div id="dup-groups"></div>
+            <div class="preview-empty" id="dup-empty" style="display:none;">✅ No duplicate learners found.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="summary-banner" id="dup-summary">
+        <div class="summary-icon" id="dup-sum-icon"></div>
+        <div class="summary-body">
+          <h3 id="dup-sum-title"></h3>
+          <p id="dup-sum-desc"></p>
+          <div class="summary-stats" id="dup-sum-stats"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 9: NUMBER FORMAT (Assessment Nos. that are not KNEC/KAN format → KAN) -->
+    <div class="tab-panel" id="tab-nf">
+      <div class="card">
+        <div class="card-head" style="background:linear-gradient(135deg,var(--teal),#0e6655);">
+          <div class="card-head-icon" style="background:rgba(255,255,255,.2);">🔧</div>
+          <div>
+            <div class="card-head-title">Fix Number Format</div>
+            <div class="card-head-sub">Assessment Nos. that don't look like B003460339 are replaced with KAN numbers in every database</div>
+          </div>
+        </div>
+        <div class="card-body">
+          <details class="info-box teal how" open>
+            <summary>How it works</summary>
+            Scan reads the Results DB, Birth Registration DB and the Enrollment registry and checks every Assessment No. A number in <strong>KNEC format</strong> (one capital letter + 9 digits, e.g. <em>B003460339</em>, <em>A002764900</em>) or already a <strong>KAN</strong> number is left alone. Anything else — short codes, <em>Pending</em>, lower-case, numbers with dashes or slashes — is listed with the <strong>KAN number it will get</strong>. <strong>One KAN per child, the same in every database:</strong> all of a child's odd records get one KAN, and a child who already has a KAN keeps it. Different children sharing one odd number get a KAN each. Tick the rows you want, then apply: the new number is written everywhere that learner appears (registry entries move with their profile, contacts and medical data). A backup file downloads first. Records with no number or no name are ignored.
+            <div id="nf-fmt-clip"></div>
+          </details>
+          <div class="field-grid" style="grid-template-columns:1fr;margin-top:6px;">
+            <div class="field">
+              <label>Start KAN numbering from (optional — leave blank to continue after the highest existing KAN number)</label>
+              <input type="text" id="nf-start" placeholder="e.g. 2198634" autocomplete="off" spellcheck="false" inputmode="numeric">
+            </div>
+          </div>
+          <label class="dup-show-l" style="margin:6px 0;display:flex;"><input type="checkbox" id="nf-clean" checked> Fix by cleaning when possible (<em>b003-460339</em> → <em>B003460339</em>) instead of issuing a KAN number</label>
+          <label class="dup-show-l" style="margin:6px 0;display:flex;"><input type="checkbox" id="nf-join"> If the learner already has a KNEC-format number elsewhere, use that number instead of a new KAN</label>
+          <div class="actions">
+            <button class="btn btn-preview" id="nf-btn-scan" onclick="runNfScan()"><span id="nf-scan-icon">🔍</span> Scan all databases</button>
+            <button class="btn btn-update teal-btn" id="nf-btn-update" disabled onclick="runNfUpdate()"><span id="nf-update-icon">⚡</span> Apply replacements</button>
+            <button class="btn btn-clear" id="nf-btn-xlsx" disabled onclick="downloadNfXlsx()">⬇ Download list (Excel)</button>
+            <button class="btn btn-clear" onclick="document.getElementById('dup-restore-file').click()">↩ Restore from backup</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="preview-section" id="nf-preview-section">
+        <div class="card">
+          <div class="card-head" style="background:linear-gradient(135deg,var(--teal),#0e6655);">
+            <div class="card-head-icon" style="background:rgba(255,255,255,.2);">②</div>
+            <div>
+              <div class="card-head-title">Preview — Non-standard numbers</div>
+              <div class="card-head-sub" id="nf-preview-sub">0 learners</div>
+            </div>
+          </div>
+          <div class="card-body" style="padding:18px;">
+            <div class="count-row" id="nf-count-row"></div>
+            <input type="text" id="nf-search" class="dup-search" style="width:100%;margin-bottom:10px;" placeholder="🔍 Filter by name or number…" autocomplete="off">
+            <div class="preview-table-wrap">
+              <table class="rt">
+                <thead><tr><th class="th-chk"><input type="checkbox" class="chk-all" id="nf-chk-all" checked aria-label="Include all"></th><th>#</th><th>Learner</th><th>Grade</th><th>Current No.</th><th>New No.</th><th>Where</th><th>Type</th></tr></thead>
+                <tbody id="nf-tbody"></tbody>
+              </table>
+              <div class="preview-empty" id="nf-empty" style="display:none;">✅ Every Assessment No. is already in KNEC or KAN format.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="summary-banner" id="nf-summary">
+        <div class="summary-icon" id="nf-sum-icon"></div>
+        <div class="summary-body">
+          <h3 id="nf-sum-title"></h3>
+          <p id="nf-sum-desc"></p>
+          <div class="summary-stats" id="nf-sum-stats"></div>
         </div>
       </div>
     </div>
@@ -1569,6 +1800,7 @@ function _indexRecord(r) {
 // rest of the page's life, so this only ever needs to happen once.
 let _searchListenersAttached = false;
 let _initialSyncPromise = null;
+let _syncDone = false;
 
 function loadSearchCache() {
   if (_searchListenersAttached) return _initialSyncPromise || Promise.resolve();
@@ -1628,6 +1860,7 @@ function loadSearchCache() {
       });
     });
   });
+  _initialSyncPromise.then(() => { _syncDone = true; });
   return _initialSyncPromise;
 }
 
@@ -1931,15 +2164,31 @@ window.signOutUser = async () => {
 
 // ── Tab switching ──────────────────────────────────────────────
 window.switchTab = tab => {
-  ['adm','name','uli','clean','fix','imp','knec'].forEach(t => {
+  ['adm','name','uli','fix','imp','knec','dup','nf'].forEach(t => {
     document.getElementById(`tab-${t}`).classList.toggle('active', t === tab);
     document.getElementById(`tab-${t}-btn`).classList.toggle('active', t === tab);
   });
   if (tab === 'uli') populateUliGradeSelect();
   const activeBtn = document.getElementById(`tab-${tab}-btn`);
-  document.querySelectorAll('.tab-btn').forEach(x => x.setAttribute('aria-selected', String(x === activeBtn)));
-  activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  document.querySelectorAll('.tab-btn').forEach(x => { if (x === activeBtn) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
+  if (document.getElementById('sidebar').classList.contains('open')) { closeNav(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
 };
+
+// Sidebar drawer (phones/tablets): open, close, backdrop, Esc
+function openNav() {
+  document.getElementById('sidebar').classList.add('open');
+  document.getElementById('sb-backdrop').classList.add('show');
+  document.getElementById('nav-toggle').setAttribute('aria-expanded', 'true');
+  document.body.style.overflow = 'hidden';
+  document.querySelector('.container').style.zIndex = '800';   // lift drawer above the sticky header
+}
+function closeNav() {
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('sb-backdrop').classList.remove('show');
+  document.getElementById('nav-toggle').setAttribute('aria-expanded', 'false');
+  document.body.style.overflow = '';
+  document.querySelector('.container').style.zIndex = '';
+}
 
 // ── Helpers ───────────────────────────────────────────────────
 function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
@@ -2079,6 +2328,7 @@ window.runUliPreview = async () => {
   document.getElementById('uli-tbody').innerHTML = '';
   document.getElementById('uli-empty').style.display = 'none';
   document.getElementById('uli-summary').className = 'summary-banner';
+  document.getElementById('uli-sel-bar').style.display = 'none';
   state.uli.preview = [];
 
   try {
@@ -2185,15 +2435,7 @@ window.runUliPreview = async () => {
           <td class="td-key">${esc(item.recordKey)}</td>`;
         tbody.appendChild(tr);
       });
-      const updateCount = state.uli.preview.filter(x => !x.isNew).length;
-      const newCount    = state.uli.preview.filter(x => x.isNew).length;
-      document.getElementById('uli-preview-sub').textContent =
-        `${updateCount} to update, ${newCount} new record${newCount!==1?'s':''} to create`;
-      const byDB = {};
-      state.uli.preview.forEach(x => { byDB[x.dbConfig.label] = (byDB[x.dbConfig.label]||0)+1; });
-      countRow.innerHTML = Object.entries(byDB).map(([k,v]) => `<div class="count-chip"><b>${v}</b> in ${k}</div>`).join('')
-        + (newCount ? `<div class="count-chip"><b>${newCount}</b> new</div>` : '');
-      document.getElementById('uli-btn-update').disabled = false;
+      uliSetupSelection();
     }
 
     document.getElementById('uli-preview-section').classList.add('on');
@@ -2209,14 +2451,16 @@ window.runUliPreview = async () => {
 
 window.runUliUpdate = async () => {
   if (!auth.currentUser) { notify('Please sign in first.', 'error'); return; }
-  const items = state.uli.preview;
-  if (!items.length) { notify('Run a preview first.', 'error'); return; }
+  const everything = state.uli.preview;
+  if (!everything.length) { notify('Run a preview first.', 'error'); return; }
+  const items = everything.filter(x => x.include !== false);   // records the user left ticked
+  if (!items.length) { notify('Every record is unticked — tick at least one.', 'error'); return; }
 
   const grade = document.getElementById('uli-grade').value;
   const newCount = items.filter(x => x.isNew).length;
   const updCount = items.length - newCount;
   const confirmed = confirm(
-    `\u26a0\ufe0f You are about to update ${updCount} record(s) and create ${newCount} new record(s) in Grade ${grade}.\n\n` +
+    `\u26a0\ufe0f You are about to update ${updCount} record(s) and create ${newCount} new record(s) in Grade ${grade}${everything.length > items.length ? ` (${everything.length - items.length} left out)` : ''}.\n\n` +
     `This cannot be automatically undone. Continue?`
   );
   if (!confirmed) return;
@@ -2337,6 +2581,7 @@ window.runUliUpdate = async () => {
   document.getElementById('uli-preview-section').classList.remove('on');
   document.getElementById('uli-tbody').innerHTML = '';
   document.getElementById('uli-count-row').innerHTML = '';
+  document.getElementById('uli-sel-bar').style.display = 'none';
   document.getElementById('uli-empty').style.display = 'none';
 
   iconUpd.className = ''; iconUpd.textContent = '\u26a1';
@@ -2430,6 +2675,100 @@ window.loadUliNewHistory = async () => {
   btn.disabled = false; icon.className = ''; icon.textContent = '\U0001f4dc';
 };
 
+// ── Generic preview selection: tick/untick which rows get applied ──
+const SEL = {};
+function selSetup(pan, cfg) {
+  SEL[pan] = cfg;
+  const items = cfg.items, tbody = document.getElementById(cfg.tbodyId);
+  const groups = new Map();
+  items.forEach((it, i) => {
+    it.include = true;
+    const g = cfg.group(it);
+    it.group = g.key;
+    if (!groups.has(g.key)) groups.set(g.key, { label: g.label, n: 0 });
+    groups.get(g.key).n++;
+    const tr = tbody.children[i];
+    if (tr) tr.insertAdjacentHTML('afterbegin', `<td class="td-chk"><input type="checkbox" class="row-chk" data-i="${i}" checked aria-label="Include this record"></td>`);
+  });
+  document.getElementById(cfg.chipsId).innerHTML = [...groups.entries()].map(([k, g]) =>
+    `<button type="button" class="learner-chip" data-group="${esc(k)}" title="Tap to leave this ${cfg.chipTitle} out or back in">${esc(g.label)} <b>${g.n}</b></button>`).join('');
+  document.getElementById(cfg.barId).style.display = items.length ? 'block' : 'none';
+  tbody.onchange = e => {
+    const c = e.target.closest('.row-chk'); if (!c) return;
+    items[+c.dataset.i].include = c.checked; selRefresh(pan);
+  };
+  document.getElementById(cfg.allId).onchange = e => {
+    items.forEach(x => { x.include = e.target.checked; }); selRefresh(pan);
+  };
+  document.getElementById(cfg.chipsId).onclick = e => {
+    const ch = e.target.closest('.learner-chip'); if (!ch) return;
+    const g = items.filter(x => x.group === ch.dataset.group);
+    const turnOn = !g.every(x => x.include);
+    g.forEach(x => { x.include = turnOn; }); selRefresh(pan);
+  };
+  selRefresh(pan);
+}
+
+function selRefresh(pan) {
+  const cfg = SEL[pan], items = cfg.items, total = items.length;
+  const sel = items.filter(x => x.include);
+  const tbody = document.getElementById(cfg.tbodyId);
+  items.forEach((it, i) => {
+    const tr = tbody.children[i]; if (!tr) return;
+    tr.classList.toggle('row-off', !it.include);
+    const c = tr.querySelector('.row-chk'); if (c) c.checked = it.include;
+  });
+  const all = document.getElementById(cfg.allId);
+  all.checked = sel.length === total; all.indeterminate = sel.length > 0 && sel.length < total;
+  document.querySelectorAll(`#${cfg.chipsId} .learner-chip`).forEach(ch => {
+    const g = items.filter(x => x.group === ch.dataset.group);
+    const on = g.filter(x => x.include).length;
+    ch.classList.toggle('off', on === 0);
+    ch.classList.toggle('part', on > 0 && on < g.length);
+  });
+  cfg.summary(sel, total);
+}
+
+// Assessment No. / Official Student Name tabs
+function setupSelection(pan) {
+  const isAdm = pan === 'adm';
+  selSetup(pan, {
+    items: state[pan].preview, tbodyId: `${pan}-tbody`, allId: `${pan}-chk-all`, chipsId: `${pan}-learners`, barId: `${pan}-sel-bar`,
+    chipTitle: isAdm ? 'learner' : 'number',
+    group: it => { const r = it.record, d = it.dbConfig; const label = String(isAdm ? (r[d.nameField] || '—') : (r[d.assessmentField] || '—')); return { key: label.trim().toLowerCase(), label }; },
+    summary: (sel, total) => {
+      const left = total - sel.length;
+      document.getElementById(`${pan}-preview-sub`).textContent = left
+        ? `${sel.length} of ${total} record${total !== 1 ? 's' : ''} will be updated — ${left} left out`
+        : `${total} record${total !== 1 ? 's' : ''} will be updated`;
+      const byDB = {}; sel.forEach(x => { byDB[x.dbConfig.label] = (byDB[x.dbConfig.label] || 0) + 1; });
+      document.getElementById(`${pan}-count-row`).innerHTML =
+        Object.entries(byDB).map(([k, v]) => `<div class="count-chip"><b>${v}</b> in ${esc(k)}</div>`).join('') +
+        (left ? `<div class="count-chip" style="color:var(--red);"><b>${left}</b> left out</div>` : '');
+      document.getElementById(`${pan}-btn-update`).disabled = !sel.length;
+    }
+  });
+}
+
+// ULI Import tab
+function uliSetupSelection() {
+  selSetup('uli', {
+    items: state.uli.preview, tbodyId: 'uli-tbody', allId: 'uli-chk-all', chipsId: 'uli-learners', barId: 'uli-sel-bar', chipTitle: 'learner',
+    group: it => ({ key: String(it.studentName || '—').trim().toLowerCase(), label: it.studentName || '—' }),
+    summary: (sel, total) => {
+      const upd = sel.filter(x => !x.isNew).length, nw = sel.length - upd, left = total - sel.length;
+      document.getElementById('uli-preview-sub').textContent =
+        `${upd} to update, ${nw} new record${nw !== 1 ? 's' : ''} to create` + (left ? ` — ${left} left out` : '');
+      const byDB = {}; sel.forEach(x => { byDB[x.dbConfig.label] = (byDB[x.dbConfig.label] || 0) + 1; });
+      document.getElementById('uli-count-row').innerHTML =
+        Object.entries(byDB).map(([k, v]) => `<div class="count-chip"><b>${v}</b> in ${esc(k)}</div>`).join('') +
+        (nw ? `<div class="count-chip"><b>${nw}</b> new</div>` : '') +
+        (left ? `<div class="count-chip" style="color:var(--red);"><b>${left}</b> left out</div>` : '');
+      document.getElementById('uli-btn-update').disabled = !sel.length;
+    }
+  });
+}
+
 // ── PREVIEW ───────────────────────────────────────────────────
 window.runPreview = async pan => {
   if (!auth.currentUser) { notify('Please sign in first.', 'error'); return; }
@@ -2452,6 +2791,7 @@ window.runPreview = async pan => {
   document.getElementById(`${pan}-tbody`).innerHTML = '';
   document.getElementById(`${pan}-empty`).style.display = 'none';
   document.getElementById(`${pan}-summary`).className = 'summary-banner';
+  document.getElementById(`${pan}-sel-bar`).style.display = 'none';
   state[pan].preview = [];
 
   // For adm panel: oldVal may be pipe-separated list of multiple numbers to replace
@@ -2477,7 +2817,8 @@ window.runPreview = async pan => {
           // both rendering the preview row and the audit-log write in runUpdate.
           record: { [dbCfg.nameField]: r.name, [dbCfg.assessmentField]: r.admNo, [dbCfg.gradeField]: r.grade },
           dbConfig: dbCfg,
-          storedVal: checkVal
+          storedVal: checkVal,
+          include: true
         });
       }
     });
@@ -2519,14 +2860,7 @@ window.runPreview = async pan => {
         }
         tbody.appendChild(tr);
       });
-      document.getElementById(`${pan}-preview-sub`).textContent =
-        `${total} record${total!==1?'s':''} will be updated`;
-      const byDB = {};
-      state[pan].preview.forEach(x => { byDB[x.dbConfig.label] = (byDB[x.dbConfig.label]||0)+1; });
-      document.getElementById(`${pan}-count-row`).innerHTML =
-        Object.entries(byDB).map(([k,v]) =>
-          `<div class="count-chip"><b>${v}</b> in ${k}</div>`).join('');
-      document.getElementById(`${pan}-btn-update`).disabled = false;
+      setupSelection(pan);
     }
 
     document.getElementById(`${pan}-preview-section`).classList.add('on');
@@ -2543,8 +2877,10 @@ window.runPreview = async pan => {
 // ── UPDATE ────────────────────────────────────────────────────
 window.runUpdate = async pan => {
   if (!auth.currentUser) { notify('Please sign in first.', 'error'); return; }
-  const items = state[pan].preview;
-  if (!items.length) { notify('Run a preview first.', 'error'); return; }
+  const everything = state[pan].preview;
+  if (!everything.length) { notify('Run a preview first.', 'error'); return; }
+  const items = everything.filter(x => x.include !== false);   // records the user left ticked
+  if (!items.length) { notify('Every record is unticked — tick at least one to update.', 'error'); return; }
 
   const isAdm  = pan === 'adm';
   const oldVal = document.getElementById(`${pan}-old`).value.trim();
@@ -2557,7 +2893,7 @@ window.runUpdate = async pan => {
     : `"${oldVal}"`;
 
   const confirmed = confirm(
-    `⚠️ You are about to update ${items.length} record(s).\n\n` +
+    `⚠️ You are about to update ${items.length} record(s)${everything.length > items.length ? ` (${everything.length - items.length} left out)` : ''}.\n\n` +
     `Field: ${label}\nReplacing: ${oldValsDisplay}\nNew value: "${newVal}"\n\n` +
     `This cannot be automatically undone. Continue?`
   );
@@ -2657,6 +2993,7 @@ window.runUpdate = async pan => {
   document.getElementById(`${pan}-preview-section`).classList.remove('on');
   document.getElementById(`${pan}-tbody`).innerHTML = '';
   document.getElementById(`${pan}-count-row`).innerHTML = '';
+  document.getElementById(`${pan}-sel-bar`).style.display = 'none';
   document.getElementById(`${pan}-empty`).style.display = 'none';
 
   iconUpd.className=''; iconUpd.textContent='⚡';
@@ -2665,8 +3002,7 @@ window.runUpdate = async pan => {
 };
 
 
-// ── CLEAN ASSESSMENT NOS: permanently remove "/" and "-" ───────────
-state.clean = { updates: null };
+// ── Shared helpers for enrollment-registry moves (used by Shared Numbers + Bulk KNEC Replace) ──
 const CLEAN_REG_NODE = '__enrollment_registry_v1__';
 const cleanNeeds      = v => /[\/\-]/.test(String(v == null ? '' : v));
 const cleanNo         = v => { const t = String(v == null ? '' : v).trim(); return t.replace(/[\/\-]/g, '') || t; };
@@ -2749,168 +3085,8 @@ async function cleanPlanRegistry(key, rec, registry, nodes, claimed, forcedNo = 
   };
 }
 
-window.runCleanScan = async () => {
-  if (!auth.currentUser) { notify('Please sign in first.', 'error'); return; }
-  const useResults = document.getElementById('clean-db-results').checked;
-  const useBirth   = document.getElementById('clean-db-birth').checked;
-  if (!useResults && !useBirth) { notify('Select at least one database.', 'error'); return; }
-
-  const btnScan = document.getElementById('clean-btn-scan');
-  const btnUpd  = document.getElementById('clean-btn-update');
-  const icon    = document.getElementById('clean-scan-icon');
-  btnScan.disabled = true; btnUpd.disabled = true;
-  icon.className = 'spin'; icon.textContent = '⏳';
-  state.clean.updates = null;
-  document.getElementById('clean-summary').className = 'summary-banner';
-  document.getElementById('clean-log-section').classList.remove('on');
-
-  try {
-    const updates = {}, rows = [], skipped = [];
-    let fieldCount = 0, movedCount = 0;
-
-    const scanPlain = (dbCfg, root) => {
-      Object.entries(root).forEach(([key, rec]) => {
-        if (key === CLEAN_REG_NODE || !rec || typeof rec !== 'object') return;
-        const no = rec[dbCfg.assessmentField];
-        if (no === undefined || !cleanNeeds(no)) return;
-        const newNo = cleanNo(no);
-        updates[`${dbCfg.path}/${key}/${dbCfg.assessmentField}`] = newNo;
-        fieldCount++;
-        rows.push({ name: rec[dbCfg.nameField] || key, grade: rec[dbCfg.gradeField] || '', oldNo: String(no), newNo, where: dbCfg.label });
-      });
-    };
-
-    if (useResults) {
-      const root = (await get(ref(db, DB_CONFIGS.results.path))).val() || {};
-      scanPlain(DB_CONFIGS.results, root);
-      const registry = root[CLEAN_REG_NODE] || {};
-      const needsRegistry = Object.entries(registry).some(([key, rec]) => {
-        if (!rec || typeof rec !== 'object') return false;
-        let decoded = key; try { decoded = decodeURIComponent(key); } catch(e) {}
-        return cleanNeeds(rec['Assessment No'] || rec.AssessmentNo || rec.assessmentNo || '') || cleanNeeds(decoded);
-      });
-      if (needsRegistry) {
-        const [profiles, contacts, requests] = await Promise.all([
-          cleanReadNode('enrollmentProfiles'), cleanReadNode('studentContacts'), cleanReadNode('enrollmentRequests')
-        ]);
-        const claimed = new Set();
-        const plans = [];
-        for (const [key, rec] of Object.entries(registry)) {
-          if (!rec || typeof rec !== 'object') continue;
-          plans.push(await cleanPlanRegistry(key, rec, registry, { profiles, contacts, requests }, claimed));
-        }
-        plans.forEach(plan => {
-          if (!plan) return;
-          if (plan.skipped) { skipped.push(plan.skipped); return; }
-          Object.assign(updates, plan.updates);
-          movedCount++;
-          rows.push({
-            name: plan.name || plan.newNo, grade: plan.grade, oldNo: plan.oldNo, newNo: plan.newNo,
-            where: `Enrollment registry${plan.moved ? ' (record moved' + (plan.items ? ` + ${plan.items} related item(s)` : '') + ')' : ''}`
-          });
-        });
-      }
-    }
-    if (useBirth) scanPlain(DB_CONFIGS.birth, (await get(ref(db, DB_CONFIGS.birth.path))).val() || {});
-
-    state.clean.updates = Object.keys(updates).length ? updates : null;
-
-    const tbody = document.getElementById('clean-tbody');
-    const shown = rows.slice(0, 500);
-    tbody.innerHTML = shown.map((r, i) => `
-      <tr><td>${i + 1}</td><td>${esc(r.name)}</td><td>${esc(r.grade)}</td>
-      <td style="font-family:'JetBrains Mono',monospace;">${esc(r.oldNo)}</td>
-      <td style="font-family:'JetBrains Mono',monospace;">${esc(r.newNo)}</td>
-      <td>${esc(r.where)}</td></tr>`).join('') +
-      (rows.length > shown.length ? `<tr><td colspan="6">… and ${rows.length - shown.length} more</td></tr>` : '');
-    document.getElementById('clean-empty').style.display = rows.length || skipped.length ? 'none' : 'block';
-    document.getElementById('clean-preview-sub').textContent = `${rows.length} number(s) will be cleaned`;
-    document.getElementById('clean-count-row').innerHTML = `
-      <div class="stat"><span class="stat-n total">${fieldCount}</span>Number fields</div>
-      <div class="stat"><span class="stat-n ok">${movedCount}</span>Registry learners</div>
-      <div class="stat"><span class="stat-n fail">${skipped.length}</span>Skipped</div>
-      <div class="stat"><span class="stat-n total">${Object.keys(updates).length}</span>Database paths</div>`;
-    document.getElementById('clean-skipped').innerHTML = skipped.length
-      ? `<strong style="color:var(--red);">${skipped.length} skipped (nothing overwritten):</strong><ul style="margin:6px 0 0 18px;">${skipped.slice(0, 20).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
-         <div style="margin-top:6px;opacity:.8;">Resolve these in Enrollment → “Sync all data”, then scan again.</div>` : '';
-    document.getElementById('clean-preview-section').classList.add('on');
-    btnUpd.disabled = !state.clean.updates;
-    if (!state.clean.updates) notify(skipped.length ? 'Nothing could be cleaned — see the skipped list.' : '✅ No Assessment No contains “/” or “-”.', skipped.length ? 'error' : 'success');
-  } catch (e) {
-    notify('Scan failed: ' + e.message, 'error');
-  } finally {
-    btnScan.disabled = false;
-    icon.className = ''; icon.textContent = '🔍';
-  }
-};
-
-window.runCleanUpdate = async () => {
-  const updates = state.clean.updates;
-  if (!updates) { notify('Run a scan first.', 'error'); return; }
-  const paths = Object.keys(updates).length;
-  if (!confirm(`⚠️ This permanently removes “/” and “-” from Assessment Nos (${paths} database path(s), one atomic update).\n\nThis cannot be automatically undone. Continue?`)) return;
-
-  const btnUpd  = document.getElementById('clean-btn-update');
-  const btnScan = document.getElementById('clean-btn-scan');
-  const icon    = document.getElementById('clean-update-icon');
-  btnUpd.disabled = true; btnScan.disabled = true;
-  icon.className = 'spin'; icon.textContent = '⏳';
-  document.getElementById('clean-log-section').classList.add('on');
-  const logId = 'clean-log';
-  document.getElementById(logId).innerHTML = '';
-  addLog(logId, `Cleaning Assessment Nos — ${paths} database path(s) in one atomic update`, 'bold');
-
-  let ok = false;
-  try {
-    await update(ref(db), updates);
-    ok = true;
-    addLog(logId, '✓ All changes written.', 'ok');
-    const auditTs = Date.now();
-    update(ref(db), { [`AuditLog/${auditTs}_clean_numbers`]: {
-      timestamp: auditTs,
-      user: auth.currentUser.email || auth.currentUser.uid,
-      action: 'clean_assessment_numbers',
-      field: 'Assessment No',
-      detail: `Removed "/" and "-" (${paths} database paths)`
-    } }).catch(e => console.warn('Audit log write skipped (rules may not allow it):', e.message));
-  } catch (e) {
-    addLog(logId, `✗ Update failed — ${e.message}`, 'err');
-    addLog(logId, 'No records were changed (all-or-nothing write).', 'err');
-  }
-
-  const banner = document.getElementById('clean-summary');
-  banner.className = `summary-banner on ${ok ? 'success' : 'error'}`;
-  document.getElementById('clean-sum-icon').textContent  = ok ? '✅' : '❌';
-  document.getElementById('clean-sum-title').textContent = ok ? 'Assessment Nos cleaned permanently!' : 'Clean failed — no records changed.';
-  document.getElementById('clean-sum-desc').textContent  = ok ? '“/” and “-” were removed everywhere that was scanned.' : 'Check the log, then scan again.';
-  document.getElementById('clean-sum-stats').innerHTML   = `<div class="stat"><span class="stat-n ${ok ? 'ok' : 'fail'}">${paths}</span>${ok ? 'Paths updated' : 'Paths failed'}</div>`;
-  notify(ok ? `✅ ${paths} database path(s) cleaned.` : '⚠️ Clean failed — nothing changed.', ok ? 'success' : 'error');
-
-  if (ok) {
-    state.clean.updates = null;
-    document.getElementById('clean-preview-section').classList.remove('on');
-    document.getElementById('clean-tbody').innerHTML = '';
-    document.getElementById('clean-count-row').innerHTML = '';
-    document.getElementById('clean-skipped').innerHTML = '';
-  } else {
-    btnUpd.disabled = false;
-  }
-  btnScan.disabled = false;
-  icon.className = ''; icon.textContent = '🧹';
-};
-
-window.clearClean = () => {
-  state.clean.updates = null;
-  ['clean-preview-section', 'clean-log-section'].forEach(id => document.getElementById(id).classList.remove('on'));
-  document.getElementById('clean-summary').className = 'summary-banner';
-  document.getElementById('clean-tbody').innerHTML = '';
-  document.getElementById('clean-count-row').innerHTML = '';
-  document.getElementById('clean-skipped').innerHTML = '';
-  document.getElementById('clean-btn-update').disabled = true;
-};
-
 // ── SHARED ASSESSMENT NOS: different students on one number → unique KAN numbers ──
-state.fix = { groups: [], owners: {}, merges: {}, existing: new Set(), registryObj: {}, plan: [], skipped: [] };
+state.fix = { groups: [], owners: {}, merges: {}, skip: new Set(), existing: new Set(), registryObj: {}, plan: [], skipped: [] };
 const fixCanon = v => String(v == null ? '' : v).toLowerCase().replace(/[\s\/\-]/g, '');
 const fixNameKey = v => String(v || '').toLowerCase().split(/[^a-z]+/).filter(Boolean).sort().join(' ');
 
@@ -2959,10 +3135,26 @@ function fixBuildPlan(){
     const ownerT = owner === 'none' ? -1 : fixTarget(f, gi, Number(owner));
     combined.forEach((c, t) => {
       if (t === ownerT) return;
+      if (f.skip.has(gi + ':' + t)) return;      // left unchanged by the user
       plan.push({ group, student: c, oldNo: group.number, newNo: nextKan() });
     });
   });
   return { plan, renames };
+}
+
+// A student can be ticked/unticked only if they would otherwise get a new number.
+function fixSelectable(gi, si){
+  const f = state.fix, o = f.owners[gi];
+  if (o === 'ignore' || fixTarget(f, gi, si) !== si) return false;
+  const ownerT = o === 'none' ? -1 : fixTarget(f, gi, Number(o));
+  return si !== ownerT;
+}
+function fixToolbar(){
+  if (!state.fix.groups.length) return '';
+  return `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">
+    <span class="sel-hint" style="margin:0;flex:1 1 220px;">☑ Untick a learner to leave them unchanged (they keep the shared number).</span>
+    <button type="button" class="btn btn-clear" data-fix-all="on">☑ Tick all</button>
+    <button type="button" class="btn btn-clear" data-fix-all="off">☐ Untick all</button></div>`;
 }
 
 function fixRender(){
@@ -2974,7 +3166,7 @@ function fixRender(){
   plan.forEach(a => { if (a.student.registry) newNoOf.set(a.student.registry, a.newNo); });
   const renameOf = new Map(renames.map(r => [r.student, r.toName]));
   const wrap = document.getElementById('fix-groups');
-  wrap.innerHTML = f.groups.map((group, gi) => {
+  wrap.innerHTML = fixToolbar() + f.groups.map((group, gi) => {
     const ownerSel = f.owners[gi] === 'none' || f.owners[gi] === 'ignore' ? f.owners[gi] : String(fixTarget(f, gi, Number(f.owners[gi])));
     const resultFor = (st, si) => {
       if (renameOf.has(st)) return `same learner → name becomes <strong>${esc(renameOf.get(st))}</strong>`;
@@ -2996,9 +3188,9 @@ function fixRender(){
         </label>
       </div>
       <div class="preview-table-wrap"><table>
-        <thead><tr><th>Student</th><th>Grade</th><th>Records</th><th>Where</th><th>Misspelt? Same learner as</th><th>Result</th></tr></thead>
+        <thead><tr><th class="th-chk">Change?</th><th>Student</th><th>Grade</th><th>Records</th><th>Where</th><th>Misspelt? Same learner as</th><th>Result</th></tr></thead>
         <tbody>${group.students.map((st, si) => `
-          <tr><td>${esc(st.name)}</td><td>${esc(st.grade)}</td><td>${st.records.length + (st.registry ? 1 : 0)}</td>
+          <tr class="${fixSelectable(gi, si) && f.skip.has(gi + ':' + si) ? 'row-off' : ''}"><td class="td-chk">${fixSelectable(gi, si) ? `<input type="checkbox" class="row-chk" data-fix-skip="${gi}:${si}" ${f.skip.has(gi + ':' + si) ? '' : 'checked'} aria-label="Give this learner a new number">` : '<span style="color:var(--text3)">—</span>'}</td><td>${esc(st.name)}</td><td>${esc(st.grade)}</td><td>${st.records.length + (st.registry ? 1 : 0)}</td>
           <td>${esc(Array.from(st.where).join(', '))}</td>
           <td><select data-fix-merge="${gi}:${si}">
             <option value="">— different learner —</option>
@@ -3020,7 +3212,18 @@ function fixRender(){
     if (f.owners[gi] !== 'none' && f.owners[gi] !== 'ignore') f.owners[gi] = String(fixTarget(f, Number(gi), Number(f.owners[gi])));
     fixRender();
   }));
-  document.getElementById('fix-preview-sub').textContent = `${f.groups.length} shared number(s), ${plan.length} student(s) will get a new number, ${renames.length} misspelt name(s) merged`;
+  wrap.querySelectorAll('[data-fix-skip]').forEach(c => c.addEventListener('change', () => {
+    if (c.checked) f.skip.delete(c.dataset.fixSkip); else f.skip.add(c.dataset.fixSkip);
+    fixRender();
+  }));
+  wrap.querySelectorAll('[data-fix-all]').forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.fixAll === 'on') f.skip.clear();
+    else f.groups.forEach((g, gi) => g.students.forEach((st, si) => { if (fixSelectable(gi, si)) f.skip.add(gi + ':' + si); }));
+    fixRender();
+  }));
+  let leftOut = 0;
+  f.groups.forEach((g, gi) => g.students.forEach((st, si) => { if (fixSelectable(gi, si) && f.skip.has(gi + ':' + si)) leftOut++; }));
+  document.getElementById('fix-preview-sub').textContent = `${f.groups.length} shared number(s), ${plan.length} student(s) will get a new number, ${renames.length} misspelt name(s) merged` + (leftOut ? `, ${leftOut} left unchanged` : '');
   document.getElementById('fix-count-row').innerHTML = `
     <div class="stat"><span class="stat-n total">${f.groups.length}</span>Shared numbers</div>
     <div class="stat"><span class="stat-n ok">${plan.length}</span>New KAN numbers</div>
@@ -3084,6 +3287,7 @@ window.runFixScan = async () => {
       .sort((a, b) => a.number.localeCompare(b.number, undefined, { numeric: true }));
     f.owners = {};
     f.merges = {};
+    f.skip = new Set();
     f.groups.forEach((group, gi) => {
       let best = 0;
       const weight = st => (st.registry ? 1000 : 0) + st.records.length;
@@ -3234,7 +3438,7 @@ window.downloadFixCsv = () => {
 };
 
 window.clearFix = () => {
-  state.fix = { groups: [], owners: {}, merges: {}, existing: new Set(), registryObj: {}, plan: [], skipped: [] };
+  state.fix = { groups: [], owners: {}, merges: {}, skip: new Set(), existing: new Set(), registryObj: {}, plan: [], skipped: [] };
   ['fix-preview-section', 'fix-log-section'].forEach(id => document.getElementById(id).classList.remove('on'));
   document.getElementById('fix-summary').className = 'summary-banner';
   document.getElementById('fix-groups').innerHTML = '';
@@ -3266,7 +3470,7 @@ function setSteps(prefix, n) {
 }
 
 // ── EXCEL IMPORT: class list → unique KAN numbers checked against EVERY path ──
-state.imp = { rows: [], plan: [], scan: null, issued: new Set() };
+state.imp = { rows: [], plan: [], scan: null, issued: new Set(), excluded: new Set() };
 const impCanon   = v => String(v == null ? '' : v).toLowerCase().replace(/[\s\/\-]/g, '');
 const impNameKey = v => String(v || '').toLowerCase().split(/[^a-z]+/).filter(Boolean).sort().join(' ');
 const impDecode  = k => { try { return decodeURIComponent(k); } catch(e) { return k; } };
@@ -3291,8 +3495,70 @@ async function impShallowKeys(path) {
   return j && typeof j === 'object' ? Object.keys(j) : [];
 }
 
+// ── Scan progress panel: shows each step, how long it has taken, and when it ends ──
+const SCAN_NOP = { start() {}, note() {}, done() {}, fail() {}, finish() {}, error() {} };
+const paintTick = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));   // lets the browser draw before heavy work
+function scanProgress(title, labels) {
+  let box = document.getElementById('scan-progress');
+  if (!box) { box = document.createElement('div'); box.id = 'scan-progress'; document.body.appendChild(box); }
+  clearTimeout(box._hide); clearInterval(box._timer);
+  box.className = 'on';
+  box.innerHTML = '<div class="sp-head"><span class="sp-title"></span><span class="sp-time">0.0 s</span><button type="button" class="sp-x" title="Hide">✕</button></div><div class="sp-bar"><i></i></div><div class="sp-list"></div><div class="sp-foot"></div>';
+  box.querySelector('.sp-title').textContent = title;
+  const list = box.querySelector('.sp-list'), bar = box.querySelector('.sp-bar'), fill = bar.firstChild, foot = box.querySelector('.sp-foot'), timeEl = box.querySelector('.sp-time');
+  box.querySelector('.sp-x').onclick = () => { box.className = ''; };
+  const rows = new Map(), t0 = performance.now(), fmt = ms => (ms / 1000).toFixed(1) + ' s';
+  let ended = false;
+  const row = label => {
+    if (!rows.has(label)) {
+      const el = document.createElement('div'); el.className = 'sp-row wait';
+      el.innerHTML = '<span class="sp-ic">○</span><span class="sp-lb"></span><span class="sp-nt"></span>';
+      el.querySelector('.sp-lb').textContent = label; list.appendChild(el);
+      rows.set(label, { el, t: 0, state: 'wait', note: '' });
+    }
+    return rows.get(label);
+  };
+  (labels || []).forEach(row);
+  const text = (r, now) => {
+    const el = now - r.t;
+    const live = r.state === 'active' ? fmt(el) + (el > 8000 ? ' — large data, still working…' : '') : (r.t ? fmt(r.t2 - r.t) : '');
+    r.el.querySelector('.sp-nt').textContent = [r.note, live].filter(Boolean).join(' · ');
+  };
+  const paint = () => {
+    const all = [...rows.values()], d = all.filter(r => r.state === 'done').length;
+    bar.classList.toggle('ind', !labels);
+    fill.style.width = labels ? Math.round(100 * d / Math.max(1, all.length)) + '%' : '';
+  };
+  const set = (label, state, note) => {
+    const r = row(label), now = performance.now();
+    if (state === 'active' && r.state !== 'active') r.t = now;
+    if (state !== 'active') r.t2 = now;
+    r.state = state; if (note !== undefined) r.note = note;
+    r.el.className = 'sp-row ' + state;
+    r.el.querySelector('.sp-ic').textContent = state === 'done' ? '✓' : state === 'fail' ? '✕' : state === 'active' ? '⏳' : '○';
+    text(r, now); paint();
+  };
+  box._timer = setInterval(() => {
+    const now = performance.now(); timeEl.textContent = fmt(now - t0);
+    rows.forEach(r => { if (r.state === 'active') text(r, now); });
+  }, 250);
+  const end = (cls, msg, hideMs) => {
+    if (ended) return; ended = true; clearInterval(box._timer);
+    timeEl.textContent = fmt(performance.now() - t0);
+    bar.classList.remove('ind'); fill.style.width = '100%';
+    box.classList.add(cls); foot.textContent = msg + ' — ' + fmt(performance.now() - t0);
+    if (hideMs) box._hide = setTimeout(() => { box.className = ''; }, hideMs);
+  };
+  paint();
+  return {
+    start: (l, n) => set(l, 'active', n), note: (l, n) => set(l, 'active', n),
+    done: (l, n) => set(l, 'done', n), fail: (l, n) => set(l, 'fail', n),
+    finish: m => end('ok', '✅ ' + (m || 'Done'), 8000), error: m => end('bad', '❌ ' + m, 0)
+  };
+}
+
 // Reads every place an Assessment No. can live. Returns the set of numbers in use + existing learner names.
-async function impScanAll() {
+async function impScanAll(prog = SCAN_NOP, autoFinish = false) {
   const used = new Set();
   const names = new Map();                 // nameKey -> [{no, grade, db}]
   const checked = [], unreadable = [];
@@ -3311,27 +3577,43 @@ async function impScanAll() {
     }
   };
 
+  // The live listeners already download Results/Birth once — wait for them so the same data is not fetched twice.
+  if (!_searchListenersAttached && auth.currentUser) loadSearchCache();
+  if (_initialSyncPromise && !_syncDone) {
+    prog.start('Syncing live data', 'first load of this session');
+    await Promise.race([_initialSyncPromise, new Promise(r => setTimeout(r, 90000))]);
+    prog.done('Syncing live data');
+  }
+  prog.start('Results database'); prog.start('Birth registration database');
+  let shDone = 0; prog.start('Other number lists', `0/${IMP_KEY_PATHS.length}`);
   const jobs = [
     get(ref(db, DB_CONFIGS.results.path)).then(s => {
+      prog.note('Results database', 'reading records…');
       const root = s.val() || {}; let n = 0; roots.results = root;
       Object.entries(root).forEach(([k, rec]) => { if (k !== CLEAN_REG_NODE) { visit(DB_CONFIGS.results, 'Results DB', k, rec, false); n++; } });
       const reg = root[CLEAN_REG_NODE] || {};
       Object.entries(reg).forEach(([k, rec]) => visit(DB_CONFIGS.results, 'Enrollment registry', k, rec, true));
       checked.push(`Results DB (${n})`, `Enrollment registry (${Object.keys(reg).length})`);
-    }).catch(e => unreadable.push(`Results DB — ${e.message}`)),
+      prog.done('Results database', `${n} records + ${Object.keys(reg).length} registry`);
+    }).catch(e => { unreadable.push(`Results DB — ${e.message}`); prog.fail('Results database', e.message); }),
     get(ref(db, DB_CONFIGS.birth.path)).then(s => {
+      prog.note('Birth registration database', 'reading records…');
       const root = s.val() || {}; let n = 0; roots.birth = root;
       Object.entries(root).forEach(([k, rec]) => { visit(DB_CONFIGS.birth, 'Birth Registration DB', k, rec, false); n++; });
       checked.push(`Birth Registration DB (${n})`);
-    }).catch(e => unreadable.push(`Birth Registration DB — ${e.message}`))
+      prog.done('Birth registration database', `${n} records`);
+    }).catch(e => { unreadable.push(`Birth Registration DB — ${e.message}`); prog.fail('Birth registration database', e.message); })
   ];
   IMP_KEY_PATHS.forEach(p => jobs.push(
     impShallowKeys(p).then(keys => { keys.forEach(k => addNo(impDecode(k))); checked.push(`${p} (${keys.length})`); })
       .catch(e => unreadable.push(`${p} — ${e.message}`))
+      .finally(() => prog.note('Other number lists', `${++shDone}/${IMP_KEY_PATHS.length}`))
   ));
   await Promise.all(jobs);
+  prog.done('Other number lists', `${IMP_KEY_PATHS.length} places`);
   // Results/Birth are essential: if either could not be read, numbers cannot be guaranteed unique.
   const critical = unreadable.some(u => /^(Results DB|Birth Registration DB)/.test(u));
+  if (autoFinish) { if (critical) prog.error('Could not read the Results or Birth database.'); else prog.finish(`${used.size} numbers in use`); }
   return { used, names, checked, unreadable, critical, roots };
 }
 
@@ -3339,17 +3621,19 @@ async function handleImpFile(e) {
   const file = e.target.files[0];
   const statusEl = document.getElementById('imp-file-status');
   const textEl = document.getElementById('imp-file-text');
-  state.imp.rows = []; state.imp.plan = [];
+  state.imp.rows = []; state.imp.plan = []; fmtLive('imp', '');
   document.getElementById('imp-btn-xlsx').disabled = true;
   if (!file) { textEl.innerHTML = '📄 Click to choose file…'; statusEl.className = 'file-status'; statusEl.textContent = ''; return; }
   textEl.innerHTML = `📄 <span class="fname">${esc(file.name)}</span>`;
   statusEl.className = 'file-status'; statusEl.textContent = 'Reading file…';
+  let peek = [];
   try {
     if (typeof XLSX === 'undefined') throw new Error('Spreadsheet library failed to load — check your connection and reload.');
     const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
     let rows = [], headerIdx = -1, nameCols = [], uliCol = -1, usedFallback = false;
     for (const sn of wb.SheetNames) {
       const r = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, defval: '', raw: false });
+      if (!peek.length) peek = r.slice(0, 6);
       for (let i = 0; i < Math.min(r.length, 15); i++) {
         const cells = r[i].map(c => String(c).trim().toLowerCase());
         const full = cells.findIndex(c => /^(learner|student|pupil|full|official)s?'?s?\s*names?$/.test(c) || /^names?$/.test(c) || /(learner|student|pupil|official).*name/.test(c));
@@ -3370,29 +3654,134 @@ async function handleImpFile(e) {
       headerIdx = rows.length && /name|learner|student|pupil|no\.?$/i.test(String(rows[0][0] || '')) ? 0 : -1;
     }
     const out = [], seen = new Set();
-    let dupInFile = 0;
+    let dupInFile = 0, examples = 0;
     for (let i = headerIdx + 1; i < rows.length; i++) {
       const row = rows[i];
       let name = nameCols.map(c => String(row[c] ?? '').trim()).filter(Boolean).join(' ').replace(/\s+/g, ' ');
       if (!name || (name.match(/[A-Za-z]/g) || []).length < 2) continue;
       if (/^(total|totals|boys|girls|name|names|learner|learners)\b/i.test(name)) continue;
+      if (/\(example/i.test(name)) { examples++; continue; }                  // template example rows
       const nk = impNameKey(name);
       if (!nk) continue;
       if (seen.has(nk)) { dupInFile++; out.push({ name, uli: '', dupInFile: true }); continue; }
       seen.add(nk);
       out.push({ name, uli: uliCol !== -1 ? String(row[uliCol] ?? '').trim() : '', dupInFile: false });
     }
-    if (!out.length) throw new Error('No learner names found — check the file has a Name column.');
-    state.imp.rows = out; setSteps('imp', 2);
+    if (!out.length) throw new Error(examples ? 'Only the EXAMPLE rows were found — replace them with your own learners.' : 'No learner names found — check the file has a Name column.');
+    state.imp.rows = out; state.imp.excluded = new Set(); setSteps('imp', 2);
+    fmtLive('imp', fmtLiveImpHtml(headerIdx >= 0 ? rows[headerIdx] || [] : [], nameCols, uliCol, out, usedFallback));
     statusEl.className = 'file-status ok';
     statusEl.textContent = `✓ ${out.length - dupInFile} learner(s) loaded` + (dupInFile ? `, ${dupInFile} repeated name(s) in the file will be skipped` : '') + (usedFallback ? ' — no "Name" header found, used the first column.' : '.');
   } catch (err) {
     state.imp.rows = []; setSteps('imp', 1);
+    fmtLive('imp', fmtLiveErr(err.message, peek, 'imp'));
     statusEl.className = 'file-status err';
     statusEl.textContent = '✗ ' + err.message;
     notify('File read failed: ' + err.message, 'error');
   }
 }
+
+// ── Format clips (static examples) and live detection preview ──
+const fmtColL = i => { let t = '', n = i; do { t = String.fromCharCode(65 + n % 26) + t; n = Math.floor(n / 26) - 1; } while (n >= 0); return t; };
+function fmtClipHtml(cols, rows, legend) {
+  return `<div class="fmt-wrap"><table class="xl"><thead><tr><th class="rc"></th>${cols.map((c, i) => `<th class="colh">${fmtColL(i)}</th>`).join('')}</tr></thead><tbody>
+    <tr><th class="rc">1</th>${cols.map(c => `<td class="hdr">${esc(c.h)}<span class="fmt-tag ${c.tag}">${c.tag}</span></td>`).join('')}</tr>
+    ${rows.map((r, ri) => `<tr><th class="rc">${ri + 2}</th>${r.map(v => `<td class="${v === '' ? 'blank' : ''}">${v === '' ? '<i>blank</i>' : esc(v)}</td>`).join('')}</tr>`).join('')}
+  </tbody></table></div>${legend ? `<ul class="fmt-legend">${legend.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}`;
+}
+function fmtInitClips() {
+  document.getElementById('imp-fmt-clip').innerHTML =
+    fmtClipHtml([{ h: 'Learner Name', tag: 'required' }, { h: 'ULI', tag: 'optional' }],
+      [['Jane Wanjiru Kamau', ''], ['OTIENO EMMACULATE ATIENO', '1234567890'], ['Brian Onyango Ochieng', '']],
+      ['One child per row, full name in any case. Headers can also be <em>Name</em>, <em>Student Name</em>, <em>Pupil Name</em>…', 'The grade is chosen above — it is <strong>not</strong> in the file.', 'Repeated names in the file are skipped; children already in the database keep their number.'])
+    + `<div class="fmt-alt">Or split the name into separate columns:</div>`
+    + fmtClipHtml([{ h: 'First Name', tag: 'required' }, { h: 'Middle Name', tag: 'optional' }, { h: 'Last Name', tag: 'required' }, { h: 'ULI', tag: 'optional' }],
+      [['Jane', 'Wanjiru', 'Kamau', ''], ['Brian', 'Onyango', 'Ochieng', '1234567890']], ['Joined in column order: First + Middle + Last.']);
+  document.getElementById('kn-fmt-clip').innerHTML =
+    fmtClipHtml([{ h: 'Learner Name', tag: 'optional' }, { h: 'Temporary Assessment No', tag: 'required' }, { h: 'KNEC Assessment No', tag: 'required' }],
+      [['Jane Wanjiru Kamau', 'KAN002198634', 'B004637358'], ['Brian Onyango Ochieng', 'KAN002198635', 'B008429215'], ['Otieno Emmaculate Atieno', 'KAN002198636', '']],
+      ['<strong>Temporary</strong> = the KAN number the child has now; <strong>KNEC</strong> = the real number issued.', 'Row 4: KNEC still blank → that child is left alone.', 'Slashes and dashes are removed from KNEC numbers: <code>B004-637358</code> → <code>B004637358</code>.', 'The file downloaded from Excel Import works too, once its KNEC column is filled in.']);
+}
+const fmtLive = (pfx, html) => { const el = document.getElementById(pfx + '-fmt-live'); if (el) el.innerHTML = html || ''; };
+const fmtGrid = (head, bodyRows) => `<div class="fmt-scroll"><table class="xl"><thead><tr><th class="rc"></th>${head.map(h => `<th class="colh">${h}</th>`).join('')}</tr></thead><tbody>${bodyRows.map((r, i) => `<tr><th class="rc">${i + 1}</th>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+const fmtCol = (hdr, c) => `column ${fmtColL(c)}${hdr[c] ? ` “${esc(hdr[c])}”` : ''}`;
+function fmtLiveImpHtml(hdr, nameCols, uliCol, out, usedFallback) {
+  const chips = [];
+  if (usedFallback) chips.push('<span class="fmt-det warn">No name header found — using column A</span>');
+  nameCols.forEach(c => chips.push(`<span class="fmt-det ok">Name ← ${fmtCol(hdr, c)}</span>`));
+  chips.push(uliCol !== -1 ? `<span class="fmt-det ok">ULI ← ${fmtCol(hdr, uliCol)}</span>` : '<span class="fmt-det">ULI — none (optional)</span>');
+  const body = out.slice(0, 6).map(r => [esc(r.name), esc(r.uli || ''), r.dupInFile ? '<span class="fmt-det warn">repeated — skipped</span>' : '<span class="fmt-det ok">ok</span>']);
+  return `<div class="fmt-live"><div class="fmt-live-t">🔎 What the tool sees in your file</div><div class="fmt-chips">${chips.join('')}</div>${fmtGrid(['Name', 'ULI', 'Check'], body)}${out.length > 6 ? `<div class="fmt-more">… and ${out.length - 6} more row(s)</div>` : ''}</div>`;
+}
+function fmtLiveKnHtml(hdr, oldCol, newCol, nameCol, out) {
+  const chips = [`<span class="fmt-det ok">Temporary ← ${fmtCol(hdr, oldCol)}</span>`, `<span class="fmt-det ok">KNEC ← ${fmtCol(hdr, newCol)}</span>`,
+    nameCol !== -1 ? `<span class="fmt-det ok">Name ← ${fmtCol(hdr, nameCol)}</span>` : '<span class="fmt-det">Name — none (optional)</span>'];
+  const note = r => !r.oldNo ? '<span class="fmt-det warn">no temporary number</span>' : !r.newNo ? '<span class="fmt-det">KNEC blank — left alone</span>'
+    : String(r.raw || '').replace(/\s+/g, '') !== r.newNo ? `<span class="fmt-det ok">cleaned from ${esc(r.raw)}</span>` : '<span class="fmt-det ok">ok</span>';
+  const body = out.slice(0, 6).map(r => [esc(r.name), esc(r.oldNo), esc(r.newNo), note(r)]);
+  return `<div class="fmt-live"><div class="fmt-live-t">🔎 What the tool sees in your file</div><div class="fmt-chips">${chips.join('')}</div>${fmtGrid(['Name', 'Temporary No', 'KNEC No (cleaned)', 'Check'], body)}${out.length > 6 ? `<div class="fmt-more">… and ${out.length - 6} more row(s)</div>` : ''}</div>`;
+}
+function fmtLiveErr(msg, peek, which) {
+  const exp = which === 'imp' ? 'a column headed <em>Learner Name</em> (or Name / First Name + Last Name)' : 'columns headed <em>Temporary Assessment No</em> and <em>KNEC Assessment No</em>';
+  const w = Math.min(6, Math.max(0, ...peek.map(r => r.length)));
+  const grid = peek.length ? fmtGrid(Array.from({ length: w }, (_, i) => fmtColL(i)), peek.map(r => Array.from({ length: w }, (_, i) => esc(r[i] ?? '')))) : '';
+  return `<div class="fmt-live err"><div class="fmt-live-t">⚠️ The tool couldn't use this file</div><div class="fmt-chips"><span class="fmt-det bad">${esc(msg)}</span></div><div style="font-size:12px;color:var(--text2);margin-bottom:6px;">Expected ${exp}.${peek.length ? ' This is what it found in the first rows:' : ''}</div>${grid}</div>`;
+}
+
+// ── Downloadable templates: the exact columns each tab reads, plus a how-to sheet ──
+function dlTemplate(filename, sheets) {
+  if (typeof XLSX === 'undefined') { notify('Spreadsheet library failed to load — check your connection and reload.', 'error'); return; }
+  const wb = XLSX.utils.book_new();
+  sheets.forEach(sh => {
+    const ws = XLSX.utils.aoa_to_sheet(sh.aoa);
+    ws['!cols'] = sh.cols.map(w => ({ wch: w }));
+    XLSX.utils.book_append_sheet(wb, ws, sh.name);
+  });
+  XLSX.writeFile(wb, filename);
+  notify('Template downloaded — delete the EXAMPLE rows and add your own.', 'success');
+}
+window.downloadImpTemplate = () => dlTemplate('learners-import-template.xlsx', [
+  { name: 'Learners', cols: [44, 22], aoa: [
+    ['Learner Name', 'ULI (optional)'],
+    ['Jane Wanjiru Kamau (EXAMPLE - delete this row)', ''],
+    ['OTIENO EMMACULATE ATIENO (EXAMPLE - delete this row)', '1234567890'],
+    ['Brian Onyango Ochieng (EXAMPLE - delete this row)', '']
+  ] },
+  { name: 'How to fill', cols: [110], aoa: [
+    ['HOW TO USE THIS TEMPLATE'],
+    [''],
+    ['1. Fill the sheet called Learners — one child per row, starting on row 2. Keep the header row.'],
+    ['2. Column A is the only required column. Type the full name as on the register, in any case.'],
+    ['3. Column B (ULI) is optional. When given, it is carried over to the new records.'],
+    ['4. Instead of one name column you may use separate columns headed First Name, Middle Name and Last Name — they are joined in that order.'],
+    ['5. The grade is chosen inside the tool, not in this file.'],
+    ['6. Delete the three EXAMPLE rows (rows marked EXAMPLE are ignored if you forget).'],
+    ['7. A repeated name inside the file is skipped. A child already in the database is flagged and keeps the existing number.'],
+    ['8. Blank rows, and rows starting with Total, Boys or Girls, are ignored.'],
+    ['9. Save as .xlsx, .xls or .csv, then choose the file in the tool and press Check & Preview.']
+  ] }
+]);
+window.downloadKnTemplate = () => dlTemplate('knec-replace-template.xlsx', [
+  { name: 'KNEC Numbers', cols: [44, 26, 24], aoa: [
+    ['Learner Name', 'Temporary Assessment No', 'KNEC Assessment No'],
+    ['Jane Wanjiru Kamau (EXAMPLE - delete this row)', 'KAN002198634', 'B004637358'],
+    ['Brian Onyango Ochieng (EXAMPLE - delete this row)', 'KAN002198635', 'B008429215'],
+    ['Otieno Emmaculate Atieno (EXAMPLE - delete this row)', 'KAN002198636', '']
+  ] },
+  { name: 'How to fill', cols: [110], aoa: [
+    ['HOW TO USE THIS TEMPLATE'],
+    [''],
+    ['1. Fill the sheet called KNEC Numbers — one child per row, starting on row 2. Keep the header row exactly as it is.'],
+    ['2. Temporary Assessment No: the KAN number the child has now (the Excel Import download lists them). It must match the database exactly.'],
+    ['3. KNEC Assessment No: the real number issued by KNEC, e.g. B004637358. Leave it blank if not issued yet — that row is left alone.'],
+    ['4. Slashes and dashes in the new numbers are removed automatically, and spaces are ignored.'],
+    ['5. The first column (child name) is optional and is only used to show who each row is in the preview and the skipped-rows report.'],
+    ['6. A row is skipped and listed — nothing is overwritten — if the temporary number is not found, the new number already belongs to someone else, or the same number appears twice.'],
+    ['7. The file you downloaded from Excel Import also works, once its KNEC column is filled in.'],
+    ['8. Delete the three EXAMPLE rows (rows marked EXAMPLE are ignored if you forget).'],
+    ['9. Keep number columns as Text so nothing is reformatted. Save as .xlsx, .xls or .csv, then choose the file in the tool and press Check & Preview.']
+  ] }
+]);
 
 // Assigns the next free KAN number to every learner that will be added.
 function impBuildPlan(scan) {
@@ -3414,8 +3803,9 @@ function impBuildPlan(scan) {
       if (!used.has(n.toLowerCase())) { used.add(n.toLowerCase()); return n; }
     }
   };
-  return state.imp.rows.map(r => {
+  const out = state.imp.rows.map((r, idx) => {
     const name = upper ? r.name.toUpperCase() : r.name;
+    if (state.imp.excluded.has(idx)) return { name, grade, uli: r.uli, status: 'EXCL', number: '' };   // left out by the user
     if (r.dupInFile) return { name, grade, uli: r.uli, status: 'DUPFILE', number: '' };
     const hits = scan.names.get(impNameKey(r.name)) || [];
     if (hits.length && !allowDups) {
@@ -3424,21 +3814,25 @@ function impBuildPlan(scan) {
     }
     return { name, grade, uli: r.uli, status: 'NEW', number: nextKan() };
   });
+  out.forEach((p, i) => { p.idx = i; });
+  return out;
 }
 
 function impRender(plan, scan) {
   const tbody = document.getElementById('imp-tbody');
   tbody.innerHTML = '';
-  const badge = { NEW: ['badge-new', '🆕 ASSIGNED'], EXISTS: ['badge-existing', 'ALREADY IN DB'], DUPFILE: ['badge-existing', 'REPEATED IN FILE'] };
+  const badge = { NEW: ['badge-new', '🆕 ASSIGNED'], EXISTS: ['badge-existing', 'ALREADY IN DB'], DUPFILE: ['badge-existing', 'REPEATED IN FILE'], EXCL: ['badge-existing', 'LEFT OUT'] };
   plan.forEach((p, i) => {
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td style="color:rgba(10,15,26,.3);font-family:var(--mono);font-size:11px;">${i + 1}</td>
+      <td class="td-chk" data-label="Include">${p.status === 'DUPFILE' ? '' : `<input type="checkbox" class="row-chk" data-idx="${p.idx}" ${p.status === 'EXCL' ? '' : 'checked'} aria-label="Include this learner">`}</td>
+      <td class="td-num" style="color:rgba(10,15,26,.3);font-family:var(--mono);font-size:11px;">${i + 1}</td>
       <td data-label="Learner" style="font-weight:500;">${esc(p.name)}</td>
       <td data-label="Grade">${esc(p.grade)}</td>
       <td data-label="Assessment No." class="td-new" style="font-family:'JetBrains Mono',monospace;">${p.number ? esc(p.number) : '—'}${p.keep ? ' <span style="font-size:10px;color:var(--text3);">(existing)</span>' : ''}</td>
       <td data-label="ULI" class="td-old">${esc(p.uli || '—')}</td>
       <td data-label="Status"><span class="badge ${badge[p.status][0]}">${badge[p.status][1]}</span>${p.existing ? `<div style="font-size:11px;color:var(--text3);margin-top:3px;">${esc(p.existing)}</div>` : ''}</td>`;
+    if (p.status === 'EXCL') tr.classList.add('row-off');
     tbody.appendChild(tr);
   });
   const nNew = plan.filter(p => p.status === 'NEW').length;
@@ -3447,6 +3841,26 @@ function impRender(plan, scan) {
   document.getElementById('imp-preview-sub').textContent = `${nNew} learner(s) assigned a unique number — nothing saved to the database`;
   document.getElementById('imp-count-row').innerHTML =
     `<div class="count-chip"><b>${nNew}</b> new</div><div class="count-chip"><b>${nEx}</b> already in DB</div><div class="count-chip"><b>${nDup}</b> repeated in file</div><div class="count-chip"><b>${scan.used.size}</b> numbers checked</div>`;
+  const nOff = plan.filter(p => p.status === 'EXCL').length, nSel = plan.filter(p => p.status !== 'DUPFILE').length;
+  if (nOff) document.getElementById('imp-count-row').insertAdjacentHTML('beforeend', `<div class="count-chip" style="color:var(--red);"><b>${nOff}</b> left out</div>`);
+  const impAll = document.getElementById('imp-chk-all');
+  impAll.checked = nOff === 0; impAll.indeterminate = nOff > 0 && nOff < nSel;
+  const impRefresh = idx => {
+    state.imp.plan = impBuildPlan(state.imp.scan);
+    impRender(state.imp.plan, state.imp.scan);
+    document.getElementById('imp-btn-xlsx').disabled = !state.imp.plan.some(p => p.status === 'NEW' || p.status === 'EXISTS');
+    const f = idx != null && document.querySelector(`#imp-tbody .row-chk[data-idx="${idx}"]`); if (f) f.focus();
+  };
+  tbody.onchange = e => {
+    const c = e.target.closest('.row-chk'); if (!c) return;
+    const idx = +c.dataset.idx;
+    if (c.checked) state.imp.excluded.delete(idx); else state.imp.excluded.add(idx);
+    impRefresh(idx);
+  };
+  impAll.onchange = e => {
+    state.imp.plan.forEach(p => { if (p.status === 'DUPFILE') return; if (e.target.checked) state.imp.excluded.delete(p.idx); else state.imp.excluded.add(p.idx); });
+    impRefresh();
+  };
   const note = [`<strong>Paths checked:</strong> ${esc(scan.checked.join(', ') || 'none')}.`];
   if (scan.unreadable.length) note.push(`<span style="color:var(--red);"><strong>Could not read:</strong> ${esc(scan.unreadable.join('; '))}</span>`);
   document.getElementById('imp-scan-note').innerHTML = note.join('<br>');
@@ -3461,8 +3875,7 @@ window.runImpPreview = async () => {
   btn.disabled = true; icon.className = 'spin'; icon.textContent = '⏳';
   document.getElementById('imp-btn-xlsx').disabled = true;
   try {
-    if (!searchCache.records.length) await loadSearchCache();
-    const scan = await impScanAll();
+    const scan = await impScanAll(scanProgress('Checking which numbers are already used'), true);
     state.imp.scan = scan;
     const plan = impBuildPlan(scan);
     state.imp.plan = plan;
@@ -3482,7 +3895,7 @@ window.runImpPreview = async () => {
 };
 
 window.downloadImpXlsx = () => {
-  const list = state.imp.plan.filter(p => p.status !== 'DUPFILE');
+  const list = state.imp.plan.filter(p => p.status === 'NEW' || p.status === 'EXISTS');   // ticked learners only
   if (!list.length) { notify('Nothing to download yet.', 'error'); return; }
   const aoa = [['#', 'Learner Name', 'Grade', 'Temporary Assessment No', 'KNEC Assessment No (fill when issued)', 'ULI', 'Note']].concat(list.map((p, i) =>
     [i + 1, p.name, p.grade, p.number, '', p.uli || '', p.status === 'EXISTS' ? 'Already in database — existing number kept' : '']));
@@ -3498,8 +3911,8 @@ window.downloadImpXlsx = () => {
 };
 
 window.clearImp = () => {
-  state.imp.rows = []; state.imp.plan = []; state.imp.scan = null; setSteps('imp', 1);
-  document.getElementById('imp-file').value = '';
+  state.imp.rows = []; state.imp.plan = []; state.imp.scan = null; state.imp.excluded = new Set(); setSteps('imp', 1);
+  document.getElementById('imp-file').value = ''; fmtLive('imp', '');
   document.getElementById('imp-file-text').innerHTML = '📄 Click to choose file…';
   const st = document.getElementById('imp-file-status'); st.className = 'file-status'; st.textContent = '';
   document.getElementById('imp-btn-xlsx').disabled = true;
@@ -3509,23 +3922,25 @@ window.clearImp = () => {
 
 
 // ── BULK KNEC REPLACE: temporary KAN numbers → real KNEC numbers (from Excel) ──
-state.kn = { rows: [], issues: [], updates: null, ready: 0 };
+state.kn = { rows: [], issues: [], updates: null, ready: 0, excluded: new Set(), plan: null };
 
 async function handleKnFile(e) {
   const file = e.target.files[0];
   const statusEl = document.getElementById('kn-file-status');
   const textEl = document.getElementById('kn-file-text');
-  state.kn.rows = []; state.kn.updates = null;
+  state.kn.rows = []; state.kn.updates = null; fmtLive('kn', '');
   document.getElementById('kn-btn-update').disabled = true;
   if (!file) { textEl.innerHTML = '📄 Click to choose file…'; statusEl.className = 'file-status'; statusEl.textContent = ''; return; }
   textEl.innerHTML = `📄 <span class="fname">${esc(file.name)}</span>`;
   statusEl.className = 'file-status'; statusEl.textContent = 'Reading file…';
+  let peek = [];
   try {
     if (typeof XLSX === 'undefined') throw new Error('Spreadsheet library failed to load — check your connection and reload.');
     const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
     let rows = [], h = -1, oldCol = -1, newCol = -1, nameCol = -1;
     for (const sn of wb.SheetNames) {
       const r = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, defval: '', raw: false });
+      if (!peek.length) peek = r.slice(0, 6);
       for (let i = 0; i < Math.min(r.length, 15); i++) {
         const cells = r[i].map(c => String(c).trim().toLowerCase());
         const nc = cells.findIndex(c => /knec|new assessment|official assessment|^new\b/.test(c));
@@ -3540,21 +3955,24 @@ async function handleKnFile(e) {
       if (h !== -1) { rows = r; break; }
     }
     if (h === -1) throw new Error('Could not find the "Temporary Assessment No" and "KNEC Assessment No" columns.');
-    const out = [];
+    const out = []; let examples = 0;
     for (let i = h + 1; i < rows.length; i++) {
       const row = rows[i];
       const oldNo = String(row[oldCol] ?? '').trim();
       const newNo = String(row[newCol] ?? '').trim();
       if (!oldNo && !newNo) continue;
-      out.push({ name: nameCol !== -1 ? String(row[nameCol] ?? '').trim() : '', oldNo, newNo: newNo ? cleanNo(newNo.replace(/\s+/g, '')) : '' });
+      if (nameCol !== -1 && /\(example/i.test(String(row[nameCol] ?? ''))) { examples++; continue; }   // template example rows
+      out.push({ name: nameCol !== -1 ? String(row[nameCol] ?? '').trim() : '', oldNo, raw: newNo, newNo: newNo ? cleanNo(newNo.replace(/\s+/g, '')) : '' });
     }
-    if (!out.length) throw new Error('No rows found below the header.');
-    state.kn.rows = out; setSteps('kn', 2);
+    if (!out.length) throw new Error(examples ? 'Only the EXAMPLE rows were found — replace them with your own rows.' : 'No rows found below the header.');
+    state.kn.rows = out; state.kn.excluded = new Set(); setSteps('kn', 2);
     const filled = out.filter(r => r.newNo).length;
+    fmtLive('kn', fmtLiveKnHtml(rows[h] || [], oldCol, newCol, nameCol, out));
     statusEl.className = 'file-status ok';
     statusEl.textContent = `✓ ${out.length} row(s) loaded — ${filled} with a KNEC number, ${out.length - filled} still blank.`;
   } catch (err) {
     state.kn.rows = []; setSteps('kn', 1);
+    fmtLive('kn', fmtLiveErr(err.message, peek, 'kn'));
     statusEl.className = 'file-status err';
     statusEl.textContent = '✗ ' + err.message;
     notify('File read failed: ' + err.message, 'error');
@@ -3563,7 +3981,7 @@ async function handleKnFile(e) {
 
 // Builds the full replacement plan from the current database state.
 async function knBuildPlan() {
-  const scan = await impScanAll();
+  const scan = await impScanAll(scanProgress('Checking which numbers are already used'), true);
   if (scan.critical) throw new Error('Could not read the Results or Birth database — nothing can be replaced safely.');
   const rowsIn = state.kn.rows.filter(r => r.newNo);
   const canon = impCanon;
@@ -3631,6 +4049,63 @@ async function knBuildPlan() {
   return { result, updates, ready: result.filter(x => x.status === 'READY').length };
 }
 
+const knKey = x => impCanon(x.row.oldNo);
+// Applies the user's ticks to a plan: the rows that will really be replaced + their database writes.
+function knPick(plan) {
+  const rows = plan.result.filter(x => x.status === 'READY' && !state.kn.excluded.has(knKey(x)));
+  const updates = {};
+  rows.forEach(x => Object.assign(updates, x.up));
+  return { rows, updates };
+}
+
+function knRender() {
+  const plan = state.kn.plan; if (!plan) return;
+  const pending = state.kn.rows.filter(r => !r.newNo).length;
+  const shown = plan.result.slice(0, 3000);
+  document.getElementById('kn-tbody').innerHTML = shown.map((x, i) => {
+    const ready = x.status === 'READY', on = ready && !state.kn.excluded.has(knKey(x));
+    const status = !ready
+      ? `<span class="badge badge-existing">SKIPPED</span><div style="font-size:11px;color:var(--text3);margin-top:3px;">${esc(x.reason)}</div>`
+      : on ? '<span class="badge badge-new">WILL REPLACE</span>' : '<span class="badge badge-existing">LEFT OUT</span>';
+    return `<tr class="${ready && !on ? 'row-off' : ''}">
+      <td class="td-chk" data-label="Include">${ready ? `<input type="checkbox" class="row-chk" data-k="${esc(knKey(x))}" ${on ? 'checked' : ''} aria-label="Include this learner">` : ''}</td>
+      <td class="td-num">${i + 1}</td><td data-label="Learner">${esc(x.row.name || '—')}</td>
+      <td data-label="Temporary No." style="font-family:'JetBrains Mono',monospace;">${esc(x.row.oldNo)}</td>
+      <td data-label="KNEC No." class="td-new" style="font-family:'JetBrains Mono',monospace;">${esc(x.row.newNo)}</td>
+      <td data-label="Status">${status}</td></tr>`;
+  }).join('') + (plan.result.length > shown.length ? `<tr><td colspan="6">… and ${plan.result.length - shown.length} more (all are processed)</td></tr>` : '');
+  document.getElementById('kn-empty').style.display = plan.result.length ? 'none' : 'block';
+  const pick = knPick(plan), left = plan.ready - pick.rows.length;
+  state.kn.updates = pick.rows.length ? pick.updates : null;
+  state.kn.ready = pick.rows.length;
+  document.getElementById('kn-preview-sub').textContent = `${pick.rows.length} learner(s) will be updated` + (left ? ` — ${left} left out` : '');
+  document.getElementById('kn-count-row').innerHTML = `
+    <div class="stat"><span class="stat-n ok">${pick.rows.length}</span>To replace</div>
+    ${left ? `<div class="stat"><span class="stat-n fail">${left}</span>Left out by you</div>` : ''}
+    <div class="stat"><span class="stat-n fail">${state.kn.issues.length}</span>Skipped</div>
+    <div class="stat"><span class="stat-n total">${pending}</span>KNEC still blank</div>
+    <div class="stat"><span class="stat-n total">${Object.keys(pick.updates).length}</span>Database paths</div>`;
+  const all = document.getElementById('kn-chk-all');
+  all.checked = left === 0 && plan.ready > 0; all.indeterminate = pick.rows.length > 0 && left > 0;
+  document.getElementById('kn-btn-update').disabled = !state.kn.updates;
+  setSteps('kn', state.kn.updates ? 3 : 2);
+}
+
+function knBindSelection() {
+  const tbody = document.getElementById('kn-tbody');
+  tbody.onchange = e => {
+    const c = e.target.closest('.row-chk'); if (!c) return;
+    const k = c.dataset.k;
+    if (c.checked) state.kn.excluded.delete(k); else state.kn.excluded.add(k);
+    knRender();
+    const f = tbody.querySelector(`.row-chk[data-k="${k}"]`); if (f) f.focus();
+  };
+  document.getElementById('kn-chk-all').onchange = e => {
+    state.kn.plan.result.forEach(x => { if (x.status !== 'READY') return; if (e.target.checked) state.kn.excluded.delete(knKey(x)); else state.kn.excluded.add(knKey(x)); });
+    knRender();
+  };
+}
+
 window.runKnPreview = async () => {
   if (!auth.currentUser) { notify('Please sign in first.', 'error'); return; }
   if (!state.kn.rows.length) { notify('Upload the Excel file first.', 'error'); return; }
@@ -3643,25 +4118,11 @@ window.runKnPreview = async () => {
   try {
     const plan = await knBuildPlan();
     const pending = state.kn.rows.filter(r => !r.newNo).length;
-    state.kn.updates = Object.keys(plan.updates).length ? plan.updates : null;
-    state.kn.ready = plan.ready;
+    state.kn.plan = plan;
     state.kn.issues = plan.result.filter(x => x.status !== 'READY');
-    const shown = plan.result.slice(0, 500);
-    document.getElementById('kn-tbody').innerHTML = shown.map((x, i) => `
-      <tr><td>${i + 1}</td><td data-label="Learner">${esc(x.row.name || '—')}</td>
-      <td data-label="Temporary No." style="font-family:'JetBrains Mono',monospace;">${esc(x.row.oldNo)}</td>
-      <td data-label="KNEC No." class="td-new" style="font-family:'JetBrains Mono',monospace;">${esc(x.row.newNo)}</td>
-      <td data-label="Status">${x.status === 'READY' ? '<span class="badge badge-new">WILL REPLACE</span>' : `<span class="badge badge-existing">SKIPPED</span><div style="font-size:11px;color:var(--text3);margin-top:3px;">${esc(x.reason)}</div>`}</td></tr>`).join('')
-      + (plan.result.length > shown.length ? `<tr><td colspan="5">… and ${plan.result.length - shown.length} more (all are processed)</td></tr>` : '');
-    document.getElementById('kn-empty').style.display = plan.result.length ? 'none' : 'block';
-    document.getElementById('kn-preview-sub').textContent = `${plan.ready} learner(s) will be updated`;
-    document.getElementById('kn-count-row').innerHTML = `
-      <div class="stat"><span class="stat-n ok">${plan.ready}</span>To replace</div>
-      <div class="stat"><span class="stat-n fail">${state.kn.issues.length}</span>Skipped</div>
-      <div class="stat"><span class="stat-n total">${pending}</span>KNEC still blank</div>
-      <div class="stat"><span class="stat-n total">${Object.keys(plan.updates).length}</span>Database paths</div>`;
+    knBindSelection();
+    knRender();
     document.getElementById('kn-preview-section').classList.add('on');
-    document.getElementById('kn-btn-update').disabled = !state.kn.updates; setSteps('kn', state.kn.updates ? 3 : 2);
     document.getElementById('kn-btn-report').disabled = !state.kn.issues.length;
     notify(plan.ready ? `${plan.ready} learner(s) ready to replace.` : 'Nothing can be replaced — see the skipped reasons.', plan.ready ? 'success' : 'error');
   } catch (e) {
@@ -3686,9 +4147,10 @@ window.runKnUpdate = async () => {
   let ok = false, done = 0;
   try {
     const fresh = await knBuildPlan();
-    if (fresh.ready !== expected) throw new Error(`The database changed since the preview (${fresh.ready} ready now, ${expected} before). Run Check & Preview again.`);
-    await update(ref(db), fresh.updates);
-    done = fresh.ready; ok = true;
+    const pick = knPick(fresh);                      // only the learners the user left ticked
+    if (pick.rows.length !== expected) throw new Error(`The database changed since the preview (${pick.rows.length} ready now, ${expected} before). Run Check & Preview again.`);
+    await update(ref(db), pick.updates);
+    done = pick.rows.length; ok = true;
     const auditTs = Date.now();
     update(ref(db), { [`AuditLog/${auditTs}_knec_bulk`]: {
       timestamp: auditTs, user: auth.currentUser.email || auth.currentUser.uid,
@@ -3696,7 +4158,7 @@ window.runKnUpdate = async () => {
       detail: `${done} temporary number(s) replaced by KNEC numbers (bulk Excel)`
     } }).catch(e => console.warn('Audit log write skipped (rules may not allow it):', e.message));
     _cacheInvalidate();
-    fresh.result.filter(x => x.status === 'READY').slice(0, 40).forEach(x => addLog(logId, `✓ ${x.row.name || ''} ${x.row.oldNo} → ${x.row.newNo}`, 'ok'));
+    pick.rows.slice(0, 40).forEach(x => addLog(logId, `✓ ${x.row.name || ''} ${x.row.oldNo} → ${x.row.newNo}`, 'ok'));
     if (done > 40) addLog(logId, `… and ${done - 40} more`, 'info');
   } catch (e) {
     addLog(logId, `✗ ${e.message}`, 'err');
@@ -3728,8 +4190,8 @@ window.downloadKnReport = () => {
 };
 
 window.clearKn = () => {
-  state.kn = { rows: [], issues: [], updates: null, ready: 0 }; setSteps('kn', 1);
-  document.getElementById('kn-file').value = '';
+  state.kn = { rows: [], issues: [], updates: null, ready: 0, excluded: new Set(), plan: null }; setSteps('kn', 1);
+  document.getElementById('kn-file').value = ''; fmtLive('kn', '');
   document.getElementById('kn-file-text').innerHTML = '📄 Click to choose file…';
   const st = document.getElementById('kn-file-status'); st.className = 'file-status'; st.textContent = '';
   document.getElementById('kn-btn-update').disabled = true;
@@ -3739,11 +4201,874 @@ window.clearKn = () => {
   document.getElementById('kn-tbody').innerHTML = '';
 };
 
+
+// ── DUPLICATE LEARNERS: same learner with different numbers / misspelt names ──
+state.dup = { groups: [], scan: null, owners: new Map(), info: new Map() };
+const dupSpell = v => String(v || '').trim().replace(/\s+/g, ' ');
+
+// Edit distance, giving up as soon as it must exceed `max`.
+function dupLev(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i]; let rowMin = i;
+    for (let j = 1; j <= b.length; j++) {
+      const v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      cur.push(v); if (v < rowMin) rowMin = v;
+    }
+    if (rowMin > max) return max + 1;
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+// ── helpers: grade spread, confidence, dismiss memory, backup ──
+const DUP_RANK = { high: 0, medium: 1, low: 2 };
+const DUP_CONF_TIP = {
+  high: 'Same name with different numbers, or the same number spelt differently — very likely one learner.',
+  medium: 'Looks like one learner, but the grades are far apart — check before fixing.',
+  low: 'Only a look-alike name and different numbers — may be two different children.'
+};
+const dupGradeNo = v => { v = String(v || '').trim(); let m = v.match(/pp\s*(\d)/i); if (m) return +m[1] - 2; m = v.match(/(\d+)/); return m ? +m[1] : null; };   // PP1 = -1, PP2 = 0
+function dupGradeSpread(rows) {
+  const nums = [], seen = new Set();
+  rows.forEach(r => r.grades.forEach(gr => { seen.add(gr); const n = dupGradeNo(gr); if (n !== null) nums.push(n); }));
+  return { spread: nums.length ? Math.max(...nums) - Math.min(...nums) : 0, text: [...seen].slice(0, 4).join(', ') };
+}
+function dupConfidence(rows) {
+  const nks = new Set(rows.map(r => r.nk)), nos = new Set(rows.map(r => r.canon));
+  const conf = (nks.size === 1 || nos.size === 1) ? 'high' : 'low';
+  return conf === 'high' && dupGradeSpread(rows).spread >= 2 ? 'medium' : conf;
+}
+function dupHash(str) {
+  let a = 5381, b = 0;
+  for (let i = 0; i < str.length; i++) { const ch = str.charCodeAt(i); a = ((a * 33) ^ ch) >>> 0; b = (Math.imul(b, 31) + ch) >>> 0; }
+  return a.toString(36) + b.toString(36);
+}
+const DUP_DISMISS_LS = 'kbu_dup_dismissed_v1';
+const dupDismissLocal = () => { try { return JSON.parse(localStorage.getItem(DUP_DISMISS_LS) || '{}') || {}; } catch (e) { return {}; } };
+async function dupLoadDismissed() {
+  const out = dupDismissLocal();
+  try { Object.assign(out, (await get(ref(db, 'duplicateDismissed'))).val() || {}); }
+  catch (e) { console.warn('Dismissed list not read from the database:', e.message); }
+  return out;
+}
+async function dupSaveDismiss(g, on) {
+  const loc = dupDismissLocal();
+  if (on) loc[g.hash] = { names: g.names.slice(0, 3), by: (auth.currentUser && (auth.currentUser.email || auth.currentUser.uid)) || '', ts: Date.now() };
+  else delete loc[g.hash];
+  try { localStorage.setItem(DUP_DISMISS_LS, JSON.stringify(loc)); } catch (e) {}
+  try { await update(ref(db), { [`duplicateDismissed/${g.hash}`]: on ? loc[g.hash] : null }); return true; }
+  catch (e) { console.warn('Dismissed list not saved to the database:', e.message); return false; }
+}
+// What a database path held before the fix — taken from the fresh scan, with a read as fallback.
+async function dupOldValue(path, fresh, nodes) {
+  const roots = [[DB_CONFIGS.results.path, fresh.roots.results], [DB_CONFIGS.birth.path, fresh.roots.birth],
+    ['enrollmentProfiles', nodes.profiles], ['studentContacts', nodes.contacts], ['enrollmentRequests', nodes.requests]];
+  for (const [base, root] of roots) {
+    if (!root || !path.startsWith(base + '/')) continue;
+    let cur = root;
+    for (const seg of path.slice(base.length + 1).split('/')) { if (cur == null || typeof cur !== 'object') return null; cur = cur[seg]; }
+    return cur === undefined ? null : cur;
+  }
+  return (await get(ref(db, path))).val();
+}
+function dupDownloadBackup(entries, groups) {
+  const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
+  const body = { type: 'dup-learner-backup', version: 1, created: new Date().toISOString(), user: (auth.currentUser && (auth.currentUser.email || auth.currentUser.uid)) || '', groups, entries };
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(body, null, 1)], { type: 'application/json' }));
+  a.download = `duplicate-fix-backup-${stamp}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+const DUP_RESTORE_ROOTS = () => [DB_CONFIGS.results.path, DB_CONFIGS.birth.path, 'enrollmentProfiles', 'studentContacts', 'enrollmentRequests', 'enrollmentMedical', 'enrollmentPrivate'];
+
+// One "combo" = one exact spelling + one number, with every record that carries it.
+function dupCollect(scan) {
+  const combos = new Map(), owners = new Map(), info = new Map();
+  const add = (cfg, label, rootKey, key, rec, isReg) => {
+    if (!rec || typeof rec !== 'object') return;
+    const name = dupSpell(rec[cfg.nameField] || rec.Name || '');
+    let no = String(rec[cfg.assessmentField] || rec['Assessment No'] || rec.AssessmentNo || rec.assessmentNo || '').trim();
+    if (!no && isReg) no = impDecode(key);
+    const nk = impNameKey(name);
+    if (!nk || !no) return;
+    const c = impCanon(no);
+    if (!owners.has(c)) owners.set(c, new Map());
+    owners.get(c).set(nk, name);
+    const grade = String(rec[cfg.gradeField] || rec.Class || '').trim();
+    if (!info.has(c)) info.set(c, new Map());
+    if (!info.get(c).has(nk)) info.get(c).set(nk, { grades: new Set(), dbs: {} });
+    const io = info.get(c).get(nk);
+    if (grade) io.grades.add(grade);
+    io.dbs[label] = (io.dbs[label] || 0) + 1;
+    const ck = name + '|' + c;
+    if (!combos.has(ck)) combos.set(ck, { name, number: no, canon: c, nk, grades: new Set(), dbs: {}, targets: [], regTargets: [], regCount: 0, on: true });
+    const cb = combos.get(ck);
+    if (grade) cb.grades.add(grade);
+    if (isReg) { cb.regCount++; cb.regTargets.push({ key, rec }); }
+    else { cb.dbs[label] = (cb.dbs[label] || 0) + 1; cb.targets.push({ cfg, key, rootKey }); }
+  };
+  const res = (scan.roots || {}).results || {}, birth = (scan.roots || {}).birth || {};
+  Object.entries(res).forEach(([k, rec]) => { if (k !== CLEAN_REG_NODE) add(DB_CONFIGS.results, 'Results DB', 'results', k, rec, false); });
+  Object.entries(res[CLEAN_REG_NODE] || {}).forEach(([k, rec]) => add(DB_CONFIGS.results, 'Enrollment registry', 'results', k, rec, true));
+  Object.entries(birth).forEach(([k, rec]) => add(DB_CONFIGS.birth, 'Birth Registration DB', 'birth', k, rec, false));
+  return { list: [...combos.values()], owners, info };
+}
+
+// Which number to prefer: a KNEC-style assessment number (letter + 9 digits, e.g. B004637358) beats a shorter code, which beats a placeholder like "Pending".
+const DUP_PLACEHOLDER = /^\s*(pending|n\/?a|none|tbd|unknown|nil|-+)?\s*$/i;
+const dupNoScore = t => { t = String(t == null ? '' : t).trim(); return DUP_PLACEHOLDER.test(t) ? -1 : /^[A-Za-z]\d{9}$/.test(t) ? 3 : /^[A-Za-z]\d{6,}$/.test(t) ? 2 : /^\d{5,}$/.test(t) ? 1 : 0; };
+const dupBestNo = list => { let best = -1, top = -1; list.forEach((t, i) => { const sc = dupNoScore(t); if (sc > top) { top = sc; best = i; } }); return best; };   // ties keep the heavier (earlier) one
+
+function dupBuildGroups(list, fuzzy) {
+  const byNk = new Map();
+  list.forEach((c, i) => { if (!byNk.has(c.nk)) byNk.set(c.nk, []); byNk.get(c.nk).push(i); });
+  const parent = list.map((_, i) => i);
+  const find = x => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
+  const uni = (a, b) => { a = find(a); b = find(b); if (a !== b) parent[a] = b; };
+  byNk.forEach(ix => ix.slice(1).forEach(i => uni(ix[0], i)));          // same name, any spelling/case
+  if (fuzzy) {
+    const blocks = new Map();
+    [...byNk.keys()].forEach(nk => nk.split(' ').forEach(tok => {
+      if (tok.length < 3) return;
+      const b = tok.slice(0, 3);
+      if (!blocks.has(b)) blocks.set(b, new Set());
+      blocks.get(b).add(nk);
+    }));
+    const seen = new Set();
+    blocks.forEach(set => {
+      const arr = [...set];
+      for (let i = 0; i < arr.length; i++) for (let j = i + 1; j < arr.length; j++) {
+        const a = arr[i], b = arr[j], pk = a < b ? a + '|' + b : b + '|' + a;
+        if (seen.has(pk)) continue; seen.add(pk);
+        const len = Math.min(a.length, b.length);
+        if (len < 6) continue;
+        const max = len >= 10 ? 2 : 1;
+        if (dupLev(a, b, max) <= max) uni(byNk.get(a)[0], byNk.get(b)[0]);
+      }
+    });
+  }
+  const comp = new Map();
+  list.forEach((c, i) => { const r = find(i); if (!comp.has(r)) comp.set(r, []); comp.get(r).push(c); });
+  const weight = r => r.targets.length + r.regCount;
+  const groups = [];
+  comp.forEach(rows => {
+    const nos = new Map(), names = new Map();
+    rows.forEach(r => { if (!nos.has(r.canon)) nos.set(r.canon, { text: r.number, w: 0 }); nos.get(r.canon).w += weight(r); names.set(r.name, (names.get(r.name) || 0) + weight(r)); });
+    if (nos.size < 2 && names.size < 2) return;                          // already consistent
+    if (!rows.some(r => r.targets.length)) return;                       // nothing editable here
+    rows.sort((a, b) => weight(b) - weight(a));
+    const nameList = [...names.entries()].sort((a, b) => b[1] - a[1]).map(e => e[0]);
+    const noList = [...nos.values()].sort((a, b) => b.w - a.w).map(e => e.text);
+    const bestNo = dupBestNo(noList);
+    groups.push({ rows, names: nameList, nos: noList, nameSel: 0, noSel: bestNo === -1 ? 0 : bestNo, nameCustom: '', noCustom: '', include: false,
+      conf: dupConfidence(rows), hash: dupHash(rows.map(r => r.nk + '|' + r.canon).sort().join(';')), fixReg: false, dismissed: false });
+  });
+  groups.sort((a, b) => DUP_RANK[a.conf] - DUP_RANK[b.conf] || a.names[0].localeCompare(b.names[0]));
+  return groups;
+}
+
+function dupFinal(g) {
+  return {
+    name: g.nameSel === -1 ? dupSpell(g.nameCustom) : g.names[g.nameSel],
+    no: g.noSel === -1 ? g.noCustom.trim() : g.nos[g.noSel]
+  };
+}
+
+// One line on who already holds a number: grade and where their records are.
+function dupOwnerDetail(c, k) {
+  const o = (((state.dup || {}).info || new Map()).get(c) || new Map()).get(k);
+  if (!o) return '';
+  const gr = [...o.grades].slice(0, 2).join(' · ');
+  return [gr && (/^\d/.test(gr) ? 'Grade ' + gr : gr), Object.entries(o.dbs).map(([d, n]) => `${d} ×${n}`).join(', ')].filter(Boolean).join(' — ');
+}
+
+// Validates a group's choice and counts the records it would change.
+function dupCheck(g, owners, used) {
+  const { name, no } = dupFinal(g);
+  const res = { name, no, ok: true, msg: '', changes: 0, warn: [] };
+  if (!name) { res.ok = false; res.msg = 'Type the correct name.'; return res; }
+  if (!no || /\s/.test(no)) { res.ok = false; res.msg = 'Type the correct Assessment No. (no spaces).'; return res; }
+  const nks = new Set(g.rows.map(r => r.nk)), c = impCanon(no), own = owners.get(c), fk = impNameKey(name);
+  if (own) {
+    // A number is only "someone else's" if its owner's name differs from the name being applied.
+    const hit = [...own.entries()].filter(([k]) => !nks.has(k) && k !== fk);
+    const others = hit.map(([, n]) => n);
+    if (others.length) { res.ok = false; res.owners = hit.slice(0, 3).map(([k, n]) => ({ name: n, nk: k, detail: dupOwnerDetail(c, k) })); res.msg = `Blocked — ${no} already belongs to a different learner (${others.slice(0, 3).join(', ')}).`; return res; }
+  } else if (used.has(c)) { res.ok = false; res.msg = `Blocked — ${no} is already used in another path (profile, contacts or requests).`; return res; }
+  g.rows.forEach(r => {
+    const diff = r.name !== name || r.canon !== c;
+    if (r.targets.length && r.on && diff) res.changes += r.targets.length;
+    if (r.regTargets.length && diff) {
+      if (g.fixReg && r.on) res.changes += r.regTargets.length;
+      else if (r.canon !== c) res.warn.push(`Enrollment registry entry for “${r.name}” keeps ${r.number} (tick “Also fix enrollment registry” or use Shared Numbers).`);
+    }
+  });
+  const sp = dupGradeSpread(g.rows.filter(r => r.on && (r.targets.length || r.regTargets.length)));
+  if (sp.spread >= 2) res.warn.push(`Grades differ a lot (${sp.text}) — these may be two different children. Untick the rows that are not the same learner.`);
+  if (!res.changes) res.msg = res.warn.length ? 'Results and Birth records already match — only the enrollment registry differs (tick “Also fix enrollment registry” to fix it).' : 'Already consistent — nothing to change in the ticked rows.';
+  return res;
+}
+
+function dupCardHtml(g, gi) {
+  const d = state.dup, chk = dupCheck(g, d.owners, d.scan.used);
+  const recs = g.rows.reduce((n, r) => n + r.targets.length + r.regCount, 0);
+  const rows = g.rows.map((r, ri) => {
+    const editable = r.targets.length > 0 || r.regTargets.length > 0;
+    const where = Object.entries(r.dbs).map(([k, v]) => `${esc(k)} ×${v}`).concat(r.regCount ? [`Enrollment registry ×${r.regCount}`] : []).join(', ');
+    const gr = [...r.grades].slice(0, 2).join(' · ') + (r.grades.size > 2 ? ` +${r.grades.size - 2}` : '');
+    return `<tr class="${editable && !r.on ? 'row-off' : ''}">
+      <td class="td-chk">${editable ? `<input type="checkbox" class="row-chk dup-row" data-g="${gi}" data-r="${ri}" ${r.on ? 'checked' : ''} aria-label="Same learner">` : '<span title="No editable record" style="color:var(--text3)">—</span>'}</td>
+      <td style="font-weight:600;">${esc(r.name)}</td><td class="td-db">${esc(gr || '—')}</td>
+      <td class="td-old" style="font-family:'JetBrains Mono',monospace;">${esc(r.number)}</td><td class="td-db">${where}</td></tr>`;
+  }).join('');
+  const opts = (arr, sel) => arr.map((t, i) => `<option value="${i}" ${sel === i ? 'selected' : ''}>${esc(t)}</option>`).join('') + `<option value="-1" ${sel === -1 ? 'selected' : ''}>✏️ Type a different one…</option>`;
+  const note = !chk.ok ? `<div class="dup-note bad">${esc(chk.msg)}</div>`
+    : chk.changes ? `<div class="dup-note">${chk.changes} record(s) will become <strong>${esc(chk.name)}</strong> · <strong style="font-family:'JetBrains Mono',monospace;">${esc(chk.no)}</strong></div>`
+    : `<div class="dup-note">${esc(chk.msg)}</div>`;
+  const useOwner = (!chk.ok && chk.owners && chk.owners.length)
+    ? `<div class="dup-use-row"><span>Same learner? <strong>Add</strong> that spelling to this group (so all spellings are fixed together), or just <strong>use</strong> its name:</span></div>`
+      + chk.owners.map(o => `<div class="dup-use-row"><button type="button" class="dup-use dup-add" data-g="${gi}" data-nk="${esc(o.nk)}">➕ Add “${esc(o.name)}”</button><button type="button" class="dup-use" data-g="${gi}" data-name="${esc(o.name)}">Use this name</button><span>${esc(o.detail || '')}</span></div>`).join('')
+      + (chk.owners.length > 1 ? `<div class="dup-use-row"><button type="button" class="dup-use dup-add" data-g="${gi}" data-nk="all">➕ Add all of them</button></div>` : '')
+      + `<div class="dup-use-row"><span>— or pick “Type a different one…” in the name box for a custom name.</span></div>` : '';
+  const hasReg = g.rows.some(r => r.regTargets.length);
+  const status = !chk.ok ? 'blocked' : chk.changes ? 'ready' : 'done';
+  const search = (g.names.join(' ') + ' ' + g.nos.join(' ')).toLowerCase();
+  return `<div class="dup-card ${g.include && chk.ok && chk.changes ? 'picked' : ''} ${g.dismissed ? 'dismissed' : ''}" data-g="${gi}" data-search="${esc(search)}" data-status="${status}" data-reg="${hasReg ? 1 : 0}" data-conf="${g.conf}">
+    <div class="dup-head">
+      <label class="dup-apply-l"><input type="checkbox" class="dup-apply" data-g="${gi}" ${g.include ? 'checked' : ''}> Fix this group</label>
+      <span class="dup-head-r">
+        <span class="dup-conf ${g.conf}" title="${esc(DUP_CONF_TIP[g.conf])}">${g.conf} confidence</span>
+        <span class="dup-meta">${g.names.length} spelling(s) · ${g.nos.length} number(s) · ${recs} record(s)</span>
+        <button type="button" class="dup-link" onclick="dupDismiss(${gi}, ${!g.dismissed})">${g.dismissed ? '↩ Restore group' : '🚫 Not the same learner'}</button>
+      </span>
+    </div>
+    <div class="preview-table-wrap" style="margin-top:0;max-height:none;"><table>
+      <thead><tr><th class="th-chk">Same?</th><th>Name</th><th>Grade</th><th>Assessment No.</th><th>Where</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>
+    <div class="dup-fields">
+      <div><label class="dup-meta" style="display:block;margin-bottom:6px;">CORRECT NAME</label>
+        <select class="dup-name" data-g="${gi}">${opts(g.names, g.nameSel)}</select>
+        ${g.nameSel === -1 ? `<input class="dup-name-custom" data-g="${gi}" value="${esc(g.nameCustom)}" placeholder="e.g. JOHN KAMAU MWANGI" autocomplete="off">` : ''}</div>
+      <div><label class="dup-meta" style="display:block;margin-bottom:6px;">CORRECT ASSESSMENT NO.</label>
+        <select class="dup-no" data-g="${gi}">${opts(g.nos, g.noSel)}</select>
+        ${g.noSel === -1 ? `<input class="dup-no-custom" data-g="${gi}" value="${esc(g.noCustom)}" placeholder="e.g. 2198634" autocomplete="off" spellcheck="false">` : ''}</div>
+    </div>
+    ${hasReg ? `<label class="dup-reg-l"><input type="checkbox" class="dup-reg" data-g="${gi}" ${g.fixReg ? 'checked' : ''}> <span>Also fix enrollment registry (moves its linked profile, contacts &amp; medical data to the new number)</span></label>` : ''}
+    ${note}${useOwner}${chk.warn.map(w => `<div class="dup-note warn">⚠️ ${esc(w)}</div>`).join('')}
+  </div>`;
+}
+
+function dupRenderGroup(gi) {
+  const el = document.querySelector(`#dup-groups .dup-card[data-g="${gi}"]`);
+  if (el) { const hidden = el.classList.contains('hidden'); el.outerHTML = dupCardHtml(state.dup.groups[gi], gi); if (hidden) document.querySelector(`#dup-groups .dup-card[data-g="${gi}"]`).classList.add('hidden'); }
+  dupSummary();
+}
+
+function dupSummary() {
+  const d = state.dup;
+  const live = d.groups.filter(g => !g.dismissed);
+  let ready = 0, picked = 0, recs = 0, high = 0;
+  live.forEach(g => {
+    if (g.conf === 'high') high++;
+    const c = dupCheck(g, d.owners, d.scan.used);
+    if (c.ok && c.changes) { ready++; if (g.include) { picked++; recs += c.changes; } }
+  });
+  const hid = d.groups.length - live.length;
+  document.getElementById('dup-preview-sub').textContent = `${live.length} group(s) found — ${picked} selected to fix` + (hid ? ` (${hid} dismissed)` : '');
+  document.getElementById('dup-count-row').innerHTML = `
+    <div class="stat"><span class="stat-n total">${live.length}</span>Groups found</div>
+    <div class="stat"><span class="stat-n ok">${high}</span>High confidence</div>
+    <div class="stat"><span class="stat-n ok">${picked}</span>Selected</div>
+    <div class="stat"><span class="stat-n ok">${recs}</span>Records to change</div>`;
+  document.getElementById('dup-btn-update').disabled = !picked;
+  return { ready, picked, recs };
+}
+
+// Search box + filter dropdown decide which cards show.
+function dupApplyFilter() {
+  const q = document.getElementById('dup-search').value.trim().toLowerCase();
+  const f = document.getElementById('dup-filter').value;
+  document.querySelectorAll('#dup-groups .dup-card').forEach(c => {
+    const d = c.dataset;
+    const byFilter = f === 'all' || (f === 'ready' && d.status === 'ready') || (f === 'blocked' && d.status === 'blocked') || (f === 'registry' && d.reg === '1') || f === d.conf;
+    c.classList.toggle('hidden', (!!q && !d.search.includes(q)) || !byFilter);
+  });
+}
+
+function dupBind() {
+  const box = document.getElementById('dup-groups');
+  box.onchange = e => {
+    const t = e.target, gi = +t.dataset.g, g = state.dup.groups[gi];
+    if (isNaN(gi) || !g) return;
+    if (t.classList.contains('dup-apply')) g.include = t.checked;
+    else if (t.classList.contains('dup-row')) g.rows[+t.dataset.r].on = t.checked;
+    else if (t.classList.contains('dup-reg')) g.fixReg = t.checked;
+    else if (t.classList.contains('dup-name')) g.nameSel = +t.value;
+    else if (t.classList.contains('dup-no')) g.noSel = +t.value;
+    dupRenderGroup(gi);
+  };
+  box.addEventListener('click', e => {
+    const t = e.target.closest('.dup-use'); if (!t) return;
+    const gi = +t.dataset.g, g = state.dup.groups[gi]; if (!g) return;
+    if (t.classList.contains('dup-add')) { window.dupAddOwner(gi, t.dataset.nk); return; }
+    g.nameSel = -1; g.nameCustom = t.dataset.name;   // adopt the existing record's spelling
+    dupRenderGroup(gi);
+  });
+  box.oninput = e => {
+    const t = e.target, gi = +t.dataset.g, g = state.dup.groups[gi];
+    if (!g) return;
+    if (t.classList.contains('dup-name-custom')) g.nameCustom = t.value;
+    else if (t.classList.contains('dup-no-custom')) g.noCustom = t.value;
+  };
+  // Re-validate custom entries once the user leaves the field.
+  box.addEventListener('focusout', e => {
+    const t = e.target;
+    if (t.classList && (t.classList.contains('dup-name-custom') || t.classList.contains('dup-no-custom'))) dupRenderGroup(+t.dataset.g);
+  });
+  document.getElementById('dup-search').oninput = dupApplyFilter;
+  document.getElementById('dup-filter').onchange = dupApplyFilter;
+  document.getElementById('dup-show-dismissed').onchange = e => box.classList.toggle('show-dismissed', e.target.checked);
+}
+
+window.dupTickAll = (on, anyConf) => {
+  const d = state.dup; if (!d.scan) return;
+  d.groups.forEach((g, gi) => {
+    if (!on) { g.include = false; return; }
+    const el = document.querySelector(`#dup-groups .dup-card[data-g="${gi}"]`);
+    if (g.dismissed || (g.conf !== 'high' && !anyConf) || (el && el.classList.contains('hidden'))) return;   // only visible groups (High confidence unless bulk-all)
+    const c = dupCheck(g, d.owners, d.scan.used); g.include = c.ok && c.changes > 0;
+  });
+  document.getElementById('dup-groups').innerHTML = d.groups.map(dupCardHtml).join('');
+  dupApplyFilter();
+  dupSummary();
+};
+
+// Pulls the spellings that hold this group's number into the group, so they are fixed together.
+window.dupAddOwner = (gi, nk, quiet) => {
+  const d = state.dup, g = d.groups[gi]; if (!g || !d.list) return 0;
+  const chk = dupCheck(g, d.owners, d.scan.used), c = impCanon(chk.no);
+  const want = (chk.owners || []).filter(o => nk === 'all' || o.nk === nk).map(o => o.nk);
+  const absorb = new Set(d.list.filter(x => x.canon === c && want.includes(x.nk) && !g.rows.includes(x)));
+  if (!absorb.size) return 0;
+  d.groups.forEach(h => { if (h !== g && h.rows.some(r => absorb.has(r))) h.rows.forEach(r => absorb.add(r)); });   // a group they already sit in joins too
+  d.groups = d.groups.filter(h => h === g || !h.rows.some(r => absorb.has(r)));
+  absorb.forEach(r => {
+    if (!g.rows.includes(r)) g.rows.push(r);
+    if (!g.names.includes(r.name)) g.names.push(r.name);
+    if (!g.nos.some(t => impCanon(t) === r.canon)) g.nos.push(r.number);
+  });
+  g.rows.sort((a, b) => (b.targets.length + b.regCount) - (a.targets.length + a.regCount));
+  g.conf = dupConfidence(g.rows); g.hash = dupHash(g.rows.map(r => r.nk + '|' + r.canon).sort().join(';'));
+  if (!quiet) {
+    document.getElementById('dup-groups').innerHTML = d.groups.map(dupCardHtml).join('');
+    dupApplyFilter(); dupSummary();
+    notify(`Added ${absorb.size} spelling(s) to this group — now pick the correct name.`, 'success');
+  }
+  return absorb.size;
+};
+
+// ── bulk actions (all work on the groups currently visible) ──
+const dupVisible = gi => { const el = document.querySelector(`#dup-groups .dup-card[data-g="${gi}"]`); return !(el && el.classList.contains('hidden')); };
+const dupRerender = () => { document.getElementById('dup-groups').innerHTML = state.dup.groups.map(dupCardHtml).join(''); dupApplyFilter(); dupSummary(); };
+
+window.dupBulkAll = () => {
+  const d = state.dup; if (!d.scan) return;
+  const ready = d.groups.filter((g, gi) => { if (g.dismissed || !dupVisible(gi)) return false; const c = dupCheck(g, d.owners, d.scan.used); return c.ok && c.changes > 0; });
+  if (!ready.length) { notify('No visible group is ready to fix.', 'error'); return; }
+  const risky = ready.filter(g => g.conf !== 'high').length;
+  if (risky && !confirm(`Select all ${ready.length} ready group(s)?\n\n${risky} of them are Medium/Low confidence — they may be different children with similar names. Untick any you are unsure about before applying.`)) return;
+  window.dupTickAll(true, true);
+};
+
+window.dupSmartPick = () => {
+  const d = state.dup; if (!d.scan) return;
+  let n = 0;
+  d.groups.forEach((g, gi) => {
+    if (g.dismissed || !dupVisible(gi)) return;
+    const k = dupBestNo(g.nos); if (k < 0) return;
+    if (g.noSel !== k || g.noCustom) n++;
+    g.noSel = k; g.noCustom = '';
+  });
+  dupRerender();
+  notify(n ? `Assessment number re-picked in ${n} group(s).` : 'Every visible group already has the best number picked.', 'success');
+};
+
+window.dupBulkReg = on => {
+  const d = state.dup; if (!d.scan) return;
+  let n = 0;
+  d.groups.forEach((g, gi) => { if (!g.dismissed && dupVisible(gi) && g.rows.some(r => r.regTargets.length)) { g.fixReg = on; n++; } });
+  dupRerender();
+  notify(n ? `Registry fix turned ${on ? 'on' : 'off'} for ${n} group(s).` : 'No visible group has registry entries.', n ? 'success' : 'error');
+};
+
+window.dupBulkAdd = () => {
+  const d = state.dup; if (!d.scan) return;
+  const todo = d.groups.filter((g, gi) => { if (g.dismissed || !dupVisible(gi)) return false; const c = dupCheck(g, d.owners, d.scan.used); return !c.ok && c.owners && c.owners.length; });
+  if (!todo.length) { notify('No visible group is blocked by another spelling.', 'error'); return; }
+  if (!confirm(`Add the blocking spellings to ${todo.length} group(s)?\n\nUse this only when each blocked number really belongs to the same child. Everything added is renamed to the name you pick, and you still choose names and tick groups afterwards.`)) return;
+  let added = 0;
+  todo.forEach(g => {
+    for (let pass = 0; pass < 5; pass++) {
+      const gi = d.groups.indexOf(g); if (gi < 0) break;
+      const n = window.dupAddOwner(gi, 'all', true); if (!n) break; added += n;
+    }
+  });
+  dupRerender();
+  notify(`Added ${added} spelling(s) across ${todo.length} group(s) — now check the names.`, 'success');
+};
+
+window.dupDismiss = async (gi, on) => {
+  const g = state.dup.groups[gi]; if (!g) return;
+  g.dismissed = on; if (on) g.include = false;
+  dupRenderGroup(gi);
+  const saved = await dupSaveDismiss(g, on);
+  notify(on ? (saved ? 'Group hidden — it will stay hidden on future scans.' : 'Group hidden on this device only (the database did not accept the list).') : 'Group restored.', saved ? 'success' : '');
+};
+
+window.runDupScan = async () => {
+  if (!auth.currentUser) { notify('Please sign in first.', 'error'); return; }
+  const btn = document.getElementById('dup-btn-scan'), icon = document.getElementById('dup-scan-icon');
+  btn.disabled = true; icon.className = 'spin'; icon.textContent = '⏳';
+  document.getElementById('dup-btn-update').disabled = true;
+  document.getElementById('dup-summary').className = 'summary-banner';
+  const prog = scanProgress('Scanning for duplicate learners', [
+    ...(_initialSyncPromise && !_syncDone ? ['Syncing live data'] : []),
+    'Results database', 'Birth registration database', 'Other number lists',
+    'Finding duplicate groups', 'Loading dismissed list', 'Drawing results']);
+  try {
+    const scan = await impScanAll(prog);
+    if (scan.critical) throw new Error('Could not read the Results or Birth database.');
+    prog.start('Finding duplicate groups', 'comparing names…'); await paintTick();
+    const col = dupCollect(scan);
+    const groups = dupBuildGroups(col.list, document.getElementById('dup-fuzzy').checked);
+    prog.done('Finding duplicate groups', `${groups.length} group(s) from ${col.list.length} name+number pairs`);
+    prog.start('Loading dismissed list');
+    const dis = await dupLoadDismissed();
+    groups.forEach(g => { g.dismissed = !!dis[g.hash]; });
+    prog.done('Loading dismissed list', `${groups.filter(g => g.dismissed).length} hidden`);
+    prog.start('Drawing results', `${groups.length} group(s)…`); await paintTick();
+    state.dup = { groups, scan, owners: col.owners, info: col.info, list: col.list };
+    document.getElementById('dup-filter').value = 'all';
+    document.getElementById('dup-show-dismissed').checked = false;
+    document.getElementById('dup-groups').classList.remove('show-dismissed');
+    document.getElementById('dup-groups').innerHTML = groups.map(dupCardHtml).join('');
+    document.getElementById('dup-empty').style.display = groups.length ? 'none' : 'block';
+    document.getElementById('dup-search').value = '';
+    dupBind();
+    dupSummary();
+    document.getElementById('dup-btn-xlsx').disabled = !groups.length;
+    document.getElementById('dup-preview-section').classList.add('on');
+    prog.done('Drawing results');
+    prog.finish(groups.length ? `${groups.length} group(s) need a look` : 'No duplicate learners found');
+    notify(groups.length ? `${groups.length} group(s) need a look.` : '✅ No duplicate learners found.', groups.length ? '' : 'success');
+  } catch (e) {
+    prog.error('Scan failed: ' + e.message);
+    notify('Scan failed: ' + e.message, 'error'); console.error(e);
+  }
+  btn.disabled = false; icon.className = ''; icon.textContent = '🔍';
+};
+
+window.runDupUpdate = async () => {
+  if (!auth.currentUser) { notify('Please sign in first.', 'error'); return; }
+  const d = state.dup;
+  const picks = d.groups.map(g => ({ g, chk: dupCheck(g, d.owners, d.scan.used) })).filter(x => x.g.include && !x.g.dismissed && x.chk.ok && x.chk.changes > 0);
+  if (!picks.length) { notify('Tick at least one group to fix.', 'error'); return; }
+  const total = picks.reduce((n, x) => n + x.chk.changes, 0);
+  if (!confirm(`⚠️ ${picks.length} group(s) will be merged to one correct name and number, changing ${total} record(s).\n\nRows you left unticked are not touched. A backup file downloads first — use Restore from backup to undo. Continue?`)) return;
+  const btn = document.getElementById('dup-btn-update'), prev = document.getElementById('dup-btn-scan'), icon = document.getElementById('dup-update-icon');
+  btn.disabled = true; prev.disabled = true; icon.className = 'spin'; icon.textContent = '⏳';
+  let ok = false, nRec = 0, msg = '';
+  const regSkips = [], regNotes = [], auditLines = [], regJobs = [];
+  const prog = scanProgress('Applying fixes');
+  try {
+    const fresh = await impScanAll(prog);
+    if (fresh.critical) throw new Error('Could not re-read the Results/Birth database — nothing was written.');
+    prog.start('Checking groups against the latest data', `${picks.length} group(s)`); await paintTick();
+    const col = dupCollect(fresh);
+    const updates = {};
+    for (const { g } of picks) {
+      const chk = dupCheck(g, col.owners, fresh.used);
+      if (!chk.ok) throw new Error(`“${g.names[0]}”: ${chk.msg}`);
+      g.rows.forEach(r => {
+        if (!r.on) return;
+        r.targets.forEach(t => {
+          const cur = (fresh.roots[t.rootKey] || {})[t.key];
+          if (!cur || dupSpell(cur[t.cfg.nameField] || cur.Name || '') !== r.name || impCanon(cur[t.cfg.assessmentField]) !== r.canon)
+            throw new Error('A record changed since the scan — please scan again.');
+          const base = `${t.cfg.path}/${t.key}`;
+          if (String(cur[t.cfg.nameField] || '') !== chk.name) updates[`${base}/${t.cfg.nameField}`] = chk.name;
+          if (String(cur[t.cfg.assessmentField] || '').trim() !== chk.no) updates[`${base}/${t.cfg.assessmentField}`] = chk.no;
+          nRec++;
+        });
+        if (!g.fixReg) return;
+        r.regTargets.forEach(t => {
+          const cur = ((fresh.roots.results || {})[CLEAN_REG_NODE] || {})[t.key];
+          if (!cur || dupSpell(cur[DB_CONFIGS.results.nameField] || cur.Name || '') !== r.name || impCanon(cur['Assessment No'] || cur.AssessmentNo || cur.assessmentNo || impDecode(t.key)) !== r.canon)
+            throw new Error('A registry record changed since the scan — please scan again.');
+          if (r.name !== chk.name || r.canon !== impCanon(chk.no)) regJobs.push({ t, cur, chk });
+        });
+      });
+      const rowsDone = g.rows.filter(r => r.on && (r.targets.length || (g.fixReg && r.regTargets.length)) && (r.name !== chk.name || r.canon !== impCanon(chk.no)));
+      auditLines.push(`${rowsDone.map(r => `“${r.name}” [${r.number}] ×${r.targets.length + (g.fixReg ? r.regTargets.length : 0)} (${Object.keys(r.dbs).concat(g.fixReg && r.regCount ? ['Enrollment registry'] : []).join(', ')})`).join('; ')} → “${chk.name}” [${chk.no}]`.slice(0, 1500));
+    }
+    prog.done('Checking groups against the latest data');
+    // Enrollment-registry entries: moved with their linked profile / contacts / medical data.
+    let nodes = {};
+    if (regJobs.length) {
+      prog.start('Moving registry entries', `${regJobs.length} entr${regJobs.length === 1 ? 'y' : 'ies'}`);
+      const registry = (fresh.roots.results || {})[CLEAN_REG_NODE] || {};
+      const [profiles, contacts, requests] = await Promise.all([cleanReadNode('enrollmentProfiles'), cleanReadNode('studentContacts'), cleanReadNode('enrollmentRequests')]);
+      nodes = { profiles, contacts, requests };
+      const claimed = new Set(), regBase = `${DB_CONFIGS.results.path}/${CLEAN_REG_NODE}/`, nf = DB_CONFIGS.results.nameField;
+      for (let i = 0; i < regJobs.length; i += 20) {
+        await Promise.all(regJobs.slice(i, i + 20).map(async ({ t, cur, chk }) => {
+          // The same learner already has a registry entry under the correct number → this one is a stale duplicate: fold it in.
+          const twin = Object.entries(registry).find(([k, rec]) => k !== t.key && rec && typeof rec === 'object'
+            && impCanon(rec['Assessment No'] || rec.AssessmentNo || rec.assessmentNo || impDecode(k)) === impCanon(chk.no)
+            && impNameKey(rec[nf] || rec.Name || '') === impNameKey(chk.name));
+          if (twin) {
+            const oldNo = String(cur['Assessment No'] || cur.AssessmentNo || cur.assessmentNo || impDecode(t.key)).trim();
+            updates[`${regBase}${t.key}`] = null;
+            [['enrollmentProfiles', nodes.profiles, cleanProfKey], ['studentContacts', nodes.contacts, cleanContactKey], ['enrollmentRequests', nodes.requests, cleanContactKey]].forEach(([node, store, kf]) => {
+              const from = kf(oldNo), to = kf(chk.no);
+              if (from === to || !store[from]) return;
+              if (store[to] || claimed.has(`${node}/${to}`)) { regNotes.push(`${node} data under ${oldNo} was kept (${chk.no} already has data)`); return; }
+              claimed.add(`${node}/${to}`); updates[`${node}/${to}`] = store[from]; updates[`${node}/${from}`] = null;
+            });
+            nRec++; return;
+          }
+          const plan = await cleanPlanRegistry(t.key, cur, registry, nodes, claimed, chk.no);
+          if (!plan) return;
+          if (plan.skipped) { regSkips.push(plan.skipped); return; }
+          const field = (cur[nf] !== undefined || cur.Name === undefined) ? nf : 'Name';
+          const moved = Object.entries(plan.updates).find(([p, v]) => p.startsWith(regBase) && v && typeof v === 'object');
+          if (moved) moved[1][field] = chk.name;
+          else if (String(cur[field] || '') !== chk.name) plan.updates[`${regBase}${t.key}/${field}`] = chk.name;
+          Object.assign(updates, plan.updates); nRec++;
+        }));
+      }
+    }
+    if (regJobs.length) prog.done('Moving registry entries');
+    if (!Object.keys(updates).length) throw new Error('Nothing to change.');
+    // Backup first: the old value of every path about to be written.
+    prog.start('Saving backup file', `${Object.keys(updates).length} value(s)`);
+    const entries = [];
+    for (const [path, val] of Object.entries(updates)) entries.push({ path, old: await dupOldValue(path, fresh, nodes), new: val === undefined ? null : val });
+    dupDownloadBackup(entries, picks.map(x => ({ names: x.g.names, to: { name: x.chk.name, no: x.chk.no } })));
+    prog.done('Saving backup file');
+    prog.start('Writing changes to the database');
+    await update(ref(db), updates);
+    prog.done('Writing changes to the database');
+    const ts = Date.now();
+    update(ref(db), { [`AuditLog/${ts}_duplicate_learners`]: { timestamp: ts, user: auth.currentUser.email || auth.currentUser.uid, action: 'merge_duplicate_learners', detail: `${picks.length} group(s), ${nRec} record(s) set to one correct name and Assessment No.` } })
+      .catch(e => console.warn('Audit log write skipped:', e.message));
+    // One entry per group with the old → new names and numbers (same fields as the summary entry).
+    const who = auth.currentUser.email || auth.currentUser.uid, detailUpd = {};
+    auditLines.forEach((line, i) => { detailUpd[`AuditLog/${ts}_duplicate_learners_${i}`] = { timestamp: ts, user: who, action: 'merge_duplicate_learners', detail: line }; });
+    if (auditLines.length) update(ref(db), detailUpd).catch(e => console.warn('Audit detail write skipped:', e.message));
+    _cacheInvalidate();
+    prog.finish(`${nRec} record(s) fixed`);
+    ok = true;
+  } catch (e) { msg = e.message; prog.error(msg); }
+  document.getElementById('dup-summary').className = `summary-banner on ${ok ? 'success' : 'error'}`;
+  document.getElementById('dup-sum-icon').textContent = ok ? '✅' : '❌';
+  document.getElementById('dup-sum-title').textContent = ok ? 'Duplicate learners merged!' : 'Nothing was changed.';
+  document.getElementById('dup-sum-desc').textContent = ok ? `${picks.length} group(s) now use one correct name and Assessment No. Scan again to check for more. A backup file was downloaded — keep it until you have checked the results.` + (regSkips.length ? ` ${regSkips.length} enrollment-registry entr${regSkips.length === 1 ? 'y was' : 'ies were'} left as they are (${regSkips.slice(0, 2).join('; ')}).` : '') + (regNotes.length ? ` Note: ${regNotes.slice(0, 2).join('; ')}.` : '') : msg;
+  document.getElementById('dup-sum-stats').innerHTML = `<div class="stat"><span class="stat-n ${ok ? 'ok' : 'fail'}">${ok ? nRec : 0}</span>Records updated</div>`;
+  notify(ok ? `✅ ${nRec} record(s) updated.` : '⚠️ ' + msg, ok ? 'success' : 'error');
+  if (ok) { document.getElementById('dup-preview-section').classList.remove('on'); state.dup = { groups: [], scan: null, owners: new Map(), info: new Map() }; document.getElementById('dup-btn-xlsx').disabled = true; }
+  icon.className = ''; icon.textContent = '⚡'; prev.disabled = false; btn.disabled = true;
+};
+
+window.downloadDupXlsx = () => {
+  const d = state.dup; if (!d.groups.length) { notify('Scan first.', 'error'); return; }
+  const aoa = [['Group', 'Confidence', 'Name', 'Grade', 'Assessment No', 'Where', 'Records', 'Dismissed']];
+  d.groups.forEach((g, gi) => g.rows.forEach(r => aoa.push([gi + 1, g.conf, r.name, [...r.grades].join(' | '), r.number,
+    Object.entries(r.dbs).map(([k, v]) => `${k} ×${v}`).concat(r.regCount ? [`Enrollment registry ×${r.regCount}`] : []).join(', '), r.targets.length + r.regCount, g.dismissed ? 'yes' : ''])));
+  const wb = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols'] = [{ wch: 7 }, { wch: 12 }, { wch: 34 }, { wch: 36 }, { wch: 18 }, { wch: 40 }, { wch: 9 }, { wch: 10 }];
+  XLSX.utils.book_append_sheet(wb, ws, 'Duplicate learners');
+  XLSX.writeFile(wb, 'duplicate-learners.xlsx');
+};
+
+window.dupRestoreFile = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  if (!auth.currentUser) { notify('Please sign in first.', 'error'); return; }
+  let data;
+  try { data = JSON.parse(await f.text()); } catch (err) { notify('That is not a valid backup file.', 'error'); return; }
+  const roots = DUP_RESTORE_ROOTS();
+  if (!data || data.type !== 'dup-learner-backup' || !Array.isArray(data.entries) || !data.entries.length
+    || data.entries.some(x => !x || typeof x.path !== 'string' || !roots.some(b => x.path.startsWith(b + '/')))) { notify('That file is not a duplicate-learner backup.', 'error'); return; }
+  if (!confirm(`↩ Restore ${data.entries.length} database value(s) saved on ${String(data.created || '').slice(0, 16).replace('T', ' ')}?\n\nThe fixed names and numbers go back to what they were before. Anything edited in those records since then is also rolled back. Continue?`)) return;
+  try {
+    const back = {};
+    data.entries.forEach(x => { back[x.path] = x.old === undefined ? null : x.old; });
+    await update(ref(db), back);
+    const ts = Date.now();
+    update(ref(db), { [`AuditLog/${ts}_duplicate_learners_restore`]: { timestamp: ts, user: auth.currentUser.email || auth.currentUser.uid, action: 'restore_duplicate_learners', detail: `${data.entries.length} value(s) restored from backup of ${data.created || 'unknown date'}` } })
+      .catch(err => console.warn('Audit log write skipped:', err.message));
+    _cacheInvalidate();
+    notify(`✅ ${data.entries.length} value(s) restored. Scan again to refresh the list.`, 'success');
+  } catch (err) { notify('⚠️ Restore failed: ' + err.message, 'error'); }
+};
+
+// ── FIX NUMBER FORMAT: anything that is not KNEC (B003460339) or KAN (KAN002198634) → KAN ──
+state.nf = { items: [], stats: null, opts: null };
+const NF_KNEC = /^[A-Z]\d{9}$/, NF_KAN = /^KAN\d{9}$/;
+const nfCleaned = v => String(v).replace(/[\s\/\-]/g, '').toUpperCase();
+const nfOpts = () => ({ start: document.getElementById('nf-start').value.replace(/\D/g, ''), clean: document.getElementById('nf-clean').checked, join: document.getElementById('nf-join').checked });
+
+// Every record that carries a number, one row per record (so odd spellings of a number are judged one by one).
+function nfCollect(scan) {
+  const recs = [];
+  const add = (cfg, label, key, rec, isReg) => {
+    if (!rec || typeof rec !== 'object') return;
+    const name = dupSpell(rec[cfg.nameField] || rec.Name || '');
+    let raw = String(rec[cfg.assessmentField] || rec['Assessment No'] || rec.AssessmentNo || rec.assessmentNo || '').trim();
+    if (!raw && isReg) raw = impDecode(key);
+    if (!raw) return;
+    recs.push({ cfg, label, key, rec, isReg, name, nk: impNameKey(name), raw, canon: impCanon(raw), grade: String(rec[cfg.gradeField] || rec.Class || '').trim() });
+  };
+  const res = (scan.roots || {}).results || {}, birth = (scan.roots || {}).birth || {};
+  Object.entries(res).forEach(([k, rec]) => { if (k !== CLEAN_REG_NODE) add(DB_CONFIGS.results, 'Results DB', k, rec, false); });
+  Object.entries(res[CLEAN_REG_NODE] || {}).forEach(([k, rec]) => add(DB_CONFIGS.results, 'Enrollment registry', k, rec, true));
+  Object.entries(birth).forEach(([k, rec]) => add(DB_CONFIGS.birth, 'Birth Registration DB', k, rec, false));
+  return recs;
+}
+
+function nfBuildPlan(scan, o) {
+  const recs = nfCollect(scan);
+  const stats = { checked: recs.length, knec: 0, kan: 0, bad: 0 };
+  const owners = new Map(), stdByNk = new Map(), bad = [];
+  recs.forEach(r => {
+    if (!owners.has(r.canon)) owners.set(r.canon, new Set());
+    owners.get(r.canon).add(r.nk);
+    const isKnec = NF_KNEC.test(r.raw), isKan = NF_KAN.test(r.raw);
+    if (isKnec || isKan) {
+      if (isKnec) stats.knec++; else stats.kan++;
+      if (!stdByNk.has(r.nk)) stdByNk.set(r.nk, new Set());
+      stdByNk.get(r.nk).add(r.raw);
+    } else { stats.bad++; bad.push(r); }
+  });
+  // One KAN per CHILD: every odd record of a child (any database, any odd number) is grouped together.
+  // Only when the same name already holds two different good numbers (two children?) do we fall back to one group per number.
+  const byKey = new Map();
+  bad.forEach(r => {
+    const apart = !r.nk || (stdByNk.get(r.nk) || new Set()).size > 1;
+    const id = apart ? 'n|' + r.canon + '|' + r.nk : 'c|' + r.nk;
+    if (!byKey.has(id)) byKey.set(id, { id, nk: r.nk, apart, names: new Set(), numbers: new Set(), canons: new Set(), recs: [], grades: new Set(), dbs: {}, on: true });
+    const it = byKey.get(id);
+    it.names.add(r.name); it.numbers.add(r.raw); it.canons.add(r.canon); it.recs.push(r);
+    if (r.grade) it.grades.add(r.grade);
+    it.dbs[r.label] = (it.dbs[r.label] || 0) + 1;
+  });
+  const used = new Set(scan.used);
+  let counter = o.start ? parseInt(o.start, 10) : 0;
+  if (!o.start) { used.forEach(c => { const m = /^kan(\d{9})$/.exec(c); if (m) counter = Math.max(counter, parseInt(m[1], 10)); }); counter += 1; }
+  const nextKan = () => { for (;;) { const n = 'KAN' + String(counter++).padStart(9, '0'); if (!used.has(n.toLowerCase())) { used.add(n.toLowerCase()); return n; } } };
+  const items = [...byKey.values()].sort((a, b) => [...a.names][0].localeCompare([...b.names][0]) || a.id.localeCompare(b.id));
+  items.forEach(it => {
+    it.name = [...it.names].join(' / ') || '(no name)';
+    it.number = [...it.numbers].join(' / ');
+    it.shared = Math.max(...[...it.canons].map(c => (owners.get(c) || new Set()).size));
+    const std = it.apart ? new Set() : (stdByNk.get(it.nk) || new Set());       // the child's own good number, if any
+    const goodOne = std.size === 1 ? [...std][0] : '';
+    const goodAlone = goodOne && (owners.get(impCanon(goodOne)) || new Set()).size === 1;
+    const cleans = new Set([...it.numbers].map(nfCleaned));
+    const cleaned = cleans.size === 1 ? [...cleans][0] : '';
+    const allAlone = [...it.canons].every(c => (owners.get(c) || new Set()).size === 1);
+    if (o.clean && cleaned && allAlone && (NF_KNEC.test(cleaned) || NF_KAN.test(cleaned)) && (!goodOne || impCanon(goodOne) === impCanon(cleaned))) { it.newNo = cleaned; it.kind = 'clean'; }
+    else if (goodAlone && NF_KAN.test(goodOne)) { it.newNo = goodOne; it.kind = 'existing'; }          // the child already has a KAN number → same one everywhere
+    else if (goodAlone && o.join) { it.newNo = goodOne; it.kind = 'join'; }
+    else { it.newNo = nextKan(); it.kind = 'kan'; if (goodOne && NF_KNEC.test(goodOne)) it.hasKnec = goodOne; }
+  });
+  return { items, stats };
+}
+
+function nfRender() {
+  const n = state.nf, items = n.items, st = n.stats;
+  const sel = items.filter(x => x.on), recs = sel.reduce((a, x) => a + x.recs.length, 0);
+  const kindBadge = { kan: '<span class="badge badge-new">NEW KAN</span>', clean: '<span class="badge badge-new">CLEAN FORMAT</span>', join: '<span class="badge badge-new">JOINS KNEC NO.</span>', existing: '<span class="badge badge-new">THEIR KAN</span>' };
+  const shown = items.slice(0, 3000);
+  document.getElementById('nf-tbody').innerHTML = shown.map((x, i) => `<tr class="${x.on ? '' : 'row-off'}" data-search="${esc((x.name + ' ' + x.number + ' ' + x.newNo).toLowerCase())}">
+    <td class="td-chk" data-label="Include"><input type="checkbox" class="row-chk" data-id="${esc(x.id)}" ${x.on ? 'checked' : ''} aria-label="Include this learner"></td>
+    <td class="td-num">${i + 1}</td><td data-label="Learner">${esc(x.name)}</td>
+    <td data-label="Grade">${esc([...x.grades].slice(0, 2).join(' · ') || '—')}</td>
+    <td data-label="Current No." style="font-family:'JetBrains Mono',monospace;">${esc(x.number)}</td>
+    <td data-label="New No." class="td-new" style="font-family:'JetBrains Mono',monospace;">${esc(x.newNo)}</td>
+    <td data-label="Where">${esc(Object.entries(x.dbs).map(([d, c]) => `${d} ×${c}`).join(', '))}</td>
+    <td data-label="Type">${kindBadge[x.kind]}${x.shared > 1 ? `<div style="font-size:11px;color:var(--gold);margin-top:3px;">number shared by ${x.shared} names</div>` : ''}${x.numbers.size > 1 && !x.apart ? `<div style="font-size:11px;color:var(--text3);margin-top:3px;">${x.numbers.size} odd numbers → one KAN</div>` : ''}${x.hasKnec ? `<div style="font-size:11px;color:var(--gold);margin-top:3px;">also has ${esc(x.hasKnec)} elsewhere</div>` : ''}${x.apart && x.nk ? `<div style="font-size:11px;color:var(--gold);margin-top:3px;">name holds 2+ numbers — kept apart</div>` : ''}</td></tr>`).join('')
+    + (items.length > shown.length ? `<tr><td colspan="8">… and ${items.length - shown.length} more (all are processed)</td></tr>` : '');
+  document.getElementById('nf-empty').style.display = items.length ? 'none' : 'block';
+  document.getElementById('nf-preview-sub').textContent = `${items.length} learner(s) with a non-standard number — ${sel.length} selected`;
+  document.getElementById('nf-count-row').innerHTML = `
+    <div class="stat"><span class="stat-n total">${st.checked}</span>Records checked</div>
+    <div class="stat"><span class="stat-n ok">${st.knec}</span>KNEC format</div>
+    <div class="stat"><span class="stat-n ok">${st.kan}</span>Already KAN</div>
+    <div class="stat"><span class="stat-n fail">${st.bad}</span>Non-standard</div>
+    <div class="stat"><span class="stat-n ok">${recs}</span>Records to change</div>`;
+  const all = document.getElementById('nf-chk-all');
+  all.checked = items.length > 0 && sel.length === items.length; all.indeterminate = sel.length > 0 && sel.length < items.length;
+  document.getElementById('nf-btn-update').disabled = !sel.length;
+  document.getElementById('nf-btn-xlsx').disabled = !items.length;
+  nfFilter();
+}
+function nfFilter() {
+  const q = document.getElementById('nf-search').value.trim().toLowerCase();
+  document.querySelectorAll('#nf-tbody tr[data-search]').forEach(tr => tr.classList.toggle('nf-hide', !!q && !tr.dataset.search.includes(q)));
+}
+function nfInit() {
+  document.getElementById('nf-fmt-clip').innerHTML = fmtGrid(['Stored number', 'What happens'], [
+    ['B003460339', '<span class="fmt-det ok">kept — KNEC format</span>'],
+    ['A002764900', '<span class="fmt-det ok">kept — KNEC format</span>'],
+    ['KAN002198634', '<span class="fmt-det ok">kept — already a KAN number</span>'],
+    ['b003-460339', '<span class="fmt-det warn">cleaned → B003460339</span>'],
+    ['2026017', '<span class="fmt-det bad">replaced → KAN number</span>'],
+    ['Pending', '<span class="fmt-det bad">replaced → KAN number</span>']]);
+  document.getElementById('nf-tbody').addEventListener('change', e => {
+    const c = e.target.closest('.row-chk'); if (!c) return;
+    const it = state.nf.items.find(x => x.id === c.dataset.id); if (it) it.on = c.checked;
+    nfRender();
+    const f = document.querySelector(`#nf-tbody .row-chk[data-id="${CSS.escape(c.dataset.id)}"]`); if (f) f.focus();
+  });
+  document.getElementById('nf-chk-all').addEventListener('change', e => { state.nf.items.forEach(x => { x.on = e.target.checked; }); nfRender(); });
+  document.getElementById('nf-search').addEventListener('input', nfFilter);
+}
+
+window.runNfScan = async () => {
+  if (!auth.currentUser) { notify('Please sign in first.', 'error'); return; }
+  const btn = document.getElementById('nf-btn-scan'), icon = document.getElementById('nf-scan-icon');
+  btn.disabled = true; icon.className = 'spin'; icon.textContent = '⏳';
+  document.getElementById('nf-btn-update').disabled = true;
+  document.getElementById('nf-summary').className = 'summary-banner';
+  const prog = scanProgress('Scanning number formats', [
+    ...(_initialSyncPromise && !_syncDone ? ['Syncing live data'] : []),
+    'Results database', 'Birth registration database', 'Other number lists', 'Checking number formats']);
+  try {
+    const scan = await impScanAll(prog);
+    if (scan.critical) throw new Error('Could not read the Results or Birth database.');
+    prog.start('Checking number formats', 'looking at every record…'); await paintTick();
+    const opts = nfOpts(), plan = nfBuildPlan(scan, opts);
+    state.nf = { items: plan.items, stats: plan.stats, opts };
+    prog.done('Checking number formats', `${plan.stats.bad} non-standard of ${plan.stats.checked}`);
+    nfRender();
+    document.getElementById('nf-preview-section').classList.add('on');
+    prog.finish(plan.items.length ? `${plan.items.length} learner(s) need a new number` : 'All numbers are in KNEC or KAN format');
+    notify(plan.items.length ? `${plan.items.length} learner(s) have a non-standard number.` : '✅ Every Assessment No. is already in KNEC or KAN format.', plan.items.length ? '' : 'success');
+  } catch (e) {
+    prog.error('Scan failed: ' + e.message); notify('Scan failed: ' + e.message, 'error'); console.error(e);
+  }
+  btn.disabled = false; icon.className = ''; icon.textContent = '🔍';
+};
+
+window.runNfUpdate = async () => {
+  if (!auth.currentUser) { notify('Please sign in first.', 'error'); return; }
+  const picks = (state.nf.items || []).filter(x => x.on);
+  if (!picks.length) { notify('Tick at least one learner.', 'error'); return; }
+  const nRecs = picks.reduce((a, x) => a + x.recs.length, 0);
+  if (!confirm(`⚠️ ${picks.length} learner(s) (${nRecs} record(s)) will get a new Assessment No in every database.\n\nA backup file downloads first — use Restore from backup to undo. Continue?`)) return;
+  const btn = document.getElementById('nf-btn-update'), prev = document.getElementById('nf-btn-scan'), icon = document.getElementById('nf-update-icon');
+  btn.disabled = true; prev.disabled = true; icon.className = 'spin'; icon.textContent = '⏳';
+  const prog = scanProgress('Fixing number formats');
+  let ok = false, done = 0, msg = '';
+  const skipped = [];
+  try {
+    const fresh = await impScanAll(prog);
+    if (fresh.critical) throw new Error('Could not re-read the Results/Birth database — nothing was written.');
+    prog.start('Checking the plan against the latest data'); await paintTick();
+    const plan = nfBuildPlan(fresh, state.nf.opts || nfOpts());
+    const want = new Map(picks.map(x => [x.id, x.newNo]));
+    const chosen = plan.items.filter(x => want.has(x.id));
+    if (chosen.length !== picks.length || chosen.some(x => x.newNo !== want.get(x.id))) throw new Error('The database changed since the scan — please scan again.');
+    prog.done('Checking the plan against the latest data');
+    const registry = (fresh.roots.results || {})[CLEAN_REG_NODE] || {};
+    let nodes = {};
+    if (chosen.some(x => x.recs.some(r => r.isReg))) {
+      prog.start('Moving registry entries');
+      const [profiles, contacts, requests] = await Promise.all([cleanReadNode('enrollmentProfiles'), cleanReadNode('studentContacts'), cleanReadNode('enrollmentRequests')]);
+      nodes = { profiles, contacts, requests };
+    }
+    const claimed = new Set(), updates = {}, auditLines = [];
+    for (let i = 0; i < chosen.length; i += 20) {
+      await Promise.all(chosen.slice(i, i + 20).map(async it => {
+        const up = {};
+        it.recs.forEach(r => { if (!r.isReg) up[`${r.cfg.path}/${r.key}/${r.cfg.assessmentField}`] = it.newNo; });
+        for (const r of it.recs.filter(x => x.isReg)) {
+          const rp = await cleanPlanRegistry(r.key, r.rec, registry, nodes, claimed, it.newNo);
+          if (!rp) continue;
+          if (rp.skipped) { skipped.push(`${it.name}: ${rp.skipped}`); return; }       // all-or-nothing per learner
+          Object.assign(up, rp.updates);
+        }
+        Object.assign(updates, up);
+        auditLines.push(`“${it.name}” [${it.number}] ×${it.recs.length} (${Object.keys(it.dbs).join(', ')}) → [${it.newNo}]`.slice(0, 1500));
+      }));
+    }
+    if (nodes.profiles) prog.done('Moving registry entries', skipped.length ? `${skipped.length} skipped` : '');
+    if (!Object.keys(updates).length) throw new Error(skipped.length ? 'Every selected learner was skipped — ' + skipped[0] : 'Nothing to change.');
+    done = auditLines.length;
+    prog.start('Saving backup file', `${Object.keys(updates).length} value(s)`);
+    const entries = [];
+    for (const [path, val] of Object.entries(updates)) entries.push({ path, old: await dupOldValue(path, fresh, nodes), new: val === undefined ? null : val });
+    dupDownloadBackup(entries, chosen.map(x => ({ names: [...x.names], to: { name: x.name, no: x.newNo } })));
+    prog.done('Saving backup file');
+    prog.start('Writing changes to the database');
+    await update(ref(db), updates);
+    prog.done('Writing changes to the database');
+    const ts = Date.now(), who = auth.currentUser.email || auth.currentUser.uid;
+    update(ref(db), { [`AuditLog/${ts}_number_format`]: { timestamp: ts, user: who, action: 'fix_number_format', field: 'Assessment No', detail: `${done} learner(s) moved to KAN/KNEC-format numbers (Fix Number Format)` } })
+      .catch(e => console.warn('Audit log write skipped:', e.message));
+    const detail = {}; auditLines.forEach((l, i) => { detail[`AuditLog/${ts}_number_format_${i}`] = { timestamp: ts, user: who, action: 'fix_number_format', detail: l }; });
+    if (auditLines.length) update(ref(db), detail).catch(e => console.warn('Audit detail write skipped:', e.message));
+    _cacheInvalidate();
+    prog.finish(`${done} learner(s) updated`);
+    ok = true;
+  } catch (e) { msg = e.message; prog.error(msg); }
+  const sum = document.getElementById('nf-summary');
+  sum.className = `summary-banner on ${ok ? 'success' : 'error'}`;
+  document.getElementById('nf-sum-icon').textContent = ok ? '✅' : '❌';
+  document.getElementById('nf-sum-title').textContent = ok ? 'Numbers fixed!' : 'Update failed — no records changed.';
+  document.getElementById('nf-sum-desc').textContent = ok
+    ? 'The new numbers are in every database. A backup file was downloaded — keep it until you have checked the results.' + (skipped.length ? ` ${skipped.length} learner(s) were skipped: ${skipped.slice(0, 2).join('; ')}.` : '') + ' Scan again to check for more.'
+    : msg;
+  document.getElementById('nf-sum-stats').innerHTML = `<div class="stat"><span class="stat-n ok">${done}</span>Learners updated</div>` + (skipped.length ? `<div class="stat"><span class="stat-n fail">${skipped.length}</span>Skipped</div>` : '');
+  notify(ok ? `✅ ${done} learner(s) updated.` : '⚠️ Update failed — ' + msg, ok ? 'success' : 'error');
+  if (ok) { state.nf = { items: [], stats: null, opts: null }; document.getElementById('nf-preview-section').classList.remove('on'); }
+  icon.className = ''; icon.textContent = '⚡'; prev.disabled = false; btn.disabled = !ok ? false : true;
+};
+
+window.downloadNfXlsx = () => {
+  const items = state.nf.items; if (!items.length) { notify('Run a scan first.', 'error'); return; }
+  const aoa = [['Learner', 'Grade', 'Current Assessment No', 'New Assessment No', 'Type', 'Where', 'Records', 'Selected']].concat(items.map(x =>
+    [x.name, [...x.grades].join(' · '), x.number, x.newNo, ({ kan: 'New KAN', clean: 'Cleaned', existing: "Child's own KAN", join: 'Joins KNEC no.' })[x.kind], Object.entries(x.dbs).map(([d, c]) => `${d} ×${c}`).join(', '), x.recs.length, x.on ? 'yes' : '']));
+  const wb = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols'] = [{ wch: 36 }, { wch: 30 }, { wch: 24 }, { wch: 20 }, { wch: 16 }, { wch: 44 }, { wch: 9 }, { wch: 9 }];
+  XLSX.utils.book_append_sheet(wb, ws, 'Number format'); XLSX.writeFile(wb, 'assessment-no-format-fix.xlsx');
+};
+
+window.clearDup = () => {
+  state.dup = { groups: [], scan: null, owners: new Map(), info: new Map() };
+  document.getElementById('dup-groups').innerHTML = '';
+  document.getElementById('dup-preview-section').classList.remove('on');
+  document.getElementById('dup-summary').className = 'summary-banner';
+  document.getElementById('dup-btn-update').disabled = true;
+  document.getElementById('dup-btn-xlsx').disabled = true;
+};
+
 // ── Init ULI Import tab ─────────────────────────────────────────
 document.getElementById('kn-file').addEventListener('change', handleKnFile);
+document.getElementById('dup-restore-file').addEventListener('change', dupRestoreFile);
+fmtInitClips();
+nfInit();
 document.getElementById('imp-file').addEventListener('change', handleImpFile);
-document.querySelector('.tabs').setAttribute('role', 'tablist');
-document.querySelectorAll('.tab-btn').forEach(b => { b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(b.classList.contains('active'))); });
+if (window.innerWidth < 700) document.querySelectorAll('details.how').forEach(d => { d.open = false; });
+document.getElementById('nav-toggle').addEventListener('click', openNav);
+document.getElementById('sb-close').addEventListener('click', closeNav);
+document.getElementById('sb-backdrop').addEventListener('click', closeNav);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeNav(); });
+window.addEventListener('resize', () => { if (window.innerWidth > 900) closeNav(); });
 document.querySelectorAll('.file-drop').forEach(d => {
   ['dragenter', 'dragover'].forEach(ev => d.addEventListener(ev, () => d.classList.add('drag')));
   ['dragleave', 'drop', 'dragend'].forEach(ev => d.addEventListener(ev, () => d.classList.remove('drag')));
