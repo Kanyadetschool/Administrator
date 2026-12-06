@@ -569,6 +569,8 @@ html[data-fx="lite"] .vt-enter .tp-card,html[data-fx="lite"] .vt-enter .iv-row{a
 /* Learner marked INACTIVE in Enrollment while on this sheet. Blink is toggled from JS (.qe-inact-on) because CSS animation is disabled in this card. */
 #qe-table-card tr.qe-inact-on>td{background:rgba(231,76,60,.45)!important;box-shadow:inset 0 0 0 1px var(--red);}
 #qe-table-card tr.qe-inact-row:not(.qe-inact-on)>td{background:rgba(231,76,60,.10)!important;}
+#qe-table-card tr.qe-new-row>td{background:rgba(39,174,96,.13)!important;}
+#qe-table-card tr.qe-new-row>td:nth-child(2)::after{content:'🆕 newly enrolled — added live';display:block;margin-top:3px;font-size:10px;font-weight:700;color:var(--green);}
 #qe-table-card tr.qe-inact-row>td:nth-child(2)::after{content:'⚠ marked inactive in Enrollment';display:block;margin-top:3px;font-size:10px;font-weight:700;color:var(--red);}
 #qe-table-card tr.qe-inact-row.qe-inact-hasscore>td:nth-child(2)::after{content:'⚠ marked inactive — has scores, review';}
 .data-table tbody tr:last-child{border-bottom:none;}
@@ -27247,6 +27249,22 @@ function _qeInactRowEls(key){
   document.querySelectorAll('#qe-table-card [class*="dtfc-fixed"] tbody').forEach(b=>{ if(b.children[idx] && b.children[idx]!==tr) out.push(b.children[idx]); });
   return out;
 }
+/** Takes the teacher to a flagged learner's row: flips to the right page / clears filters if the row is hidden,
+ *  then scrolls it to the middle of the sheet. Does not focus a box (no keyboard pop-up, no typing interruption). */
+function _qeGoToInactiveRow(key){
+  const card = document.getElementById('qe-table-card');
+  if(!card || card.style.display === 'none') return;
+  const inp = _qeGetAllScoreInputs().find(i=>i.getAttribute('data-student')===key);
+  if(!inp) return;
+  try{ _qeRevealInput(inp); }catch(e){}
+  setTimeout(()=>{
+    const live = _qeGetAllScoreInputs().find(i=>i.getAttribute('data-student')===key);
+    const tr = live && live.closest('tr');
+    if(tr && tr.isConnected) tr.scrollIntoView({behavior:'smooth', block:'center'});
+    else card.scrollIntoView({behavior:'smooth', block:'start'});
+  }, 150);
+}
+window._qeGoToInactiveRow = _qeGoToInactiveRow;
 function _qeInactHasScore(key){
   if(_qeGetAllScoreInputs().some(i=>i.getAttribute('data-student')===key && i.value.trim()!=='')) return true;
   const r = _qeStudents.find(x=>_qeStudentKey(x)===key);
@@ -27280,8 +27298,56 @@ async function _qeReinstateCheck(){
   renderQuickEntryTable(_qeCollectScores(), _qeLocked);
   notify(`✅ <strong>${names.map(_qeEsc).join(', ')}</strong> reinstated in Enrollment — back on this sheet.`,'success',6000);
 }
+const _qeNewMap = {};                 // key -> {compound, name} — learners added live from Enrollment (tagged green)
+const _qeNewSeen = new Set();         // compound|asm already auto-added this session — never added twice
+let _qeNewBusy = false;
+/** A learner is enrolled (active, this class) AFTER the sheet was built → add their row live, keeping everything typed. */
+async function _qeNewLearnerCheck(){
+  if(_qeNewBusy || _qeLocked || !_qeCompound || !_enrollCore || !window._enrollmentRoot) return;
+  const card = document.getElementById('qe-table-card');
+  if(!card || card.style.display === 'none') return;
+  _qeNewBusy = true;
+  try{
+    const compound0 = _qeCompound;
+    const rows = await _qeEnrollmentRosterRows(_qeGrade || gShort(_qeCompound));
+    if(!rows || _qeCompound !== compound0 || _qeLocked) return;
+    const have = new Set(_qeStudents.map(x=>_qeStudentKey(x)));
+    const haveAsm = new Set(_qeStudents.map(x=>_qeAsmKey(x['Assessment No'])).filter(Boolean));
+    const skip = new Set();
+    try{
+      const ov = _qeReadLocalRoster(encodeURIComponent(_qeCompound)) || {};
+      Object.keys(ov.removed||{}).forEach(k=>{ skip.add(k); try{ skip.add(decodeURIComponent(k)); }catch(e){} });
+    }catch(e){}
+    Object.values(_qeInactRemoved).forEach(e=>{ if(e.compound===_qeCompound) skip.add('asm:'+e.asm); }); // reinstatements are handled by _qeReinstateCheck
+    const fresh = rows.filter(r=>{
+      const k = _qeStudentKey(r), a = _qeAsmKey(r['Assessment No']);
+      if(!String(r['Official Student Name']||'').trim()) return false;
+      if(have.has(k) || (a && haveAsm.has(a)) || skip.has(k) || (a && skip.has('asm:'+a))) return false;
+      if(_qeNewSeen.has(_qeCompound+'|'+(a||k))) return false;
+      return true;
+    });
+    if(!fresh.length) return;
+    if(document.activeElement && document.activeElement.matches && document.activeElement.matches('#qe-table-card input')){
+      setTimeout(_qeNewLearnerCheck, 3000); return; // don't rebuild the table under someone who is typing
+    }
+    fresh.forEach(r=>{
+      const a = _qeAsmKey(r['Assessment No']), k = _qeStudentKey(r);
+      _qeNewSeen.add(_qeCompound+'|'+(a||k));
+      _qeStudents.push(r);
+      _qeNewMap[k] = { compound: _qeCompound, name: r['Official Student Name'] || 'A learner' };
+    });
+    _qeStudents.sort(_qeStudentCmp);
+    renderQuickEntryTable(_qeCollectScores(), _qeLocked);
+    if(!_qeInactiveTimer) _qeInactiveTimer = setInterval(_qeInactiveTick, 500);
+    _qeInactiveTick();
+    notify(`🆕 <strong>${fresh.map(r=>_qeEsc(r['Official Student Name']||'A learner')).join(', ')}</strong> ${fresh.length>1?'were':'was'} just enrolled in ${_qeEsc(_qeGrade || gShort(_qeCompound))} — ${fresh.length>1?'rows added':'row added'} to this sheet (scores typed so far are kept).`,'success',8000);
+    _qeGoToInactiveRow(_qeStudentKey(fresh[fresh.length-1]));
+  }catch(e){ console.warn('[Quick Entry] new-learner check failed', e); }
+  finally{ _qeNewBusy = false; }
+}
 function _qeInactiveScan(quiet){
   try{ _qeReinstateCheck(); }catch(e){}
+  try{ _qeNewLearnerCheck(); }catch(e){}
   try{
     if(!_qeStudents.length || _qeLocked || !_enrollCore || !window._enrollmentRoot) return;
     const inactive = _enrollCore.inactiveMatchKeys(window._enrollmentRoot);
@@ -27293,6 +27359,7 @@ function _qeInactiveScan(quiet){
         delete _qeInactiveMap[k];
       }
     });
+    let _jumpKey = null;
     _qeStudents.forEach(r=>{
       const a = _qeAsmKey(r['Assessment No']); if(!a || !inactive.has(a)) return;
       const key = _qeStudentKey(r); if(_qeInactiveMap[key]) return;
@@ -27304,17 +27371,23 @@ function _qeInactiveScan(quiet){
         : `⚠️ <strong>${_qeEsc(name)}</strong> was marked <strong>inactive</strong> in Enrollment (listed by mistake). This row will be removed in 1 minute.`,
         'warn', 9000);
       try{ _playNotifSound('error'); }catch(e){}
+      _jumpKey = key;
     });
     if(Object.keys(_qeInactiveMap).length && !_qeInactiveTimer) _qeInactiveTimer = setInterval(_qeInactiveTick, 500);
     _qeInactiveTick();
     if(typeof _qeRefreshMissingBadges === 'function') _qeRefreshMissingBadges();
     if(typeof _qeUpdateFinalSubmitStatus === 'function') _qeUpdateFinalSubmitStatus();
+    if(_jumpKey) _qeGoToInactiveRow(_jumpKey); // take the teacher straight to the blinking row
   }catch(e){ console.warn('[Quick Entry] inactive scan failed', e); }
 }
 window._qeInactiveScan = _qeInactiveScan;
 function _qeInactiveTick(){
+  Object.keys(_qeNewMap).forEach(k=>{
+    if(_qeNewMap[k].compound !== _qeCompound){ delete _qeNewMap[k]; return; }
+    _qeInactRowEls(k).forEach(el=>el.classList.add('qe-new-row'));
+  });
   const keys = Object.keys(_qeInactiveMap);
-  if(!keys.length){ clearInterval(_qeInactiveTimer); _qeInactiveTimer = null; return; }
+  if(!keys.length){ if(!Object.keys(_qeNewMap).length){ clearInterval(_qeInactiveTimer); _qeInactiveTimer = null; } return; }
   const now = Date.now(), phase = Math.floor(now/500) % 2 === 0;
   const typing = document.activeElement && document.activeElement.matches && document.activeElement.matches('#qe-table-card input');
   let toDelete = [];
