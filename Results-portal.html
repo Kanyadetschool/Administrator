@@ -7066,6 +7066,24 @@ function getSubjects(rec){
   });
 }
 
+// Subjects the learner was ABSENT (ABS) or EXEMPT (EXC) for: Absent/{Subject} = "ABS"|"EXC", no score.
+// Returns the marker ('ABS'|'EXC') or ''. Display only — calcStats(), averages and ranks keep using getSubjects().
+function isAbsSubject(rec, subject){
+  if(!rec || !rec.Absent || typeof rec.Absent !== 'object') return '';
+  const m = rec.Absent[subject];
+  if(m===null || m===undefined) return '';
+  if(!isNaN(parseFloat(rec[subject]))) return '';
+  const t = String(m).trim().toUpperCase();
+  return (t==='ABS' || t==='EXC') ? t : '';
+}
+function getSubjectsWithAbs(rec){
+  const list = getSubjects(rec);
+  if(rec && rec.Absent && typeof rec.Absent === 'object'){
+    Object.keys(rec.Absent).forEach(k=>{ if(!list.includes(k) && isAbsSubject(rec,k)) list.push(k); });
+  }
+  return list;
+}
+
 // Returns union of all subject column names seen across all loaded records
 function getDynamicSubjects(){
   const seen = new Set();
@@ -16289,7 +16307,18 @@ function viewStudent(id){
     </div>
     <div style="margin-bottom:16px">
       <div class="card-title" style="margin-bottom:12px">Subject Breakdown</div>
-      ${subjects.map(s=>{
+      ${getSubjectsWithAbs(rec).map(s=>{
+        const _mk=isAbsSubject(rec,s);
+        if(_mk) return `<div class="subj-bar-item">
+          <div class="subj-bar-head">
+            <span class="subj-bar-name">${s}</span>
+            <div style="display:flex;align-items:center;gap:8px">
+              <span class="gp g-na" title="${_mk==='ABS'?'Absent — did not sit.':'Exempt — subject not offered.'} Not counted in the average.">${_mk}</span>
+              <span class="subj-bar-val" style="color:var(--text3)">${_mk}</span>
+            </div>
+          </div>
+          <div class="progress-bar"><div class="progress-fill" style="width:0%"></div></div>
+        </div>`;
         const v=parseFloat(rec[s]); const g=gradeInfo(v); const c=barColor(v);
         return `<div class="subj-bar-item">
           <div class="subj-bar-head">
@@ -22300,7 +22329,15 @@ function renderRecordContent(allRecs, idx){
             <th class="rec-perf-col" style="width:35%">Performance</th>
           </tr></thead>
           <tbody>
-            ${subjects.map(s=>{
+            ${getSubjectsWithAbs(rec).map(s=>{
+              const _mk=isAbsSubject(rec,s);
+              if(_mk) return `<tr>
+                <td style="font-weight:700;color:var(--text);white-space:nowrap">${s}</td>
+                <td style="font-weight:800;font-family:'JetBrains Mono',monospace;color:var(--text3)" title="${_mk==='ABS'?'Absent — did not sit.':'Exempt — subject not offered.'} Not counted in the average.">${_mk}</td>
+                <td style="font-family:'JetBrains Mono',monospace;color:var(--text3)">—</td>
+                <td><span class="gp g-na">${_mk}</span></td>
+                <td class="rec-perf-col"><div class="progress-bar"><div class="progress-fill" style="width:0%"></div></div></td>
+              </tr>`;
               const v=parseFloat(rec[s]);const g=gradeInfo(v);const c=barColor(v);
               return `<tr>
                 <td style="font-weight:700;color:var(--text);white-space:nowrap">${s}</td>
@@ -22357,7 +22394,7 @@ function copyRecordData(){
     'Points: ' + st.pts,
     'Position: ' + getComputedPosition(rec),
     '---',
-    ...subjects.map(s=>s+': '+(rec[s]??'N/A')),
+    ...getSubjectsWithAbs(rec).map(s=>s+': '+(isAbsSubject(rec,s)||(rec[s]??'N/A'))),
     '---',
     rec['Remarks']?'Remarks: '+rec['Remarks']:''
   ].filter(Boolean);
@@ -30863,6 +30900,31 @@ function getSubjects_rc(student) {
     });
 }
 
+/** Returns 'ABS' (absent — did not sit) or 'EXC' (exempt / not offered) when the record marks
+ *  `subject` that way and it has no score; otherwise ''. A real score always wins. */
+function _isAbs_rc(rec, subject) {
+    if (!rec || !rec.Absent || typeof rec.Absent !== 'object') return '';
+    const v = rec.Absent[subject];
+    if (v === null || v === undefined) return '';
+    if (!isNaN(parseFloat(rec[subject]))) return '';
+    const t = String(v).trim().toUpperCase();
+    return (t === 'ABS' || t === 'EXC') ? t : '';
+}
+
+/**
+ * Like getSubjects_rc(), but also lists the subjects the learner was ABSENT (ABS) or
+ * EXEMPT (EXC) for so they print as a labelled row. DISPLAY ONLY — averages, totals, points, ranks and
+ * the card serial keep using getSubjects_rc(), so ABS is never counted as a score.
+ */
+function getSubjectsWithAbs_rc(student) {
+    const list = getSubjects_rc(student);
+    if (!student || !student.Absent || typeof student.Absent !== 'object') return list;
+    Object.keys(student.Absent).forEach(k => {
+        if (!list.includes(k) && _isAbs_rc(student, k)) list.push(k);
+    });
+    return list;
+}
+
 // Teacher remarks configuration based on Kenyan CBC system
 const TEACHER_REMARKS_CONFIG = {
     ranges: [
@@ -32171,7 +32233,8 @@ async function generateStudentReportCard(student, includeWatermark = true) {
     doc.text(`CLOSING: ${_closingDate}   OPENING: ${_openingDate}`, pageWidth - 15, yPos, { align: 'right' });
 
     const tableData = [];
-    getSubjects_rc(student).forEach(subject => {
+    getSubjectsWithAbs_rc(student).forEach(subject => {
+        { const _mk = _isAbs_rc(student, subject); if (_mk) { tableData.push([subject, _mk, '-', _mk === 'ABS' ? 'Absent' : 'Exempt']); return; } }
         const score = student[subject];
         const numScore = parseFloat(score);
         const gradeInfo = getGradeFromScore(score);
@@ -32270,10 +32333,11 @@ async function _drawMultiTermReportPage(doc, mergedStudent, logoRes, studentImag
     yPos += 4;
 
     // Collect all subjects across all selected grades (union, ordered by first appearance)
+    // — includes subjects the learner was ABSENT for, so they print as a labelled row.
     const allSubjects = [];
     gradeList.forEach(g => {
         const rec = mergedStudent[`__grade_${g}`];
-        if (rec) getSubjects_rc(rec).forEach(s => { if (!allSubjects.includes(s)) allSubjects.push(s); });
+        if (rec) getSubjectsWithAbs_rc(rec).forEach(s => { if (!allSubjects.includes(s)) allSubjects.push(s); });
     });
 
     // Table header:  Learning Area | [Grade DB Name Score] | [Grade DB Name Score] | … | Avg | Rubric
@@ -32285,11 +32349,13 @@ async function _drawMultiTermReportPage(doc, mergedStudent, logoRes, studentImag
     const bodyRows = allSubjects.map(subj => {
         const row = [subj];
         const validScores = [];
+        let anyAbs = '';
         gradeList.forEach(g => {
             const rec = mergedStudent[`__grade_${g}`];
             const raw = rec ? rec[subj] : undefined;
             const num = parseFloat(raw);
             if (!isNaN(num)) { validScores.push(num); row.push(num.toString()); }
+            else if (rec && _isAbs_rc(rec, subj)) { const _m = _isAbs_rc(rec, subj); row.push(_m); anyAbs = anyAbs || _m; }
             else              { row.push('N/A'); }
         });
         // Average across selected grades for this subject
@@ -32301,7 +32367,7 @@ async function _drawMultiTermReportPage(doc, mergedStudent, logoRes, studentImag
             row.push(avg.toFixed(1));
             row.push(code);
         } else {
-            row.push('N/A');
+            row.push(anyAbs || 'N/A');
             row.push('-');
         }
         return row;
@@ -32854,7 +32920,8 @@ function _drawCompactReportPage(doc, student, stats, studentImageData, logoRes, 
     doc.text(`CLOSING: ${_closingDate}   OPENING: ${_openingDate}`, pageWidth - 15, yPos, { align: 'right' });
 
     const tableData = [];
-    getSubjects_rc(student).forEach(subject => {
+    getSubjectsWithAbs_rc(student).forEach(subject => {
+        { const _mk = _isAbs_rc(student, subject); if (_mk) { tableData.push([subject, _mk, '-', _mk === 'ABS' ? 'Absent' : 'Exempt']); return; } }
         const score = student[subject];
         const numScore = parseFloat(score);
         const gradeInfo = getGradeFromScore(score);
@@ -34985,9 +35052,10 @@ window.previewReportCard = previewReportCard;
 // ─── 10. BULK WHATSAPP/SMS SHARE ─────────────────────────────────────────
 function generateWhatsAppText(student) {
     const stats = calculateStudentStats(student);
-    const subjects = getSubjects_rc(student);
+    const subjects = getSubjectsWithAbs_rc(student);
     const termLabel = [...selectedGrades].join(' + ');
     const lines = subjects.map(subj => {
+        { const _mk = _isAbs_rc(student, subj); if (_mk) return `  • ${subj}: ${_mk} (${_mk === 'ABS' ? 'absent' : 'exempt'})`; }
         const sc = student[subj];
         const gi = getGradeFromScore(sc);
         return `  • ${subj}: ${sc} (${gi.grade}pts — ${(gi.comment.match(/\b(EE|ME|AE|BE)\d\b/)?.[0] || gi.comment)})`;
