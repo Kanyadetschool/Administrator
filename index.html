@@ -913,7 +913,7 @@
 [data-theme="dark"] #upd-root{ --ink:#0a1422;}
 [data-theme="light"] #upd-root{ --ink:#0c1e33;}
 #upd-root *{margin:0;padding:0;box-sizing:border-box;}
-#upd-root{}
+
 #upd-root{
   font-family:'Plus Jakarta Sans',sans-serif;color:var(--text);
   transition:background .3s,color .3s;
@@ -1318,7 +1318,6 @@
 #upd-root .summary-banner.partial{box-shadow:var(--clay-raised-sm), inset 5px 0 0 var(--gold);}
 #upd-root .u-notif-item{background:var(--clay-fill);border-radius:var(--clay-r-sm);box-shadow:var(--clay-raised-sm);}
 #upd-root{-webkit-text-size-adjust:100%;}
-#upd-root{}
 #upd-root .header{gap:12px;padding:max(12px,env(safe-area-inset-top)) clamp(14px,3vw,28px) 12px;}
 #upd-root .header-brand,#upd-root .header-title{min-width:0;}
 #upd-root .container{max-width:1040px;padding:clamp(18px,4vw,32px) clamp(14px,4vw,24px) calc(80px + env(safe-area-inset-bottom));}
@@ -1666,6 +1665,7 @@
         <div class="s-label">Operations</div>
         <div class="nav-item" data-view="audit"><span class="nav-icon">🛡️</span>Audit Trail <span class="nav-badge red" id="nav-audit">Live</span></div>
         <div class="nav-item" data-view="messages"><span class="nav-icon">📢</span>Announcements <span class="nav-badge orange" id="nav-ann">0</span></div>
+        <div class="nav-item" data-view="news"><span class="nav-icon">📰</span>News <span class="nav-badge" id="nav-news">0</span></div>
         <div class="nav-item" data-view="feedback"><span class="nav-icon">🐞</span>Feedback <span class="nav-badge red" id="nav-feedback">0</span></div>
         <div class="nav-item" data-view="calendar"><span class="nav-icon">🗓️</span>Calendar <span class="nav-badge" id="nav-cal">0</span></div>
         <div class="nav-item" data-view="portals"><span class="nav-icon">🔗</span>Linked Portals</div>
@@ -2558,6 +2558,17 @@
         </section>
 
         <!-- PORTALS -->
+        <!-- NEWS -->
+        <section class="view" id="news">
+          <div class="sec-hdr">
+            <div>
+              <h2>News</h2>
+              <div class="sec-sub">Education, politics and more &mdash; the latest headlines. Opened from the news pop-ups.</div>
+            </div>
+          </div>
+          <div id="news-mount"><p class="muted">Loading news&hellip;</p></div>
+        </section>
+
         <!-- CALENDAR -->
         <section class="view" id="calendar">
           <div class="sec-hdr">
@@ -4045,6 +4056,7 @@
       settings: ['Settings', 'Portal preferences'],
       audit: ['Audit Trail', 'System activity log'],
       messages: ['Announcements', 'School-wide broadcasts'],
+      news: ['News', 'Education, politics & other headlines'],
       feedback: ['Feedback', 'Teacher reports & parent inquiries'],
       calendar: ['Calendar', 'Term dates, exams & school events'],
       timetable: ['Exam Timetable Planner', 'Examination schedules, invigilators & exam cards'],
@@ -5251,6 +5263,7 @@
       $('sidebarBackdrop').classList.remove('show');
       if(view === 'attendance') renderAttendance();
       if(view === 'messages') renderAnnouncements();
+      if(view === 'news') mountNews();
       if(view === 'welfare') renderWelfare();
       if(view === 'library') renderLibrary();
       if(view === 'audit') renderAudit();
@@ -5266,6 +5279,29 @@
       if(view === 'teachersportal'){ const fr = $('teachersPortalFrame'); if(fr && fr.getAttribute('src') === 'about:blank') fr.src = fr.dataset.src; }
       try{ setMetaFocus(!!document.querySelector('.nav-item.embed.active') && window.matchMedia('(min-width: 951px)').matches); }catch(e){}
     }
+    /* ── News page (powered by landingNotifications.js) ── */
+    let newsMounted = false;
+    function mountNews(){
+      const host = $('news-mount');
+      if(!host) return;
+      if(window.KanyadetNews){
+        if(!newsMounted){ window.KanyadetNews.mount(host); newsMounted = true; }
+      }else{
+        host.innerHTML = '<p class="muted">News is not available right now. Check your connection and reload.</p>';
+      }
+    }
+    // Clicking a news pop-up lands here.
+    window.KANYADET_NEWS_OPEN = function(){ navTo('news'); try{ window.focus(); }catch(e){} };
+    (function wireNews(){
+      const run = () => {
+        if(window.KanyadetNews) window.KanyadetNews.onUnread(n => {
+          const b = $('nav-news');
+          if(b) b.textContent = n > 99 ? '99+' : String(n);
+        });
+        if(location.hash === '#news') setTimeout(() => navTo('news'), 800);
+      };
+      if(document.readyState === 'complete') run(); else window.addEventListener('load', run);
+    })();
     function homeContactsRoster(){
       const latestByAssessmentNo = new Map();
       (state.results || []).forEach(record => {
@@ -13715,7 +13751,7 @@ document.querySelectorAll('#upd-root .file-drop').forEach(d => {
 document.getElementById('uli-file').addEventListener('change', handleUliFile);
 populateUliGradeSelect();
 </script>
-<script src="https://kanyadet-school-portal.web.app/js/landingNotifications.js" ></script>
+<script src="./js/landingNotifications.js" ></script>
 <script src="https://kanyadet-school-admin.web.app/js/nav-buttons.js"></script>
 
 
