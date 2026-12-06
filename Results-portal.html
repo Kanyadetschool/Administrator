@@ -566,6 +566,11 @@ html[data-fx="lite"] .vt-enter .tp-card,html[data-fx="lite"] .vt-enter .iv-row{a
    hover fade above and anything DataTables/ColumnControl inject (sort
    highlight, popover fade, etc.) — inside the Quick Entry score card. */
 #qe-table-card, #qe-table-card *{animation:none!important;transition:none!important;}
+/* Learner marked INACTIVE in Enrollment while on this sheet. Blink is toggled from JS (.qe-inact-on) because CSS animation is disabled in this card. */
+#qe-table-card tr.qe-inact-on>td{background:rgba(231,76,60,.45)!important;box-shadow:inset 0 0 0 1px var(--red);}
+#qe-table-card tr.qe-inact-row:not(.qe-inact-on)>td{background:rgba(231,76,60,.10)!important;}
+#qe-table-card tr.qe-inact-row>td:nth-child(2)::after{content:'⚠ marked inactive in Enrollment';display:block;margin-top:3px;font-size:10px;font-weight:700;color:var(--red);}
+#qe-table-card tr.qe-inact-row.qe-inact-hasscore>td:nth-child(2)::after{content:'⚠ marked inactive — has scores, review';}
 .data-table tbody tr:last-child{border-bottom:none;}
 .data-table tbody tr:hover{background:rgba(41,128,185,.05);}
 .data-table td{padding:10px 14px;color:var(--text);}
@@ -13190,6 +13195,7 @@ function loadAllData(){
       }
       const data = snap.val();
       window._enrollmentRoot = data || {}; // full snapshot incl. registry — feeds the shared learner count
+      try{ if(typeof _qeInactiveScan === 'function') _qeInactiveScan(false); }catch(e){}
       _legacyEnrollmentProfiles = data
         ? Object.entries(data)
             .filter(([key, record]) => key !== ENROLLMENT_NODE && isEnrollmentOnlyResultRecord(record))
@@ -25737,6 +25743,15 @@ async function loadQuickEntry(){
     else { if(seenNoIdName.has(name)) return; seenNoIdName.add(name); }
     students.push(r);
   });
+  // Inactive in Enrollment but with a saved record for THIS exam → keep them (flagged on screen), never orphan saved scores.
+  if(useExact && !locked){
+    const _inact = _qeInactiveKeys();
+    if(_inact) rosterRows.forEach(r=>{
+      const a = _qeAsmKey(r['Assessment No']);
+      if(!a || !_inact.has(a) || seenAsmNo.has(a) || !String(r['Official Student Name']||'').trim()) return;
+      seenAsmNo.add(a); students.push(r);
+    });
+  }
 
   // ── Apply persisted roster overrides ────────────────────────────────────
   // Restores students manually added via "➕ Add Student" that haven't been
@@ -26527,6 +26542,7 @@ function renderQuickEntryTable(draftScores, locked){
   _qeSyncStickyOffsets();
   _qePopulateMobileSubjectBar();
   _qeRefreshMissingBadges();
+  _qeInactiveScan(true);
 }
 
 /** Reads the live value out of an editable score <input> for a given
@@ -26582,6 +26598,7 @@ function _qeRefreshMissingBadges(){
   const counts = {};
   inputs.forEach(inp=>{
     if(inp.value.trim()!=='') return;
+    if(_qeInactiveMap[inp.getAttribute('data-student')]) return; // inactive learner — not owed a score
     const subj = inp.getAttribute('data-subject');
     counts[subj] = (counts[subj]||0) + 1;
   });
@@ -27213,6 +27230,121 @@ window._qeAddSubjectToSheet = _qeAddSubjectToSheet;
 // nothing is written to the database until scores are entered and Submit is
 // pressed (for an add), and a remove never touches any already-saved record.
 
+/* ── Learner marked INACTIVE in Enrollment while still on an open sheet ─────────
+   Inactive here means "should never have been on this roster". Teachers get a toast + beep and the row blinks red
+   for 1 minute. No score (typed or already submitted) → the row is then removed from the sheet. Has a score → the
+   row is NEVER deleted automatically: it stays tagged red, is not counted as missing, and submit asks first, so a
+   decision is made by a person. Re-activated before the minute ends → everything is cancelled. */
+const _qeInactiveMap = {};            // key -> {t0, compound, name, hasScore, blinks}
+const QE_INACT_MS = 60000;
+let _qeInactiveTimer = null;
+function _qeInactRowEls(key){
+  const out = [];
+  const inp = _qeGetAllScoreInputs().find(i=>i.getAttribute('data-student')===key);
+  const tr = inp && inp.closest('tr'); if(!tr || !tr.parentElement) return out;
+  out.push(tr);
+  const idx = Array.prototype.indexOf.call(tr.parentElement.children, tr);
+  document.querySelectorAll('#qe-table-card [class*="dtfc-fixed"] tbody').forEach(b=>{ if(b.children[idx] && b.children[idx]!==tr) out.push(b.children[idx]); });
+  return out;
+}
+function _qeInactHasScore(key){
+  if(_qeGetAllScoreInputs().some(i=>i.getAttribute('data-student')===key && i.value.trim()!=='')) return true;
+  const r = _qeStudents.find(x=>_qeStudentKey(x)===key);
+  return !!(r && _qeFindExisting(r));
+}
+const _qeInactRemoved = {};           // key -> {compound, asm, name} — auto-removed learners, watched for reinstatement
+/** A learner auto-removed as inactive is made active again in Enrollment → put them back on the live sheet. */
+async function _qeReinstateCheck(){
+  if(_qeLocked || !_enrollCore || !window._enrollmentRoot) return;
+  const keys = Object.keys(_qeInactRemoved).filter(k=>_qeInactRemoved[k].compound === _qeCompound);
+  if(!keys.length) return;
+  const inactive = _enrollCore.inactiveMatchKeys(window._enrollmentRoot);
+  const back = keys.filter(k=>!inactive.has(_qeInactRemoved[k].asm));
+  if(!back.length) return;
+  if(document.activeElement && document.activeElement.matches && document.activeElement.matches('#qe-table-card input')){
+    setTimeout(_qeReinstateCheck, 3000); return; // don't rebuild the table under someone who is typing
+  }
+  const compound0 = _qeCompound;
+  const rows = await _qeEnrollmentRosterRows(_qeGrade || gShort(_qeCompound));
+  if(!rows || _qeCompound !== compound0) return;
+  const names = [];
+  back.forEach(k=>{
+    const e = _qeInactRemoved[k];
+    const fresh = rows.find(r=>_qeAsmKey(r['Assessment No']) === e.asm);
+    if(!fresh) return; // active again but not in this class — leave off
+    delete _qeInactRemoved[k];
+    if(!_qeStudents.some(x=>_qeStudentKey(x) === _qeStudentKey(fresh))){ _qeStudents.push(fresh); names.push(e.name); }
+  });
+  if(!names.length) return;
+  _qeStudents.sort(_qeStudentCmp);
+  renderQuickEntryTable(_qeCollectScores(), _qeLocked);
+  notify(`✅ <strong>${names.map(_qeEsc).join(', ')}</strong> reinstated in Enrollment — back on this sheet.`,'success',6000);
+}
+function _qeInactiveScan(quiet){
+  try{ _qeReinstateCheck(); }catch(e){}
+  try{
+    if(!_qeStudents.length || _qeLocked || !_enrollCore || !window._enrollmentRoot) return;
+    const inactive = _enrollCore.inactiveMatchKeys(window._enrollmentRoot);
+    // cancel flags for learners re-activated, or left over from another exam sheet
+    Object.keys(_qeInactiveMap).forEach(k=>{
+      const e = _qeInactiveMap[k], r = _qeStudents.find(x=>_qeStudentKey(x)===k);
+      if(e.compound !== _qeCompound || !r || !inactive.has(_qeAsmKey(r['Assessment No']))){
+        _qeInactRowEls(k).forEach(el=>el.classList.remove('qe-inact-row','qe-inact-on','qe-inact-hasscore'));
+        delete _qeInactiveMap[k];
+      }
+    });
+    _qeStudents.forEach(r=>{
+      const a = _qeAsmKey(r['Assessment No']); if(!a || !inactive.has(a)) return;
+      const key = _qeStudentKey(r); if(_qeInactiveMap[key]) return;
+      const has = _qeInactHasScore(key), name = r['Official Student Name'] || 'A learner';
+      _qeInactiveMap[key] = { t0: Date.now(), compound: _qeCompound, name, hasScore: has, blinks: !(quiet && has) };
+      if(quiet && has) return; // reloaded sheet: just tag it, no alarm
+      notify(has
+        ? `⚠️ <strong>${_qeEsc(name)}</strong> was marked <strong>inactive</strong> in Enrollment but already has scores. The row is flagged red and will NOT be deleted — review it.`
+        : `⚠️ <strong>${_qeEsc(name)}</strong> was marked <strong>inactive</strong> in Enrollment (listed by mistake). This row will be removed in 1 minute.`,
+        'warn', 9000);
+      try{ _playNotifSound('error'); }catch(e){}
+    });
+    if(Object.keys(_qeInactiveMap).length && !_qeInactiveTimer) _qeInactiveTimer = setInterval(_qeInactiveTick, 500);
+    _qeInactiveTick();
+    if(typeof _qeRefreshMissingBadges === 'function') _qeRefreshMissingBadges();
+    if(typeof _qeUpdateFinalSubmitStatus === 'function') _qeUpdateFinalSubmitStatus();
+  }catch(e){ console.warn('[Quick Entry] inactive scan failed', e); }
+}
+window._qeInactiveScan = _qeInactiveScan;
+function _qeInactiveTick(){
+  const keys = Object.keys(_qeInactiveMap);
+  if(!keys.length){ clearInterval(_qeInactiveTimer); _qeInactiveTimer = null; return; }
+  const now = Date.now(), phase = Math.floor(now/500) % 2 === 0;
+  const typing = document.activeElement && document.activeElement.matches && document.activeElement.matches('#qe-table-card input');
+  let toDelete = [];
+  keys.forEach(k=>{
+    const e = _qeInactiveMap[k], age = now - e.t0;
+    const live = e.blinks && age < QE_INACT_MS;
+    if(!e.hasScore && age < QE_INACT_MS && _qeInactHasScore(k)) e.hasScore = true; // a score was typed during the minute → keep the row
+    _qeInactRowEls(k).forEach(el=>{
+      el.classList.add('qe-inact-row');
+      el.classList.toggle('qe-inact-hasscore', !!e.hasScore);
+      el.classList.toggle('qe-inact-on', live && phase);
+    });
+    if(live && (!e.lastBeep || now - e.lastBeep > 5000)){ e.lastBeep = now; try{ _playNotifSound('error'); }catch(_){} }
+    if(age >= QE_INACT_MS && !e.hasScore && !typing) toDelete.push(k);
+  });
+  if(!toDelete.length) return;
+  const isCT = _isClassTeacherOfGrade(_qeGrade || gShort(_qeCompound));
+  toDelete.forEach(k=>{
+    const e = _qeInactiveMap[k], r = _qeStudents.find(x=>_qeStudentKey(x)===k);
+    // Only a manually-added (NEW_) learner needs a saved change; everyone else is hidden on reload by Enrollment itself,
+    // so no permanent "removed" flag is written and a reinstated learner can come straight back.
+    if(r && isCT && String(r.id||'').startsWith('NEW_')) _qeSaveRosterRemove(encodeURIComponent(_qeCompound), k, true);
+    if(r) _qeInactRemoved[k] = { compound: e.compound, asm: _qeAsmKey(r['Assessment No']), name: e.name };
+    _qeStudents = _qeStudents.filter(x=>_qeStudentKey(x)!==k);
+    delete _qeInactiveMap[k];
+    notify(`🗑️ <strong>${_qeEsc(e.name)}</strong> (inactive, no scores) removed from this sheet.`,'info',5000);
+  });
+  const scores = _qeCollectScores(); toDelete.forEach(k=>delete scores[k]);
+  renderQuickEntryTable(scores, _qeLocked);
+}
 async function _qeRemoveStudentRow(key){
   if(_qeLocked){ notify('🔒 This exam is locked — cannot remove students.','warn'); return; }
   // ── Class Teacher guard — same authority as adding a student.
@@ -28253,8 +28385,12 @@ function _qeCollectScores(){
 function _qeCountMissingScores(){
   const cells = _qeGetAllScoreInputs();
   let missing = 0;
-  cells.forEach(inp=>{ if(inp.value.trim()==='') missing++; });
-  return { missing, total: cells.length };
+  let total = 0;
+  cells.forEach(inp=>{
+    if(_qeInactiveMap[inp.getAttribute('data-student')]) return; // inactive learner — not owed a score
+    total++; if(inp.value.trim()==='') missing++;
+  });
+  return { missing, total };
 }
 
 /** Keeps the ".Submit Final to Database" button and its status hint in
@@ -28321,6 +28457,13 @@ function _qeUpdateFinalSubmitStatus(){
  *  otherwise creates a new one. Clears the draft on success. */
 async function submitQuickEntry(){
   if(!_qeStudents.length){ notify('Load students first.','warn'); return; }
+  { const _ia = Object.keys(_qeInactiveMap).filter(k=>_qeInactiveMap[k].hasScore);
+    if(_ia.length){
+      const _ok = await showConfirm('Inactive Learners Have Scores?',
+        `These learners were marked <strong>inactive</strong> in Enrollment but still have scores on this sheet:<br><br><strong>${_ia.map(k=>_qeEsc(_qeInactiveMap[k].name)).join('<br>')}</strong><br><br>Submitting will save their scores too. If they were listed by mistake, cancel, remove them with 🗑️ and delete any saved record. Submit anyway?`,
+        '⚠️','Submit anyway','btn-red');
+      if(!_ok) return;
+    } }
   { const _pe = Object.values(_pendingExams||{}).find(p => _normTermStr(p?.compound) === _normTermStr(_qeCompound));
     if(_pe && _pe.deadline && _peDeadlineInfo(_pe.deadline).overdue && !isAdvancedAdmin){ notify('⏰ The deadline for this exam has passed. Ask an Advanced Admin to extend it.','error',7000); return; } }
 
