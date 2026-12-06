@@ -6979,6 +6979,13 @@
           if($('enrollment')?.classList.contains('active')) renderEnrollmentPage();
         }
       });
+      // Grading Scale (Settings → Grading Scale in the Results Portal): the EE card follows its EE2 minimum.
+      onValue(ref(db, 'gradingScale'), snap => {
+        const m = snap.val() && snap.val().mins;
+        const ok = Array.isArray(m) && m.length === 8 && m.every((v, i) => typeof v === 'number' && !isNaN(v) && (!i || v < m[i - 1]));
+        state.gradingMins = ok ? m : null;
+        try{ renderResults(); }catch(e){}
+      }, () => {});
       onValue(ref(db, ANNOUNCEMENTS_PATH), () => loadAnnouncements());
       onValue(ref(db, 'activities'), () => loadFeedback());
       onValue(ref(db, 'admissionRequests'), () => loadAdmissions(), (err) => {
@@ -8306,7 +8313,8 @@
     function renderResults(){
       const avgs = state.results.map(r => ({ r, avg: avgOf(r) })).filter(x => x.avg != null);
       const schoolAvg = avgs.length ? avgs.reduce((a,b)=>a+b.avg,0)/avgs.length : null;
-      const ee = avgs.filter(x => x.avg >= 75).length;
+      const eeMin = (state.gradingMins && state.gradingMins[1]) || 75; // follows the Grading Scale; 75 is the default
+      const ee = avgs.filter(x => x.avg >= eeMin).length;
       // `Grade` holds the compound class/year/term/stream sitting identifier
       // (e.g. "Grade 4-2026-B2-End-Term 2") — each distinct value is one exam
       // sitting, which is what this KPI counts. The record's own `Term` field
@@ -10866,12 +10874,45 @@ window.runUliPreview = async () => {
   btnPrev.disabled = false; iconPrev.className = ''; iconPrev.textContent = '\U0001f50d';
 };
 
+// ── Term Lock: a locked term is read-only everywhere else in the portal, so the bulk tools leave its Results records alone. ──
+// (Same key rule as _lockKeyFor() in the Results Portal: exam name without -INDxx, lower-cased, single spaces, URL-encoded; older as-typed key as a fallback.)
+async function loadTermLocks(){
+  try { const s = await get(ref(db, 'termLocks')); return s.exists() ? s.val() : {}; }
+  catch(e){ return null; }
+}
+function updGradeLocked(locks, gradeText){
+  if (!locks) return false;
+  const raw = (String(gradeText || '').replace(/-IND\d+\s*$/i, '').trim()) || 'Unknown';
+  const norm = encodeURIComponent(raw.replace(/\s+/g, ' ').toLowerCase());
+  const legacy = encodeURIComponent(raw);
+  const key = locks[norm] ? norm : (locks[legacy] ? legacy : norm);
+  return !!(locks[key] && locks[key].locked);
+}
+// Splits preview items into those that can be written and those sitting in a locked Results term.
+async function updSplitLocked(items){
+  const locks = await loadTermLocks();
+  if (locks === null) throw new Error('Could not read the term locks, so nothing was changed.');
+  const keep = [], skipped = [];
+  items.forEach(it => {
+    const isResults = it.dbConfig && it.dbConfig.path === DB_CONFIGS.results.path;
+    const grade = it.record && it.dbConfig ? it.record[it.dbConfig.gradeField] : '';
+    if (isResults && !it.isNew && updGradeLocked(locks, grade)) skipped.push(it); else keep.push(it);
+  });
+  return { keep, skipped };
+}
+
 window.runUliUpdate = async () => {
   if (!auth.currentUser) { notify('Please sign in first.', 'error'); return; }
   const everything = state.uli.preview;
   if (!everything.length) { notify('Run a preview first.', 'error'); return; }
-  const items = everything.filter(x => x.include !== false);   // records the user left ticked
+  let items = everything.filter(x => x.include !== false);   // records the user left ticked
   if (!items.length) { notify('Every record is unticked — tick at least one.', 'error'); return; }
+  try {
+    const split = await updSplitLocked(items);
+    items = split.keep;
+    if (split.skipped.length) notify(`🔒 ${split.skipped.length} record(s) in locked terms will be skipped. Unlock the term in Settings → Term Lock to include them.`, 'warn', 8000);
+    if (!items.length) { notify('Every selected record is in a locked term — nothing to update.', 'error'); return; }
+  } catch(e) { notify(e.message, 'error'); return; }
 
   const grade = document.getElementById('uli-grade').value;
   const newCount = items.filter(x => x.isNew).length;
@@ -10908,7 +10949,7 @@ window.runUliUpdate = async () => {
     if (item.isNew) {
       // Brand-new student in this DB: write the full minimal record.
       batch[`${path}/${dbConfig.nameField}`] = item.studentName;
-      batch[`${path}/${dbConfig.assessmentField}`] = item.admNo;
+      batch[`${path}/${dbConfig.assessmentField}`] = cleanNo(item.admNo);   // stored without "/" and "-"
       batch[`${path}/${dbConfig.gradeField}`] = item.grade;
       batch[`${path}/${dbConfig.uliField}`] = item.newUli;
     } else {
@@ -11296,12 +11337,21 @@ window.runUpdate = async pan => {
   if (!auth.currentUser) { notify('Please sign in first.', 'error'); return; }
   const everything = state[pan].preview;
   if (!everything.length) { notify('Run a preview first.', 'error'); return; }
-  const items = everything.filter(x => x.include !== false);   // records the user left ticked
+  let items = everything.filter(x => x.include !== false);   // records the user left ticked
   if (!items.length) { notify('Every record is unticked — tick at least one to update.', 'error'); return; }
+  try {
+    const split = await updSplitLocked(items);
+    items = split.keep;
+    if (split.skipped.length) notify(`🔒 ${split.skipped.length} record(s) in locked terms will be skipped. Unlock the term in Settings → Term Lock to include them.`, 'warn', 8000);
+    if (!items.length) { notify('Every selected record is in a locked term — nothing to update.', 'error'); return; }
+  } catch(e) { notify(e.message, 'error'); return; }
 
   const isAdm  = pan === 'adm';
   const oldVal = document.getElementById(`${pan}-old`).value.trim();
-  const newVal = document.getElementById(`${pan}-new`).value.trim();
+  const typedVal = document.getElementById(`${pan}-new`).value.trim();
+  // Assessment Nos are stored without "/" and "-" (same rule as Enrollment and the Results Portal).
+  const newVal = isAdm ? cleanNo(typedVal) : typedVal;
+  if (newVal !== typedVal) notify(`Stored as “${newVal}” — “/” and “-” are removed from Assessment Nos.`, 'info', 6000);
   const fieldKey = isAdm ? 'assessmentField' : 'nameField';
   const label    = isAdm ? 'Assessment No.' : 'Official Student Name';
 
