@@ -4973,7 +4973,7 @@ setInterval(function(){ if(!document.hidden) _rotateAuthTip(); }, 5000);
           <div class="kpi-card" style="--accent-glow:rgba(192,57,43,.15)">
             <div class="kpi-icon">⛔</div>
             <div class="kpi-val" id="dup-kpi-groups" style="color:var(--red-dk)">—</div>
-            <div class="kpi-label">Exact Match Groups (ULI+Name+Grade)</div>
+            <div class="kpi-label">Duplicate Groups to Review</div>
           </div>
           <div class="kpi-card" style="--accent-glow:rgba(230,126,34,.1)">
             <div class="kpi-icon">📋</div>
@@ -4982,7 +4982,7 @@ setInterval(function(){ if(!document.hidden) _rotateAuthTip(); }, 5000);
           </div>
         </div>
         <div class="card" style="margin-bottom:14px;padding:12px 16px;font-size:12px;color:var(--text2);line-height:1.7;background:rgba(231,76,60,.05);border:1px solid rgba(231,76,60,.18)">
-          🔍 Detects records where the <strong>ULI number</strong>, <strong>student name</strong>, and <strong>grade</strong> all match at once — the highest-confidence sign of a true duplicate. Review each group carefully — some may be legitimate (same student re-enrolled) while others may be true data entry errors.
+          🔍 Finds learners entered more than once in the <strong>same exam</strong> (same name, or the same Assessment No written differently). Each group explains <strong>why</strong> it was flagged, <strong>where</strong> the records are, and <strong>how to fix</strong> it: ⭐ marks the record to keep, 🔀 Merge copies any missing scores into it and removes the extras, 🟢 Keep removes the others, and ✓ Not a duplicate hides a genuine pair (for example, two learners who share a name). ✓/✗ beside a number shows whether Enrollment has it.
         </div>
         <div class="table-wrap">
           <table class="data-table">
@@ -13535,9 +13535,9 @@ function renderKPIs(){
   const schoolAvg=avgs.length?(avgs.reduce((a,b)=>a+b,0)/avgs.length).toFixed(1):'N/A';
   document.getElementById('kpi-avg').textContent=schoolAvg+'%';
 
-  const eeCount=avgs.filter(a=>a>=75).length;
+  const eeCount=avgs.filter(a=>a>=GRADE_SCALE[1].min).length; // EE band starts at the Grading Scale's EE2 minimum
   document.getElementById('kpi-ee').textContent=eeCount;
-  const _km=document.getElementById('kpi-meet'); if(_km) _km.textContent=avgs.length?Math.round(avgs.filter(a=>a>=41).length/avgs.length*100)+'%':'—';
+  const _km=document.getElementById('kpi-meet'); if(_km) _km.textContent=avgs.length?Math.round(avgs.filter(a=>a>=GRADE_SCALE[3].min).length/avgs.length*100)+'%':'—';
 
   document.getElementById('kpi-grades').textContent=getUniqueGrades().length;
   document.getElementById('kpi-records').textContent=scopedData.length;
@@ -16524,7 +16524,7 @@ async function saveStudentRecord(){
   // ─────────────────────────────────────────────────────────────────────────
   const record={
     'Official Student Name':name,
-    'Assessment No':asm,
+    'Assessment No':_qeCanonAsm(asm), // stored without "/" and "-" (Enrollment's rule)
     'ULI':document.getElementById('edit-uli').value.trim(),
     'Grade':document.getElementById('edit-grade').value,
     'Gender':document.getElementById('edit-gender').value,
@@ -17207,73 +17207,225 @@ window.runCompareResults=runCompareResults;
 
 /* ══════════════════════════════════════════
    FEATURE: DUPLICATE STUDENT DETECTOR
+   Finds the same learner entered more than once in the SAME exam, explains WHY it was flagged,
+   shows WHERE each record lives, and offers the FIX (merge / keep one / delete / not a duplicate).
 ══════════════════════════════════════════ */
-function renderDuplicates(){
-  const byAll={};
-  allData.forEach(r=>{
-    const uli=(r['ULI']||'').trim().toLowerCase();
-    const name=(r['Official Student Name']||'').trim().toLowerCase().replace(/\s+/g,' ');
-    const grade=getRecordTerm(r).trim().toLowerCase().replace(/\s+/g,' ');
-    if(uli&&name&&grade){ const k=uli+'|'+name+'|'+grade; if(!byAll[k]) byAll[k]=[]; byAll[k].push(r); }
+const _DUP_IGNORE_KEY='kps_dup_ignored_v1';
+let _dupState=[];
+function _dupIgnored(){ try{ return new Set(JSON.parse(localStorage.getItem(_DUP_IGNORE_KEY)||'[]')); }catch(e){ return new Set(); } }
+function _dupSaveIgnored(set){ try{ localStorage.setItem(_DUP_IGNORE_KEY,JSON.stringify([...set])); }catch(e){} }
+function _dupIsPlaceholder(v){
+  const s=String(v==null?'':v).trim();
+  return !s || /^[-–—_.\s]+$/.test(s) || /^(n\/?a|none|null|nil|pending|unknown|tbd)$/i.test(s);
+}
+function _dupNameKey(r){ return String(r['Official Student Name']||'').trim().toLowerCase().replace(/\s+/g,' '); }
+function _dupAsmKey(v){ return (typeof _qeAsmKey==='function') ? _qeAsmKey(v) : String(v||'').toLowerCase().replace(/[^a-z0-9]/g,''); }
+function _dupLev(a,b){
+  a=String(a||'');b=String(b||'');
+  const m=a.length,n=b.length; if(!m) return n; if(!n) return m;
+  let prev=Array.from({length:n+1},(_,j)=>j);
+  for(let i=1;i<=m;i++){
+    const cur=[i];
+    for(let j=1;j<=n;j++) cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));
+    prev=cur;
+  }
+  return prev[n];
+}
+function _dupRegistry(){
+  if(!(typeof _enrollCore!=='undefined' && _enrollCore && window._enrollmentRoot)) return null;
+  const map=new Map();
+  try{
+    _enrollCore.enrollmentRows(window._enrollmentRoot).rows.forEach(r=>{
+      if(r._pendingBackfill) return;
+      const mk=_enrollCore.enrollmentMatchKey(r['Assessment No']);
+      if(mk) map.set(mk,r);
+    });
+  }catch(e){ return null; }
+  return map;
+}
+
+/* Records that belong together: same exam AND (same name, or same Assessment No). Two different REAL ULIs = two learners. */
+function _dupFindGroups(){
+  const recs=allData.filter(r=>r&&r.id&&r.recordType!=='enrollment'&&_teacherCanSeeGrade(r['Grade'])); // enrollment-only rows are not exam records (and class teachers may not delete them)
+  const parent=new Map(); recs.forEach(r=>parent.set(r.id,r.id));
+  const find=x=>{ while(parent.get(x)!==x){ parent.set(x,parent.get(parent.get(x))); x=parent.get(x); } return x; };
+  const union=(a,b)=>{ const ra=find(a),rb=find(b); if(ra!==rb) parent.set(ra,rb); };
+  const buckets={};
+  const add=(k,r)=>{ (buckets[k]=buckets[k]||[]).push(r); };
+  recs.forEach(r=>{
+    const term=getRecordTerm(r).trim().toLowerCase().replace(/\s+/g,' ');
+    const name=_dupNameKey(r), asm=_dupAsmKey(r['Assessment No']);
+    if(name) add('N|'+name+'|'+term,r);
+    if(asm)  add('A|'+asm+'|'+term,r);
   });
-  const allGroups=Object.values(byAll).filter(g=>g.length>1);
-  const seen=new Set();
-  const groups=[];
-  allGroups.forEach(g=>{ const k=g.map(r=>r.id).sort().join(','); if(!seen.has(k)){seen.add(k);groups.push({type:'ULI+Name+Grade',recs:g});} });
+  Object.entries(buckets).forEach(([k,list])=>{
+    if(list.length<2) return;
+    for(let i=0;i<list.length;i++) for(let j=i+1;j<list.length;j++){
+      const a=list[i],b=list[j];
+      if(k[0]==='N'){
+        const ua=_dupIsPlaceholder(a['ULI'])?'':String(a['ULI']).trim().toLowerCase();
+        const ub=_dupIsPlaceholder(b['ULI'])?'':String(b['ULI']).trim().toLowerCase();
+        if(ua&&ub&&ua!==ub) continue;
+      }
+      union(a.id,b.id);
+    }
+  });
+  const comps={};
+  recs.forEach(r=>{ const root=find(r.id); (comps[root]=comps[root]||[]).push(r); });
+  return Object.values(comps).filter(g=>g.length>1).map(g=>{
+    const ids=g.map(r=>r.id).sort();
+    return {key:ids.join(','),recs:g.sort((a,b)=>String(a.id).localeCompare(String(b.id)))};
+  });
+}
+
+function _dupAnalyze(recs){
+  const reg=_dupRegistry();
+  const info=recs.map(r=>{
+    const no=String(r['Assessment No']||'').trim();
+    const mk=_dupAsmKey(no);
+    const regRow=(reg&&mk)?reg.get(mk)||null:null;
+    return {r,no,mk,regRow,subs:getSubjects(r),
+      exact:!!(regRow&&String(regRow['Assessment No']||'').trim()===no),
+      locked:isTermLocked(r), editable:_isClassTeacherOfGrade(r['Grade'])};
+  });
+  const rank=i=>(i.exact?1000:0)+(i.regRow?500:0)+i.subs.length*10+(_dupIsPlaceholder(i.r['ULI'])?0:1);
+  const keeper=[...info].sort((a,b)=>rank(b)-rank(a))[0];
+  const others=info.filter(i=>i!==keeper);
+
+  const subjects=new Set(info.flatMap(i=>i.subs));
+  const conflicts=[], fills=[];
+  subjects.forEach(s=>{
+    const vals=info.map(i=>({i,v:parseFloat(i.r[s])})).filter(x=>!isNaN(x.v));
+    if(vals.length>1&&new Set(vals.map(x=>x.v)).size>1) conflicts.push({subject:s,vals});
+    else if(isNaN(parseFloat(keeper.r[s]))){
+      const src=vals[0]; if(src) fills.push({subject:s,value:src.i.r[s]});
+    }
+  });
+
+  const mks=[...new Set(info.map(i=>i.mk).filter(Boolean))];
+  const raws=[...new Set(info.map(i=>i.no).filter(Boolean))];
+  const regMks=[...new Set(info.filter(i=>i.regRow).map(i=>i.mk))];
+  const minLev=(()=>{ let m=99; for(let a=0;a<raws.length;a++) for(let b=a+1;b<raws.length;b++) m=Math.min(m,_dupLev(raws[a],raws[b])); return m; })();
+  const names=[...new Set(info.map(i=>_dupNameKey(i.r)))];
+  const allUliPlaceholder=info.every(i=>_dupIsPlaceholder(i.r['ULI']));
+
+  const why=[];
+  why.push(`Both records are in the <strong>same exam</strong> (${_qeEsc(getRecordTerm(keeper.r))}) — a learner can only have one record per exam.`);
+  if(names.length>1) why.push(`<strong>Same Assessment No, different names</strong> (${names.map(n=>_qeEsc(n)).join(' / ')}) — a name typo, or two learners given one number.`);
+  else why.push(`Same name: <strong>${_qeEsc(keeper.r['Official Student Name']||'—')}</strong>.`);
+  if(!raws.length) why.push('No record has an Assessment No.');
+  else if(mks.length===1&&raws.length>1) why.push(`The <strong>same Assessment No written differently</strong>: ${raws.map(n=>'<code>'+_qeEsc(n)+'</code>').join(' vs ')} (slash/dash/space variants).`);
+  else if(mks.length>1&&minLev<=2) why.push(`Assessment Nos differ by only <strong>${minLev} character${minLev===1?'':'s'}</strong>: ${raws.map(n=>'<code>'+_qeEsc(n)+'</code>').join(' vs ')} — almost certainly a typo for one learner entered twice.`);
+  else if(mks.length>1) why.push(`<strong>Different Assessment Nos</strong> (${raws.map(n=>'<code>'+_qeEsc(n)+'</code>').join(' vs ')}) — could be two different learners who share a name. Verify before merging.`);
+  if(info.some(i=>!i.no)) why.push('At least one record has <strong>no Assessment No</strong>, so it cannot be matched to Enrollment.');
+  if(allUliPlaceholder) why.push('ULI is blank or a placeholder (e.g. “---”) on every record, so the match rests on name + exam + number.');
+  const sizes=info.map(i=>i.subs.length);
+  if(!conflicts.length&&new Set(sizes).size===1&&fills.length===0) why.push('<strong>Identical scores</strong> — an exact copy (typical of a double import or double submit).');
+  else if(!conflicts.length&&!fills.length) why.push(`<strong>Partial copy</strong> — subjects scored: ${info.map(i=>i.subs.length).join(' vs ')}; everything in the smaller record is already in the larger one.`);
+  else if(!conflicts.length) why.push(`<strong>Partial copy</strong> — subjects scored: ${info.map(i=>i.subs.length).join(' vs ')}; the missing ones can be filled from the other record.`);
+  else why.push(`<strong>Scores conflict</strong> in ${conflicts.length} subject${conflicts.length===1?'':'s'}: ${conflicts.slice(0,4).map(c=>_qeEsc(c.subject)+' ('+c.vals.map(x=>x.v).join(' vs ')+')').join(', ')}${conflicts.length>4?'…':''}.`);
+  if(reg){
+    if(!regMks.length) why.push('<strong>None of these numbers is in Enrollment</strong> — the learner may be missing there, or the number is wrong.');
+    else if(regMks.length===1) why.push(`Enrollment knows this learner as <code>${_qeEsc((keeper.regRow||info.find(i=>i.regRow).regRow)['Assessment No'])}</code>.`);
+    else why.push('<strong>Both numbers exist in Enrollment as separate learners</strong> — these are probably two different children.');
+  }
+
+  const registryRow=keeper.regRow||(info.find(i=>i.regRow)||{}).regRow||null;
+  const twoRealLearners=regMks.length>1;
+  const sameLearnerLikely=!twoRealLearners&&(mks.length<=1||minLev<=2||regMks.length===1);
+  const allEditable=info.every(i=>i.editable), anyLocked=info.some(i=>i.locked);
+  const canMerge=sameLearnerLikely&&!conflicts.length&&allEditable&&!anyLocked&&names.length===1;
+
+  let fix;
+  if(twoRealLearners) fix='These look like <strong>two different learners</strong> (both numbers are in Enrollment). Nothing to fix: press <strong>Not a duplicate</strong>.';
+  else if(!allEditable) fix='You are not the Class Teacher of this grade. Ask the Class Teacher or an Advanced Admin to resolve it.';
+  else if(anyLocked) fix='The exam is <strong>locked</strong>. Unlock it in Settings, resolve the duplicate, then lock it again.';
+  else if(conflicts.length) fix=`Scores differ, so it cannot merge automatically. Open both records (📋), decide which marks are correct, press <strong>Keep this</strong> on the right one — that deletes the others.`;
+  else if(!sameLearnerLikely) fix='The numbers are too different to be sure this is one learner. Check the admission register, then use <strong>Keep this</strong> (if a duplicate) or <strong>Not a duplicate</strong>.';
+  else fix=`Recommended: keep record <strong>${String.fromCharCode(65+info.indexOf(keeper))}</strong>${keeper.regRow?' (its number matches Enrollment)':''}${fills.length?`, copy the ${fills.length} missing subject${fills.length===1?'':'s'} into it`:''}${registryRow&&String(keeper.no)!==String(registryRow['Assessment No']||'').trim()?`, set its Assessment No to <code>${_qeEsc(registryRow['Assessment No'])}</code>`:''}, and delete the other${others.length===1?'':'s'}. Press <strong>Merge</strong>.`;
+
+  return {info,keeper,others,fills,conflicts,why,fix,canMerge,twoRealLearners,
+          registryNo:registryRow?String(registryRow['Assessment No']||'').trim():'',reg:!!reg};
+}
+
+function renderDuplicates(){
+  const ignored=_dupIgnored();
+  const all=_dupFindGroups();
+  const groups=all.filter(g=>!ignored.has(g.key)).map(g=>({...g,analysis:_dupAnalyze(g.recs)}));
+  _dupState=groups;
+  const ignoredHere=all.length-groups.length;
 
   const affectedRecs=new Set(groups.flatMap(g=>g.recs.map(r=>r.id)));
   document.getElementById('dup-kpi-groups').textContent=groups.length;
   document.getElementById('dup-kpi-records').textContent=affectedRecs.size;
-
   const badge=document.getElementById('nav-dup-count');
   if(badge){ badge.textContent=groups.length; badge.style.display=groups.length?'':'none'; }
 
   const tbody=document.getElementById('dup-tbody');
+  const pager=document.getElementById('dup-pagination');
+  const resetBtn=ignoredHere?`<button class="btn btn-outline btn-xs" onclick="dupResetIgnored()">↺ Show ${ignoredHere} ignored</button>`:'';
   if(!groups.length){
-    tbody.innerHTML='<tr><td colspan="8" style="text-align:center;padding:30px;color:var(--green)">.No duplicates found.</td></tr>';
-    const pager=document.getElementById('dup-pagination'); if(pager) pager.innerHTML='';
+    tbody.innerHTML='<tr><td colspan="8" style="text-align:center;padding:30px;color:var(--green)">✓ No duplicates found.</td></tr>';
+    if(pager) pager.innerHTML=resetBtn;
     return;
   }
-  const DUP_PAGE_SIZE=10; // groups per page (each group can span several rows via rowspan)
+  const DUP_PAGE_SIZE=6; // groups per page (each now carries its own explanation panel)
   const dupTotalPages=Math.max(1,Math.ceil(groups.length/DUP_PAGE_SIZE));
   if(dupPage>dupTotalPages) dupPage=dupTotalPages;
   const dupStart=(dupPage-1)*DUP_PAGE_SIZE;
   const pageGroups=groups.slice(dupStart,dupStart+DUP_PAGE_SIZE);
   tbody.innerHTML=pageGroups.map((g,gi)=>{
-    const globalGi=dupStart+gi;
+    const globalGi=dupStart+gi, a=g.analysis;
     const bgRow=gi%2?'background:rgba(255,255,255,.02)':'';
-    const typeColor='var(--red-dk)';
-    return g.recs.map((r,ri)=>{
-      const st=calcStats(r);
+    const typeLabel=a.twoRealLearners?'Possibly 2 learners':(a.info.some(i=>_dupIsPlaceholder(i.r['ULI']))?'Name+Exam+No':'ULI+Name+Exam');
+    const typeColor=a.twoRealLearners?'var(--orange)':'var(--red-dk)';
+    const rows=a.info.map((i,ri)=>{
+      const r=i.r, st=calcStats(r), letter=String.fromCharCode(65+ri);
       const ini=(r['Official Student Name']||'?').split(' ').map(w=>w[0]||'').join('').toUpperCase().slice(0,2);
       const avId=`dup-av-${globalGi}-${ri}`;
+      const isKeep=i===a.keeper&&!a.twoRealLearners;
       return `<tr style="${bgRow}">
-        ${ri===0?`<td rowspan="${g.recs.length}" style="font-weight:800;color:${typeColor};text-align:center;border-right:2px solid var(--border)">${globalGi+1}</td>`:''}
-        ${ri===0?`<td rowspan="${g.recs.length}" style="text-align:center"><span style="background:${typeColor};color:#fff;border-radius:6px;padding:2px 8px;font-size:10px;font-weight:700">${g.type}</span></td>`:''}
+        ${ri===0?`<td rowspan="${a.info.length+1}" style="font-weight:800;color:${typeColor};text-align:center;border-right:2px solid var(--border)">${globalGi+1}</td>`:''}
+        ${ri===0?`<td rowspan="${a.info.length}" style="text-align:center"><span style="background:${typeColor};color:#fff;border-radius:6px;padding:2px 8px;font-size:10px;font-weight:700">${typeLabel}</span></td>`:''}
         <td><div style="display:flex;align-items:center;gap:8px">
+          <div style="font-weight:800;font-size:11px;background:var(--border);border-radius:6px;padding:2px 7px">${letter}</div>
           <div class="stu-av-wrap stu-av-sm" id="${avId}" style="flex-shrink:0">${ini}</div>
           <div>
-            <div style="font-size:12px;font-weight:700">${_qeEsc(r['Official Student Name']||'—')}</div>
+            <div style="font-size:12px;font-weight:700">${_qeEsc(r['Official Student Name']||'—')}${isKeep?' <span title="Recommended record to keep" style="color:var(--green)">⭐</span>':''}</div>
             <div style="font-size:10px;color:var(--text3)">ULI: ${_qeEsc(r['ULI']||'N/A')}</div>
           </div>
         </div></td>
-        <td style="font-size:11px">${_qeEsc(r['Assessment No']||'—')}</td>
-        <td style="font-size:10px;max-width:150px;word-break:break-word">${r['Grade']||'—'}</td>
-        <td style="font-size:11px">${getRecordTerm(r)}</td>
-        <td style="font-family:'JetBrains Mono',monospace;font-weight:700;color:${barColor(st.avg)}">${st.avg}%</td>
-        <td><button class="btn btn-blue btn-xs" onclick="openRecordsModal('${r.id}')">📋</button></td>
+        <td style="font-size:11px">${_qeEsc(r['Assessment No']||'—')}${a.reg?(i.regRow?' <span title="In Enrollment" style="color:var(--green)">✓</span>':' <span title="Not in Enrollment" style="color:var(--red-dk)">✗</span>'):''}</td>
+        <td style="font-size:10px;max-width:150px;word-break:break-word">${_qeEsc(r['Grade']||'—')}</td>
+        <td style="font-size:11px">${_qeEsc(getRecordTerm(r))}</td>
+        <td style="font-family:'JetBrains Mono',monospace;font-weight:700;color:${barColor(st.avg)}">${st.avg}%<div style="font-size:9px;color:var(--text3);font-weight:600">${i.subs.length} subj</div></td>
+        <td><div style="display:flex;gap:4px;flex-wrap:wrap">
+          <button class="btn btn-blue btn-xs" title="Open this record" onclick="openRecordsModal('${r.id}')">📋</button>
+          <button class="btn btn-outline btn-xs" title="Keep this record and delete the others in the group" onclick="dupKeep(${globalGi},'${r.id}')">🟢 Keep</button>
+          <button class="btn btn-red btn-xs" title="Delete only this record" onclick="deleteStudent('${r.id}')">🗑</button>
+        </div></td>
       </tr>`;
     }).join('');
+    const panel=`<tr><td colspan="6" style="padding:10px 14px;background:rgba(52,152,219,.05);border-bottom:2px solid var(--border-strong,var(--border))">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;font-size:11px;line-height:1.55">
+        <div><div style="font-weight:800;margin-bottom:4px">🔎 Why it was flagged</div><ul style="margin:0;padding-left:16px">${a.why.map(w=>`<li>${w}</li>`).join('')}</ul></div>
+        <div><div style="font-weight:800;margin-bottom:4px">📍 Where it is</div><ul style="margin:0;padding-left:16px">${a.info.map((i,ri)=>`<li><strong>${String.fromCharCode(65+ri)}</strong> · record <code>${_qeEsc(String(i.r.id).slice(-8))}</code> · ${_qeEsc(getRecordTerm(i.r))} · No <code>${_qeEsc(i.no||'none')}</code> · ${i.subs.length} subjects${a.reg?(i.regRow?' · in Enrollment ✓':' · not in Enrollment ✗'):''}${i.locked?' · 🔒 locked':''}</li>`).join('')}</ul></div>
+        <div><div style="font-weight:800;margin-bottom:4px">🛠 How to fix it</div><div style="margin-bottom:8px">${a.fix}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            ${a.canMerge?`<button class="btn btn-green btn-xs" onclick="dupMerge(${globalGi})">🔀 Merge into ${String.fromCharCode(65+a.info.indexOf(a.keeper))}</button>`:''}
+            <button class="btn btn-outline btn-xs" onclick="dupIgnore(${globalGi})">✓ Not a duplicate</button>
+          </div></div>
+      </div></td></tr>`;
+    return rows+panel;
   }).join('');
   pageGroups.forEach((g,gi)=>{
     const globalGi=dupStart+gi;
-    g.recs.forEach((r,ri)=>injectPhoto(`dup-av-${globalGi}-${ri}`,r['Official Student Name']||'',r['Grade']||'',r.id||''));
+    g.analysis.info.forEach((i,ri)=>injectPhoto(`dup-av-${globalGi}-${ri}`,i.r['Official Student Name']||'',i.r['Grade']||'',i.r.id||''));
   });
-  const pager=document.getElementById('dup-pagination');
   if(pager){
     let html=`<span class="pg-info">${groups.length} group${groups.length===1?'':'s'}</span>`;
     html+=buildPagination(dupPage,dupTotalPages,'goPageDup');
-    pager.innerHTML=html;
+    pager.innerHTML=html+' '+resetBtn;
   }
 }
 window.renderDuplicates=renderDuplicates;
@@ -17285,27 +17437,104 @@ function goPageDup(p){
 }
 window.goPageDup=goPageDup;
 
-function exportDuplicatesCSV(){
-  const tbody=document.getElementById('dup-tbody');
-  if(!tbody||tbody.querySelector('[colspan]')){notify('No duplicates to export.','warn');return;}
-  // Re-build data from allData
-  const byAll={};
-  allData.forEach(r=>{
-    const uli=(r['ULI']||'').trim().toLowerCase();
-    const name=(r['Official Student Name']||'').trim().toLowerCase().replace(/\s+/g,' ');
-    const grade=getRecordTerm(r).trim().toLowerCase().replace(/\s+/g,' ');
-    if(uli&&name&&grade){const k=uli+'|'+name+'|'+grade;if(!byAll[k])byAll[k]=[];byAll[k].push(r);}
+function dupIgnore(gi){
+  const g=_dupState[gi]; if(!g) return;
+  const set=_dupIgnored(); set.add(g.key); _dupSaveIgnored(set);
+  notify('Marked as not a duplicate (saved on this device).','success',2500);
+  renderDuplicates();
+}
+window.dupIgnore=dupIgnore;
+function dupResetIgnored(){ _dupSaveIgnored(new Set()); renderDuplicates(); }
+window.dupResetIgnored=dupResetIgnored;
+
+/* Shared safety checks for anything that deletes records. */
+function _dupGuard(recs){
+  for(const r of recs){
+    if(!_isClassTeacherOfGrade(r['Grade'])){ notify(`🔒 Only the Class Teacher of <strong>${_qeEsc(r['Grade']||'this grade')}</strong> (or an Advanced Admin) can change these records.`,'error',6000); return false; }
+    if(isTermLocked(r)){ notify(`🔒 "${_qeEsc(_termLockLabel(r))}" is locked. Unlock it in Settings first.`,'error',5000); return false; }
+  }
+  return true;
+}
+async function _dupApply(keeper,updates,toDelete,label){
+  const {ref,update,remove}=window._fb;
+  const before={...keeper};
+  if(Object.keys(updates).length) await update(ref(db,`${DB_PATH}/${keeper.id}`),updates);
+  for(const o of toDelete){
+    await remove(ref(db,`${DB_PATH}/${o.id}`));
+    logActivity(`🗑 Removed duplicate record for ${o['Official Student Name']} (${label})`,'act-red',currentAdminName,
+      {category:'delete',targetId:o.id,targetName:o['Official Student Name'],before:{...o}});
+  }
+  const gone=new Set(toDelete.map(o=>o.id));
+  allData=allData.filter(r=>!gone.has(r.id));
+  const live=allData.find(r=>r.id===keeper.id);
+  if(live) Object.assign(live,updates);
+  if(Object.keys(updates).length) logActivity(`🔀 Merged duplicate into ${keeper['Official Student Name']} (${label})`,'act-blue',currentAdminName,
+    {category:'edit',targetId:keeper.id,targetName:keeper['Official Student Name'],before,after:{...before,...updates}});
+}
+
+async function dupKeep(gi,keepId){
+  const g=_dupState[gi]; if(!g) return;
+  const keep=g.recs.find(r=>r.id===keepId); if(!keep) return;
+  const toDelete=g.recs.filter(r=>r.id!==keepId);
+  if(!_dupGuard(g.recs)) return;
+  const ok=await showConfirm('Keep one, delete the rest',
+    `Keep <strong>${_qeEsc(keep['Official Student Name'])}</strong> (No ${_qeEsc(keep['Assessment No']||'none')}, ${getSubjects(keep).length} subjects) and permanently delete ${toDelete.length} other record${toDelete.length===1?'':'s'}? Scores are NOT copied across. This cannot be undone (it is recorded in the audit log).`,
+    '🟢','Keep & delete others','btn-red');
+  if(!ok) return;
+  try{
+    await _dupApply(keep,{},toDelete,getRecordTerm(keep));
+    notify(`✓ Kept 1 record, removed ${toDelete.length}.`,'success');
+    renderAll(); renderDuplicates();
+  }catch(e){ notify('Could not resolve duplicate: '+e.message,'error'); }
+}
+window.dupKeep=dupKeep;
+
+async function dupMerge(gi){
+  const g=_dupState[gi]; if(!g) return;
+  const a=g.analysis;
+  if(!a.canMerge){ notify('This group cannot be merged automatically — see “How to fix it”.','warn'); return; }
+  if(!_dupGuard(g.recs)) return;
+  const keeper=a.keeper.r, others=a.others.map(i=>i.r);
+  const updates={};
+  a.fills.forEach(f=>{ updates[f.subject]=f.value; });
+  if(a.registryNo && String(keeper['Assessment No']||'').trim()!==a.registryNo) updates['Assessment No']=a.registryNo;
+  ['ULI','Gender'].forEach(f=>{
+    if(_dupIsPlaceholder(keeper[f])){ const o=others.find(x=>!_dupIsPlaceholder(x[f])); if(o) updates[f]=o[f]; }
   });
-  const seen=new Set(); const groups=[];
-  Object.values(byAll).filter(g=>g.length>1).forEach(g=>{const k=g.map(r=>r.id).sort().join(',');if(!seen.has(k)){seen.add(k);groups.push({type:'ULI+Name+Grade',recs:g});}});
-  let csv='Group,Match Type,Student Name,ULI,Adm No,Grade,Term,Average\n';
-  groups.forEach((g,gi)=>g.recs.forEach(r=>{
-    const st=calcStats(r);
-    csv+=`${gi+1},${g.type},"${_csvSafe(r['Official Student Name']||'')}",${_csvSafe(r['ULI']||'')},${_csvSafe(r['Assessment No']||'')},"${_csvSafe(r['Grade']||'')}",${getRecordTerm(r)},${st.avg}\n`;
-  }));
+  const lines=[];
+  if(a.fills.length) lines.push(`Copy ${a.fills.length} missing subject score${a.fills.length===1?'':'s'}: ${a.fills.slice(0,6).map(f=>_qeEsc(f.subject)).join(', ')}${a.fills.length>6?'…':''}`);
+  if(updates['Assessment No']) lines.push(`Set Assessment No to <code>${_qeEsc(updates['Assessment No'])}</code> (Enrollment’s spelling)`);
+  if(updates['ULI']) lines.push('Copy the ULI');
+  if(updates['Gender']) lines.push('Copy the Gender');
+  lines.push(`Delete ${others.length} duplicate record${others.length===1?'':'s'}`);
+  const ok=await showConfirm('Merge duplicate records',
+    `Keeping <strong>${_qeEsc(keeper['Official Student Name'])}</strong> (record ${String.fromCharCode(65+a.info.indexOf(a.keeper))}):<ul style="text-align:left;margin:6px 0 0 18px">${lines.map(l=>`<li>${l}</li>`).join('')}</ul>Existing scores on the kept record are never overwritten. The change is recorded in the audit log.`,
+    '🔀','Merge','btn-green');
+  if(!ok) return;
+  try{
+    await _dupApply(keeper,updates,others,getRecordTerm(keeper));
+    notify('✓ Duplicate merged.','success');
+    renderAll(); renderDuplicates();
+  }catch(e){ notify('Could not merge: '+e.message,'error'); }
+}
+window.dupMerge=dupMerge;
+
+function exportDuplicatesCSV(){
+  const groups=_dupFindGroups().filter(g=>!_dupIgnored().has(g.key));
+  if(!groups.length){notify('No duplicates to export.','warn');return;}
+  const strip=h=>String(h).replace(/<[^>]*>/g,'');
+  let csv='Group,Record,Student Name,ULI,Adm No,In Enrollment,Grade,Term,Subjects,Average,Why,Recommended Fix\n';
+  groups.forEach((g,gi)=>{
+    const a=_dupAnalyze(g.recs);
+    a.info.forEach((i,ri)=>{
+      const st=calcStats(i.r);
+      csv+=`${gi+1},${String.fromCharCode(65+ri)},"${_csvSafe(i.r['Official Student Name']||'')}",${_csvSafe(i.r['ULI']||'')},${_csvSafe(i.r['Assessment No']||'')},${a.reg?(i.regRow?'yes':'no'):'?'},"${_csvSafe(i.r['Grade']||'')}",${getRecordTerm(i.r)},${i.subs.length},${st.avg},`+
+        (ri===0?`"${_csvSafe(a.why.map(strip).join(' | '))}","${_csvSafe(strip(a.fix))}"`:',')+'\n';
+    });
+  });
   const blob=new Blob([csv],{type:'text/csv'});
   const url=URL.createObjectURL(blob);
-  const a=document.createElement('a'); a.href=url; a.download='duplicates-report.csv'; a.click();
+  const el=document.createElement('a'); el.href=url; el.download='duplicates-report.csv'; el.click();
   URL.revokeObjectURL(url);
   notify('📥 Duplicates CSV exported.','success');
 }
@@ -18715,7 +18944,7 @@ function renderMissingGenderTile(){
 window.renderMissingGenderTile = renderMissingGenderTile;
 
 function _findGenderForRecord(rec){
-  const asm  = _qeRealId(rec['Assessment No']);
+  const asm  = _qeAsmKey(rec['Assessment No']);
   const uli  = _qeRealId(rec['ULI']);
   const name = String(rec['Official Student Name']||'').trim().toLowerCase();
   if(!asm && !uli && !name) return '';
@@ -18724,7 +18953,7 @@ function _findGenderForRecord(rec){
     if(r === rec) continue;
     const g = String(r['Gender']||'').trim();
     if(!g) continue;
-    const rAsm  = _qeRealId(r['Assessment No']);
+    const rAsm  = _qeAsmKey(r['Assessment No']);
     const rUli  = _qeRealId(r['ULI']);
     const rName = String(r['Official Student Name']||'').trim().toLowerCase();
     const isMatch = asm ? (rAsm === asm) : uli ? (rUli === uli) : (rName === name);
@@ -26778,7 +27007,7 @@ function _qeConfirmAddStudent(){
     return;
   }
   const name = document.getElementById('qe-add-name').value.trim();
-  const asm = document.getElementById('qe-add-asm').value.trim();
+  const asm = _qeCanonAsm(document.getElementById('qe-add-asm').value); // stored without "/" and "-"
   const uli = document.getElementById('qe-add-uli').value.trim();
 
   if(!name){ notify("⚠️ Please enter the student's name.",'warn'); return; }
@@ -26786,7 +27015,7 @@ function _qeConfirmAddStudent(){
   if(!uli){ notify('⚠️ ULI is required.','warn'); return; }
 
   const dupe = _qeStudents.some(r=>
-    _qeRealId(r['Assessment No'])===asm || _qeRealId(r['ULI'])===uli
+    _qeAsmKey(r['Assessment No'])===_qeAsmKey(asm) || _qeRealId(r['ULI'])===uli
   );
   if(dupe){ notify('⚠️ A student with that Assessment No or ULI is already on this sheet.','warn'); return; }
 

@@ -251,7 +251,21 @@ export function reconcileReport(root){
  * A change is skipped (reported as a conflict) when the cleaned number would land on a DIFFERENT learner's
  * number (different name) — e.g. "1-23" and "12-3" must never be merged by accident.
  */
-export function cleanResultsPlan(root){
+/**
+ * Is this exam record in a LOCKED term? Same rule as _lockKeyFor()/isTermLocked() in the Results portal:
+ * the lock key is the exam name without its -INDxx suffix, lower-cased with single spaces and URL-encoded,
+ * falling back to the older as-typed key. `locks` is the value of the termLocks node.
+ */
+export function isRecordTermLocked(rec, locks){
+  if(!locks || typeof locks !== 'object') return false;
+  const raw = (String((rec && (rec['Grade'] || rec['Term'])) || '').replace(/-IND\d+\s*$/i, '').trim()) || 'Unknown';
+  const norm = encodeURIComponent(raw.replace(/\s+/g, ' ').toLowerCase());
+  const legacy = encodeURIComponent(raw);
+  const key = locks[norm] ? norm : (locks[legacy] ? legacy : norm);
+  return !!(locks[key] && locks[key].locked);
+}
+
+export function cleanResultsPlan(root, locks){
   const entries = [];
   Object.entries(root || {}).forEach(([id, rec]) => {
     if(id === ENROLLMENT_NODE || !rec || typeof rec !== 'object' || enrollmentOnlyRecord(rec)) return;
@@ -259,7 +273,7 @@ export function cleanResultsPlan(root){
     if(!no) return;
     const clean = canonicalAssessmentNo(no);
     const name = String(rec['Official Student Name'] || rec.Name || '').trim().toLowerCase().replace(/\s+/g, ' ');
-    entries.push({ id, from: no, to: clean, name, display: rec['Official Student Name'] || rec.Name || 'Unnamed' });
+    entries.push({ id, rec, from: no, to: clean, name, display: rec['Official Student Name'] || rec.Name || 'Unnamed' });
   });
   const namesByClean = new Map();
   entries.forEach(e => {
@@ -269,12 +283,14 @@ export function cleanResultsPlan(root){
     namesByClean.set(k, set);
   });
   const changes = [], conflicts = [];
+  let lockedSkipped = 0;
   entries.forEach(e => {
     if(e.to === e.from || !/[A-Za-z0-9]/.test(e.to)) return;
+    if(isRecordTermLocked(e.rec, locks)){ lockedSkipped++; return; } // Term Lock = read-only
     if((namesByClean.get(e.to.toLowerCase()) || new Set()).size > 1) conflicts.push(e);
     else changes.push(e);
   });
-  return { changes, conflicts };
+  return { changes, conflicts, lockedSkipped };
 }
 
 /** Year-end promotion plan: every ACTIVE learner moves up one grade; the top grade graduates (becomes inactive). */

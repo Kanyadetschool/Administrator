@@ -1665,16 +1665,27 @@ export async function renderEnrollmentManager(container, options){
   // sees one spelling; the normal admin load then moves each learner's Enrollment data to match.
   async function cleanResultsNumbers(){
     if(!isAdmin()){ notify('Only an Advanced Admin can clean Results numbers.', 'error'); return; }
-    const { changes, conflicts } = cleanResultsPlan(root);
-    if(!changes.length && !conflicts.length){ notify('Every Assessment No on the Results records is already clean.', 'success'); return; }
+    // Term Lock means read-only: records in locked terms are never rewritten here.
+    let locks = {};
+    try{ const lockSnap = await get(ref(db, 'termLocks')); locks = lockSnap.exists() ? lockSnap.val() : {}; }
+    catch(error){ notify('Could not read the term locks, so nothing was changed: ' + error.message, 'error'); return; }
+    const { changes, conflicts, lockedSkipped } = cleanResultsPlan(root, locks);
+    if(!changes.length && !conflicts.length){
+      notify(lockedSkipped
+        ? `Nothing to clean outside locked terms (${lockedSkipped} record${lockedSkipped === 1 ? '' : 's'} in locked terms were left alone).`
+        : 'Every Assessment No on the Results records is already clean.', lockedSkipped ? 'info' : 'success');
+      return;
+    }
     const sample = changes.slice(0, 12).map(c =>
       `<li>${enrollmentEscape(c.display)}: <strong>${enrollmentEscape(c.from)}</strong> → <strong>${enrollmentEscape(c.to)}</strong></li>`).join('');
+    const lockNote = lockedSkipped
+      ? `<p><strong>${lockedSkipped} record${lockedSkipped === 1 ? '' : 's'} in locked terms will be left alone.</strong> To clean them, unlock the term in Settings → Term Lock, run this again, then lock it again.</p>` : '';
     const skipped = conflicts.length
       ? `<p><strong>${conflicts.length} record(s) skipped</strong>: the cleaned number would clash with a different learner’s name. Fix these by hand: ${enrollmentEscape(conflicts.slice(0, 5).map(c => `${c.display} (${c.from})`).join(', '))}${conflicts.length > 5 ? '…' : ''}</p>` : '';
     const ok = await enrollmentDialog(MicroModal, {
       title: `Clean ${changes.length} Results number${changes.length === 1 ? '' : 's'}?`,
       html: `<p>Only the Assessment No field changes (“/” and “-” removed). Scores, grades and names are untouched. Do this when nobody is typing in Quick Entry.</p>
-        <ul style="text-align:left;max-height:220px;overflow:auto">${sample}${changes.length > 12 ? `<li>…and ${changes.length - 12} more</li>` : ''}</ul>${skipped}`,
+        <ul style="text-align:left;max-height:220px;overflow:auto">${sample}${changes.length > 12 ? `<li>…and ${changes.length - 12} more</li>` : ''}</ul>${lockNote}${skipped}`,
       confirmText: `Clean ${changes.length}`,
       width: 620,
       onConfirm: () => changes.length > 0
