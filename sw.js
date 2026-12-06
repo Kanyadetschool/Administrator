@@ -11,7 +11,7 @@
 // precached file, or returning users will keep seeing the old version.
 // ══════════════════════════════════════════════════════════════
 
-const CACHE_VERSION = 'v12'; // accessible enrollment dialogs
+const CACHE_VERSION = 'v13'; // enrollment-core.js always network-first; Quick Entry roster check
 const SHELL_CACHE = `kanyadet-shell-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `kanyadet-runtime-${CACHE_VERSION}`;
 
@@ -113,6 +113,13 @@ self.addEventListener('fetch', (event) => {
   const url = request.url;
 
   if (shouldBypass(url)) return; // let Firebase/Google traffic pass straight through
+
+  // enrollment-core.js decides who counts as a student (rosters, counts). Never serve a stale copy while the
+  // network is up; the cached copy is only the offline fallback.
+  if (/\/js\/enrollment-core\.js(\?|$)/.test(url)) {
+    event.respondWith(networkFirst(request));
+    return;
+  }
 
   // HTML navigations → network-first, cache fallback, offline fallback last
   if (request.mode === 'navigate' || (request.headers.get('accept') || '').includes('text/html')) {

@@ -69,6 +69,7 @@ export function applyLatestExamGrade(row, exam){
   row.Class = stream ? `${grade} ${stream[1]}` : grade;
   row._gradeSource = 'exam';
   row._gradeExam = exam.label;
+  row._gradeExamYear = exam.year || 0;
   row._gradeBase = grade;
   return row;
 }
@@ -166,10 +167,28 @@ export function enrollmentRows(root){
     resultsNumbers.set(key, Array.from(tally.entries()).sort((a, b) => b[1] - a[1])[0][0]);
   });
   rows.forEach((row, key) => {
-    // A year-end promotion (promotedForYear) holds the learner's new grade until they sit an exam in that new year.
+    // A year-end promotion (promotedForYear) is the OVERALL determiner of the learner's grade: once promoted, the grade
+    // is never re-derived from exam records. Only learners with no promotion take their grade from their latest exam.
     const exam = latestExam.get(key);
-    const heldByPromotion = Number(row.promotedForYear) > 0 && (!exam || !exam.year || exam.year < Number(row.promotedForYear));
-    if(!heldByPromotion) applyLatestExamGrade(row, exam);
+    // BUT an exam sat in the promoted year or later is newer than the promotion, so it takes over: the learner's real
+    // grade is what they actually sat (this also stops a stale +1 showing for a learner whose exams already say otherwise).
+    const promotedYear = Number(row.promotedForYear) || 0;
+    // A graduate has finished (Grade 9 done): never link them to an exam term again, whatever exam records exist.
+    // Only while still inactive: a reinstated graduate (a repeater) goes back to taking their grade from their exams,
+    // but keeps the graduatedYear/graduatedAt stamp as history.
+    const graduated = promotedYear > 0 && !!row.graduatedAt && Number(row.graduatedYear) > 0 && learnerStatus(row) === 'inactive';
+    if(graduated){
+      row._graduated = true;
+      row._storedGrade = row.Grade || ''; row._storedClass = row.Class || ''; // raw values, so the manager can repair them
+      // Show a clean "Grade 9", never an exam label that leaked into the stored grade/class.
+      const g = cleanClass(row.Grade || row.promotedFrom || row.Class);
+      if(g){ row.Grade = shortGrade(g) || g; row.Class = cleanClass(row.Class) || row.Grade; }
+    }else if(promotedYear > 0){
+      if(exam && exam.year && exam.year >= promotedYear){
+        row._examInPromotedYear = true; // used by Undo promotion
+        applyLatestExamGrade(row, exam);
+      }
+    }else applyLatestExamGrade(row, exam);
     if(resultsNumbers.has(key)) row._resultsNo = resultsNumbers.get(key);
   });
   return { rows: Array.from(rows.values()), missingAssessmentNo, resultsNumbers, resultsSpellings: spellings };
@@ -214,6 +233,17 @@ export function summarizeLearners(root, { canSeeGrade } = {}){
     else out.active++;
   });
   return out;
+}
+
+/* Clean class label: keeps "Grade N" plus a real stream ("Grade 7 East"), and drops an exam identity that leaked
+   into a grade/class field ("Grade 9-2026-C1-End-Term 1" -> "Grade 9"). Returns the input trimmed when it has no grade. */
+export function cleanClass(value){
+  const text = String(value == null ? '' : value).trim();
+  const m = text.match(/^Grade\s*(\d+)(.*)$/i);
+  if(!m) return text;
+  const rest = m[2].trim();
+  const stream = (!rest || /^[-–—_/]/.test(rest) || /^\d{4}\b/.test(rest) || /\b(term|cycle|exam)\b/i.test(rest)) ? '' : rest;
+  return `Grade ${parseInt(m[1], 10)}${stream ? ' ' + stream : ''}`;
 }
 
 /* "Grade 7 East" -> "Grade 7" ('' when there is no grade). */
@@ -294,18 +324,23 @@ export function cleanResultsPlan(root, locks){
 }
 
 /** Year-end promotion plan: every ACTIVE learner moves up one grade; the top grade graduates (becomes inactive). */
-export function planPromotion(root, newYear, topGrade = 9){
+export function planPromotion(root, newYear, topGrade = 9, mapping = {}){
   const items = [];
   enrollmentRows(root || {}).rows.forEach(row => {
     if(row._pendingBackfill || learnerStatus(row) !== 'active') return;
     if(Number(row.promotedForYear) === Number(newYear)) return; // already promoted for this year
+    // Already sat an exam in the new year => their grade is already the new year's grade; adding 1 would double-promote.
+    if(row._gradeSource === 'exam' && Number(row._gradeExamYear) >= Number(newYear)) return;
     const from = shortGrade(row.Grade || row.Class);
     if(!from) return;
     const n = parseInt(from.replace(/\D+/g, ''), 10);
     const sub = row._storage === 'legacy' ? String(row._storageKey) : `${ENROLLMENT_NODE}/${row._storageKey}`;
-    if(n >= topGrade){ items.push({ row, sub, from, graduate: true }); return; }
-    const to = `Grade ${n + 1}`;
-    const cls = String(row.Class || '').replace(/^Grade\s*\d+/i, to) || to;
+    // Editable destination per source grade (mapping[from]): 'Grade N' | 'graduate' | 'skip'. Default = next grade; top grade graduates.
+    const pick = mapping && mapping[from];
+    if(pick === 'skip') return;
+    if(pick === 'graduate' || (!pick && n >= topGrade)){ items.push({ row, sub, from, graduate: true }); return; }
+    const to = pick && /\d/.test(pick) ? `Grade ${parseInt(String(pick).replace(/\D+/g, ''), 10)}` : `Grade ${n + 1}`;
+    const cls = cleanClass(row.Class).replace(/^Grade\s*\d+/i, to) || to;
     items.push({ row, sub, from, to, cls });
   });
   return items;
@@ -320,7 +355,16 @@ export function promotionUpdates(items, newYear, resultsPath, now = Date.now()){
     u[`${p}/promotedFrom`] = it.from;
     u[`${p}/promotedAt`] = now;
     if(it.graduate){
+      // Keep the learner on their final grade (clean "Grade 9", no exam label) - graduates are not re-linked to exams.
+      u[`${p}/Grade`] = it.from;
+      u[`${p}/enrollmentGrade`] = it.from;
+      u[`${p}/Class`] = cleanClass(it.row && it.row.Class).replace(/^Grade\s*\d+/i, it.from) || it.from;
       u[`${p}/enrollmentStatus`] = 'inactive';
+      // A repeater who graduates again keeps the earlier graduation in previousGraduatedYears.
+      const prev = new Set((Array.isArray(it.row && it.row.previousGraduatedYears) ? it.row.previousGraduatedYears : []).map(Number));
+      const oldYear = Number(it.row && it.row.graduatedYear) || 0;
+      if(oldYear && oldYear !== Number(newYear) - 1) prev.add(oldYear);
+      if(prev.size) u[`${p}/previousGraduatedYears`] = Array.from(prev).sort((a, b) => a - b);
       u[`${p}/graduatedYear`] = Number(newYear) - 1;
       u[`${p}/graduatedAt`] = now;
     }else{
@@ -347,12 +391,12 @@ export function planUndoPromotion(root, year){
   const items = [], skipped = [];
   enrollmentRows(root || {}).rows.forEach(row => {
     if(Number(row.promotedForYear) !== Number(year)) return;
-    if(row._gradeSource === 'exam'){ skipped.push(row); return; }
+    if(row._examInPromotedYear){ skipped.push(row); return; }
     const from = shortGrade(row.promotedFrom);
     if(!from){ skipped.push(row); return; }
     const sub = row._storage === 'legacy' ? String(row._storageKey) : `${ENROLLMENT_NODE}/${row._storageKey}`;
     const graduated = !!row.graduatedAt && Number(row.graduatedYear) === Number(year) - 1;
-    const cls = String(row.Class || '').replace(/^Grade\s*\d+/i, from) || from;
+    const cls = cleanClass(row.Class).replace(/^Grade\s*\d+/i, from) || from;
     items.push({ row, sub, from, graduated, cls });
   });
   return { items, skipped };

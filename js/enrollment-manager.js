@@ -2,7 +2,7 @@ import {
   ENROLLMENT_NODE, enrollmentAssessmentNo, enrollmentKey, enrollmentMatchKey, enrollmentOnlyRecord,
   examSortKey, examGradeInfo, applyLatestExamGrade, enrollmentRows,
   canonicalAssessmentNo, reconcileReport, cleanResultsPlan, planPromotion, promotionUpdates,
-  promotionYears, planUndoPromotion, undoPromotionUpdates
+  promotionYears, planUndoPromotion, undoPromotionUpdates, cleanClass
 } from './enrollment-core.js';
 import { downloadReportPdf, collectFilterInfo } from './report-pdf.js';
 const ENROLLMENT_PRIVATE_PATH = 'enrollmentPrivate';
@@ -465,6 +465,9 @@ export async function renderEnrollmentManager(container, options){
           <button type="button" class="em-btn" data-enrollment-reconcile style="display:none" title="Find learners that do not match between Enrollment and Results">🔍 Reconcile</button>
           <button type="button" class="em-btn" data-enrollment-promote style="display:none" title="Move every active learner up one grade (year end)">⬆️ Year-end promotion</button>
           <button type="button" class="em-btn" data-enrollment-undo-promo style="display:none" title="Roll a year-end promotion back">↩ Undo promotion</button>
+          <button type="button" class="em-btn em-btn--ok" data-enrollment-reinstate-all style="display:none" title="Reinstate every inactive learner in the current filter">↺ Reinstate all</button>
+          <button type="button" class="em-btn em-btn--ok" data-enrollment-confirm-all style="display:none" title="Confirm every learner needing review in the current filter as actively enrolled">✔ Confirm all</button>
+          <button type="button" class="em-btn" data-enrollment-leave-all style="display:none" title="Record a departure for every active learner in the current filter">🚪 Mark all as left</button>
           <button type="button" class="em-btn" data-em-inbox style="display:none">📥 Parent responses <span class="em-badge" data-em-inbox-n hidden></span></button>
           <button type="button" class="em-btn" data-em-request style="display:none" title="Ask parents to fill in their child’s details">📨 Request from parents</button>
           <button type="button" class="em-btn em-btn--primary" data-enrollment-add style="display:none">＋ Add student</button>
@@ -499,6 +502,7 @@ export async function renderEnrollmentManager(container, options){
         </div>
         <select class="em-select" data-em-grade aria-label="Filter by grade"><option value="">All grades</option></select>
         <select class="em-select" data-em-age aria-label="Filter by age"><option value="">All ages</option></select>
+        <select class="em-select" data-em-gradyear aria-label="Filter by graduation year"><option value="">All graduation years</option></select>
         <select class="em-select" data-em-uli aria-label="Filter by ULI"><option value="">All ULI</option><option value="has">Has ULI</option><option value="missing">Missing ULI</option><option value="std">Standard format (KEN…-#)</option><option value="nonstd">Not standard format</option></select>
         <select class="em-select" data-em-asm aria-label="Filter by Assessment No"><option value="">All Assessment Nos</option><option value="has">Has Assessment No</option><option value="missing">Missing Assessment No</option><option value="kan">KAN format (KAN…)</option><option value="notkan">Not KAN format</option><option value="mismatch">Differs from Results</option></select>
         <button type="button" class="em-btn em-btn--sm" data-em-clear hidden>✕ Clear filters</button>
@@ -585,6 +589,9 @@ export async function renderEnrollmentManager(container, options){
   const reconcileButton = container.querySelector('[data-enrollment-reconcile]');
   const promoteButton = container.querySelector('[data-enrollment-promote]');
   const undoPromoButton = container.querySelector('[data-enrollment-undo-promo]');
+  const reinstateAllButton = container.querySelector('[data-enrollment-reinstate-all]');
+  const confirmAllButton = container.querySelector('[data-enrollment-confirm-all]');
+  const leaveAllButton = container.querySelector('[data-enrollment-leave-all]');
   const addButton = container.querySelector('[data-enrollment-add]');
   const bulkButton = container.querySelector('[data-enrollment-bulk]');
   const templateButton = container.querySelector('[data-enrollment-template]');
@@ -598,6 +605,7 @@ export async function renderEnrollmentManager(container, options){
   const exportButton = container.querySelector('[data-em-export]');
   const pdfButton = container.querySelector('[data-em-pdf]');
   const ageSelect = container.querySelector('[data-em-age]');
+  const gradYearSelect = container.querySelector('[data-em-gradyear]');
   const uliSelect = container.querySelector('[data-em-uli]');
   const asmSelect = container.querySelector('[data-em-asm]');
   const ageState = { status: 'idle', profile: {}, contact: {} };   // idle | loading | ready | failed
@@ -634,10 +642,28 @@ export async function renderEnrollmentManager(container, options){
     renderRows();
   }
   const pager = container.querySelector('[data-em-pager]');
-  const view = { sortKey: 'name', sortDir: 'asc', page: 1, pageSize: 25 };
+  const view = { sortKey: 'name', sortDir: 'asc', page: 1, pageSize: 100 };
   let filteredRows = [];
   const statusOrder = { needs_review: 0, active: 1, inactive: 2 };
-  const gradeOf = row => String(row.Grade || row.Class || '');
+  // "Graduated 2026" for an inactive learner who left through the year-end promotion (graduatedYear = the year they finished).
+  // Year a learner graduated (0 = not a graduate). Saved graduatedYear first; older records fall back to "left Grade 9 in a
+  // year-end promotion for year Y" => graduated Y-1.
+  const graduationYearOf = row => {
+    if(rowStatus(row) !== 'inactive') return 0;
+    if(Number(row.graduatedYear) > 0) return Number(row.graduatedYear);
+    if(Number(row.promotedForYear) > 0 && /^Grade\s*9$/i.test(String(row.promotedFrom || '').trim())) return Number(row.promotedForYear) - 1;
+    return 0;
+  };
+  const graduatedLabel = row => graduationYearOf(row) ? `Graduated ${graduationYearOf(row)}` : '';
+  // Graduation stamp that survives reinstatement: a repeater who was reinstated is Active again but stays stamped.
+  const stampedGradYear = row => {
+    if(Number(row.graduatedYear) > 0 && row.graduatedAt) return Number(row.graduatedYear);
+    return graduationYearOf(row);
+  };
+  const repeaterNote = row => (rowStatus(row) !== 'inactive' && stampedGradYear(row)) ? `Graduated ${stampedGradYear(row)} · repeating` : '';
+  const gradeOf = row => cleanClass(row.Grade || row.Class || '');
+  // A grade is "known" (no confirmation needed) when the profile is confirmed, it comes from an exam, or the learner was promoted.
+  const gradeKnown = row => row.enrollmentProfileConfirmed === true || row._gradeSource === 'exam' || Number(row.promotedForYear) > 0;
   const nameOf = row => String(row['Official Student Name'] || row.Name || '');
   const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
   const sortValue = {
@@ -677,10 +703,10 @@ export async function renderEnrollmentManager(container, options){
     resetPage(); renderRows();
   }));
   gradeSelect.addEventListener('change', () => { resetPage(); renderRows(); });
-  [ageSelect, uliSelect, asmSelect].forEach(select => select.addEventListener('change', () => { resetPage(); renderRows(); }));
+  [ageSelect, uliSelect, asmSelect, gradYearSelect].forEach(select => select.addEventListener('change', () => { resetPage(); renderRows(); }));
   clearButton.addEventListener('click', () => {
     searchInput.value = ''; gradeSelect.value = ''; statusFilter.value = '';
-    ageSelect.value = ''; uliSelect.value = ''; asmSelect.value = '';
+    ageSelect.value = ''; uliSelect.value = ''; asmSelect.value = ''; gradYearSelect.value = '';
     syncFilterUi(); resetPage(); renderRows(); searchInput.focus();
   });
   searchInput.addEventListener('keydown', event => {
@@ -996,9 +1022,9 @@ export async function renderEnrollmentManager(container, options){
         ],
         body: rows.map(row => [
           nameOf(row), row['Assessment No'] || '—', row.ULI || '—',
-          row.enrollmentProfileConfirmed === true || row._gradeSource === 'exam' ? gradeOf(row) || '—' : 'Needs confirmation',
+          gradeKnown(row) ? gradeOf(row) || '—' : 'Needs confirmation',
           ...(ageState.status === 'ready' ? [ageOf(row) ?? '—'] : []),
-          statusName(rowStatus(row)), exitText(row) || '—'
+          graduatedLabel(row) || (repeaterNote(row) ? 'Active · ' + repeaterNote(row) : statusName(rowStatus(row))), exitText(row) || graduatedLabel(row) || '—'
         ]),
         info: [['Status', statusFilter.value ? statusName(statusFilter.value) : 'All statuses'], ...collectFilterInfo(container)],
         summary: [['Learners listed', rows.length], ['Active', counts.active], ['Needs review', counts.needs_review], ['Inactive', counts.inactive]],
@@ -1024,9 +1050,9 @@ export async function renderEnrollmentManager(container, options){
         'Student': safe(nameOf(row)),
         'ULI': safe(row.ULI || ''),
         'Assessment No': safe(row['Assessment No'] || ''),
-        'Grade': row.enrollmentProfileConfirmed === true ? safe(gradeOf(row)) : 'Needs confirmation',
+        'Grade': gradeKnown(row) ? safe(gradeOf(row)) : 'Needs confirmation',
         ...(ageState.status === 'ready' ? { 'Age': ageOf(row) ?? '' } : {}),
-        'Status': status === 'needs_review' ? 'Needs review' : status === 'inactive' ? 'Inactive' : 'Active',
+        'Status': status === 'needs_review' ? 'Needs review' : status === 'inactive' ? (graduatedLabel(row) || 'Inactive') : (repeaterNote(row) ? 'Active · ' + repeaterNote(row) : 'Active'),
         'Departure date': exit && !Number.isNaN(exit.getTime()) ? exit.toISOString().slice(0, 10) : ''
       };
     });
@@ -1105,8 +1131,19 @@ export async function renderEnrollmentManager(container, options){
       ageValues.map(a => `<option value="${a}"${String(a) === chosenAge ? ' selected' : ''}>Age ${a} (${ageCounts.get(a)})</option>`).join('') +
       (ageState.status === 'ready' && ageCounts.get(null) ? `<option value="none"${chosenAge === 'none' ? ' selected' : ''}>Age not recorded (${ageCounts.get(null)})</option>` : '');
     ageSelect.value = chosenAge;
+    // Graduation year filter: years come from graduates (inactive + graduatedYear), newest first; 'none' = not graduated.
+    const gradYearOf = stampedGradYear; // repeaters keep their earlier graduation year
+    const gradYearCounts = new Map();
+    scopedRows.forEach(row => { const y = gradYearOf(row); if(y) gradYearCounts.set(y, (gradYearCounts.get(y) || 0) + 1); });
+    const gradYears = [...gradYearCounts.keys()].sort((a, b) => b - a);
+    const chosenGradYear = gradYearSelect.value === 'none' || gradYears.map(String).includes(gradYearSelect.value) ? gradYearSelect.value : '';
+    gradYearSelect.title = gradYears.length ? '' : 'No graduates yet: run the year-end promotion to record graduation years';
+    gradYearSelect.innerHTML = '<option value="">' + (gradYears.length ? 'All graduation years' : 'Graduation year (none yet)') + '</option>' +
+      gradYears.map(y => `<option value="${y}"${String(y) === chosenGradYear ? ' selected' : ''}>Graduated ${y} (${gradYearCounts.get(y)})</option>`).join('') +
+      (gradYears.length ? `<option value="none"${chosenGradYear === 'none' ? ' selected' : ''}>Not graduated</option>` : '');
+    gradYearSelect.value = chosenGradYear;
     const chosenUli = uliSelect.value, chosenAsm = asmSelect.value;
-    clearButton.hidden = !(queryText || selectedStatus || chosenGrade || chosenAge || chosenUli || chosenAsm);
+    clearButton.hidden = !(queryText || selectedStatus || chosenGrade || chosenAge || chosenGradYear || chosenUli || chosenAsm);
     container.querySelectorAll('[data-em-th]').forEach(th => {
       th.setAttribute('aria-sort', th.dataset.emTh === view.sortKey ? (view.sortDir === 'asc' ? 'ascending' : 'descending') : 'none');
     });
@@ -1116,12 +1153,23 @@ export async function renderEnrollmentManager(container, options){
       const assessmentNo = String(row['Assessment No'] || '').toLowerCase();
       return (!selectedStatus || selectedStatus === status) &&
         (!chosenGrade || gradeOf(row) === chosenGrade) &&
+        (!chosenGradYear || (chosenGradYear === 'none' ? !gradYearOf(row) : gradYearOf(row) === Number(chosenGradYear))) &&
         (!chosenAge || (chosenAge === 'none' ? ageOf(row) === null : ageOf(row) === Number(chosenAge))) &&
         (!chosenUli || (chosenUli === 'missing' ? uliMissing(row) : chosenUli === 'std' ? uliStandard(row) : chosenUli === 'nonstd' ? !uliMissing(row) && !uliStandard(row) : !uliMissing(row))) &&
         (!chosenAsm || (chosenAsm === 'missing' ? asmMissing(row) : chosenAsm === 'mismatch' ? asmDiffers(row) : chosenAsm === 'kan' ? asmIsKan(row) : chosenAsm === 'notkan' ? !asmMissing(row) && !asmIsKan(row) : !asmMissing(row))) &&
         (!queryText || name.includes(queryText) || assessmentNo.includes(queryText) || String(row.ULI || '').toLowerCase().includes(queryText));
     }).sort(compareRows);
     filteredRows = filtered;
+    const reinstatable = filtered.filter(row => !row._pendingBackfill && rowStatus(row) === 'inactive');
+    reinstateAllButton.style.display = isAdmin() && reinstatable.length ? '' : 'none';
+    reinstateAllButton.textContent = `↺ Reinstate ${reinstatable.length} inactive (this filter)`;
+    const confirmable = filtered.filter(row => !row._pendingBackfill && rowStatus(row) === 'needs_review');
+    confirmAllButton.style.display = isAdmin() && confirmable.length ? '' : 'none';
+    confirmAllButton.textContent = `✔ Confirm ${confirmable.length} needing review (this filter)`;
+    // "Mark as left" only appears once a filter narrows the list, so one click can never retire the whole school.
+    const leavable = filtered.filter(row => !row._pendingBackfill && rowStatus(row) === 'active');
+    leaveAllButton.style.display = isAdmin() && leavable.length && filtered.length !== data.rows.length ? '' : 'none';
+    leaveAllButton.textContent = `🚪 Mark ${leavable.length} active as left (this filter)`;
     const pages = Math.max(1, Math.ceil(filtered.length / view.pageSize));
     view.page = Math.min(Math.max(1, view.page), pages);
     const from = (view.page - 1) * view.pageSize;
@@ -1140,10 +1188,10 @@ export async function renderEnrollmentManager(container, options){
     const act = (index, action, label, extra = '') => `<button type="button" class="${extra}" data-enrollment-action="${action}" data-row="${index}">${label}</button>`;
     body.innerHTML = visible.map((row, index) => {
       const status = rowStatus(row);
-      const label = status === 'needs_review' ? 'Needs review' : status === 'inactive' ? 'Inactive' : 'Active';
+      const label = status === 'needs_review' ? 'Needs review' : status === 'inactive' ? (graduatedLabel(row) || 'Inactive') : (repeaterNote(row) ? 'Active · ' + repeaterNote(row) : 'Active');
       const confirmed = row.enrollmentProfileConfirmed === true;
       const fromExam = row._gradeSource === 'exam';
-      const gradeLabel = (confirmed || fromExam) ? (row.Grade || row.Class || '—') : 'Needs confirmation';
+      const gradeLabel = gradeKnown(row) ? (row.Grade || row.Class || '—') : 'Needs confirmation';
       const gradeTip = fromExam ? `From latest exam: ${row._gradeExam}` : '';
       const ring = status === 'active' ? 'var(--green,#27ae60)' : status === 'needs_review' ? 'var(--orange,#e67e22)' : 'var(--border)';
       const personName = row['Official Student Name'] || row.Name || 'Unnamed student';
@@ -1246,6 +1294,18 @@ export async function renderEnrollmentManager(container, options){
     let count = 0;
     rows.forEach(row => {
       if(skip(row)) return;
+      if(row._gradeSource !== 'exam' && Number(row.promotedForYear) > 0 && row.Grade && (row._storage === 'registry' || row._storage === 'legacy')){
+        // Promoted learner whose stored Grade/Class carries an exam label (e.g. "Grade 9-2026-C1-...") -> store the clean values.
+        const cg = cleanClass(row.Grade), cc = cleanClass(row.Class || row.Grade);
+        if(cg !== (row._graduated ? row._storedGrade : row.Grade) || cc !== (row._graduated ? row._storedClass || row._storedGrade : (row.Class || row.Grade))){
+          const sk = String(row._storageKey || row.key || '').trim();
+          if(sk){
+            const hp = row._storage === 'legacy' ? `${resultsPath}/${sk}` : `${resultsPath}/${ENROLLMENT_NODE}/${sk}`;
+            updates[`${hp}/Grade`] = cg; updates[`${hp}/Class`] = cc; updates[`${hp}/enrollmentGrade`] = cg; count += 1;
+          }
+        }
+        return;
+      }
       if(row._gradeSource !== 'exam' || !row.Grade) return;
       if(row._storage !== 'registry' && row._storage !== 'legacy') return;
       const storageKey = String(row._storageKey || row.key || '').trim();
@@ -1933,19 +1993,144 @@ export async function renderEnrollmentManager(container, options){
 
   // Year-end: every active learner moves up one grade in the REGISTRY (the grade then holds until they
   // sit an exam in the new year). The top grade graduates and becomes inactive. Past exams are untouched.
+  // Reinstates EVERY inactive learner in the current filter (search, grade, age, ULI, Assessment No, status) in one go.
+  // Same effect per learner as the single "Reinstate": status -> active, exitAt cleared, one 'reinstated' history event.
+  async function bulkReinstate(){
+    if(!isAdmin()){ notify('Only an Advanced Admin can reinstate learners.', 'error'); return; }
+    const targets = filteredRows.filter(row => !row._pendingBackfill && rowStatus(row) === 'inactive');
+    if(!targets.length){ notify('No inactive learners in the current filter.', 'info'); return; }
+    const tally = new Map();
+    targets.forEach(row => { const k = gradeOf(row) || 'No grade'; tally.set(k, (tally.get(k) || 0) + 1); });
+    const lines = Array.from(tally.entries()).sort((a, b) => collator.compare(a[0], b[0]))
+      .map(([k, n]) => `<li>${enrollmentEscape(k)}: <strong>${n}</strong></li>`).join('');
+    let details = '';
+    const confirmed = await enrollmentDialog(MicroModal, {
+      title: `Reinstate ${targets.length} learner${targets.length === 1 ? '' : 's'}?`,
+      html: `<p style="font-size:.85rem">Every <strong>inactive</strong> learner in the current filter will become <strong>active</strong> again.</p>
+        <ul style="text-align:left">${lines}</ul>
+        <label for="enrollment-reason">Correction / reinstatement reason<textarea id="enrollment-reason" maxlength="500" placeholder="Required explanation"></textarea></label>`,
+      confirmText: `Reinstate ${targets.length}`,
+      width: 520,
+      onConfirm: (form, errorBox) => {
+        details = String(form.querySelector('#enrollment-reason')?.value || '').trim();
+        if(!details){
+          errorBox.textContent = 'Enter the reason or details.';
+          errorBox.hidden = false;
+          return false;
+        }
+        return true;
+      }
+    });
+    if(!confirmed) return;
+    const now = Date.now();
+    const actor = user()?.name || user()?.displayName || user()?.email || 'Staff';
+    const actorUid = user()?.uid || '';
+    const updates = {};
+    targets.forEach(row => {
+      const profilePath = row._storage === 'legacy'
+        ? `${resultsPath}/${row._storageKey}`
+        : `${resultsPath}/${ENROLLMENT_NODE}/${row._storageKey || row.key}`;
+      const privateKey = enrollmentKey(row['Assessment No']);
+      const eventId = push(ref(db, `${ENROLLMENT_PRIVATE_PATH}/${privateKey}/events`)).key;
+      updates[`${profilePath}/enrollmentStatus`] = 'active';
+      updates[`${profilePath}/statusUpdatedAt`] = now;
+      updates[`${profilePath}/exitAt`] = null;
+      updates[`${ENROLLMENT_PRIVATE_PATH}/${privateKey}/events/${eventId}`] = {
+        action: 'reinstated', category: 'reinstatement', details,
+        recordedAt: now, recordedBy: actor, recordedByUid: actorUid,
+        grade: row.Grade || row.Class || '', assessmentNo: privateKey
+      };
+    });
+    const n = await writeInChunks(updates);
+    notify(`${targets.length} learner${targets.length === 1 ? '' : 's'} reinstated (${n} fields written).`, 'success');
+    await load();
+  }
+
+  // Bulk status change for the current filter: 'activate' (needs_review -> active) or 'leave' (active -> inactive).
+  // Same per-learner writes and history events as the single Confirm / Record departure actions.
+  async function bulkStatus(kind){
+    if(!isAdmin()){ notify('Only an Advanced Admin can do this for many learners at once.', 'error'); return; }
+    const leaving = kind === 'leave';
+    const fromStatus = leaving ? 'active' : 'needs_review';
+    const targets = filteredRows.filter(row => !row._pendingBackfill && rowStatus(row) === fromStatus);
+    if(!targets.length){ notify(`No ${leaving ? 'active' : 'needs-review'} learners in the current filter.`, 'info'); return; }
+    if(leaving && targets.length === data.rows.length){ notify('Narrow the filter first (for example by grade): this would mark every learner as left.', 'warning'); return; }
+    const tally = new Map();
+    targets.forEach(row => { const k = gradeOf(row) || 'No grade'; tally.set(k, (tally.get(k) || 0) + 1); });
+    const lines = Array.from(tally.entries()).sort((a, b) => collator.compare(a[0], b[0]))
+      .map(([k, n]) => `<li>${enrollmentEscape(k)}: <strong>${n}</strong></li>`).join('');
+    let category = leaving ? '' : 'enrollment_review';
+    let details = leaving ? '' : 'Enrollment confirmed active by authorized staff.';
+    const noun = `${targets.length} learner${targets.length === 1 ? '' : 's'}`;
+    const confirmed = await enrollmentDialog(MicroModal, {
+      title: leaving ? `Record departure for ${noun}?` : `Confirm ${noun} as actively enrolled?`,
+      html: `<p style="font-size:.85rem">${leaving ? 'Every <strong>active</strong> learner in the current filter will be marked as <strong>left</strong>.' : 'Every learner <strong>needing review</strong> in the current filter will be confirmed as <strong>active</strong>.'}</p>
+        <ul style="text-align:left">${lines}</ul>` + (leaving
+        ? '<label for="enrollment-category">Departure category<select id="enrollment-category"><option value="">Select a category</option><option value="transfer">Transfer</option><option value="death">Death</option><option value="withdrawal">Withdrawal</option><option value="other">Other</option></select></label><label for="enrollment-reason">Reason / details<textarea id="enrollment-reason" maxlength="500" placeholder="Required explanation"></textarea></label>'
+        : ''),
+      confirmText: leaving ? `Record ${targets.length} departure${targets.length === 1 ? '' : 's'}` : `Confirm ${targets.length}`,
+      width: 520,
+      onConfirm: (form, errorBox) => {
+        if(!leaving) return true;
+        category = String(form.querySelector('#enrollment-category')?.value || '');
+        details = String(form.querySelector('#enrollment-reason')?.value || '').trim();
+        if(!category || !details){
+          errorBox.textContent = !category ? 'Choose a departure category.' : 'Enter the reason or details.';
+          errorBox.hidden = false;
+          return false;
+        }
+        return true;
+      }
+    });
+    if(!confirmed) return;
+    const now = Date.now();
+    const actor = user()?.name || user()?.displayName || user()?.email || 'Staff';
+    const actorUid = user()?.uid || '';
+    const updates = {};
+    targets.forEach(row => {
+      const profilePath = row._storage === 'legacy'
+        ? `${resultsPath}/${row._storageKey}`
+        : `${resultsPath}/${ENROLLMENT_NODE}/${row._storageKey || row.key}`;
+      const privateKey = enrollmentKey(row['Assessment No']);
+      const eventId = push(ref(db, `${ENROLLMENT_PRIVATE_PATH}/${privateKey}/events`)).key;
+      updates[`${profilePath}/enrollmentStatus`] = leaving ? 'inactive' : 'active';
+      updates[`${profilePath}/statusUpdatedAt`] = now;
+      if(leaving) updates[`${profilePath}/exitAt`] = now;
+      else{ updates[`${profilePath}/reviewedAt`] = now; updates[`${profilePath}/reviewRequired`] = false; }
+      updates[`${ENROLLMENT_PRIVATE_PATH}/${privateKey}/events/${eventId}`] = {
+        action: leaving ? 'departure' : 'review_confirmed', category, details,
+        recordedAt: now, recordedBy: actor, recordedByUid: actorUid,
+        grade: row.Grade || row.Class || '', assessmentNo: privateKey
+      };
+    });
+    const n = await writeInChunks(updates);
+    notify(`${noun} ${leaving ? 'marked as left' : 'confirmed active'} (${n} fields written).`, 'success');
+    await load();
+  }
+
   async function promoteGrades(){
     if(!isAdmin()){ notify('Only an Advanced Admin can run the year-end promotion.', 'error'); return; }
     const defaultYear = new Date().getFullYear() + 1;
     const preview = planPromotion(root, defaultYear);
     if(!preview.length){ notify(`Nobody to promote for ${defaultYear}: everyone is already promoted, or there are no active learners.`, 'info'); return; }
-    const tally = new Map();
-    preview.forEach(it => { const k = it.graduate ? `${it.from} → graduates` : `${it.from} → ${it.to}`; tally.set(k, (tally.get(k) || 0) + 1); });
-    const lines = Array.from(tally.entries()).sort((a, b) => collator.compare(a[0], b[0]))
-      .map(([k, n]) => `<li>${enrollmentEscape(k)}: <strong>${n}</strong></li>`).join('');
-    const year = await enrollmentDialog(MicroModal, {
+    // One row per source grade, with an EDITABLE destination: any grade, "Graduate", or "Don't promote" (repeaters).
+    const counts = new Map();
+    preview.forEach(it => counts.set(it.from, (counts.get(it.from) || 0) + 1));
+    const defaultTo = from => { const n = parseInt(String(from).replace(/\D+/g, ''), 10); return n >= 9 ? 'graduate' : `Grade ${n + 1}`; };
+    const optionsFor = from => {
+      const def = defaultTo(from);
+      const opts = [];
+      for(let g = 1; g <= 9; g++) opts.push([`Grade ${g}`, `Grade ${g}`]);
+      opts.push(['graduate', 'Graduate (inactive)'], ['skip', "Don't promote (stay)"]);
+      return opts.map(([v, t]) => `<option value="${v}"${v === def ? ' selected' : ''}>${enrollmentEscape(t)}</option>`).join('');
+    };
+    const rowsHtml = Array.from(counts.entries()).sort((x, y) => collator.compare(x[0], y[0]))
+      .map(([from, n]) => `<tr><td style="padding:.2rem .4rem">${enrollmentEscape(from)} <strong>(${n})</strong> →</td><td><select data-em-promo-map="${enrollmentEscape(from)}">${optionsFor(from)}</select></td></tr>`).join('');
+    const choice = await enrollmentDialog(MicroModal, {
       title: 'Year-end promotion',
       html: `<label>Academic year they are moving INTO<input id="em-promo-year" type="number" min="2000" max="2100" value="${defaultYear}" required></label>
-        <ul style="text-align:left">${lines}</ul>
+        <p style="font-size:.8rem;margin:.6rem 0 .2rem">Where does each class go? Change any destination below.</p>
+        <table style="text-align:left">${rowsHtml}</table>
         <p style="font-size:.8rem">Run this once, after the last exam of the year. Learners already promoted for that year are skipped. Graduating learners are marked inactive. Exam records are not changed.</p>`,
       confirmText: `Promote ${preview.length} learner${preview.length === 1 ? '' : 's'}`,
       width: 560,
@@ -1956,11 +2141,14 @@ export async function renderEnrollmentManager(container, options){
           errorBox.hidden = false;
           return false;
         }
-        return y;
+        const mapping = {};
+        form.querySelectorAll('[data-em-promo-map]').forEach(sel => { mapping[sel.dataset.emPromoMap] = sel.value; });
+        return { year: y, mapping };
       }
     });
-    if(!year) return;
-    const items = planPromotion(root, year);
+    if(!choice) return;
+    const { year, mapping } = choice;
+    const items = planPromotion(root, year, 9, mapping);
     if(!items.length){ notify(`Nobody to promote for ${year}.`, 'info'); return; }
     const n = await writeInChunks(promotionUpdates(items, year, resultsPath));
     notify(`${items.length} learner${items.length === 1 ? '' : 's'} promoted for ${year} (${n} fields written).`, 'success');
@@ -2217,11 +2405,13 @@ export async function renderEnrollmentManager(container, options){
         ${body}
       </section>`;
     const publicName = row['Official Student Name'] || row.Name || '';
-    const currentGrade = row._gradeSource === 'exam' ? row.Grade :
+    // Exam- or promotion-derived grades are the truth: auto-fill them (the stored profile's grade is stale after a promotion).
+    const gradeAutoFilled = row._gradeSource === 'exam' || Number(row.promotedForYear) > 0;
+    const currentGrade = gradeAutoFilled ? (row.Grade || row.Class || '') :
       (existing.currentGrade ||
-      (row.enrollmentProfileConfirmed === true ? row.Grade || row.Class || '' : ''));
+      (gradeKnown(row) ? row.Grade || row.Class || '' : ''));
     const currentStatus = rowStatus(row);
-    const statusText = currentStatus === 'needs_review' ? 'Needs review' : currentStatus === 'inactive' ? 'Inactive' : 'Active';
+    const statusText = currentStatus === 'needs_review' ? 'Needs review' : currentStatus === 'inactive' ? (graduatedLabel(row) || 'Inactive') : 'Active';
     const html = `
       <div class="ep">
         <div class="ep-hero">
@@ -2233,6 +2423,7 @@ export async function renderEnrollmentManager(container, options){
           <div class="ep-tags">
             <span class="ep-tag">${enrollmentEscape(currentGrade || 'Grade not confirmed')}</span>
             <span class="ep-tag ep-tag--${currentStatus}">${statusText}</span>
+            ${repeaterNote(row) ? `<span class="ep-tag" title="Reinstated after graduating; the earlier graduation stays on record">🎓 ${enrollmentEscape(repeaterNote(row))}</span>` : ''}
             ${row.exitAt ? `<span class="ep-tag" title="Departure date">🚪 Departed ${enrollmentEscape(formatDate(row.exitAt))}</span>` : ''}
           </div>
         </div>
@@ -2261,7 +2452,7 @@ export async function renderEnrollmentManager(container, options){
             `<div class="ep-callout"><span aria-hidden="true">ⓘ</span><span>Verify the current grade from school enrollment records. Do not copy it from exam results.</span></div>
             <div class="ep-grid">
               ${field('current-grade', 'Current enrollment grade', currentGrade, { required: true, max: 80, list: 'ep-grade-list', placeholder: 'e.g. Grade 4' })}
-              ${field('class-stream', 'Class / stream', existing.classStream || (row.Class !== row.Grade ? row.Class : ''), { max: 80, optional: true, placeholder: 'e.g. Grade 4 East' })}
+              ${field('class-stream', 'Class / stream', (gradeAutoFilled ? '' : existing.classStream) || (row.Class !== row.Grade ? row.Class : ''), { max: 80, optional: true, placeholder: 'e.g. Grade 4 East' })}
               ${field('admission-date', 'Admission date', existing.admissionDate, { type: 'date', max: 10 })}
               ${field('last-grade', 'Last grade completed', existing.lastGradeCompleted, { max: 80, optional: true })}
               ${field('previous-school', 'Previous school', existing.previousSchool, { max: 160, optional: true, span: true })}
@@ -2890,6 +3081,15 @@ export async function renderEnrollmentManager(container, options){
   });
   undoPromoButton.addEventListener('click', () => {
     undoPromotion().catch(error => notify('Could not undo the promotion: ' + error.message, 'error'));
+  });
+  reinstateAllButton.addEventListener('click', () => {
+    bulkReinstate().catch(error => notify('Could not reinstate learners: ' + error.message, 'error'));
+  });
+  confirmAllButton.addEventListener('click', () => {
+    bulkStatus('activate').catch(error => notify('Could not confirm learners: ' + error.message, 'error'));
+  });
+  leaveAllButton.addEventListener('click', () => {
+    bulkStatus('leave').catch(error => notify('Could not record departures: ' + error.message, 'error'));
   });
   promoteButton.addEventListener('click', () => {
     promoteGrades().catch(error => notify('Could not run the promotion: ' + error.message, 'error'));

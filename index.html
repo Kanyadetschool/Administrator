@@ -5298,7 +5298,17 @@
           const b = $('nav-news');
           if(b) b.textContent = n > 99 ? '99+' : String(n);
         });
-        if(location.hash === '#news') setTimeout(() => navTo('news'), 800);
+        // Deep link: index.html#enrollment (or any view name that has a nav item) opens that view once signed in.
+        // The Results Portal links here (e.g. #enrollment) so teachers land straight on Enrollment.
+        const hv = decodeURIComponent((location.hash || '').replace(/^#/, ''));
+        if(hv){
+          let tries = 0;
+          const go = () => {
+            if(document.querySelector('.nav-item[data-view="' + hv.replace(/"/g, '') + '"]') && state && state.user){ navTo(hv); return; }
+            if(++tries < 40) setTimeout(go, 500); // wait up to ~20s for sign-in to finish
+          };
+          setTimeout(go, 300);
+        }
       };
       if(document.readyState === 'complete') run(); else window.addEventListener('load', run);
     })();
@@ -10173,6 +10183,7 @@ import { getDatabase, ref, get, update, onValue, push, query, orderByChild, equa
   from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 import { getFirestore, doc, getDoc } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
+{ /* scope block: keeps this module's auth/db separate from the main module */
 const firebaseConfig = {
   apiKey:"AIzaSyA_41WpdMjHJOU5s3gQ9aieIayZRvUoRLE",
   authDomain:"kanyadet-school-admin.firebaseapp.com",
@@ -13750,6 +13761,7 @@ document.querySelectorAll('#upd-root .file-drop').forEach(d => {
 });
 document.getElementById('uli-file').addEventListener('change', handleUliFile);
 populateUliGradeSelect();
+} /* end scope block */
 </script>
 <script src="./js/landingNotifications.js" ></script>
 <script src="https://kanyadet-school-admin.web.app/js/nav-buttons.js"></script>
