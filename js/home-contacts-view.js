@@ -313,6 +313,17 @@ export async function mountHomeContacts(area, options){
       .hc-native .hc-student-cell{display:flex;align-items:center;gap:10px;min-width:190px}
       .hc-native .hc-avatar{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:var(--surface2);color:var(--text2);font-size:12px;font-weight:800}
       .hc-native .hc-avatar img{width:100%;height:100%;object-fit:cover}
+      .hc-native .hc-avatar.hc-avatar--zoom{cursor:zoom-in;transition:transform .15s ease,box-shadow .15s ease}
+      .hc-native .hc-avatar.hc-avatar--zoom:hover,.hc-native .hc-avatar.hc-avatar--zoom:focus-visible{transform:scale(1.08);box-shadow:0 0 0 2px var(--blue,#2980b9);outline:none}
+      .hc-native .hc-photo-box{position:fixed;inset:0;z-index:9500;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.82)}
+      .hc-native .hc-photo-box.open{display:flex}
+      .hc-native .hc-photo-card{position:relative;max-width:min(92vw,460px);width:100%;background:var(--surface,#fff);color:var(--text,#17324d);border-radius:16px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+      .hc-native .hc-photo-card img{display:block;width:100%;max-height:68vh;object-fit:contain;background:#111}
+      .hc-native .hc-photo-info{padding:14px 18px 18px;display:grid;gap:6px}
+      .hc-native .hc-photo-name{font-size:17px;font-weight:800}
+      .hc-native .hc-photo-meta{display:flex;flex-wrap:wrap;gap:8px}
+      .hc-native .hc-photo-meta span{padding:4px 10px;border-radius:999px;background:var(--surface2,#f4f6f8);border:1px solid var(--border,#d8dee8);font-size:12px;font-weight:700}
+      .hc-native .hc-photo-close{position:absolute;top:8px;right:8px;width:34px;height:34px;border:0;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;font-size:20px;line-height:1;cursor:pointer}
       .hc-native .hc-muted{color:var(--text3)}
       .hc-native .hc-actions{white-space:nowrap;display:flex;gap:5px}
       .hc-native .hc-composer{display:grid;gap:8px;margin-top:12px}
@@ -1267,7 +1278,7 @@ export async function mountHomeContacts(area, options){
       list.innerHTML = '<div class="empty-state"><div class="es-icon">🏠</div><div class="es-sub">No learners match this filter.</div></div>';
       return;
     }
-    list.innerHTML = `<table><thead><tr><th>Learner</th><th>Grade</th><th>Birth certificate</th><th>Primary contact</th><th>Pick-up</th><th>Last contact</th><th>Actions</th></tr></thead><tbody>${
+    list.innerHTML = `<table><thead><tr><th>Learner</th><th>Grade</th><th>ULI</th><th>Birth certificate</th><th>Primary contact</th><th>Pick-up</th><th>Last contact</th><th>Actions</th></tr></thead><tbody>${
       pageRows.map(student => {
         const contact = contacts[student.key] || {};
         const primary = primaryPhone(contact);
@@ -1281,10 +1292,11 @@ export async function mountHomeContacts(area, options){
         </div>` : '<span class="hc-muted">No reachable number</span>';
         return `<tr>
           <td><div class="hc-student-cell">
-            <div class="hc-avatar" data-hc-avatar="${esc(student.key)}" aria-label="${esc(student.name)} photo">${esc(learnerInitials(student.name))}</div>
+            <div class="hc-avatar" data-hc-avatar="${esc(student.key)}" role="button" tabindex="0" aria-label="View ${esc(student.name)} photo">${esc(learnerInitials(student.name))}</div>
             <div><div class="hc-student">${esc(student.name)}${normaliseDob((contacts[student.key] || {}).dob || student.biodata.dob) ? '' : ' <span class="hc-status">⚠️ Missing DOB</span>'}</div><span class="hc-muted">${esc(student.assessmentNo)}</span></div>
           </div></td>
           <td>${esc(student.grade)}</td>
+          <td>${esc(student.biodata.uli || '—')}</td>
           <td>${certificateStatusLabel(student)}</td>
           <td>${primaryHtml}</td>
           <td>${pickup.length ? `<span class="hc-chip">🚸 ${pickup.length} authorised</span>` : '<span class="hc-muted">None</span>'}</td>
@@ -1292,7 +1304,7 @@ export async function mountHomeContacts(area, options){
           <td class="hc-actions">
             <button class="btn btn-outline btn-sm" type="button" data-hc-action="toggle" data-student="${esc(student.key)}">${open ? '▴ Details' : '▾ Details'}</button>
           </td>
-        </tr>${open ? `<tr><td colspan="7">${detailsHtml(student)}</td></tr>` : ''}`;
+        </tr>${open ? `<tr><td colspan="8">${detailsHtml(student)}</td></tr>` : ''}`;
       }).join('')
     }</tbody></table>`;
     pageRows.forEach(student => {
@@ -1326,7 +1338,51 @@ export async function mountHomeContacts(area, options){
       avatar.textContent = learnerInitials(student.name);
     };
     avatar.replaceChildren(image);
+    avatar.classList.add('hc-avatar--zoom');
+    avatar.dataset.hcPhotoSrc = src;
   }
+
+  const photoBox = document.createElement('div');
+  photoBox.className = 'hc-photo-box';
+  photoBox.setAttribute('role', 'dialog');
+  photoBox.setAttribute('aria-modal', 'true');
+  photoBox.innerHTML = `<div class="hc-photo-card">
+    <button type="button" class="hc-photo-close" aria-label="Close photo">×</button>
+    <img data-hc-photo-img alt="">
+    <div class="hc-photo-info"><div class="hc-photo-name" data-hc-photo-name></div><div class="hc-photo-meta" data-hc-photo-meta></div></div>
+  </div>`;
+  root.appendChild(photoBox);
+  const photoBoxImg = photoBox.querySelector('[data-hc-photo-img]');
+  const photoBoxName = photoBox.querySelector('[data-hc-photo-name]');
+  const photoBoxMeta = photoBox.querySelector('[data-hc-photo-meta]');
+
+  function closeLearnerPhoto(){
+    photoBox.classList.remove('open');
+    photoBoxImg.removeAttribute('src');
+  }
+
+  function openLearnerPhoto(student, src){
+    const contact = contacts[student.key] || {};
+    const age = learnerAge(contact.dob || student.biodata.dob);
+    const ageText = age ? `${age.years} yrs${age.months ? ` ${age.months} mths` : ''}` : 'Age not recorded';
+    photoBoxImg.src = src || './Report-Cards/student_images/default.jpg';
+    photoBoxImg.alt = `${student.name} photo`;
+    photoBoxImg.onerror = () => {
+      photoBoxImg.onerror = null;
+      photoBoxImg.src = './Report-Cards/student_images/default.jpg';
+    };
+    photoBoxName.textContent = student.name;
+    photoBoxMeta.innerHTML = `<span>🎓 ${esc(student.grade || student.biodata.className || 'Class not set')}</span><span>🎂 ${esc(ageText)}</span>`;
+    photoBox.classList.add('open');
+    photoBox.querySelector('.hc-photo-close').focus();
+  }
+
+  photoBox.addEventListener('click', event => {
+    if(event.target === photoBox || event.target.closest('.hc-photo-close')) closeLearnerPhoto();
+  });
+  document.addEventListener('keydown', event => {
+    if(event.key === 'Escape' && photoBox.classList.contains('open')) closeLearnerPhoto();
+  });
 
   function openContactEditor(student, cardKey){
     const keys = CONTACT_CARD_FIELDS[cardKey];
@@ -2197,6 +2253,12 @@ export async function mountHomeContacts(area, options){
   });
 
   list.addEventListener('click', async event => {
+    const photoAvatar = event.target.closest('[data-hc-avatar]');
+    if(photoAvatar){
+      const student = roster.get(photoAvatar.dataset.hcAvatar);
+      if(student) openLearnerPhoto(student, photoAvatar.dataset.hcPhotoSrc || photoCache.get(student.key) || '');
+      return;
+    }
     const callLink = event.target.closest('a[data-hc-call]');
     if(callLink){
       const student = roster.get(callLink.dataset.student);
@@ -2295,6 +2357,13 @@ export async function mountHomeContacts(area, options){
   });
 
   list.addEventListener('keydown', event => {
+    const photoAvatar = event.target.closest && event.target.closest('[data-hc-avatar]');
+    if(photoAvatar && event.target === photoAvatar && (event.key === 'Enter' || event.key === ' ')){
+      event.preventDefault();
+      const student = roster.get(photoAvatar.dataset.hcAvatar);
+      if(student) openLearnerPhoto(student, photoAvatar.dataset.hcPhotoSrc || photoCache.get(student.key) || '');
+      return;
+    }
     if((event.key !== 'Enter' && event.key !== ' ') || event.target !== event.target.closest('[data-hc-edit-card]')) return;
     const card = event.target.closest('[data-hc-edit-card]');
     if(!card) return;

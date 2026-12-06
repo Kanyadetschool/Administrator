@@ -4,6 +4,7 @@ import {
   canonicalAssessmentNo, reconcileReport, cleanResultsPlan, planPromotion, promotionUpdates,
   promotionYears, planUndoPromotion, undoPromotionUpdates
 } from './enrollment-core.js';
+import { downloadReportPdf, collectFilterInfo } from './report-pdf.js';
 const ENROLLMENT_PRIVATE_PATH = 'enrollmentPrivate';
 const PARENT_REQUEST_PATH = 'enrollmentRequests';      // admin writes  → parents read   (keyed by child)
 const PARENT_SUBMISSION_PATH = 'enrollmentSubmissions'; // parents write → admin reviews (keyed by parent uid / child)
@@ -83,6 +84,22 @@ function enrollmentValidDob(value){
   return date.getFullYear() === Number(match[1]) &&
     date.getMonth() === Number(match[2]) - 1 &&
     date.getDate() === Number(match[3]);
+}
+
+function enrollmentAgeText(value){
+  const dob = String(value || '').trim();
+  let y, m, d, match;
+  if((match = dob.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/))){ y = +match[1]; m = +match[2]; d = +match[3]; }
+  else if((match = dob.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})$/))){ d = +match[1]; m = +match[2]; y = +match[3]; }
+  else return '';
+  const born = new Date(y, m - 1, d);
+  if(born.getFullYear() !== y || born.getMonth() !== m - 1 || born.getDate() !== d) return '';
+  const now = new Date();
+  let years = now.getFullYear() - y, months = now.getMonth() - (m - 1);
+  if(now.getDate() < d) months--;
+  if(months < 0){ years--; months += 12; }
+  if(years < 0) return '';
+  return `${years} yrs${months ? ` ${months} mths` : ''}`;
 }
 
 function enrollmentPhotoCandidates(row){
@@ -275,7 +292,8 @@ function enrollmentPageStyles(){
     .em-count{margin-left:auto;font-size:.78rem;color:var(--text2)}
     .em-card{border:1px solid var(--border);border-radius:var(--em-r);background:var(--surface)}
     .em-table{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed}
-    .em-table th:nth-child(1){width:30%}.em-table th:nth-child(2){width:14%}.em-table th:nth-child(3){width:15%}.em-table th:nth-child(4){width:14%}.em-table th:nth-child(5){width:13%}.em-table th:nth-child(6){width:230px}
+    .em-table th:nth-child(1){width:24%}.em-table th:nth-child(2){width:13%}.em-table th:nth-child(3){width:19%}.em-table th:nth-child(4){width:13%}.em-table th:nth-child(5){width:11%}.em-table th:nth-child(6){width:200px}
+    .em-table tbody tr.em-row-click{cursor:pointer}
     .em-table th{position:sticky;top:0;z-index:1;padding:11px 14px;background:var(--surface2);border-bottom:1px solid var(--border);color:var(--text2);font-size:.7rem;font-weight:700;letter-spacing:.07em;text-align:left;text-transform:uppercase;white-space:nowrap}
     .em-table th:first-child{border-top-left-radius:var(--em-r)}.em-table th:last-child{border-top-right-radius:var(--em-r);text-align:right}
     .em-table td{padding:12px 14px;border-bottom:1px solid var(--border);vertical-align:middle;font-size:.86rem;color:var(--text)}
@@ -285,13 +303,26 @@ function enrollmentPageStyles(){
     .em-person{display:flex;align-items:center;gap:12px;min-width:0}
     .em-avatar{position:relative;flex:none;display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:50%;overflow:hidden;background:var(--surface3,#e8eef5);color:var(--text2);font-size:.78rem;font-weight:800;box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--em-ring,var(--border))}
     .em-avatar img{width:100%;height:100%;object-fit:cover}
+    .em-avatar[data-row]{cursor:zoom-in;transition:transform .15s ease}
+    .em-avatar[data-row]:hover,.em-avatar[data-row]:focus-visible{transform:scale(1.08);outline:2px solid var(--blue,#2980b9);outline-offset:2px}
+    .em-photo-box{position:fixed;inset:0;z-index:9500;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.82)}
+    .em-photo-box.open{display:flex}
+    .em-photo-card{position:relative;max-width:min(92vw,460px);width:100%;background:var(--surface,#fff);color:var(--text,#17324d);border-radius:16px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+    .em-photo-card img{display:block;width:100%;max-height:68vh;object-fit:contain;background:#111}
+    .em-photo-info{padding:14px 18px 18px;display:grid;gap:6px}
+    .em-photo-name{font-size:17px;font-weight:800}
+    .em-photo-meta{display:flex;flex-wrap:wrap;gap:8px}
+    .em-photo-meta span{padding:4px 10px;border-radius:999px;background:var(--surface2,#f4f6f8);border:1px solid var(--border,#d8dee8);font-size:12px;font-weight:700}
+    .em-photo-close{position:absolute;top:8px;right:8px;width:34px;height:34px;border:0;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;font-size:20px;line-height:1;cursor:pointer}
     .em-person-text{min-width:0}
+    .em-table td:hover .em-name,.em-table td:hover .em-uli,.em-table td:hover .em-grade{overflow:visible;text-overflow:clip;white-space:normal;overflow-wrap:anywhere}
     .em-name{font-weight:700;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .em-meta{margin-top:2px;font-size:.74rem;color:var(--text2);font-variant-numeric:tabular-nums}
     .em-mono{font-variant-numeric:tabular-nums;font-weight:600}
-    .em-grade{display:inline-block;padding:3px 10px;border-radius:8px;background:var(--surface3,#eef2f7);color:var(--text);font-size:.78rem;font-weight:700}
+    .em-uli{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.78rem;font-weight:600;letter-spacing:.01em}
+    .em-grade{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;padding:3px 10px;border-radius:8px;background:var(--surface3,#eef2f7);color:var(--text);font-size:.78rem;font-weight:700}
     .em-grade--warn{background:rgba(230,126,34,.14);color:var(--em-warn)}
-    .em-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:.74rem;font-weight:700;background:color-mix(in srgb,var(--em-pill) 15%,transparent);color:var(--em-pill)}
+    .em-pill{display:inline-flex;align-items:center;white-space:nowrap;gap:6px;padding:4px 10px;border-radius:999px;font-size:.74rem;font-weight:700;background:color-mix(in srgb,var(--em-pill) 15%,transparent);color:var(--em-pill)}
     .em-pill::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--em-pill)}
     .em-pill--active{--em-pill:var(--em-ok)}.em-pill--needs_review{--em-pill:var(--em-warn)}.em-pill--inactive{--em-pill:var(--em-off)}
     .em-muted{color:var(--text3)}
@@ -357,7 +388,8 @@ function enrollmentPageStyles(){
     @media(max-width:520px){.em-actions{width:100%}.em-actions .em-btn{flex:1 1 auto}.em-chips{width:100%;overflow-x:auto}.em-count{display:none}.em-stat-value{font-size:1.45rem}}
     .enrollment-modal__content .ep{display:flex;flex-direction:column;gap:14px;text-align:left}
     .ep-hero{display:flex;align-items:center;gap:14px;padding:14px 16px;border:1px solid var(--border);border-radius:14px;background:linear-gradient(135deg,var(--surface2),var(--surface))}
-    .ep-avatar{flex:none;display:flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,var(--blue,#2980b9),var(--blue-dk,#1a5276));color:#fff;font-size:1.05rem;font-weight:800;letter-spacing:.02em;box-shadow:0 6px 16px rgba(41,128,185,.35)}
+    .ep-avatar{position:relative;overflow:hidden;flex:none;display:flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,var(--blue,#2980b9),var(--blue-dk,#1a5276));color:#fff;font-size:1.05rem;font-weight:800;letter-spacing:.02em;box-shadow:0 6px 16px rgba(41,128,185,.35)}
+    .ep-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
     .ep-hero-text{min-width:0;flex:1}
     .ep-hero-name{font-size:1.05rem;font-weight:800;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .ep-hero-meta{margin-top:3px;font-size:.78rem;color:var(--text2);font-variant-numeric:tabular-nums}
@@ -403,7 +435,7 @@ function enrollmentPageStyles(){
 export async function renderEnrollmentManager(container, options){
   const {
     db, ref, get, remove, update, push, runTransaction, resultsPath,
-    isAdmin: adminOption, canManageGrade, user, toast, MicroModal, XLSX
+    isAdmin: adminOption, canManageGrade, user, toast, MicroModal, XLSX, onReportDownloaded
   } = options;
   const isAdmin = typeof adminOption === 'function' ? adminOption : () => !!adminOption;
   const canManage = grade => isAdmin() || !!(canManageGrade && canManageGrade(grade));
@@ -422,6 +454,7 @@ export async function renderEnrollmentManager(container, options){
         <div class="em-actions">
           <button type="button" class="em-btn em-btn--icon" data-enrollment-refresh title="Refresh" aria-label="Refresh">↻</button>
           <button type="button" class="em-btn" data-em-export title="Export the filtered list">⬇ Export</button>
+          <button type="button" class="em-btn" data-em-pdf title="Download the filtered list as a PDF report">📄 PDF</button>
           <button type="button" class="em-btn" data-enrollment-template style="display:none">⬇ Template</button>
           <button type="button" class="em-btn" data-enrollment-bulk style="display:none">⇪ Bulk add</button>
           <button type="button" class="em-btn" data-enrollment-backfill>Import learners for review</button>
@@ -465,6 +498,9 @@ export async function renderEnrollmentManager(container, options){
           <button type="button" class="em-chip" data-em-chip="inactive">Inactive<b data-em-chipn="inactive"></b></button>
         </div>
         <select class="em-select" data-em-grade aria-label="Filter by grade"><option value="">All grades</option></select>
+        <select class="em-select" data-em-age aria-label="Filter by age"><option value="">All ages</option></select>
+        <select class="em-select" data-em-uli aria-label="Filter by ULI"><option value="">All ULI</option><option value="has">Has ULI</option><option value="missing">Missing ULI</option><option value="std">Standard format (KEN…-#)</option><option value="nonstd">Not standard format</option></select>
+        <select class="em-select" data-em-asm aria-label="Filter by Assessment No"><option value="">All Assessment Nos</option><option value="has">Has Assessment No</option><option value="missing">Missing Assessment No</option><option value="kan">KAN format (KAN…)</option><option value="notkan">Not KAN format</option><option value="mismatch">Differs from Results</option></select>
         <button type="button" class="em-btn em-btn--sm" data-em-clear hidden>✕ Clear filters</button>
         <select data-enrollment-status hidden>
           <option value="">All statuses</option><option value="active">Active</option><option value="needs_review">Needs review</option><option value="inactive">Inactive</option>
@@ -477,9 +513,9 @@ export async function renderEnrollmentManager(container, options){
           <thead><tr>
             <th data-em-th="name"><button type="button" class="em-th" data-em-sort="name">Student</button></th>
             <th data-em-th="assessment"><button type="button" class="em-th" data-em-sort="assessment">Assessment No</button></th>
+            <th data-em-th="uli"><button type="button" class="em-th" data-em-sort="uli">ULI</button></th>
             <th data-em-th="grade"><button type="button" class="em-th" data-em-sort="grade">Grade</button></th>
             <th data-em-th="status"><button type="button" class="em-th" data-em-sort="status">Status</button></th>
-            <th data-em-th="departure"><button type="button" class="em-th" data-em-sort="departure">Departure</button></th>
             <th>Actions</th>
           </tr></thead>
           <tbody data-enrollment-body><tr><td colspan="6" class="em-empty"><span class="em-skel"></span></td></tr></tbody>
@@ -489,6 +525,57 @@ export async function renderEnrollmentManager(container, options){
     </div>`;
 
   const body = container.querySelector('[data-enrollment-body]');
+  const photoBox = document.createElement('div');
+  photoBox.className = 'em-photo-box';
+  photoBox.setAttribute('role', 'dialog');
+  photoBox.setAttribute('aria-modal', 'true');
+  photoBox.innerHTML = `<div class="em-photo-card">
+    <button type="button" class="em-photo-close" aria-label="Close photo">×</button>
+    <img data-em-photo-img alt="">
+    <div class="em-photo-info"><div class="em-photo-name" data-em-photo-name></div><div class="em-photo-meta" data-em-photo-meta></div></div>
+  </div>`;
+  container.appendChild(photoBox);
+  const photoBoxImg = photoBox.querySelector('[data-em-photo-img]');
+  const photoDobCache = new Map();
+  let photoBoxToken = 0;
+  const closePhotoBox = () => { photoBoxToken++; photoBox.classList.remove('open'); photoBoxImg.removeAttribute('src'); };
+  photoBox.addEventListener('click', event => {
+    if(event.target === photoBox || event.target.closest('.em-photo-close')) closePhotoBox();
+  });
+  document.addEventListener('keydown', event => {
+    if(event.key === 'Escape' && photoBox.classList.contains('open')) closePhotoBox();
+  });
+  async function openPhotoBox(row, src){
+    const token = ++photoBoxToken;
+    const name = row['Official Student Name'] || row.Name || 'Unnamed student';
+    const meta = photoBox.querySelector('[data-em-photo-meta]');
+    const classText = row.Grade || row.Class || 'Class not set';
+    const paint = ageText => { meta.innerHTML = `<span>🎓 ${enrollmentEscape(classText)}</span><span>🎂 ${enrollmentEscape(ageText)}</span>`; };
+    photoBoxImg.src = src || './Report-Cards/student_images/default.jpg';
+    photoBoxImg.alt = `${name} photo`;
+    photoBoxImg.onerror = () => { photoBoxImg.onerror = null; photoBoxImg.src = './Report-Cards/student_images/default.jpg'; };
+    photoBox.querySelector('[data-em-photo-name]').textContent = name;
+    const asm = row['Assessment No'];
+    if(photoDobCache.has(asm)) paint(photoDobCache.get(asm));
+    else paint('Loading age…');
+    photoBox.classList.add('open');
+    photoBox.querySelector('.em-photo-close').focus();
+    if(photoDobCache.has(asm)) return;
+    let ageText = 'Age not recorded';
+    try{
+      const [profileSnap, contactSnap] = await Promise.all([
+        get(ref(db, `enrollmentProfiles/${enrollmentProfileKey(asm)}`)),
+        get(ref(db, `studentContacts/${enrollmentContactKey(asm)}`))
+      ]);
+      const profile = profileSnap.exists() ? profileSnap.val() || {} : {};
+      const legacy = contactSnap.exists() ? contactSnap.val() || {} : {};
+      ageText = enrollmentAgeText(Object.prototype.hasOwnProperty.call(profile, 'dateOfBirth') ? profile.dateOfBirth : legacy.dob) || ageText;
+    }catch(error){
+      console.warn('Could not load date of birth for photo view:', error);
+    }
+    photoDobCache.set(asm, ageText);
+    if(token === photoBoxToken) paint(ageText);
+  }
   const backfillButton = container.querySelector('[data-enrollment-backfill]');
   const alignState = { blocked: false };
   const dedupeButton = container.querySelector('[data-enrollment-dedupe]');
@@ -509,6 +596,43 @@ export async function renderEnrollmentManager(container, options){
   const gradeSelect = container.querySelector('[data-em-grade]');
   const clearButton = container.querySelector('[data-em-clear]');
   const exportButton = container.querySelector('[data-em-export]');
+  const pdfButton = container.querySelector('[data-em-pdf]');
+  const ageSelect = container.querySelector('[data-em-age]');
+  const uliSelect = container.querySelector('[data-em-uli]');
+  const asmSelect = container.querySelector('[data-em-asm]');
+  const ageState = { status: 'idle', profile: {}, contact: {} };   // idle | loading | ready | failed
+  const ageOf = row => {
+    const asm = row['Assessment No'];
+    if(!asm || ageState.status !== 'ready') return null;
+    const pKey = enrollmentProfileKey(asm);
+    const text = enrollmentAgeText(pKey in ageState.profile ? ageState.profile[pKey] : ageState.contact[enrollmentContactKey(asm)]);
+    return text ? parseInt(text, 10) : null;
+  };
+  const uliStandard = row => /^KEN\d{6}[A-Z0-9]{6,10}-\d$/i.test(String(row.ULI || '').trim());
+  const uliMissing = row => !String(row.ULI || '').replace(/[\s\-–—]/g, '');
+  const asmMissing = row => { const v = String(row['Assessment No'] || '').trim(); return !v || /^-+$/.test(v) || /^pending/i.test(v); };
+  const asmIsKan = row => /^KAN/i.test(String(row['Assessment No'] || '').trim());
+  const asmDiffers = row => !!row._resultsNo && enrollmentKey(row._resultsNo) !== enrollmentKey(row['Assessment No']);
+  async function loadAges(){
+    ageState.status = 'loading';
+    try{
+      const [profiles, contacts] = await Promise.all([get(ref(db, 'enrollmentProfiles')), get(ref(db, 'studentContacts'))]);
+      const pick = (snapshot, field) => {
+        const out = {};
+        if(snapshot.exists()) Object.entries(snapshot.val() || {}).forEach(([key, value]) => {
+          if(value && Object.prototype.hasOwnProperty.call(value, field)) out[key] = value[field];
+        });
+        return out;
+      };
+      ageState.profile = pick(profiles, 'dateOfBirth');
+      ageState.contact = pick(contacts, 'dob');
+      ageState.status = 'ready';
+    }catch(error){
+      console.warn('Could not load dates of birth for the age filter', error);
+      ageState.status = 'failed';
+    }
+    renderRows();
+  }
   const pager = container.querySelector('[data-em-pager]');
   const view = { sortKey: 'name', sortDir: 'asc', page: 1, pageSize: 25 };
   let filteredRows = [];
@@ -519,9 +643,9 @@ export async function renderEnrollmentManager(container, options){
   const sortValue = {
     name: row => nameOf(row),
     assessment: row => String(row['Assessment No'] || ''),
+    uli: row => String(row.ULI || ''),
     grade: row => gradeOf(row),
-    status: row => statusOrder[rowStatus(row)] ?? 9,
-    departure: row => Number(row.exitAt) || (row.exitAt ? Date.parse(row.exitAt) || 0 : 0)
+    status: row => statusOrder[rowStatus(row)] ?? 9
   };
   function compareRows(a, b){
     const get = sortValue[view.sortKey] || sortValue.name;
@@ -553,8 +677,10 @@ export async function renderEnrollmentManager(container, options){
     resetPage(); renderRows();
   }));
   gradeSelect.addEventListener('change', () => { resetPage(); renderRows(); });
+  [ageSelect, uliSelect, asmSelect].forEach(select => select.addEventListener('change', () => { resetPage(); renderRows(); }));
   clearButton.addEventListener('click', () => {
     searchInput.value = ''; gradeSelect.value = ''; statusFilter.value = '';
+    ageSelect.value = ''; uliSelect.value = ''; asmSelect.value = '';
     syncFilterUi(); resetPage(); renderRows(); searchInput.focus();
   });
   searchInput.addEventListener('keydown', event => {
@@ -831,7 +957,7 @@ export async function renderEnrollmentManager(container, options){
     if(total <= 10){ pager.innerHTML = ''; return; }
     pager.innerHTML = `
       <div class="em-pager-l"><span>Rows per page</span>
-        <select class="em-select" data-em-size aria-label="Rows per page">${[10, 25, 50, 100].map(n => `<option value="${n}"${n === view.pageSize ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
+        <select class="em-select" data-em-size data-pdf-ignore aria-label="Rows per page">${[10, 25, 50, 100].map(n => `<option value="${n}"${n === view.pageSize ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
       <div class="em-pager-r"><span>${from + 1}–${from + shown} of ${total}</span>
         <button type="button" class="em-btn em-btn--sm" data-em-page="-1" ${view.page <= 1 ? 'disabled' : ''} aria-label="Previous page">‹ Prev</button>
         <span>Page ${view.page} / ${pages}</span>
@@ -845,6 +971,49 @@ export async function renderEnrollmentManager(container, options){
     }));
   }
 
+  async function exportPdf(){
+    if(!filteredRows.length){ notify('Nothing to export for the current filters.', 'warning'); return; }
+    const statusName = status => status === 'needs_review' ? 'Needs review' : status === 'inactive' ? 'Inactive' : 'Active';
+    const counts = { active: 0, needs_review: 0, inactive: 0 };
+    const rows = [...filteredRows];
+    rows.forEach(row => { counts[rowStatus(row)] = (counts[rowStatus(row)] || 0) + 1; });
+    const exitText = row => {
+      const date = row.exitAt ? new Date(typeof row.exitAt === 'number' ? row.exitAt : String(row.exitAt)) : null;
+      return date && !Number.isNaN(date.getTime()) ? date.toISOString().slice(0, 10) : '';
+    };
+    const person = (user && user()) || {};
+    pdfButton.disabled = true;
+    try{
+      await downloadReportPdf({
+        title: 'STUDENT ENROLLMENT REPORT',
+        listHeading: 'ENROLLED LEARNERS',
+        countNoun: 'LEARNER',
+        fileName: 'enrollment',
+        columns: [
+          { header: 'Student', width: 70 }, { header: 'Assessment No', width: 38 }, { header: 'ULI', width: 38 },
+          { header: 'Grade', width: 36 }, ...(ageState.status === 'ready' ? [{ header: 'Age', width: 18 }] : []),
+          { header: 'Status', width: 30 }, { header: 'Departure' }
+        ],
+        body: rows.map(row => [
+          nameOf(row), row['Assessment No'] || '—', row.ULI || '—',
+          row.enrollmentProfileConfirmed === true || row._gradeSource === 'exam' ? gradeOf(row) || '—' : 'Needs confirmation',
+          ...(ageState.status === 'ready' ? [ageOf(row) ?? '—'] : []),
+          statusName(rowStatus(row)), exitText(row) || '—'
+        ]),
+        info: [['Status', statusFilter.value ? statusName(statusFilter.value) : 'All statuses'], ...collectFilterInfo(container)],
+        summary: [['Learners listed', rows.length], ['Active', counts.active], ['Needs review', counts.needs_review], ['Inactive', counts.inactive]],
+        preparedBy: person.name || person.displayName || person.email || '',
+        refPrefix: 'EN', qrPrefix: 'KANYADET-ENROLLMENT',
+        onDownloaded: info => { if(typeof onReportDownloaded === 'function') onReportDownloaded({ report: 'Enrollment', ...info }); }
+      });
+      notify(`PDF downloaded for ${rows.length} learner${rows.length === 1 ? '' : 's'}.`, 'success');
+    }catch(error){
+      notify('Could not create the PDF: ' + error.message, 'error');
+    }finally{
+      pdfButton.disabled = !filteredRows.length;
+    }
+  }
+
   function exportList(){
     if(!filteredRows.length){ notify('Nothing to export for the current filters.', 'warning'); return; }
     const safe = value => { const t = String(value ?? ''); return /^[=+\-@\t\r]/.test(t) ? "'" + t : t; };
@@ -856,6 +1025,7 @@ export async function renderEnrollmentManager(container, options){
         'ULI': safe(row.ULI || ''),
         'Assessment No': safe(row['Assessment No'] || ''),
         'Grade': row.enrollmentProfileConfirmed === true ? safe(gradeOf(row)) : 'Needs confirmation',
+        ...(ageState.status === 'ready' ? { 'Age': ageOf(row) ?? '' } : {}),
         'Status': status === 'needs_review' ? 'Needs review' : status === 'inactive' ? 'Inactive' : 'Active',
         'Departure date': exit && !Number.isNaN(exit.getTime()) ? exit.toISOString().slice(0, 10) : ''
       };
@@ -925,7 +1095,18 @@ export async function renderEnrollmentManager(container, options){
     gradeSelect.innerHTML = '<option value="">All grades</option>' +
       grades.map(g => `<option value="${enrollmentEscape(g)}"${g === chosenGrade ? ' selected' : ''}>${enrollmentEscape(g)}</option>`).join('');
     gradeSelect.value = chosenGrade;
-    clearButton.hidden = !(queryText || selectedStatus || chosenGrade);
+    const ageValues = [...new Set(scopedRows.map(ageOf).filter(a => a !== null))].sort((a, b) => a - b);
+    const ageCounts = new Map();
+    scopedRows.forEach(row => { const a = ageOf(row); ageCounts.set(a, (ageCounts.get(a) || 0) + 1); });
+    const chosenAge = ageSelect.value === 'none' || ageValues.map(String).includes(ageSelect.value) ? ageSelect.value : '';
+    ageSelect.disabled = ageState.status !== 'ready';
+    ageSelect.title = ageState.status === 'failed' ? 'Dates of birth could not be loaded' : ageState.status === 'ready' ? '' : 'Loading dates of birth…';
+    ageSelect.innerHTML = '<option value="">' + (ageState.status === 'loading' ? 'Loading ages…' : ageState.status === 'failed' ? 'Age unavailable' : 'All ages') + '</option>' +
+      ageValues.map(a => `<option value="${a}"${String(a) === chosenAge ? ' selected' : ''}>Age ${a} (${ageCounts.get(a)})</option>`).join('') +
+      (ageState.status === 'ready' && ageCounts.get(null) ? `<option value="none"${chosenAge === 'none' ? ' selected' : ''}>Age not recorded (${ageCounts.get(null)})</option>` : '');
+    ageSelect.value = chosenAge;
+    const chosenUli = uliSelect.value, chosenAsm = asmSelect.value;
+    clearButton.hidden = !(queryText || selectedStatus || chosenGrade || chosenAge || chosenUli || chosenAsm);
     container.querySelectorAll('[data-em-th]').forEach(th => {
       th.setAttribute('aria-sort', th.dataset.emTh === view.sortKey ? (view.sortDir === 'asc' ? 'ascending' : 'descending') : 'none');
     });
@@ -935,6 +1116,9 @@ export async function renderEnrollmentManager(container, options){
       const assessmentNo = String(row['Assessment No'] || '').toLowerCase();
       return (!selectedStatus || selectedStatus === status) &&
         (!chosenGrade || gradeOf(row) === chosenGrade) &&
+        (!chosenAge || (chosenAge === 'none' ? ageOf(row) === null : ageOf(row) === Number(chosenAge))) &&
+        (!chosenUli || (chosenUli === 'missing' ? uliMissing(row) : chosenUli === 'std' ? uliStandard(row) : chosenUli === 'nonstd' ? !uliMissing(row) && !uliStandard(row) : !uliMissing(row))) &&
+        (!chosenAsm || (chosenAsm === 'missing' ? asmMissing(row) : chosenAsm === 'mismatch' ? asmDiffers(row) : chosenAsm === 'kan' ? asmIsKan(row) : chosenAsm === 'notkan' ? !asmMissing(row) && !asmIsKan(row) : !asmMissing(row))) &&
         (!queryText || name.includes(queryText) || assessmentNo.includes(queryText) || String(row.ULI || '').toLowerCase().includes(queryText));
     }).sort(compareRows);
     filteredRows = filtered;
@@ -943,6 +1127,7 @@ export async function renderEnrollmentManager(container, options){
     const from = (view.page - 1) * view.pageSize;
     const visible = filtered.slice(from, from + view.pageSize);
     exportButton.disabled = !filtered.length;
+    pdfButton.disabled = !filtered.length;
     renderPager(filtered.length, from, visible.length, pages);
 
     if(!visible.length){
@@ -987,21 +1172,22 @@ export async function renderEnrollmentManager(container, options){
           (rest.length ? `<details class="em-menu"><summary aria-label="More actions for ${enrollmentEscape(personName)}">⋯</summary><div class="em-menu-list">${rest.map(item => act(index, item.action, item.label, item.danger ? 'is-danger' : item.warn ? 'is-warn' : '')).join('')}</div></details>` : '') +
           '</div>';
       }
-      return `<tr>
+      const rowClickable = isAdmin() && !row._pendingBackfill;
+      return `<tr${rowClickable ? ` class="em-row-click" data-row-open="${index}" title="Open edit profile"` : ''}>
         <td><div class="em-person">
-          <span class="em-avatar" data-enrollment-photo-wrap style="--em-ring:${ring}">
+          <span class="em-avatar" data-enrollment-photo-wrap data-row="${index}" role="button" tabindex="0" aria-label="View ${enrollmentEscape(personName)} photo" style="--em-ring:${ring}">
             <img data-enrollment-photo alt="" loading="lazy" referrerpolicy="no-referrer">
             <span data-enrollment-initials hidden>${enrollmentEscape(enrollmentInitials(personName))}</span>
           </span>
           <div class="em-person-text">
             <div class="em-name">${enrollmentEscape(personName)}</div>
-            <div class="em-meta">ULI ${enrollmentEscape(row.ULI || '—')}${parentFlag(row)}</div>
+            <div class="em-meta">${parentFlag(row)}</div>
           </div>
         </div></td>
         <td data-label="Assessment No"><span class="em-mono">${enrollmentEscape(row['Assessment No'] || '—')}</span>${row._resultsNo && enrollmentKey(row._resultsNo) !== enrollmentKey(row['Assessment No']) ? `<div style="font-size:.68rem;color:var(--orange,#e67e22);font-weight:700" title="The Results portal uses a different spelling">Results: ${enrollmentEscape(row._resultsNo)}</div>` : ''}</td>
+        <td data-label="ULI"><span class="em-uli" title="${enrollmentEscape(row.ULI || '')}">${enrollmentEscape(row.ULI || '—')}</span></td>
         <td data-label="Grade"><span class="em-grade${(confirmed || fromExam) ? '' : ' em-grade--warn'}" title="${enrollmentEscape(gradeTip)}">${enrollmentEscape(gradeLabel)}</span></td>
         <td data-label="Status"><span class="em-pill em-pill--${status}">${label}</span></td>
-        <td data-label="Departure">${row.exitAt ? enrollmentEscape(formatDate(row.exitAt)) : '<span class="em-muted">—</span>'}</td>
         <td class="em-td-actions">${actions}</td>
       </tr>`;
     }).join('');
@@ -1022,6 +1208,22 @@ export async function renderEnrollmentManager(container, options){
         if(initials) initials.hidden = false;
       });
       image.src = photoCandidates[index][0];
+    });
+    body.querySelectorAll('tr[data-row-open]').forEach(tr => tr.addEventListener('click', event => {
+      if(event.target.closest('button, a, summary, details, input, select, textarea, [data-enrollment-photo-wrap]')) return;
+      handleAction(visible[Number(tr.dataset.rowOpen)], 'profile').catch(error =>
+        notify('Could not open the profile: ' + error.message, 'error')
+      );
+    }));
+    body.querySelectorAll('[data-enrollment-photo-wrap]').forEach(wrap => {
+      const show = () => {
+        const img = wrap.querySelector('[data-enrollment-photo]');
+        openPhotoBox(visible[Number(wrap.dataset.row)], img && !img.hidden && img.complete && img.naturalWidth ? img.currentSrc || img.src : '');
+      };
+      wrap.addEventListener('click', show);
+      wrap.addEventListener('keydown', event => {
+        if(event.key === 'Enter' || event.key === ' '){ event.preventDefault(); show(); }
+      });
     });
     body.querySelectorAll('[data-enrollment-action]').forEach(button => {
       const row = visible[Number(button.dataset.row)];
@@ -1109,6 +1311,7 @@ export async function renderEnrollmentManager(container, options){
       }
       await loadParentTraffic();
       renderRows();
+      if(ageState.status !== 'loading') loadAges();
     }catch(error){
       body.innerHTML = `<tr><td colspan="6" class="em-empty em-empty--err"><strong>Could not load enrollment records</strong>${enrollmentEscape(error.message)}</td></tr>`;
     }
@@ -2022,7 +2225,7 @@ export async function renderEnrollmentManager(container, options){
     const html = `
       <div class="ep">
         <div class="ep-hero">
-          <div class="ep-avatar" aria-hidden="true">${enrollmentEscape(enrollmentInitials(publicName))}</div>
+          <div class="ep-avatar" aria-hidden="true"><span data-ep-initials>${enrollmentEscape(enrollmentInitials(publicName))}</span><img data-ep-photo alt="" hidden referrerpolicy="no-referrer"></div>
           <div class="ep-hero-text">
             <div class="ep-hero-name">${enrollmentEscape(publicName || 'Unnamed student')}</div>
             <div class="ep-hero-meta">Assessment No ${enrollmentEscape(row['Assessment No'] || '—')}${row.ULI ? ` · ULI ${enrollmentEscape(row.ULI)}` : ''}</div>
@@ -2030,6 +2233,7 @@ export async function renderEnrollmentManager(container, options){
           <div class="ep-tags">
             <span class="ep-tag">${enrollmentEscape(currentGrade || 'Grade not confirmed')}</span>
             <span class="ep-tag ep-tag--${currentStatus}">${statusText}</span>
+            ${row.exitAt ? `<span class="ep-tag" title="Departure date">🚪 Departed ${enrollmentEscape(formatDate(row.exitAt))}</span>` : ''}
           </div>
         </div>
         <nav class="ep-nav" aria-label="Profile sections">
@@ -2090,6 +2294,23 @@ export async function renderEnrollmentManager(container, options){
       width: 840,
       confirmText: 'Save profile',
       onOpen: modal => {
+        const heroPhoto = modal.querySelector('[data-ep-photo]');
+        if(heroPhoto){
+          const heroInitials = modal.querySelector('[data-ep-initials]');
+          const heroCandidates = enrollmentPhotoCandidates(row);
+          let heroIndex = 0;
+          heroPhoto.addEventListener('load', () => {
+            heroPhoto.hidden = false;
+            if(heroInitials) heroInitials.hidden = true;
+          });
+          heroPhoto.addEventListener('error', () => {
+            heroIndex++;
+            if(heroIndex < heroCandidates.length){ heroPhoto.src = heroCandidates[heroIndex]; return; }
+            heroPhoto.hidden = true;
+            if(heroInitials) heroInitials.hidden = false;
+          });
+          heroPhoto.src = heroCandidates[0];
+        }
         const scroller = modal.querySelector('.ep-body');
         const tabs = [...modal.querySelectorAll('[data-ep-jump]')];
         const sections = tabs.map(tab => modal.querySelector(`#ep-sec-${tab.dataset.epJump}`));
@@ -2341,6 +2562,27 @@ export async function renderEnrollmentManager(container, options){
       }
     }
     await update(ref(db), updates);
+    // Keep the learner's exam records showing the same name and ULI. Best-effort and separate from the save above,
+    // so a rules problem on exam records can never block the profile itself. Grade is NOT copied: it is per exam.
+    let examSynced = 0, examSyncFailed = false;
+    try{
+      const identity = {};
+      Object.entries(root || {}).forEach(([id, record]) => {
+        if(id === ENROLLMENT_NODE || !record || typeof record !== 'object' || enrollmentOnlyRecord(record)) return;
+        if(enrollmentMatchKey(enrollmentAssessmentNo(record)) !== enrollmentMatchKey(oldNo)) return;
+        let touched = false;
+        const nameField = record['Official Student Name'] !== undefined ? 'Official Student Name' : record.Name !== undefined ? 'Name' : '';
+        if(nameField && values.officialName && record[nameField] !== values.officialName){ identity[`${resultsPath}/${id}/${nameField}`] = values.officialName; touched = true; }
+        if(values.uli && record.ULI !== values.uli){ identity[`${resultsPath}/${id}/ULI`] = values.uli; touched = true; }
+        if(touched) examSynced++;
+      });
+      if(examSynced) await update(ref(db), identity);
+    }catch(error){
+      examSynced = 0; examSyncFailed = true;
+      console.warn('Could not copy name/ULI to exam records', error);
+    }
+    if(examSynced) notify(`Name/ULI also updated on ${examSynced} exam record${examSynced === 1 ? '' : 's'}.`, 'success');
+    if(examSyncFailed) notify('Profile saved, but the name/ULI could not be copied to the learner’s exam records.', 'warning');
     notify(
       renamed
         ? 'Enrollment profile saved. Assessment No changed and the learner’s records were moved to the new number.' +
@@ -2663,6 +2905,7 @@ export async function renderEnrollmentManager(container, options){
   });
   searchInput.addEventListener('input', () => { resetPage(); renderRows(); });
   exportButton.addEventListener('click', exportList);
+  pdfButton.addEventListener('click', exportPdf);
   inboxButton.addEventListener('click', () => openInbox().catch(error => notify('Could not open parent responses: ' + error.message, 'error')));
   requestButton.addEventListener('click', () => {
     const scope = filteredRows.length === data.rows.length ? 'all learners' : 'current filter';

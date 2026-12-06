@@ -2058,8 +2058,8 @@
             </div>
             <div class="table-wrap">
               <table>
-                <thead><tr><th>Learner</th><th>ULI</th><th>Status</th></tr></thead>
-                <tbody id="att-tbody"><tr><td colspan="3" class="muted">Select a grade to begin.</td></tr></tbody>
+                <thead><tr><th>Learner</th><th>Assessment No</th><th>ULI</th><th>Status</th></tr></thead>
+                <tbody id="att-tbody"><tr><td colspan="4" class="muted">Select a grade to begin.</td></tr></tbody>
               </table>
             </div>
           </div>
@@ -3934,6 +3934,7 @@
     import { SessionManager } from './js/session-manager.js';
     import { mountHomeContacts } from './js/home-contacts-view.js?v=20261203-11';
     import { renderEnrollmentManager } from './js/enrollment-manager.js';
+    import { downloadReportPdf, collectFilterInfo } from './js/report-pdf.js';
     import { summarizeLearners, enrollmentRows as coreEnrollmentRows, learnerStatus, enrollmentMatchKey as coreMatchKey } from './js/enrollment-core.js';
     // import { SessionManager } from 'https://kanyadet-school-admin.web.app/js/session-manager.js';
 
@@ -5229,6 +5230,7 @@
             email: state.user?.email || ''
           }),
           MicroModal: window.MicroModal,
+          onReportDownloaded: info => logAudit('Downloaded Enrollment PDF', 'Students', { extra: `${info.rows} learners · ${info.pages} page(s) · ref ${info.reportRef}` }),
           toast: (message, type) => toast(message, type === 'success' ? 'ok' : type === 'error' ? 'err' : type)
         });
       }catch(error){
@@ -6918,10 +6920,10 @@
       updateAttKpis();
       updateDashAttendance();
     }
-    async function loadAttendanceForDate(date){
+    async function loadAttendanceForDate(date, force){
       const snap = await get(ref(db, `${ATTENDANCE_PATH}/${date}`));
       const data = snap.exists() ? snap.val() : {};
-      if(cacheChanged('attendance_'+date, data)) computeAttendance(data);
+      if(cacheChanged('attendance_'+date, data) || force) computeAttendance(data);
     }
 
     // Paints the UI instantly from whatever was cached on a previous visit,
@@ -7401,40 +7403,29 @@
           expandedId = null;
           rerender();
         });
-        $('drill-print-btn')?.addEventListener('click', () => {
+        $('drill-print-btn')?.addEventListener('click', async () => {
           if(!list.length){ toast('No students to print.','warn'); return; }
-          if(!window.jspdf){ toast('PDF library loading — try again in a moment.','warn'); return; }
-          const { jsPDF } = window.jspdf;
-          const doc = new jsPDF('portrait');
-          const W = doc.internal.pageSize.width;
-
-          const subtitle = `${seg.label.toUpperCase()}${modalGrade ? ` — ${modalGrade.toUpperCase()}` : ' — ALL GRADES'}`;
-          const bannerH = 26;
-          doc.setFillColor(41,128,185); doc.rect(0,0,W,bannerH,'F');
-          doc.setTextColor(255,255,255); doc.setFontSize(14); doc.setFont(undefined,'bold');
-          doc.text('KANYADET PRIMARY & JUNIOR SCHOOL', W/2, 12, {align:'center'});
-          doc.setFontSize(10); doc.setFont(undefined,'normal');
-          doc.text(subtitle, W/2, 20, {align:'center'});
-          doc.setTextColor(0,0,0);
-          doc.setFontSize(8);
-          doc.text(`Generated: ${new Date().toLocaleDateString()}  ·  Total: ${list.length}`, 10, bannerH+8);
-
           const sorted = [...list].sort((a,b) => studentGrade(a).localeCompare(studentGrade(b),undefined,{numeric:true}) || studentName(a).localeCompare(studentName(b)));
-          const tableData = sorted.map((s,i) => [i+1, studentName(s), studentGrade(s), studentGender(s), isPlaceholder(studentUli(s)) ? '—' : studentUli(s)]);
-          doc.autoTable({
-            head: [['#','Student','Grade','Gender','ULI']],
-            body: tableData,
-            startY: bannerH+13,
-            margin: {left:10,right:10},
-            styles: {fontSize:8, cellPadding:2.5},
-            headStyles: {fillColor:[41,128,185], textColor:[255,255,255]},
-            alternateRowStyles: {fillColor:[245,247,250]}
-          });
-
-          const fileSlug = seg.label.toLowerCase().replace(/[^a-z0-9]+/g,'-');
-          const gradeSlug = modalGrade ? '-' + modalGrade.toLowerCase().replace(/[^a-z0-9]+/g,'-') : '';
-          doc.save(`students-${fileSlug}${gradeSlug}-${todayISO()}.pdf`);
-          toast(`Downloaded ${list.length} students (${seg.label}${modalGrade ? `, ${modalGrade}` : ''})`,'ok');
+          const girls = sorted.filter(s => /^f/i.test(studentGender(s))).length;
+          const boys = sorted.filter(s => /^m/i.test(studentGender(s))).length;
+          try{
+            await downloadReportPdf({
+              title: `STUDENTS REPORT — ${seg.label.toUpperCase()}`,
+              listHeading: 'STUDENTS',
+              countNoun: 'STUDENT',
+              fileName: `students-${seg.label}`,
+              columns: [{ header: 'Student', width: 90 }, { header: 'Grade', width: 40 }, { header: 'Gender', width: 30 }, { header: 'ULI' }],
+              body: sorted.map(s => [studentName(s), studentGrade(s), studentGender(s) || '—', isPlaceholder(studentUli(s)) ? '—' : studentUli(s)]),
+              info: [['Group', seg.label], ['Grade', modalGrade || 'All grades']],
+              summary: [['Students listed', sorted.length], ['Boys', boys], ['Girls', girls]],
+              preparedBy: state.user?.displayName || state.user?.email || '',
+              refPrefix: 'ST', qrPrefix: 'KANYADET-STUDENTS',
+              onDownloaded: info => logAudit('Downloaded Students PDF', 'Students', { extra: `${seg.label}${modalGrade ? ' · ' + modalGrade : ''} · ${info.rows} students · ref ${info.reportRef}` })
+            });
+            toast(`Downloaded ${list.length} students (${seg.label}${modalGrade ? `, ${modalGrade}` : ''})`,'ok');
+          }catch(error){
+            toast('Could not create the PDF: ' + error.message,'err');
+          }
         });
         document.querySelectorAll('#dmodal-body [data-drill-id]').forEach(row => {
           row.addEventListener('click', () => {
@@ -8176,7 +8167,7 @@
     /* ── Attendance ── */
     $('att-date').value = todayISO();
     $('att-date').addEventListener('change', async () => {
-      await loadAttendanceForDate($('att-date').value || todayISO());
+      await loadAttendanceForDate($('att-date').value || todayISO(), true);
       renderAttendance();
     });
     $('att-grade').addEventListener('change', renderAttendance);
@@ -8187,16 +8178,16 @@
       const q = ($('att-search').value||'').trim().toLowerCase();
       const body = $('att-tbody');
       if(!grade){
-        body.innerHTML = '<tr><td colspan="3" class="muted">Select a grade to begin.</td></tr>';
+        body.innerHTML = '<tr><td colspan="4" class="muted">Select a grade to begin.</td></tr>';
         updateAttKpis();
         return;
       }
       let list = state.students.filter(s => studentGrade(s) === grade);
-      if(q) list = list.filter(s => [studentName(s), studentUli(s)].join(' ').toLowerCase().includes(q));
+      if(q) list = list.filter(s => [studentName(s), studentUli(s), s['Assessment No'] || s.AssessmentNumber || ''].join(' ').toLowerCase().includes(q));
       list.sort((a,b) => studentName(a).localeCompare(studentName(b)));
 
       if(!list.length){
-        body.innerHTML = '<tr><td colspan="3" class="muted">No learners in this grade.</td></tr>';
+        body.innerHTML = '<tr><td colspan="4" class="muted">No learners in this grade.</td></tr>';
         updateAttKpis();
         return;
       }
@@ -8206,7 +8197,8 @@
         const st = state.attDraft[id] || 'P';
         if(!state.attDraft[id]) state.attDraft[id] = 'P';
         return `<tr data-sid="${escapeHtml(id)}">
-          <td><strong style="color:var(--text)">${escapeHtml(studentName(s))}</strong></td>
+          <td><div class="stu-name-cell">${makePhotoAvatar(studentName(s), studentGrade(s), 'stu-av-sm')}<strong style="color:var(--text)">${escapeHtml(studentName(s))}</strong></div></td>
+          <td>${escapeHtml(s['Assessment No'] || s.AssessmentNumber || '—')}</td>
           <td class="mono">${escapeHtml(studentUli(s))}</td>
           <td>
             <div class="att-actions">
