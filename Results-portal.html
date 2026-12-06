@@ -13568,7 +13568,10 @@ let _enrollCore = null;
 (function(){
   const done = m => { _enrollCore = m; try{ if(typeof allData !== 'undefined' && allData.length) renderKPIs(); }catch(e){} };
   import('./js/enrollment-core.js').then(done).catch(() =>
-    import('https://kanyadet-school-admin.web.app/js/enrollment-core.js').then(done).catch(() => {}));
+    import('https://kanyadet-school-admin.web.app/js/enrollment-core.js').then(done).catch(() => {
+      // Both network copies failed: use the copy embedded in this page so Enrollment still drives every count and roster.
+      if(window.__ENROLL_CORE_EMBEDDED__){ console.warn('[Enrollment] using the embedded enrollment-core copy'); done(window.__ENROLL_CORE_EMBEDDED__); }
+    }));
 })();
 
 function renderKPIs(){
@@ -18263,7 +18266,10 @@ async function computeLiveMissingScoresForExam(grade, compound){
   // Roster = Enrollment (same rule as loadQuickEntry); a locked exam with records keeps its saved roster.
   const _lk = _lockedTerms[_lockKeyFor(compound)];
   let rosterSource = (useExact && _lk && _lk.locked) ? rosterRows : await _qeEnrollmentRosterRows(grade);
-  if(!rosterSource) rosterSource = rosterRows;
+  if(!rosterSource){
+    console.warn('[Quick Entry] missing-scores check: Enrollment unreadable ('+(window._qeEnrollFailReason||'unknown')+') — using exam records for '+compound);
+    rosterSource = rosterRows;
+  }
 
   // Dedup exactly like loadQuickEntry: Assessment No → ULI → name.
   const seenAsmNo = new Set(), seenULI = new Set(), seenNoIdName = new Set();
@@ -25716,6 +25722,7 @@ async function loadQuickEntry(){
     _qeShowSheetLoading(false);
     const tableCard = document.getElementById('qe-table-card');
     if(tableCard) tableCard.style.display = 'none';
+    _qeClearRosterSourceWarning();
     ['qe-offline-banner','qe-pending-banner','qe-draft-banner','qe-lock-banner'].forEach(id=>{
       const b = document.getElementById(id);
       if(b){ b.style.display = 'none'; b.innerHTML = ''; }
@@ -25744,6 +25751,7 @@ async function loadQuickEntry(){
   _qeStopWatchingRawConfig();   // same for the previous sheet's marking-scheme listener
   _qeGrade = selGrade;
   _qeCompound = selCompound;
+  _qeClearRosterSourceWarning(); // re-shown below only if THIS load has to fall back to exam records
   _qeDirtyCells = new Set();   // fresh sheet load — nothing unsaved yet
   _qePendingCells = new Set(); // nothing queued to write yet either
   _qeSubjectRawMode = {};      // reset to plain percentage for every subject until the real,
@@ -25788,7 +25796,9 @@ async function loadQuickEntry(){
     if(mySeq !== _qeLoadSeq) return;
     if(_enr){ rosterSourceRows = _enr; }
     else{
-      notify('⚠️ Could not read Enrollment — showing the results roster instead. Reload to retry.','warn',7000);
+      // Fallback: past exam records. For a new exam this is the latest term on file, so say so loudly and keep it on screen.
+      notify('⚠️ Could not read Enrollment — this roster comes from past exam records, not Enrollment. Reload to retry.','error',12000);
+      _qeShowRosterSourceWarning(window._qeEnrollFailReason);
       rosterSourceRows = rosterRows;
     }
   }
@@ -26144,18 +26154,48 @@ async function _qeEnsureEnrollCore(){
   for(const src of ['./js/enrollment-core.js','https://kanyadet-school-admin.web.app/js/enrollment-core.js']){
     try{ _enrollCore = await import(src); return _enrollCore; }catch(e){ /* try next location */ }
   }
+  // Last resort: the copy embedded in this page, so the roster still comes from Enrollment.
+  if(window.__ENROLL_CORE_EMBEDDED__){
+    console.warn('[Quick Entry] enrollment-core.js could not be loaded from the network — using the embedded copy.');
+    _enrollCore = window.__ENROLL_CORE_EMBEDDED__;
+    return _enrollCore;
+  }
   return null;
 }
+/* Why the last Enrollment read failed ('module' | 'database' | ''), shown to the teacher when the roster
+   falls back to exam records. */
+window._qeEnrollFailReason = '';
+function _qeShowRosterSourceWarning(reason){
+  _qeClearRosterSourceWarning();
+  const why = reason === 'database'
+    ? 'the Enrollment data could not be read from the database (check the connection)'
+    : reason === 'module'
+      ? 'the Enrollment module could not be loaded'
+      : 'Enrollment could not be read';
+  const el = document.createElement('div');
+  el.id = 'qe-roster-source-banner';
+  el.setAttribute('role','alert');
+  el.style.cssText = 'margin-top:12px;font-size:12px;line-height:1.55;background:rgba(231,76,60,.10);border:1px solid rgba(231,76,60,.45);border-radius:var(--radius-md);padding:10px 14px;color:var(--text)';
+  el.innerHTML = '<strong style="color:#e74c3c">⚠️ This roster is NOT from Enrollment.</strong> It was built from past exam records because ' + why +
+    '. Learners who have joined, left or been promoted may be missing or wrong. Reload to retry, and tell the admin if it keeps happening before you submit scores.';
+  const anchor = document.getElementById('qe-draft-banner');
+  if(anchor && anchor.parentNode) anchor.parentNode.insertBefore(el, anchor);
+  else document.body.appendChild(el);
+}
+function _qeClearRosterSourceWarning(){
+  const el = document.getElementById('qe-roster-source-banner'); if(el) el.remove();
+}
 async function _qeEnrollmentRosterRows(grade){
+  window._qeEnrollFailReason = '';
   const core = await _qeEnsureEnrollCore();
-  if(!core) return null;
+  if(!core){ window._qeEnrollFailReason = 'module'; return null; }
   let root = window._enrollmentRoot;
   if(!root || !Object.keys(root).length){
     try{
       const {ref, get} = window._fb;
       const snap = await get(ref(db, DB_PATH));
       root = snap.exists() ? snap.val() : {};
-    }catch(err){ console.warn('[Quick Entry] Could not load the enrollment roster:', err); return null; }
+    }catch(err){ console.warn('[Quick Entry] Could not load the enrollment roster:', err); window._qeEnrollFailReason = 'database'; return null; }
   }
   const want = core.shortGrade(grade);
   if(!want) return [];
@@ -28817,6 +28857,7 @@ function _qeClearLoadedSheet(){
   if(statusEl) statusEl.textContent = '';
   const finalStatusEl = document.getElementById('qe-final-status');
   if(finalStatusEl) finalStatusEl.textContent = '';
+  _qeClearRosterSourceWarning();
   ['qe-offline-banner','qe-pending-banner','qe-draft-banner','qe-lock-banner','qe-deadline-splash','qe-rawtip-banner','qe-rawmode-banner'].forEach(id=>{
     const el = document.getElementById(id);
     if(el) el.style.display = 'none';
@@ -35225,6 +35266,562 @@ document.addEventListener('click', function(e) {
   }
   // Start polling after a short delay so main portal Firebase init can finish
   setTimeout(() => tryBoot(0), 500);
+})();
+</script>
+<script id="enrollment-core-embedded">
+/* Embedded copy of enrollment-core.js. Used ONLY when ./js/enrollment-core.js and the hosted copy both fail to load
+   (for example a cross-origin import blocked for lack of CORS headers), so Quick Entry never has to fall back to
+   building rosters from past exam records. Keep it in step with js/enrollment-core.js when that file changes. */
+window.__ENROLL_CORE_EMBEDDED__ = (function(){
+/**
+ * enrollment-core.js — the ONE definition of "who is a student".
+ *
+ * Pure functions (no DOM, no Firebase calls). Given the snapshot of the Results path
+ * (which holds the enrollment registry under ENROLLMENT_NODE plus every score record),
+ * enrollmentRows() returns one row per learner, deduplicated on enrollmentMatchKey
+ * (so 2026/001 and 2026001 are one learner). Enrollment, the Results portal dashboard
+ * and the Admin dashboard all count learners through this file, so they cannot drift apart.
+ */
+
+const ENROLLMENT_NODE = '__enrollment_registry_v1__';
+
+/* ── Grade from the latest exam record ───────────────────────────────────────
+   Exam identities look like "Grade 4-2026-B2-End-Term 2". "Latest" uses the
+   same ordering as the Results Portal (year -> cycle letter -> cycle number ->
+   term). The learner's grade is simply the grade on that latest record; it is
+   never moved up automatically. */
+
+
+function enrollmentAssessmentNo(record){
+  return String(record && (
+    record['Assessment No'] || record.AssessmentNo || record.assessmentNo || record.assessmentNumber || ''
+  )).trim();
+}
+
+function enrollmentKey(value){
+  return encodeURIComponent(String(value || '').trim()).replace(/[.!'()*]/g, char =>
+    '%' + char.charCodeAt(0).toString(16).toUpperCase()
+  );
+}
+
+// Identity used to decide whether two Assessment Nos are the same learner:
+// ignores case, "/", "-", dots and spaces, so 2026/001 and 2026001 match.
+function enrollmentMatchKey(value){
+  const text = String(value || '').trim();
+  return text.toLowerCase().replace(/[^a-z0-9]/g, '') || enrollmentKey(text);
+}
+
+function examSortKey(compound){
+  const c = String(compound || '');
+  const year = (c.match(/(\d{4})/) || ['', '0'])[1];
+  const cyc = c.match(/-([A-Za-z])(\d+)-/);
+  const letter = cyc ? cyc[1].toUpperCase() : 'A';
+  const num = cyc ? parseInt(cyc[2], 10) : 0;
+  const term = (c.match(/Term\s*(\d+)/i) || ['', '0'])[1];
+  return `${year}_${letter}_${String(num).padStart(2, '0')}_${String(term).padStart(2, '0')}`;
+}
+
+function examGradeInfo(record){
+  const label = String(record.Grade || record.Term || '').trim();
+  const gradeMatch = label.match(/Grade\s*(\d+)/i) || String(record.Class || '').match(/Grade\s*(\d+)/i);
+  if(!gradeMatch) return null;
+  const yearMatch = label.match(/(\d{4})/);
+  return {
+    label,
+    sortKey: examSortKey(label),
+    gradeNum: parseInt(gradeMatch[1], 10),
+    year: yearMatch ? parseInt(yearMatch[1], 10) : 0
+  };
+}
+
+function applyLatestExamGrade(row, exam){
+  if(!exam) return row;
+  const grade = `Grade ${exam.gradeNum}`;
+  const stored = String(row.Class || '').trim();
+  const stream = stored.match(/^Grade\s*\d+\s+(.+)$/i);
+  row._storedGrade = row.Grade || row.Class || '';
+  row.Grade = grade;
+  row.Class = stream ? `${grade} ${stream[1]}` : grade;
+  row._gradeSource = 'exam';
+  row._gradeExam = exam.label;
+  row._gradeBase = grade;
+  return row;
+}
+
+function enrollmentOnlyRecord(record){
+  return !!record && !!(
+    record.recordType === 'enrollment' ||
+    (record.enrolledFromAdmissionKey && !String(record.Term || '').trim())
+  );
+}
+
+function enrollmentRows(root){
+  const rows = new Map();
+  const addStored = (record, storage, storageKey) => {
+    const assessmentNo = enrollmentAssessmentNo(record) || String(storageKey || '').trim();
+    const key = enrollmentKey(assessmentNo);
+    if(!key) return;
+    const matchKey = enrollmentMatchKey(assessmentNo);
+    const next = {
+      ...record,
+      key,
+      'Assessment No': assessmentNo,
+      _storage: storage,
+      _storageKey: storageKey,
+      _pendingBackfill: false
+    };
+    const prev = rows.get(matchKey);
+    if(!prev){
+      rows.set(matchKey, next);
+      return;
+    }
+    // Same learner saved under two spellings (e.g. 2026/001 and 2026001): show one row,
+    // prefer the confirmed / active record, and keep the other in _duplicates for cleanup.
+    const rank = r => (r.enrollmentProfileConfirmed === true ? 4 : 0) +
+      ((r.enrollmentStatus || 'active') !== 'needs_review' ? 2 : 0) + (r._storage === 'registry' ? 1 : 0);
+    const [keep, drop] = rank(next) > rank(prev) ? [next, prev] : [prev, next];
+    const { _duplicates: droppedDupes = [], ...dropRow } = drop;
+    keep._duplicates = [...(keep._duplicates || []), ...droppedDupes, dropRow];
+    rows.set(matchKey, keep);
+  };
+
+  Object.entries(root || {}).forEach(([id, record]) => {
+    if(id !== ENROLLMENT_NODE && enrollmentOnlyRecord(record)) addStored(record, 'legacy', id);
+  });
+  const registry = root && root[ENROLLMENT_NODE] && typeof root[ENROLLMENT_NODE] === 'object'
+    ? root[ENROLLMENT_NODE]
+    : {};
+  Object.entries(registry).forEach(([key, record]) => {
+    if(record && typeof record === 'object') addStored(record, 'registry', key);
+  });
+
+  const scoreProfiles = new Map();
+  const latestExam = new Map();
+  const spellings = new Map();
+  let missingAssessmentNo = 0;
+  Object.entries(root || {}).forEach(([id, record]) => {
+    if(id === ENROLLMENT_NODE || !record || typeof record !== 'object' || enrollmentOnlyRecord(record)) return;
+    const assessmentNo = enrollmentAssessmentNo(record);
+    if(!assessmentNo){
+      missingAssessmentNo++;
+      return;
+    }
+    const key = enrollmentMatchKey(assessmentNo);
+    let profile = scoreProfiles.get(key);
+    if(!profile){
+      profile = {
+        key: enrollmentKey(assessmentNo),
+        'Assessment No': assessmentNo,
+        _pendingBackfill: true,
+        recordType: 'enrollment',
+        enrollmentStatus: 'needs_review'
+      };
+      scoreProfiles.set(key, profile);
+    }
+    const tally = spellings.get(key) || new Map();
+    tally.set(assessmentNo, (tally.get(assessmentNo) || 0) + 1);
+    spellings.set(key, tally);
+    const exam = examGradeInfo(record);
+    if(exam){
+      const seen = latestExam.get(key);
+      if(!seen || exam.sortKey > seen.sortKey) latestExam.set(key, exam);
+    }
+    if(!profile['Official Student Name']) profile['Official Student Name'] = record['Official Student Name'] || record.Name || '';
+    if(!profile.ULI && record.ULI) profile.ULI = record.ULI;
+  });
+
+  scoreProfiles.forEach((profile, key) => {
+    if(!rows.has(key)){
+      rows.set(key, profile);
+    }
+  });
+  // The Results portal's spelling of each Assessment No is the reference (most used wins).
+  const resultsNumbers = new Map();
+  spellings.forEach((tally, key) => {
+    resultsNumbers.set(key, Array.from(tally.entries()).sort((a, b) => b[1] - a[1])[0][0]);
+  });
+  rows.forEach((row, key) => {
+    // A year-end promotion (promotedForYear) holds the learner's new grade until they sit an exam in that new year.
+    const exam = latestExam.get(key);
+    const heldByPromotion = Number(row.promotedForYear) > 0 && (!exam || !exam.year || exam.year < Number(row.promotedForYear));
+    if(!heldByPromotion) applyLatestExamGrade(row, exam);
+    if(resultsNumbers.has(key)) row._resultsNo = resultsNumbers.get(key);
+  });
+  return { rows: Array.from(rows.values()), missingAssessmentNo, resultsNumbers, resultsSpellings: spellings };
+}
+
+
+/** The one stored form of an Assessment No: "/" and "-" removed (2026/001 -> 2026001). Use at every write. */
+function canonicalAssessmentNo(value){
+  const text = String(value || '').trim();
+  return text.replace(/[\/\-]/g, '') || text;
+}
+
+/** Match keys of learners marked inactive in Enrollment — used to keep them off new exam rosters. */
+function inactiveMatchKeys(root){
+  const out = new Set();
+  enrollmentRows(root || {}).rows.forEach(row => {
+    if(learnerStatus(row) === 'inactive') out.add(enrollmentMatchKey(row['Assessment No']));
+  });
+  return out;
+}
+
+/** Status of one enrollment row: 'active' | 'needs_review' | 'inactive'. */
+function learnerStatus(row){
+  return row.enrollmentStatus || (row._pendingBackfill ? 'needs_review' : 'active');
+}
+
+/**
+ * Headline numbers for a dashboard.
+ *   root       — the full Results-path snapshot value (registry + score records)
+ *   canSeeGrade — optional (gradeText) => boolean, to scope a class teacher to their grades
+ * Returns { active, needsReview, inactive, total } — "active" is THE student count.
+ */
+function summarizeLearners(root, { canSeeGrade } = {}){
+  const { rows } = enrollmentRows(root || {});
+  const out = { active: 0, needsReview: 0, inactive: 0, total: 0 };
+  rows.forEach(row => {
+    if(canSeeGrade && !canSeeGrade(row.Grade || row.Class)) return;
+    const s = learnerStatus(row);
+    out.total++;
+    if(s === 'needs_review') out.needsReview++;
+    else if(s === 'inactive') out.inactive++;
+    else out.active++;
+  });
+  return out;
+}
+
+/* "Grade 7 East" -> "Grade 7" ('' when there is no grade). */
+function shortGrade(value){
+  const m = String(value || '').match(/\bGrade\s*\d+\b/i);
+  return m ? m[0].replace(/\s+/g, ' ').trim() : '';
+}
+
+/** matchKey -> current "Grade N" for every learner Enrollment knows (promotion-aware). */
+function learnerGradeByKey(root){
+  const out = new Map();
+  enrollmentRows(root || {}).rows.forEach(row => {
+    const g = shortGrade(row.Grade || row.Class);
+    if(g) out.set(enrollmentMatchKey(row['Assessment No']), g);
+  });
+  return out;
+}
+
+/** Data-health report: the problems that make two screens disagree. */
+function reconcileReport(root){
+  const res = enrollmentRows(root || {});
+  const unregistered = [], noScores = [], spelled = [];
+  res.rows.forEach(row => {
+    if(row._pendingBackfill) unregistered.push(row);
+    else if(learnerStatus(row) === 'active' && !res.resultsNumbers.has(enrollmentMatchKey(row['Assessment No']))) noScores.push(row);
+  });
+  res.resultsSpellings.forEach((tally, key) => {
+    if(tally.size > 1) spelled.push({ key, spellings: Array.from(tally.entries()).sort((a, b) => b[1] - a[1]) });
+  });
+  return { unregistered, noScores, spelled, missingAssessmentNo: res.missingAssessmentNo, total: res.rows.length };
+}
+
+/**
+ * Results records whose Assessment No still carries "/" or "-". Returns { changes, conflicts }.
+ * A change is skipped (reported as a conflict) when the cleaned number would land on a DIFFERENT learner's
+ * number (different name) — e.g. "1-23" and "12-3" must never be merged by accident.
+ */
+/**
+ * Is this exam record in a LOCKED term? Same rule as _lockKeyFor()/isTermLocked() in the Results portal:
+ * the lock key is the exam name without its -INDxx suffix, lower-cased with single spaces and URL-encoded,
+ * falling back to the older as-typed key. `locks` is the value of the termLocks node.
+ */
+function isRecordTermLocked(rec, locks){
+  if(!locks || typeof locks !== 'object') return false;
+  const raw = (String((rec && (rec['Grade'] || rec['Term'])) || '').replace(/-IND\d+\s*$/i, '').trim()) || 'Unknown';
+  const norm = encodeURIComponent(raw.replace(/\s+/g, ' ').toLowerCase());
+  const legacy = encodeURIComponent(raw);
+  const key = locks[norm] ? norm : (locks[legacy] ? legacy : norm);
+  return !!(locks[key] && locks[key].locked);
+}
+
+function cleanResultsPlan(root, locks){
+  const entries = [];
+  Object.entries(root || {}).forEach(([id, rec]) => {
+    if(id === ENROLLMENT_NODE || !rec || typeof rec !== 'object' || enrollmentOnlyRecord(rec)) return;
+    const no = String(rec['Assessment No'] || '').trim();
+    if(!no) return;
+    const clean = canonicalAssessmentNo(no);
+    const name = String(rec['Official Student Name'] || rec.Name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    entries.push({ id, rec, from: no, to: clean, name, display: rec['Official Student Name'] || rec.Name || 'Unnamed' });
+  });
+  const namesByClean = new Map();
+  entries.forEach(e => {
+    const k = e.to.toLowerCase();
+    const set = namesByClean.get(k) || new Set();
+    if(e.name) set.add(e.name);
+    namesByClean.set(k, set);
+  });
+  const changes = [], conflicts = [];
+  let lockedSkipped = 0;
+  entries.forEach(e => {
+    if(e.to === e.from || !/[A-Za-z0-9]/.test(e.to)) return;
+    if(isRecordTermLocked(e.rec, locks)){ lockedSkipped++; return; } // Term Lock = read-only
+    if((namesByClean.get(e.to.toLowerCase()) || new Set()).size > 1) conflicts.push(e);
+    else changes.push(e);
+  });
+  return { changes, conflicts, lockedSkipped };
+}
+
+/** Year-end promotion plan: every ACTIVE learner moves up one grade; the top grade graduates (becomes inactive). */
+function planPromotion(root, newYear, topGrade = 9){
+  const items = [];
+  enrollmentRows(root || {}).rows.forEach(row => {
+    if(row._pendingBackfill || learnerStatus(row) !== 'active') return;
+    if(Number(row.promotedForYear) === Number(newYear)) return; // already promoted for this year
+    const from = shortGrade(row.Grade || row.Class);
+    if(!from) return;
+    const n = parseInt(from.replace(/\D+/g, ''), 10);
+    const sub = row._storage === 'legacy' ? String(row._storageKey) : `${ENROLLMENT_NODE}/${row._storageKey}`;
+    if(n >= topGrade){ items.push({ row, sub, from, graduate: true }); return; }
+    const to = `Grade ${n + 1}`;
+    const cls = String(row.Class || '').replace(/^Grade\s*\d+/i, to) || to;
+    items.push({ row, sub, from, to, cls });
+  });
+  return items;
+}
+
+/** Flat Firebase multi-path update for a promotion plan. resultsPath is the Results path (no trailing slash). */
+function promotionUpdates(items, newYear, resultsPath, now = Date.now()){
+  const u = {};
+  items.forEach(it => {
+    const p = `${resultsPath}/${it.sub}`;
+    u[`${p}/promotedForYear`] = Number(newYear);
+    u[`${p}/promotedFrom`] = it.from;
+    u[`${p}/promotedAt`] = now;
+    if(it.graduate){
+      u[`${p}/enrollmentStatus`] = 'inactive';
+      u[`${p}/graduatedYear`] = Number(newYear) - 1;
+      u[`${p}/graduatedAt`] = now;
+    }else{
+      u[`${p}/Grade`] = it.to;
+      u[`${p}/enrollmentGrade`] = it.to;
+      u[`${p}/Class`] = it.cls;
+    }
+  });
+  return u;
+}
+
+/** Years that have a promotion on file (newest first) — drives the Undo button. */
+function promotionYears(root){
+  const ys = new Set();
+  enrollmentRows(root || {}).rows.forEach(r => { const y = Number(r.promotedForYear); if(y) ys.add(y); });
+  return Array.from(ys).sort((a, b) => b - a);
+}
+
+/**
+ * Undo plan for one promotion year. Learners who have ALREADY sat an exam in that new year are skipped
+ * (their grade is now set by that exam, so rolling it back would be wrong). Returns { items, skipped }.
+ */
+function planUndoPromotion(root, year){
+  const items = [], skipped = [];
+  enrollmentRows(root || {}).rows.forEach(row => {
+    if(Number(row.promotedForYear) !== Number(year)) return;
+    if(row._gradeSource === 'exam'){ skipped.push(row); return; }
+    const from = shortGrade(row.promotedFrom);
+    if(!from){ skipped.push(row); return; }
+    const sub = row._storage === 'legacy' ? String(row._storageKey) : `${ENROLLMENT_NODE}/${row._storageKey}`;
+    const graduated = !!row.graduatedAt && Number(row.graduatedYear) === Number(year) - 1;
+    const cls = String(row.Class || '').replace(/^Grade\s*\d+/i, from) || from;
+    items.push({ row, sub, from, graduated, cls });
+  });
+  return { items, skipped };
+}
+
+function undoPromotionUpdates(items, resultsPath){
+  const u = {};
+  items.forEach(it => {
+    const p = `${resultsPath}/${it.sub}`;
+    u[`${p}/promotedForYear`] = null;
+    u[`${p}/promotedFrom`] = null;
+    u[`${p}/promotedAt`] = null;
+    if(it.graduated){
+      u[`${p}/enrollmentStatus`] = 'active';
+      u[`${p}/graduatedYear`] = null;
+      u[`${p}/graduatedAt`] = null;
+    }else{
+      u[`${p}/Grade`] = it.from;
+      u[`${p}/enrollmentGrade`] = it.from;
+      u[`${p}/Class`] = it.cls;
+    }
+  });
+  return u;
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
+   LEARNING AREAS — the ONE definition of "which subject columns does a grade get".
+
+   Learning areas are defined per SCHOOL LEVEL (band), not per class and not by whatever
+   happens to be on old score records:
+       lowerPrimary  Grades 1–3
+       upperPrimary  Grades 4–6
+       juniorSchool  Grades 7–9
+   Stored (flat keyed objects, so two admins editing at once never overwrite each other):
+       learningAreas/{bandId}/{areaId} = { name, code, order, active, createdAt, createdBy, updatedAt, updatedBy }
+   Everything here is pure (no DOM / Firebase) — the Results portal, Quick Entry, mark-sheet
+   download, reminders and admin screens all read through these functions.
+   ════════════════════════════════════════════════════════════════════════════ */
+
+const LEARNING_AREAS_NODE = 'learningAreas';
+
+const LEARNING_BANDS = [
+  { id: 'lowerPrimary', label: 'Lower Primary', short: 'Lower Primary', from: 1, to: 3 },
+  { id: 'upperPrimary', label: 'Upper Primary', short: 'Upper Primary', from: 4, to: 6 },
+  { id: 'juniorSchool', label: 'Junior School', short: 'Junior School', from: 7, to: 9 }
+];
+
+/** 'Grade 5' / 'Grade 5 East' / 5 / '5' -> 'upperPrimary' ('' when the grade is outside 1–9). */
+function bandForGrade(value){
+  const m = String(value == null ? '' : value).match(/^\s*(?:Grade\s*)?(\d{1,2})(?!\d)/i);
+  if(!m) return '';
+  const n = parseInt(m[1], 10);
+  const band = LEARNING_BANDS.find(b => n >= b.from && n <= b.to);
+  return band ? band.id : '';
+}
+
+function bandInfo(bandId){
+  return LEARNING_BANDS.find(b => b.id === bandId) || null;
+}
+
+function gradesInBand(bandId){
+  const b = bandInfo(bandId);
+  if(!b) return [];
+  const out = [];
+  for(let n = b.from; n <= b.to; n++) out.push(`Grade ${n}`);
+  return out;
+}
+
+/** Display form of a learning-area name: trimmed, single spaces. */
+function cleanAreaName(name){
+  return String(name || '').replace(/\s+/g, ' ').trim();
+}
+
+/** Identity used to detect duplicates ("Maths" vs "maths " are the same name; case/space-insensitive). */
+function areaNameKey(name){
+  return cleanAreaName(name).toLowerCase();
+}
+
+/** Stable id for a new area: slug of the name + a short suffix, safe as a Firebase key. */
+function newAreaId(name){
+  const slug = cleanAreaName(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32) || 'area';
+  return `${slug}-${Date.now().toString(36).slice(-4)}${Math.random().toString(36).slice(2, 4)}`;
+}
+
+/** Short column code, e.g. "Mathematics" -> "MAT", "Social Studies" -> "SST". Used for narrow/mobile headers. */
+function suggestAreaCode(name){
+  const words = cleanAreaName(name).split(' ').filter(w => !/^(and|&|of|the)$/i.test(w));
+  if(!words.length) return '';
+  if(words.length === 1) return words[0].slice(0, 3).toUpperCase();
+  return words.map(w => w[0]).join('').slice(0, 4).toUpperCase();
+}
+
+/**
+ * Ordered list of learning areas for one band.
+ *   config — value of the learningAreas node ({bandId: {areaId: {...}}}) — may be null/partial
+ *   opts.includeRetired — also return areas switched off (active:false); default false
+ * Each item: { id, name, code, order, active }
+ */
+function learningAreaList(config, bandId, { includeRetired = false } = {}){
+  const node = config && config[bandId];
+  if(!node || typeof node !== 'object') return [];
+  return Object.entries(node)
+    .filter(([, a]) => a && typeof a === 'object' && cleanAreaName(a.name))
+    .map(([id, a]) => ({
+      id,
+      name: cleanAreaName(a.name),
+      code: String(a.code || '').trim() || suggestAreaCode(a.name),
+      order: Number.isFinite(Number(a.order)) ? Number(a.order) : 9999,
+      active: a.active !== false
+    }))
+    .filter(a => includeRetired || a.active)
+    .sort((x, y) => x.order - y.order || x.name.localeCompare(y.name));
+}
+
+/** Active learning-area NAMES for a grade ("Grade 5 East" is fine), in the configured order. [] when not configured. */
+function learningAreaNames(config, grade){
+  const band = bandForGrade(grade);
+  return band ? learningAreaList(config, band).map(a => a.name) : [];
+}
+
+/** True once at least one band has an active learning area — i.e. the school has set this up. */
+function learningAreasConfigured(config){
+  return LEARNING_BANDS.some(b => learningAreaList(config, b.id).length > 0);
+}
+
+/** Position of a subject name in the configured order for a grade (unknown names sort last). */
+function learningAreaOrder(config, grade){
+  const names = learningAreaNames(config, grade);
+  const idx = new Map(names.map((n, i) => [areaNameKey(n), i]));
+  return name => idx.has(areaNameKey(name)) ? idx.get(areaNameKey(name)) : 9999;
+}
+
+/** Sort subject names: configured learning areas first (in order), anything else after, alphabetically. */
+function sortByLearningAreaOrder(config, grade, names){
+  const rank = learningAreaOrder(config, grade);
+  return Array.from(names).sort((a, b) => rank(a) - rank(b) || String(a).localeCompare(String(b)));
+}
+
+/**
+ * Starter lists following the CBC structure by level. They are only a STARTING POINT that an admin
+ * loads once with one click and then edits — always check them against the school's own timetable.
+ */
+const DEFAULT_LEARNING_AREAS = {
+  lowerPrimary: [
+    'Mathematics', 'English', 'Kiswahili', 'Indigenous Language', 'Environmental Activities',
+    'Religious Education', 'Creative Activities'
+  ],
+  upperPrimary: [
+    'Mathematics', 'English', 'Kiswahili', 'Science and Technology', 'Social Studies',
+    'Agriculture and Nutrition', 'Creative Arts', 'Religious Education'
+  ],
+  juniorSchool: [
+    'Mathematics', 'English', 'Kiswahili', 'Integrated Science', 'Social Studies', 'Pre-Technical Studies',
+    'Agriculture', 'Health Education', 'Creative Arts and Sports', 'Religious Education'
+  ]
+};
+
+/**
+ * Build a Firebase multi-path update that adds the given names to a band (skipping ones already present,
+ * case/space-insensitive) and numbers them after the current last item.
+ *   basePath — path of the learningAreas node, no trailing slash
+ */
+function addLearningAreasUpdates(config, bandId, names, basePath, by = '', now = Date.now()){
+  const existing = learningAreaList(config, bandId, { includeRetired: true });
+  const have = new Set(existing.map(a => areaNameKey(a.name)));
+  let order = existing.reduce((m, a) => Math.max(m, a.order === 9999 ? 0 : a.order), 0);
+  const updates = {}, added = [];
+  names.forEach(raw => {
+    const name = cleanAreaName(raw);
+    const k = areaNameKey(name);
+    if(!name || have.has(k)) return;
+    have.add(k);
+    order += 10;
+    const id = newAreaId(name);
+    updates[`${basePath}/${bandId}/${id}`] = {
+      name, code: suggestAreaCode(name), order, active: true,
+      createdAt: now, createdBy: by, updatedAt: now, updatedBy: by
+    };
+    added.push(name);
+  });
+  return { updates, added };
+}
+
+/** Re-number a band's areas 10,20,30… in the given id order (drag/↑↓ reorder). */
+function reorderLearningAreaUpdates(bandId, orderedIds, basePath, by = '', now = Date.now()){
+  const u = {};
+  orderedIds.forEach((id, i) => {
+    u[`${basePath}/${bandId}/${id}/order`] = (i + 1) * 10;
+    u[`${basePath}/${bandId}/${id}/updatedAt`] = now;
+    u[`${basePath}/${bandId}/${id}/updatedBy`] = by;
+  });
+  return u;
+}
+return { ENROLLMENT_NODE, enrollmentAssessmentNo, enrollmentKey, enrollmentMatchKey, examSortKey, examGradeInfo, applyLatestExamGrade, enrollmentOnlyRecord, enrollmentRows, canonicalAssessmentNo, inactiveMatchKeys, learnerStatus, summarizeLearners, shortGrade, learnerGradeByKey, reconcileReport, isRecordTermLocked, cleanResultsPlan, planPromotion, promotionUpdates, promotionYears, planUndoPromotion, undoPromotionUpdates, LEARNING_AREAS_NODE, LEARNING_BANDS, bandForGrade, bandInfo, gradesInBand, cleanAreaName, areaNameKey, newAreaId, suggestAreaCode, learningAreaList, learningAreaNames, learningAreasConfigured, learningAreaOrder, sortByLearningAreaOrder, DEFAULT_LEARNING_AREAS, addLearningAreasUpdates, reorderLearningAreaUpdates };
 })();
 </script>
 <script src="https://kanyadet-school-admin.web.app/js/nav-buttons.js"></script>
