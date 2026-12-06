@@ -1665,6 +1665,9 @@ html[data-fx="lite"] .vt-enter .tp-card,html[data-fx="lite"] .vt-enter .iv-row{a
 /* ══════════════════════════════════════════
    SETTINGS PAGE
 ══════════════════════════════════════════ */
+#qe-tbody input[data-mk="1"]{border-color:var(--orange) !important;background:rgba(255,159,10,.16) !important;font-weight:800;text-align:center;color:var(--orange) !important;letter-spacing:.04em}
+.qe-mk-btn{margin-left:4px;width:22px;height:24px;padding:0;border:1px solid var(--border);border-radius:6px;background:var(--surface2);color:var(--text3);cursor:pointer;font-size:13px;line-height:1;vertical-align:middle}
+.qe-mk-btn:hover{border-color:var(--orange);color:var(--orange)}
 .settings-section{margin-bottom:24px;}
 .settings-section h3{font-size:12px;font-weight:800;color:var(--text2);text-transform:uppercase;letter-spacing:.1em;margin-bottom:12px;}
 .setting-row{
@@ -4463,6 +4466,14 @@ setInterval(function(){ if(!document.hidden) _rotateAuthTip(); }, 5000);
                 </span>
                 <span class="settings-tile-arrow">›</span>
               </button>
+              <button class="settings-tile" id="tile-learning-areas" style="display:none" data-target="learning-areas-section" data-kw="learning areas subjects columns lower upper primary junior school grade band" onclick="openSettingsModal('learning-areas-section','🎓 Learning Areas')">
+                <span class="settings-tile-icon">🎓</span>
+                <span class="settings-tile-body">
+                  <span class="settings-tile-title">Learning Areas <em class="cc-badge">Advanced</em></span>
+                  <span class="settings-tile-desc">Subject columns for Lower Primary, Upper Primary &amp; Junior School</span>
+                </span>
+                <span class="settings-tile-arrow">›</span>
+              </button>
               <button class="settings-tile" id="tile-extra-subjects" style="display:none" data-target="extra-subjects-section" data-kw="subject add new" onclick="openSettingsModal('extra-subjects-section','📚 Extra Subjects')">
                 <span class="settings-tile-icon">📚</span>
                 <span class="settings-tile-body">
@@ -4798,6 +4809,20 @@ setInterval(function(){ if(!document.hidden) _rotateAuthTip(); }, 5000);
             <div id="pe-deadlines-grid" style="display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">
               <p style="font-size:12px;color:var(--text3)">Loading…</p>
             </div>
+          </div>
+
+          <div class="settings-section" id="learning-areas-section" style="display:none">
+            <h3 class="settings-section-title">🎓 Learning Areas</h3>
+            <p style="font-size:12px;color:var(--text2);margin-bottom:12px;line-height:1.6">
+              The subject columns on every Quick Entry sheet, mark sheet and results template come from <strong>here</strong> — one list per school level — not from old score records.
+              Changes apply to all grades in that level straight away.
+            </p>
+            <div id="la-status" style="margin-bottom:14px"></div>
+            <div id="la-bands" style="display:grid;gap:14px"></div>
+            <p style="font-size:11px;color:var(--text3);margin-top:14px;line-height:1.6">
+              <strong>Retire</strong> hides a learning area from new sheets but keeps every past score. <strong>Rename</strong> and <strong>Delete</strong> are only offered for areas with no scores yet, so history never breaks.
+              A class-specific extra (for one grade only) is still added under <em>Extra Subjects</em>.
+            </p>
           </div>
 
           <div class="settings-section" id="extra-subjects-section" style="display:none">
@@ -5212,6 +5237,7 @@ setInterval(function(){ if(!document.hidden) _rotateAuthTip(); }, 5000);
                standing reminder to check before typing scores in. -->
           <div id="qe-rawtip-banner" style="display:none;margin:0 0 10px;padding:8px 12px;background:rgba(41,128,185,.08);border:1px solid var(--border);border-radius:var(--radius-md);font-size:11.5px;color:var(--text2)">💡 Remember: each subject can be set to <strong>📊 Percentage</strong> or <strong>🧮 Raw score</strong> — check the badge above that subject (or under the subject picker on mobile) before typing scores in.</div>
           <div id="qe-rawmode-banner" style="display:none;margin:0 0 10px;padding:10px 12px;background:rgba(255,159,10,.1);border:1.5px solid var(--orange);border-radius:var(--radius-md);font-size:12px;color:var(--text)"></div>
+          <div id="qe-marker-legend" style="margin:0 0 10px;font-size:11px;color:var(--text3);line-height:1.5">⊘ <strong>Absent or exempt?</strong> Type <strong>A</strong> in a box (or press the ⊘ button) for <strong>ABS</strong> — learner did not sit; type <strong>X</strong> for <strong>EXC</strong> — subject not taken. These count as filled but are <em>not</em> scores: they are left out of averages and ranking.</div>
           <div id="qe-entering" style="display:none;position:sticky;top:56px;z-index:540;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 8px;padding:7px 12px;border:1.5px solid #0a84ff;border-radius:8px;background:var(--surface,#fff);color:var(--text);font-size:12.5px;box-shadow:0 4px 12px rgba(10,132,255,.15)"></div>
           <div class="table-wrap" id="qe-table-wrap"><table class="data-table" id="qe-table" style="min-width:700px">
             <thead><tr id="qe-thead-row"></tr></thead>
@@ -6765,6 +6791,7 @@ const LOCK_PATH  = 'termLocks'; // {encodedTermKey: {locked:true, lockedBy, lock
 const PENDING_EXAMS_PATH = 'pendingExams'; // {encodedCompound: {compound, grade, createdBy, createdByUid, createdAt}}
                                             // Advanced Admin creates these; the assigned grade's teacher(s)
                                             // see them in Quick Entry as "pending" exams awaiting scores.
+const LEARNING_AREAS_PATH = 'learningAreas'; // {bandId: {areaId: {name, code, order, active, ...}}} — see enrollment-core.js
 const EXTRA_SUBJECTS_PATH = 'extraSubjects'; // {encodedKey: {grade, subject, addedBy, addedByUid, addedAt}}
                                               // Advanced Admin pre-registers a subject title for a class
                                               // before any scores for it exist (e.g. a new exam just sat).
@@ -6800,6 +6827,7 @@ function _loadCachedPendingExams(){
   try{ const raw = localStorage.getItem(PENDING_EXAMS_CACHE_KEY); return raw ? JSON.parse(raw) : {}; }catch(e){ return {}; }
 }
 let _pendingExams = _loadCachedPendingExams(); // key → {compound, grade, createdBy, createdByUid, createdAt}
+let _learningAreas = {}; // learning areas per school level (lowerPrimary / upperPrimary / juniorSchool)
 let _extraSubjects = {}; // key → {grade, subject, addedBy, addedByUid, addedAt}
 let currentAdminName = 'Admin';
 let currentAdminEmail = '';
@@ -6822,7 +6850,7 @@ let firestoreDb = null;          // Firestore instance
 const META_KEYS = new Set([
   'id','Term','Grade','Class','Gender','ULI','Official Student Name',
   'Assessment No','Position','Stream','Year','School','Remarks',
-  'Class Teacher','Opening Date','Closing Date','Total','Average','Points','Level'
+  'Class Teacher','Opening Date','Closing Date','Total','Average','Points','Level','Absent'
 ]);
 
 const GRADE_SCALE = [
@@ -7064,6 +7092,13 @@ window.getExtraSubjectsForGrade = getExtraSubjectsForGrade;
 // admin panel, so both always show the exact same subject list per grade.
 function getAllSubjectsForGrade(grade){
   if(!grade) return [];
+  // Learning Areas configured for this level -> that list (+ grade extras), in the configured order.
+  const areas = (typeof _laNamesForGrade === 'function') ? _laNamesForGrade(grade) : [];
+  if(areas.length){
+    const set = new Set(areas);
+    getExtraSubjectsForGrade(grade).forEach(s=>set.add(s));
+    return _enrollCore.sortByLearningAreaOrder(_learningAreas, grade, set);
+  }
   const set = new Set();
   allData.filter(r => gShort(r['Grade']) === grade).forEach(r => getSubjects(r).forEach(s=>set.add(s)));
   getExtraSubjectsForGrade(grade).forEach(s=>set.add(s));
@@ -13272,6 +13307,13 @@ function loadAllData(){
       if(document.getElementById('view-settings')?.classList.contains('active')) renderExtraSubjectsSettings();
     });
 
+    // ── Learning areas listener: the subject columns for each school level ────
+    onValue(ref(db, LEARNING_AREAS_PATH), (snap) => {
+      _learningAreas = snap.val() || {};
+      if(document.getElementById('view-quickentry')?.classList.contains('active')) _qeScheduleSelectorsRefresh();
+      if(document.getElementById('view-settings')?.classList.contains('active') && typeof renderLearningAreasSettings === 'function') renderLearningAreasSettings();
+    });
+
   }catch(e){
     notify('Error setting up real-time listener: '+e.message,'error');
   }
@@ -13399,6 +13441,7 @@ function renderAll(){
     renderTermLockSettings();
     renderPendingExamsSettings();
     renderExtraSubjectsSettings();
+    if(typeof renderLearningAreasSettings==='function') renderLearningAreasSettings();
     renderMissingGenderTile();
   };
   if (typeof requestIdleCallback === 'function') {
@@ -14168,6 +14211,7 @@ function _qeLpModel(){
   inputs.forEach(inp=>{
     total++;
     const raw=inp.value.trim(); if(raw==='') return;
+    if(_qeIsMarker(raw)) return; // ABS / EXC: filled, but not a score — left out of every average and rank
     const key=inp.getAttribute('data-student'), subj=inp.getAttribute('data-subject');
     let x=parseFloat(raw);
     if(isNaN(x)||x<0){ invalid.push({key,subj,raw}); return; }
@@ -16380,8 +16424,11 @@ function loadSubjectsForGrade(gradeNum){
   const seen=new Set();
   gradeRecs.forEach(r=>getSubjects(r).forEach(s=>seen.add(s)));
   // Fall back to all subjects if no records for this grade yet
+  // Learning Areas for this level come first (configured order); subjects already on this grade's records are kept so no existing score is hidden.
+  const _laG = _laNamesForGrade(gradeStr);
+  if(_laG.length) _laG.forEach(s=>seen.add(s));
   if(!seen.size) getDynamicSubjects().forEach(s=>seen.add(s));
-  const subjs=[...seen].sort();
+  const subjs=_laG.length ? _enrollCore.sortByLearningAreaOrder(_learningAreas, gradeStr, seen) : [...seen].sort();
   const grid=document.getElementById('edit-subjects-grid');
   const section=document.getElementById('edit-subjects-section');
   if(!subjs.length){
@@ -18184,11 +18231,15 @@ async function computeLiveMissingScoresForExam(grade, compound){
     rosterRows = borrowedFromTerm ? allData.filter(r => getRecordTerm(r) === borrowedFromTerm) : [];
   }
 
+  // Roster = Enrollment (same rule as loadQuickEntry); a locked exam with records keeps its saved roster.
+  const _lk = _lockedTerms[_lockKeyFor(compound)];
+  let rosterSource = (useExact && _lk && _lk.locked) ? rosterRows : await _qeEnrollmentRosterRows(grade);
+  if(!rosterSource) rosterSource = rosterRows;
+
   // Dedup exactly like loadQuickEntry: Assessment No → ULI → name.
   const seenAsmNo = new Set(), seenULI = new Set(), seenNoIdName = new Set();
   const students = [];
-  const _inact = useExact ? null : _qeInactiveKeys();
-  rosterRows.filter(r => !_inact || !_inact.has(_qeAsmKey(r['Assessment No']))).forEach(r => {
+  rosterSource.forEach(r => {
     const asmNo = _qeRealId(r['Assessment No']);
     const uli = _qeRealId(r['ULI']);
     const name = String(r['Official Student Name']||'').trim().toLowerCase();
@@ -18212,13 +18263,8 @@ async function computeLiveMissingScoresForExam(grade, compound){
 
   // ── Subject columns: same source as loadQuickEntry, minus any subject
   //    removed from THIS specific exam's sheet. ──────────────────────────────
-  const subjSet = new Set();
-  rosterRows.forEach(r => getSubjects(r).forEach(s => subjSet.add(s)));
-  if(!subjSet.size) getAllSubjectsForGrade(grade).forEach(s => subjSet.add(s));
-  getExtraSubjectsForGrade(grade).forEach(s => subjSet.add(s));
   const removedSubjects = new Set(Object.keys(overrides.removedSubjects||{}).map(k=>{ try{ return decodeURIComponent(k); }catch(e){ return k; } }));
-  removedSubjects.forEach(s => subjSet.delete(s));
-
+  const subjSet = new Set(_qeSubjectColumns(grade, rosterRows, useExact, removedSubjects).names);
   // ── Already-submitted scores for THIS exam, per student ─────────────────────
   const rAsm = r => _qeRealId(r['Assessment No']);
   const rUli = r => _qeRealId(r['ULI']);
@@ -18232,7 +18278,7 @@ async function computeLiveMissingScoresForExam(grade, compound){
     );
     if(!existing) return;
     const subjMap = {};
-    subjSet.forEach(s=>{ const v = existing[s]; if(v !== undefined && v !== null && v !== '') subjMap[s] = v; });
+    subjSet.forEach(s=>{ const v = existing[s]; if(v !== undefined && v !== null && v !== '') subjMap[s] = v; else if(existing.Absent && existing.Absent[s]) subjMap[s] = existing.Absent[s]; });
     if(Object.keys(subjMap).length) existingScores[key] = subjMap;
   });
 
@@ -18883,6 +18929,221 @@ window.exportPendingExamReminderPDF = exportPendingExamReminderPDF;
    the extra-subjects entry can be safely deleted (harmless either way
    — real data takes precedence).
 ══════════════════════════════════════════ */
+/* ══════════════════════════════════════════
+   LEARNING AREAS — Settings (Advanced Admin)
+   Data: learningAreas/{bandId}/{areaId} = {name, code, order, active, ...}. Pure helpers live in enrollment-core.js.
+══════════════════════════════════════════ */
+let _laWarned = new Set();
+function _laWarnNotConfigured(grade){
+  const band = (_enrollCore && _enrollCore.bandForGrade) ? _enrollCore.bandForGrade(grade) : '';
+  const key = band || 'none';
+  if(_laWarned.has(key)) return;
+  _laWarned.add(key);
+  if(isAdvancedAdmin) notify('ℹ️ Learning Areas are not set up for this level yet — subject columns are coming from past records. Set them in Settings → Learning Areas.','info',8000);
+  else console.info('[Learning Areas] not configured for', grade);
+}
+window._laWarnNotConfigured = _laWarnNotConfigured;
+
+/* How many score records carry each subject name, per band (name -> count). Used to decide rename/delete safety. */
+function _laUsageByBand(){
+  const out = {};
+  (_enrollCore ? _enrollCore.LEARNING_BANDS : []).forEach(b => { out[b.id] = new Map(); });
+  allData.forEach(r => {
+    const band = _enrollCore.bandForGrade(r['Grade'] || r['Class'] || '');
+    if(!band || !out[band]) return;
+    getSubjects(r).forEach(sj => { const k = _enrollCore.areaNameKey(sj); out[band].set(k, (out[band].get(k)||0) + 1); });
+  });
+  return out;
+}
+
+/* Mirror a multi-path update into the local copy so the screen reacts instantly (the listener then confirms it). */
+function _laApplyLocal(updates){
+  const next = JSON.parse(JSON.stringify(_learningAreas || {}));
+  Object.entries(updates).forEach(([path, val]) => {
+    const parts = path.split('/').slice(1); // drop 'learningAreas'
+    if(parts.length < 2) return;
+    let node = next;
+    for(let i = 0; i < parts.length - 1; i++){
+      node[parts[i]] = node[parts[i]] && typeof node[parts[i]] === 'object' ? node[parts[i]] : {};
+      node = node[parts[i]];
+    }
+    const last = parts[parts.length - 1];
+    if(val === null) delete node[last]; else node[last] = val;
+  });
+  _learningAreas = next;
+}
+async function _laWrite(updates, okMsg, logMsg){
+  if(!isAdvancedAdmin){ notify('⛔ Advanced Admin only.','error'); return false; }
+  try{
+    const { ref, update } = window._fb;
+    _laApplyLocal(updates);
+    renderLearningAreasSettings();
+    await update(ref(db), updates);
+    if(okMsg) notify(okMsg,'success',4000);
+    if(logMsg) logActivity(logMsg,'act-blue',currentAdminName,{category:'system'});
+    // an open Quick Entry sheet for this level should pick the change up on its next load
+    if(document.getElementById('view-quickentry')?.classList.contains('active')) _qeScheduleSelectorsRefresh();
+    return true;
+  }catch(e){
+    notify('❌ Could not save Learning Areas: '+e.message,'error',8000);
+    return false;
+  }
+}
+
+function renderLearningAreasSettings(){
+  const section = document.getElementById('learning-areas-section');
+  if(!section) return;
+  const tile = document.getElementById('tile-learning-areas');
+  if(tile) tile.style.display = isAdvancedAdmin ? '' : 'none';
+  section.style.display = isAdvancedAdmin ? '' : 'none';
+  if(!isAdvancedAdmin) return;
+  const host = document.getElementById('la-bands');
+  const status = document.getElementById('la-status');
+  if(!host) return;
+  if(!_enrollCore || !_enrollCore.LEARNING_BANDS){
+    host.innerHTML = '<p style="font-size:12px;color:var(--text3)">Loading the shared learning-areas module… If this stays, make sure the latest <strong>js/enrollment-core.js</strong> is deployed next to this page.</p>';
+    _qeEnsureEnrollCore().then(()=>{ if(_enrollCore && _enrollCore.LEARNING_BANDS) renderLearningAreasSettings(); });
+    return;
+  }
+  const core = _enrollCore, esc = _qeEsc;
+  const usage = _laUsageByBand();
+  const configured = core.LEARNING_BANDS.filter(b => core.learningAreaList(_learningAreas, b.id).length).length;
+  if(status){
+    status.innerHTML = configured === core.LEARNING_BANDS.length
+      ? '<div style="padding:10px 12px;border-radius:var(--radius-md);background:rgba(39,174,96,.1);border:1px solid rgba(39,174,96,.25);font-size:12px;color:var(--text)">✅ All three levels are set up. Quick Entry uses these lists.</div>'
+      : `<div style="padding:10px 12px;border-radius:var(--radius-md);background:rgba(230,126,34,.1);border:1px solid rgba(230,126,34,.3);font-size:12px;color:var(--text)">⚠️ ${configured} of 3 levels set up. A level with no learning areas falls back to subjects seen on old records — load a starter list or import them below.</div>`;
+  }
+  host.innerHTML = core.LEARNING_BANDS.map(b => {
+    const list = core.learningAreaList(_learningAreas, b.id, { includeRetired: true });
+    const active = list.filter(a => a.active).length;
+    const gradeChips = core.gradesInBand(b.id).map(g => `<span class="bdg blue" style="margin-right:4px">${g}</span>`).join('');
+    const rows = list.map((a, i) => {
+      const used = usage[b.id].get(core.areaNameKey(a.name)) || 0;
+      const idq = esc(a.id).replace(/'/g,"\\'");
+      return `<div style="display:flex;align-items:center;gap:8px;padding:9px 10px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md);flex-wrap:wrap;${a.active?'':'opacity:.62'}">
+        <div style="display:flex;flex-direction:column;gap:2px">
+          <button class="btn btn-outline btn-sm" style="padding:0 7px;line-height:18px;min-height:0" ${i===0?'disabled':''} onclick="laMove('${b.id}','${idq}',-1)" title="Move up">▲</button>
+          <button class="btn btn-outline btn-sm" style="padding:0 7px;line-height:18px;min-height:0" ${i===list.length-1?'disabled':''} onclick="laMove('${b.id}','${idq}',1)" title="Move down">▼</button>
+        </div>
+        <div style="flex:1;min-width:150px">
+          <div style="font-size:13px;font-weight:700;color:var(--text)">${esc(a.name)} <span style="font-size:10px;color:var(--text3);font-weight:600;margin-left:4px">${esc(a.code)}</span></div>
+          <div style="font-size:10px;color:var(--text3);margin-top:3px">${a.active?'':'⏸ Retired · '}${used ? `${used} score record${used===1?'':'s'} use this name` : 'No scores yet'}</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          ${used ? '' : `<button class="btn btn-outline btn-sm" onclick="laRename('${b.id}','${idq}')">✏️ Rename</button>`}
+          <button class="btn btn-outline btn-sm" onclick="laToggle('${b.id}','${idq}')">${a.active?'⏸ Retire':'▶ Restore'}</button>
+          ${used ? '' : `<button class="btn btn-red btn-sm" onclick="laDelete('${b.id}','${idq}')">🗑️</button>`}
+        </div>
+      </div>`;
+    }).join('');
+    const starters = !list.length ? `
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px">
+        <button class="btn btn-green btn-sm" onclick="laLoadDefaults('${b.id}')">📋 Load CBC starter list</button>
+        <button class="btn btn-outline btn-sm" onclick="laImportFromRecords('${b.id}')">📥 Import from existing records</button>
+      </div>` : `
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+        <button class="btn btn-outline btn-sm" onclick="laImportFromRecords('${b.id}')" title="Add any subject found on past score records for these grades that is not listed yet">📥 Import missing from records</button>
+      </div>`;
+    return `<div style="padding:14px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-md)">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
+        <div style="font-size:14px;font-weight:800;color:var(--text)">${b.label}</div>
+        <div>${gradeChips}</div>
+        <div style="margin-left:auto;font-size:11px;color:var(--text3)">${active} active${list.length>active?` · ${list.length-active} retired`:''}</div>
+      </div>
+      ${starters}
+      <div style="display:grid;gap:6px">${rows || '<p style="font-size:12px;color:var(--text3)">No learning areas yet for this level.</p>'}</div>
+      <div style="display:flex;gap:8px;margin-top:12px">
+        <input type="text" id="la-new-${b.id}" maxlength="60" placeholder="Add a learning area, e.g. Mathematics" style="flex:1;padding:8px 10px;border-radius:var(--radius-md);border:1.5px solid var(--border);background:var(--surface);color:var(--text);font-size:12px" onkeydown="if(event.key==='Enter') laAdd('${b.id}')">
+        <button class="btn btn-blue btn-sm" onclick="laAdd('${b.id}')">➕ Add</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+window.renderLearningAreasSettings = renderLearningAreasSettings;
+
+async function laAdd(bandId){
+  const core = _enrollCore; if(!core) return;
+  const el = document.getElementById('la-new-'+bandId);
+  const name = core.cleanAreaName(el ? el.value : '');
+  if(!name){ notify('⚠️ Type the learning area name first.','warn'); return; }
+  if(name.length > 60){ notify('⚠️ That name is too long.','warn'); return; }
+  const dup = core.learningAreaList(_learningAreas, bandId, { includeRetired:true }).find(a => core.areaNameKey(a.name) === core.areaNameKey(name));
+  if(dup){ notify(dup.active ? `⚠️ "${dup.name}" is already in this level.` : `⚠️ "${dup.name}" exists but is retired — use Restore.`,'warn'); return; }
+  const { updates } = core.addLearningAreasUpdates(_learningAreas, bandId, [name], LEARNING_AREAS_PATH, currentAdminName || 'Admin');
+  if(await _laWrite(updates, `✅ "${name}" added to ${core.bandInfo(bandId).label}.`, `🎓 Added learning area "${name}" to ${core.bandInfo(bandId).label}`) && el) el.value = '';
+}
+async function laMove(bandId, id, dir){
+  const core = _enrollCore; if(!core) return;
+  const ids = core.learningAreaList(_learningAreas, bandId, { includeRetired:true }).map(a => a.id);
+  const i = ids.indexOf(id), j = i + dir;
+  if(i < 0 || j < 0 || j >= ids.length) return;
+  [ids[i], ids[j]] = [ids[j], ids[i]];
+  await _laWrite(core.reorderLearningAreaUpdates(bandId, ids, LEARNING_AREAS_PATH, currentAdminName || 'Admin'), '', '');
+}
+async function laRename(bandId, id){
+  const core = _enrollCore; if(!core) return;
+  const cur = (_learningAreas[bandId]||{})[id]; if(!cur) return;
+  const used = _laUsageByBand()[bandId].get(core.areaNameKey(cur.name)) || 0;
+  if(used){ notify('🔒 This learning area already has scores, so it cannot be renamed. Retire it and add the new name instead.','warn',7000); return; }
+  const next = core.cleanAreaName(await showPrompt('✏️ Rename Learning Area', `New name for <strong>${_qeEsc(cur.name)}</strong>:`, cur.name, 'Rename'));
+  if(!next || next === core.cleanAreaName(cur.name)) return;
+  const clash = core.learningAreaList(_learningAreas, bandId, { includeRetired:true }).find(a => a.id !== id && core.areaNameKey(a.name) === core.areaNameKey(next));
+  if(clash){ notify(`⚠️ "${clash.name}" already exists in this level.`,'warn'); return; }
+  const by = currentAdminName || 'Admin', now = Date.now(), base = `${LEARNING_AREAS_PATH}/${bandId}/${id}`;
+  await _laWrite({ [`${base}/name`]: next, [`${base}/code`]: core.suggestAreaCode(next), [`${base}/updatedAt`]: now, [`${base}/updatedBy`]: by },
+    `✅ Renamed to "${next}".`, `🎓 Renamed learning area "${cur.name}" → "${next}"`);
+}
+async function laToggle(bandId, id){
+  const core = _enrollCore; if(!core) return;
+  const cur = (_learningAreas[bandId]||{})[id]; if(!cur) return;
+  const retire = cur.active !== false;
+  if(retire){
+    const ok = await showConfirm('⏸ Retire Learning Area', `<strong>${_qeEsc(cur.name)}</strong> will stop appearing on <strong>new</strong> sheets and templates for ${core.bandInfo(bandId).label}. Existing scores are kept, and an exam that already has scores for it keeps the column.`, '⏸', 'Retire', 'btn-blue');
+    if(!ok) return;
+  }
+  const base = `${LEARNING_AREAS_PATH}/${bandId}/${id}`;
+  await _laWrite({ [`${base}/active`]: !retire, [`${base}/updatedAt`]: Date.now(), [`${base}/updatedBy`]: currentAdminName || 'Admin' },
+    retire ? `⏸ "${cur.name}" retired.` : `▶ "${cur.name}" restored.`, `🎓 ${retire?'Retired':'Restored'} learning area "${cur.name}" (${core.bandInfo(bandId).label})`);
+}
+async function laDelete(bandId, id){
+  const core = _enrollCore; if(!core) return;
+  const cur = (_learningAreas[bandId]||{})[id]; if(!cur) return;
+  const used = _laUsageByBand()[bandId].get(core.areaNameKey(cur.name)) || 0;
+  if(used){ notify('🔒 This learning area has scores — retire it instead of deleting.','warn',6000); return; }
+  const ok = await showConfirm('🗑️ Delete Learning Area', `Remove <strong>${_qeEsc(cur.name)}</strong> from ${core.bandInfo(bandId).label}? It has no scores, so nothing else is affected.`, '🗑️', 'Delete', 'btn-red');
+  if(!ok) return;
+  await _laWrite({ [`${LEARNING_AREAS_PATH}/${bandId}/${id}`]: null }, `🗑️ "${cur.name}" deleted.`, `🎓 Deleted learning area "${cur.name}" (${core.bandInfo(bandId).label})`);
+}
+async function laLoadDefaults(bandId){
+  const core = _enrollCore; if(!core) return;
+  const names = core.DEFAULT_LEARNING_AREAS[bandId] || [];
+  const ok = await showConfirm('📋 Load CBC Starter List', `Adds these ${names.length} learning areas to <strong>${core.bandInfo(bandId).label}</strong>:<br><br>${names.map(n=>'• '+_qeEsc(n)).join('<br>')}<br><br>This is only a starting point — check it against your school's timetable, then add, retire or reorder.`, '📋', 'Load list', 'btn-green');
+  if(!ok) return;
+  const { updates, added } = core.addLearningAreasUpdates(_learningAreas, bandId, names, LEARNING_AREAS_PATH, currentAdminName || 'Admin');
+  if(!added.length){ notify('Nothing to add — they are already there.','info'); return; }
+  await _laWrite(updates, `✅ ${added.length} learning areas loaded for ${core.bandInfo(bandId).label}.`, `🎓 Loaded CBC starter learning areas for ${core.bandInfo(bandId).label}`);
+}
+async function laImportFromRecords(bandId){
+  const core = _enrollCore; if(!core) return;
+  const have = new Set(core.learningAreaList(_learningAreas, bandId, { includeRetired:true }).map(a => core.areaNameKey(a.name)));
+  const counts = new Map(); // key -> {name, n}
+  allData.forEach(r => {
+    if(core.bandForGrade(r['Grade'] || r['Class'] || '') !== bandId) return;
+    getSubjects(r).forEach(sj => {
+      const name = core.cleanAreaName(sj), k = core.areaNameKey(name);
+      if(!k || have.has(k)) return;
+      const c = counts.get(k) || { name, n: 0 }; c.n++; counts.set(k, c);
+    });
+  });
+  const found = [...counts.values()].sort((a,b) => b.n - a.n);
+  if(!found.length){ notify(`Nothing to import — every subject on ${core.bandInfo(bandId).label} records is already listed.`,'info',5000); return; }
+  const ok = await showConfirm('📥 Import From Records', `Found <strong>${found.length}</strong> subject name${found.length===1?'':'s'} on existing ${core.bandInfo(bandId).label} score records that are not listed:<br><br>${found.map(f=>`• ${_qeEsc(f.name)} <span style="color:var(--text3)">(${f.n} records)</span>`).join('<br>')}<br><br>Add them all? You can retire or delete any spelling variants afterwards (delete only works while no scores use the name).`, '📥', 'Add all', 'btn-green');
+  if(!ok) return;
+  const { updates, added } = core.addLearningAreasUpdates(_learningAreas, bandId, found.map(f => f.name), LEARNING_AREAS_PATH, currentAdminName || 'Admin');
+  await _laWrite(updates, `✅ ${added.length} learning area${added.length===1?'':'s'} imported.`, `🎓 Imported ${added.length} learning areas from records into ${core.bandInfo(bandId).label}`);
+}
+Object.assign(window, { laAdd, laMove, laRename, laToggle, laDelete, laLoadDefaults, laImportFromRecords });
+
 function _extraSubjKey(grade, subject){
   return encodeURIComponent(`${grade}||${subject}`);
 }
@@ -19291,7 +19552,7 @@ function _ccGateTiles(){
 setInterval(function(){ if(!document.hidden) _ccGateTiles(); },2000);
 /* ── Data Backup (format v2: SHA-256 checksum, counts, settings nodes, staff profiles, device copies, auto-backup) ── */
 var BK_FORMAT='kanyadet-results-backup', BK_VERSION=2, BK_USER_SKIP=/pass|cred|secret|mfa|totp|token/i, BK_USER_VOLATILE=/last|seen|login|session|heartbeat|online|presence|activity|device|updated/i;
-var BK_NODES=['gradingScale','termLocks','pendingExams','extraSubjects','announcements','enrollmentProfiles','studentContacts','quickEntrySubjectMarking','quickEntryRosterOverrides','dashboardSettings/targetMean','staff'];
+var BK_NODES=['gradingScale','termLocks','pendingExams','extraSubjects','learningAreas','announcements','enrollmentProfiles','studentContacts','quickEntrySubjectMarking','quickEntryRosterOverrides','dashboardSettings/targetMean','staff'];
 var _bkBusy=false, _bkMem={}, _bkLastTry=0;
 function _bkEsc(s){ return String(s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function _bkNorm(o){ return JSON.parse(JSON.stringify(o)); }
@@ -20039,7 +20300,7 @@ function navTo(view,el){
   if(view==='reports') setTimeout(_bridgeReportCardSystem, 50);
   if(view==='messages') msgInit();
   if(view==='duplicates') renderDuplicates();
-  if(view==='settings'){ renderTermLockSettings(); renderPendingExamsSettings(); renderExtraSubjectsSettings(); renderMissingGenderTile(); if(typeof ccRefresh==='function') ccRefresh(); }
+  if(view==='settings'){ renderTermLockSettings(); renderPendingExamsSettings(); renderExtraSubjectsSettings(); renderLearningAreasSettings(); renderMissingGenderTile(); if(typeof ccRefresh==='function') ccRefresh(); }
   if(view==='progressrecords') _prInit();
   if(view==='teacherperf') _tpRender();
   if(view==='interventions') _ivRender(true);
@@ -23182,7 +23443,7 @@ function _populateTemplateSelectors(){
  *  selected grade(s) and term.  Subject columns are included (empty).
  *  Student list is built from existing results data (allData), de-duplicated
  *  by ULI/name. */
-window.downloadResultsTemplate = function(){
+window.downloadResultsTemplate = async function(){
   if(!window.XLSX){
     notify('⏳ XLSX library not yet loaded — please wait a moment and try again.','warn');
     return;
@@ -23217,7 +23478,27 @@ window.downloadResultsTemplate = function(){
   // the same name (e.g. siblings, common names in the same grade).
   let students = [];
 
+  // Roster = Enrollment (same rule as Quick Entry): active, registered learners currently in the grade(s).
+  // Only if Enrollment cannot be read do we fall back to the old results-based list below.
+  let _fromEnrollment = false;
   {
+    const gradesWanted = targetGrade ? [gShort(targetGrade) || targetGrade]
+      : (myGrades ? myGrades.map(g => gShort(g) || g) : [1,2,3,4,5,6,7,8,9].map(n => 'Grade '+n));
+    const parts = await Promise.all([...new Set(gradesWanted)].map(g => _qeEnrollmentRosterRows(g)));
+    if(parts.every(Boolean)){
+      _fromEnrollment = true;
+      const seen = new Set();
+      parts.flat().forEach(r => {
+        const k = _qeAsmKey(r['Assessment No']) || ('n:'+String(r['Official Student Name']||'').trim().toLowerCase());
+        if(seen.has(k) || !String(r['Official Student Name']||'').trim()) return;
+        seen.add(k); students.push(r);
+      });
+    }else{
+      notify('⚠️ Could not read Enrollment — the template roster comes from past results instead.','warn',6000);
+    }
+  }
+
+  if(!_fromEnrollment) {
     const seenAsmNo    = new Set();
     const seenULI      = new Set();
     const seenNoIdName = new Set();
@@ -23247,7 +23528,7 @@ window.downloadResultsTemplate = function(){
   }
 
   if(!students.length){
-    notify('⚠️ No students found for the selected grade. Make sure results data is loaded.','warn');
+    notify('⚠️ No active enrolled students found for the selected grade. Check Enrollment (status and grade).','warn');
     return;
   }
 
@@ -23256,16 +23537,23 @@ window.downloadResultsTemplate = function(){
   // ── Collect all known subjects for the grade from results ─────────────
   const subjectSet = new Set();
   const gradeForSubjects = targetGrade;
-  allData.forEach(r => {
-    if(gradeForSubjects && gShort(r['Grade']) !== gradeForSubjects && r['Grade'] !== gradeForSubjects) return;
-    getSubjects(r).forEach(s => subjectSet.add(s));
-  });
-  // Fallback to all subjects if none found
-  if(!subjectSet.size) allData.forEach(r => getSubjects(r).forEach(s => subjectSet.add(s)));
+  // Learning Areas for this level (Settings → Learning Areas) define the template's subject columns;
+  // only when none are configured do we fall back to whatever subjects appear on past records.
+  const _laTpl = _laNamesForGrade(gradeForSubjects);
+  if(_laTpl.length){
+    _laTpl.forEach(s => subjectSet.add(s));
+  }else{
+    allData.forEach(r => {
+      if(gradeForSubjects && gShort(r['Grade']) !== gradeForSubjects && r['Grade'] !== gradeForSubjects) return;
+      getSubjects(r).forEach(s => subjectSet.add(s));
+    });
+    // Fallback to all subjects if none found
+    if(!subjectSet.size) allData.forEach(r => getSubjects(r).forEach(s => subjectSet.add(s)));
+  }
   // Include Advanced-Admin-registered subjects awaiting their first score
   // (Settings → Extra Subjects) — e.g. a newly-sat exam not yet marked.
   getExtraSubjectsForGrade(gradeForSubjects).forEach(s => subjectSet.add(s));
-  const subjects = [...subjectSet].sort();
+  const subjects = _laTpl.length ? _enrollCore.sortByLearningAreaOrder(_learningAreas, gradeForSubjects, subjectSet) : [...subjectSet].sort();
 
   // ── Build rows ────────────────────────────────────────────────────────
   // Grade = the raw compound exam identity (no suffix) — the exam this
@@ -25138,7 +25426,7 @@ function _qeUpdateConversionPreview(inputEl){
   const previewEl = inputEl.parentElement && inputEl.parentElement.querySelector('.qe-score-preview');
   if(!previewEl) return;
   const enabled = !!_qeSubjectRawMode[subj];
-  if(!enabled){ previewEl.style.display = 'none'; previewEl.textContent=''; return; }
+  if(!enabled || _qeIsMarker(inputEl.value)){ previewEl.style.display = 'none'; previewEl.textContent=''; return; }
   previewEl.style.display = 'block';
   previewEl.textContent = inputEl.value.trim()==='' ? '' : _qeFormatPctPreview(inputEl.value, _qeSubjectMaxScore[subj] || 100);
 }
@@ -25450,51 +25738,23 @@ async function loadQuickEntry(){
     _qeBorrowedFromTerm = _qeLatestTermForGrade(pendingGrade, selCompound);
     rosterRows = _qeBorrowedFromTerm ? allData.filter(r => getRecordTerm(r) === _qeBorrowedFromTerm) : [];
   }
-  let enrollmentRows = [];
-  if(!useExact || !locked){ // new exam, or an OPEN one: learners enrolled since still get a row (a locked exam never changes)
-    enrollmentRows = _legacyEnrollmentProfiles.filter(record =>
-      (record.recordType === 'enrollment' || record.enrolledFromAdmissionKey) &&
-      (record.enrollmentStatus || 'active') === 'active' &&
-      gShort(record['Grade']) === gShort(pendingGrade)
-    );
-    try{
-      const {ref, get} = window._fb;
-      const enrollmentSnap = await get(ref(db, ENROLLMENT_PATH));
-      const enrollmentData = enrollmentSnap.exists() ? enrollmentSnap.val() : {};
-      const currentEnrollmentRows = Object.entries(enrollmentData)
-        .map(([id, record]) => ({id, ...record}))
-        .filter(record =>
-          record.recordType === 'enrollment' &&
-          (record.enrollmentStatus || 'active') === 'active' &&
-          gShort(record['Grade']) === gShort(pendingGrade)
-        );
-      enrollmentRows.push(...currentEnrollmentRows);
-    }catch(err){
-      console.warn('[Quick Entry] Could not load the enrollment roster:', err);
-      notify('⚠️ Could not load newly enrolled students. Existing result rosters are still available.','warn',6000);
-    }
+  // ── ROSTER = ENROLLMENT ONLY ────────────────────────────────────────────────
+  // Enrollment is the single source of "who is a student" (see _qeEnrollmentRosterRows). Score records supply
+  // scores and any legacy columns only. A LOCKED exam that already has records is frozen history: it keeps
+  // the roster it was saved with.
+  _qeBorrowedFromTerm = null; // roster is no longer copied from a past term (rosterRows still seeds legacy columns)
+  let rosterSourceRows;
+  if(useExact && locked){
+    rosterSourceRows = rosterRows;
+  }else{
+    const _enr = await _qeEnrollmentRosterRows(pendingGrade);
     if(mySeq !== _qeLoadSeq) return;
+    if(_enr){ rosterSourceRows = _enr; }
+    else{
+      notify('⚠️ Could not read Enrollment — showing the results roster instead. Reload to retry.','warn',7000);
+      rosterSourceRows = rosterRows;
+    }
   }
-  // Enrollment is the master list: a learner marked inactive there must not be carried into a NEW exam's roster.
-  let _inactiveKeys = null;
-  if(!useExact && _enrollCore && window._enrollmentRoot){
-    try{ _inactiveKeys = _enrollCore.inactiveMatchKeys(window._enrollmentRoot); }
-    catch(e){ console.warn('[Quick Entry] inactive filter skipped', e); }
-  }
-  // A borrowed roster (new exam) only keeps learners whose CURRENT grade in Enrollment is this grade.
-  let _gradeByKey = null;
-  if(!useExact && _enrollCore && window._enrollmentRoot){
-    try{ _gradeByKey = _enrollCore.learnerGradeByKey(window._enrollmentRoot); }
-    catch(e){ console.warn('[Quick Entry] grade filter skipped', e); }
-  }
-  const _wantGrade = _enrollCore ? _enrollCore.shortGrade(pendingGrade) : '';
-  const _inThisGrade = r => {
-    if(!_gradeByKey || !_wantGrade) return true;
-    const g = _gradeByKey.get(_qeAsmKey(r['Assessment No']));
-    return !g || g === _wantGrade;
-  };
-  const rosterSourceRows = [...rosterRows.filter(_inThisGrade), ...enrollmentRows]
-    .filter(r => !_inactiveKeys || !_inactiveKeys.size || !_inactiveKeys.has(_qeAsmKey(r['Assessment No'])));
   _qeWasPending = !useExact; // remembered so submitQuickEntry can double-check with the user
 
   const seenAsmNo = new Set(), seenULI = new Set(), seenNoIdName = new Set();
@@ -25603,22 +25863,16 @@ async function loadQuickEntry(){
   }
 
   // ── Subject columns for this grade/exam ────────────────────────────────────
-  const subjSet = new Set();
-  rosterRows.forEach(r => getSubjects(r).forEach(s => subjSet.add(s)));
-  if(!subjSet.size) allData.filter(r => gShort(r['Grade']) === pendingGrade).forEach(r => getSubjects(r).forEach(s => subjSet.add(s)));
-  // Include Advanced-Admin-registered subjects awaiting their first score
-  // (Settings → Extra Subjects) so they're ready for teachers to fill in.
-  getExtraSubjectsForGrade(selGrade).forEach(s => subjSet.add(s));
-  // Drop any subject an Advanced Admin removed from THIS specific pending
-  // exam's sheet via the ✕ in the table header — same overrides fetch as
-  // the roster above, so a removed subject stays gone on reload instead of
-  // reappearing from the latest-term suggestion or the grade-wide Extra
-  // Subjects registry.
+  // Columns = this level's Learning Areas (Settings → Learning Areas) + any grade Extra Subjects, minus subjects
+  // removed from THIS exam's sheet via the ✕ in the table header (so a removed subject stays gone on reload).
+  // An exam that already holds scores keeps any older column that has data, so nothing is ever hidden.
   const _removedSubjects = new Set(Object.keys(_rosterOverrides.removedSubjects||{}).map(k=>{
     try{ return decodeURIComponent(k); }catch(e){ return k; }
   }));
-  _removedSubjects.forEach(s => subjSet.delete(s));
-  let _qeAllGradeSubjects = [...subjSet].sort();
+  const _cols = _qeSubjectColumns(pendingGrade, rosterRows, useExact, _removedSubjects);
+  let _qeAllGradeSubjects = _cols.names;
+  if(_cols.legacy.length) console.info('[Quick Entry] columns kept because this exam already has scores for them:', _cols.legacy);
+  if(!_cols.configured && typeof _laWarnNotConfigured === 'function') _laWarnNotConfigured(pendingGrade);
   // ── Subject-teacher scoping: a teacher who is neither the Class Teacher of
   // this grade nor an Advanced Admin should only ever SEE the subject(s)
   // they're actually assigned in Settings → Teacher Grade Assignments — not
@@ -25713,9 +25967,7 @@ async function loadQuickEntry(){
     if(_qeWasPending || deadlineMs){
       pendingBanner.style.display = 'block';
       const noScoresLine = _qeWasPending
-        ? (_qeBorrowedFromTerm
-            ? `🆕 "${selCompound}" has no scores yet — showing the roster from <strong>${_qeBorrowedFromTerm}</strong> as a starting point. Scores you enter here are saved separately, under this exam only.`
-            : `🆕 "${selCompound}" has no scores yet, and no prior term was found for this grade to suggest a roster from — use "➕ Add Student" below to build the sheet.`)
+        ? `🆕 "${selCompound}" has no scores yet — the roster is the active learners currently enrolled in this grade (from Enrollment). Scores you enter here are saved separately, under this exam only.`
         : `🕒 "${selCompound}" is still marked as a pending exam — some scores are entered, but it hasn't been marked complete.`;
       const dlLine = deadlineMs
         ? `<div style="margin-top:6px"><span class="pe-countdown-badge" data-deadline="${deadlineMs}" style="font-weight:700">${_peDeadlineInfo(deadlineMs).text}</span> · deadline ${new Date(deadlineMs).toLocaleString('en-KE',{dateStyle:'medium',timeStyle:'short'})}</div>`
@@ -25818,6 +26070,7 @@ function _qeGetExistingScores(){
     _qeSubjects.forEach(s=>{
       const v = existing[s];
       if(v !== undefined && v !== null && v !== '') subjMap[s] = v;
+      else if(existing.Absent && existing.Absent[s]) subjMap[s] = existing.Absent[s]; // ABS / EXC marker
     });
     if(Object.keys(subjMap).length) out[key] = subjMap;
   });
@@ -25844,6 +26097,69 @@ function _qeChangeSortMode(v){
   renderQuickEntryTable(_qeCollectScores(), _qeLocked); // keeps whatever is typed on screen
 }
 window._qeChangeSortMode = _qeChangeSortMode;
+
+/* ── ROSTER FROM ENROLLMENT ──────────────────────────────────────────────────
+   The ONE place Quick Entry (and its reminders) decide who is on a sheet. Uses the same shared module as the
+   Enrollment page and dashboards, so counts can never drift. Returns an array of learner rows, or null when
+   Enrollment could not be read (caller decides how to degrade). */
+async function _qeEnsureEnrollCore(){
+  if(_enrollCore) return _enrollCore;
+  for(const src of ['./js/enrollment-core.js','https://kanyadet-school-admin.web.app/js/enrollment-core.js']){
+    try{ _enrollCore = await import(src); return _enrollCore; }catch(e){ /* try next location */ }
+  }
+  return null;
+}
+async function _qeEnrollmentRosterRows(grade){
+  const core = await _qeEnsureEnrollCore();
+  if(!core) return null;
+  let root = window._enrollmentRoot;
+  if(!root || !Object.keys(root).length){
+    try{
+      const {ref, get} = window._fb;
+      const snap = await get(ref(db, DB_PATH));
+      root = snap.exists() ? snap.val() : {};
+    }catch(err){ console.warn('[Quick Entry] Could not load the enrollment roster:', err); return null; }
+  }
+  const want = core.shortGrade(grade);
+  if(!want) return [];
+  // legacy + registry, de-duplicated (2026/001 = 2026001), promotion-aware grade, status-aware:
+  // only registered, ACTIVE learners whose current grade is this grade.
+  return core.enrollmentRows(root).rows
+    .filter(r => !r._pendingBackfill && core.learnerStatus(r) === 'active' && core.shortGrade(r.Grade || r.Class) === want)
+    .map(r => ({...r, id: r._storageKey}));
+}
+
+/* ── LEARNING AREAS (subject columns) ─────────────────────────────────────────
+   Columns come from Settings → Learning Areas (per school level: Lower Primary G1–3, Upper Primary G4–6,
+   Junior School G7–9), in the configured order. Score records no longer decide which columns exist. If nothing
+   is configured yet, the old behaviour (subjects seen on records) is used so nothing breaks during set-up. */
+function _laReady(){
+  return !!(_enrollCore && _enrollCore.learningAreasConfigured && _enrollCore.learningAreasConfigured(_learningAreas));
+}
+function _laNamesForGrade(grade){
+  return _laReady() ? _enrollCore.learningAreaNames(_learningAreas, grade) : [];
+}
+/** Returns { names: [ordered subject columns], legacy: [columns kept only because this exam already holds scores for them], configured } */
+function _qeSubjectColumns(grade, rosterRows, useExact, removedSet){
+  const areas = _laNamesForGrade(grade);
+  const set = new Set(), legacy = [];
+  if(areas.length){
+    areas.forEach(s => set.add(s));
+    if(useExact){
+      const known = new Set(areas.map(a => a.toLowerCase()));
+      rosterRows.forEach(r => getSubjects(r).forEach(s => {
+        if(!known.has(String(s).toLowerCase()) && !set.has(s)){ set.add(s); legacy.push(s); }
+      }));
+    }
+  }else{
+    rosterRows.forEach(r => getSubjects(r).forEach(s => set.add(s)));
+    if(!set.size) getAllSubjectsForGrade(grade).forEach(s => set.add(s));
+  }
+  getExtraSubjectsForGrade(grade).forEach(s => set.add(s));
+  if(removedSet) removedSet.forEach(s => set.delete(s));
+  const names = areas.length ? _enrollCore.sortByLearningAreaOrder(_learningAreas, grade, set) : [...set].sort();
+  return { names, legacy, configured: areas.length > 0 };
+}
 
 /* Same-learner key for Assessment Nos: 2026/001 = 2026001 = 2026-001 (shared Enrollment rule; plain value if the module is not loaded). */
 function _qeAsmKey(v){
@@ -26140,10 +26456,10 @@ function renderQuickEntryTable(draftScores, locked){
           // misrepresent an already-correct percentage as if it still
           // needed converting, which is actively misleading on a locked,
           // finalized exam.
-          return `<td><input type="number" value="${val}" data-student="${key}" data-subject="${s}" disabled readonly style="width:70px;padding:4px 6px;border:1.5px solid var(--border-strong);border-radius:6px;background:var(--surface2);color:var(--text2);font-family:'JetBrains Mono',monospace;font-size:12px;opacity:.75;cursor:not-allowed"></td>`;
+          return `<td><input type="text" inputmode="decimal" autocomplete="off" value="${val}" data-student="${key}" data-subject="${s}"${_qeIsMarker(val)?' data-mk="1"':''} disabled readonly style="width:70px;padding:4px 6px;border:1.5px solid var(--border-strong);border-radius:6px;background:var(--surface2);color:var(--text2);font-family:'JetBrains Mono',monospace;font-size:12px;opacity:.75;cursor:not-allowed"></td>`;
         }
         if(!canEnterSubject(s)){
-          return `<td><input type="number" value="${val}" data-student="${key}" data-subject="${s}" disabled readonly title="🔒 You're not assigned ${s} for ${gradeForPerms}" style="width:70px;padding:4px 6px;border:1.5px solid var(--red);border-radius:6px;background:rgba(231,76,60,.08);color:var(--text2);font-family:'JetBrains Mono',monospace;font-size:12px;opacity:.7;cursor:not-allowed"></td>`;
+          return `<td><input type="text" inputmode="decimal" autocomplete="off" value="${val}" data-student="${key}" data-subject="${s}"${_qeIsMarker(val)?' data-mk="1"':''} disabled readonly title="🔒 You're not assigned ${s} for ${gradeForPerms}" style="width:70px;padding:4px 6px;border:1.5px solid var(--red);border-radius:6px;background:rgba(231,76,60,.08);color:var(--text2);font-family:'JetBrains Mono',monospace;font-size:12px;opacity:.7;cursor:not-allowed"></td>`;
         }
         // Raw-score mode for this subject: the box accepts 0–max (the mark out
         // of whatever the teacher set) instead of a direct 0–100 percentage —
@@ -26157,7 +26473,7 @@ function renderQuickEntryTable(draftScores, locked){
         const subjRawMax = _qeSubjectMaxScore[s] || 100;
         const rawTitle = subjRawOn ? ` title="Raw score, out of ${subjRawMax} — converted to a percentage automatically"` : '';
         const scorePreview = (subjRawOn && val!=='') ? _qeFormatPctPreview(val, subjRawMax) : '';
-        return `<td><input type="number" min="0" max="${subjRawMax}" step="0.1" value="${val}" data-student="${key}" data-subject="${s}"${rawTitle} oninput="_qeOnScoreInput(this)" style="width:70px;padding:4px 6px;border:1.5px solid ${subjRawOn?'var(--orange)':'var(--green)'};border-radius:6px;background:${subjRawOn?'rgba(255,159,10,.07)':'rgba(39,174,96,.07)'};color:var(--text);font-family:'JetBrains Mono',monospace;font-size:12px"><div class="qe-score-preview" style="display:${subjRawOn?'block':'none'};font-size:9px;color:var(--orange);font-weight:700;text-align:center;line-height:1.4">${scorePreview}</div></td>`;
+        return `<td><input type="text" inputmode="decimal" autocomplete="off" min="0" max="${subjRawMax}" step="0.1" value="${val}" data-student="${key}" data-subject="${s}"${_qeIsMarker(val)?' data-mk="1"':''}${rawTitle} oninput="_qeOnScoreInput(this)" style="width:70px;padding:4px 6px;border:1.5px solid ${subjRawOn?'var(--orange)':'var(--green)'};border-radius:6px;background:${subjRawOn?'rgba(255,159,10,.07)':'rgba(39,174,96,.07)'};color:var(--text);font-family:'JetBrains Mono',monospace;font-size:12px"><button type="button" class="qe-mk-btn" tabindex="-1" onclick="_qeCycleMarker(this)" title="Mark Absent (ABS) → Exempt (EXC) → clear. Shortcut: type A for absent, X for exempt.">⊘</button><div class="qe-score-preview" style="display:${subjRawOn?'block':'none'};font-size:9px;color:var(--orange);font-weight:700;text-align:center;line-height:1.4">${scorePreview}</div></td>`;
       }).join('')}
       ${canRemoveStudents ? `<td><button class="btn btn-red btn-sm" style="padding:2px 8px;font-size:11px" onclick="_qeRemoveStudentRow('${key}')" title="Remove from this sheet">🗑️</button></td>` : ''}
     </tr>`;
@@ -26366,7 +26682,7 @@ function _qeInitDataTable(locked){
       targets: subjectTargets,
       type: 'num',
       render: {
-        sort:   (data, type, row, meta) => { const v = _qeCellInputValue(meta); return v === '' ? -1 : parseFloat(v); },
+        sort:   (data, type, row, meta) => { const v = _qeCellInputValue(meta); if(v === '') return -1; const pf = parseFloat(v); return isNaN(pf) ? -2 : pf; },
         filter: (data, type, row, meta) => { const v = _qeCellInputValue(meta); return v === '' ? '(blank)' : v; }
       }
     });
@@ -27090,8 +27406,42 @@ window._qeRemoveStudentRow = _qeRemoveStudentRow;
  *  colleague's sync patching in values) so cleaning up 30 rows at once
  *  doesn't fire 30 stacked toasts; live typing (the normal case) keeps it
  *  so the teacher sees why the box just emptied under their fingers. */
+/* ── ABSENCE MARKERS ─────────────────────────────────────────────────────────
+   A cell may hold a marker instead of a number:  ABS = absent (did not sit)   EXC = exempt / subject not offered.
+   Markers count as "filled" (so the Class Teacher can submit) but are NEVER a score: they are stored on the record
+   as  Absent/{Subject} = "ABS" | "EXC"  and the subject's numeric field is left empty, so every average, rank and
+   grade band (which only read numeric fields) skips them automatically. Typing A or X in a box sets the marker. */
+function _qeIsMarker(v){ const t = String(v == null ? '' : v).trim().toUpperCase(); return t === 'ABS' || t === 'EXC'; }
+function _qeMarkerNorm(v){ return String(v == null ? '' : v).trim().toUpperCase(); }
+function _qeStyleMarker(inp){
+  const mk = _qeIsMarker(inp.value);
+  if(mk) inp.setAttribute('data-mk','1'); else inp.removeAttribute('data-mk');
+  if(mk) inp.title = _qeMarkerNorm(inp.value) === 'ABS' ? 'Absent — did not sit. Not counted in averages or ranking.' : 'Exempt / not offered. Not counted in averages or ranking.';
+  return mk;
+}
+function _qeCycleMarker(btn){
+  const inp = btn && btn.parentElement && btn.parentElement.querySelector('input[data-student]');
+  if(!inp || inp.disabled || inp.readOnly) return;
+  const cur = _qeMarkerNorm(inp.value);
+  inp.value = cur === 'ABS' ? 'EXC' : (cur === 'EXC' ? '' : 'ABS');
+  _qeOnScoreInput(inp);
+  try{ inp.focus(); }catch(e){}
+}
+window._qeCycleMarker = _qeCycleMarker;
+
 function _qeValidateScoreInput(inputEl, silent){
   let raw = inputEl.value;
+  // Typing a digit into a box that holds a marker replaces the marker with that number.
+  { const _m2 = raw.match(/^\s*(?:ABS|EXC)\s*([0-9.]+)\s*$/i); if(_m2){ raw = _m2[1]; inputEl.value = raw; } }
+  // Letters = absence marker: A… -> ABS, X/E… -> EXC; any other letter is dropped.
+  if(/^\s*[A-Za-z]/.test(raw)){
+    const c = raw.trim()[0].toLowerCase();
+    inputEl.value = c === 'a' ? 'ABS' : (c === 'e' || c === 'x') ? 'EXC' : '';
+    inputEl.style.borderColor = ''; inputEl.style.background = ''; inputEl.classList.remove('qe-invalid-score');
+    _qeStyleMarker(inputEl);
+    return false;
+  }
+  inputEl.removeAttribute('data-mk');
   let cleaned = raw.replace(/[^0-9.]/g,'');
   const firstDot = cleaned.indexOf('.');
   if(firstDot !== -1) cleaned = cleaned.slice(0,firstDot+1) + cleaned.slice(firstDot+1).replace(/\./g,'');
@@ -27949,6 +28299,15 @@ async function _qeHandleDraftImportFile(file){
         if(!knownSubjects.has(col)) return; // Name/ULI/Assessment No/etc — not a score column
         const raw = row[rawCol];
         if(raw===undefined || raw===null || String(raw).trim()==='') return; // blank in file — leave whatever's already there
+        const _mkTxt = String(raw).trim().toLowerCase();
+        const _mkVal = /^(abs|ab|a|absent)$/.test(_mkTxt) ? 'ABS' : /^(exc|ex|x|exempt|n\/o)$/.test(_mkTxt) ? 'EXC' : '';
+        if(_mkVal){
+          const _minp = inputsByKey[key] && inputsByKey[key][col];
+          if(!_minp){ skippedNoColumn++; return; }
+          if(_minp.disabled){ skippedLocked++; return; }
+          _minp.value = _mkVal; touchedInputs.push(_minp); filledCells++;
+          return;
+        }
         const v = parseFloat(raw);
         if(isNaN(v)){ skippedInvalid++; return; }
 
@@ -28211,7 +28570,17 @@ async function submitQuickEntry(){
     });
     if(stripped) notify(`⚠️ ${stripped} score(s) for a subject you're not assigned were not submitted.`,'warn',6000);
   }
-  const studentsWithScores = Object.keys(scores).filter(k => scores[k] && Object.keys(scores[k]).length);
+  // ── Absence markers (ABS / EXC) are not scores: split them out so they skip range checks and the
+  //    percentage conversion, and are stored on the record as Absent/{Subject}. ──────────────────────
+  const markerMap = {};
+  Object.keys(scores).forEach(k => {
+    const m = scores[k]; if(!m) return;
+    Object.keys(m).forEach(sj => { if(_qeIsMarker(m[sj])){ (markerMap[k] || (markerMap[k] = {}))[sj] = _qeMarkerNorm(m[sj]); delete m[sj]; } });
+  });
+  const studentsWithScores = [...new Set([
+    ...Object.keys(scores).filter(k => scores[k] && Object.keys(scores[k]).length),
+    ...Object.keys(markerMap)
+  ])];
   if(!studentsWithScores.length){ notify('No scores entered yet.','warn'); return; }
 
   // ── Validate range before writing — a subject in raw-score mode is bounded
@@ -28255,8 +28624,9 @@ async function submitQuickEntry(){
 
   for(const r of _qeStudents){
     const key = _qeStudentKey(r);
-    const subjMap = scores[key];
-    if(!subjMap || !Object.keys(subjMap).length) continue;
+    const subjMap = scores[key] || {};
+    const mks = markerMap[key] || {};
+    if(!Object.keys(subjMap).length && !Object.keys(mks).length) continue;
 
     const parsed = {};
     Object.keys(subjMap).forEach(s=>{
@@ -28272,7 +28642,7 @@ async function submitQuickEntry(){
       }
       parsed[s]=v;
     });
-    if(!Object.keys(parsed).length) continue;
+    if(!Object.keys(parsed).length && !Object.keys(mks).length) continue;
 
     // Does a record already exist for this exact student + exam?
     // (compare against the index-stripped exam identity, since the raw Grade
@@ -28285,6 +28655,11 @@ async function submitQuickEntry(){
       // subjects, ...) is left completely untouched by this write.
       Object.keys(parsed).forEach(s=>{
         dbUpdates[`${DB_PATH}/${existing.id}/${s}`] = parsed[s];
+        if(existing.Absent && existing.Absent[s]) dbUpdates[`${DB_PATH}/${existing.id}/Absent/${s}`] = null; // a real score replaces an old marker
+      });
+      Object.keys(mks).forEach(s=>{
+        dbUpdates[`${DB_PATH}/${existing.id}/Absent/${s}`] = mks[s];
+        dbUpdates[`${DB_PATH}/${existing.id}/${s}`] = null; // a marker replaces any earlier numeric score
       });
       updated++;
     } else {
@@ -28304,6 +28679,7 @@ async function submitQuickEntry(){
         'Gender': r['Gender']||'',
         'Grade': _qeCompound,
         'Term': suffixedVal,
+        ...(Object.keys(mks).length ? { Absent: mks } : {}),
         ...parsed
       };
       created++;
@@ -28336,6 +28712,9 @@ async function submitQuickEntry(){
       Object.keys(subjMap).forEach(s=>{
         draftRemovals[`${QE_DRAFTS_PATH}/${examKeyEnc}/${_qeFbKey(key)}/${_qeFbKey(s)}`] = null;
       });
+    });
+    Object.keys(markerMap).forEach(key=>{
+      Object.keys(markerMap[key]).forEach(sj=>{ draftRemovals[`${QE_DRAFTS_PATH}/${examKeyEnc}/${_qeFbKey(key)}/${_qeFbKey(sj)}`] = null; });
     });
     if(Object.keys(draftRemovals).length) await update2(ref2(db), draftRemovals);
   }catch(e){}
@@ -30466,7 +30845,7 @@ const META_KEYS_RC = new Set([
     'id', 'Term', 'Grade', 'Class', 'Gender', 'ULI',
     'Official Student Name', 'Assessment No', 'Position',
     'Stream', 'Year', 'School', 'Remarks', 'Class Teacher',
-    'Opening Date', 'Closing Date', 'Total', 'Average', 'Points', 'Level'
+    'Opening Date', 'Closing Date', 'Total', 'Average', 'Points', 'Level', 'Absent'
 ]);
 
 /**

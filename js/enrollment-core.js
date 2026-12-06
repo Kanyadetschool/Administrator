@@ -377,3 +377,172 @@ export function undoPromotionUpdates(items, resultsPath){
   });
   return u;
 }
+
+/* ════════════════════════════════════════════════════════════════════════════
+   LEARNING AREAS — the ONE definition of "which subject columns does a grade get".
+
+   Learning areas are defined per SCHOOL LEVEL (band), not per class and not by whatever
+   happens to be on old score records:
+       lowerPrimary  Grades 1–3
+       upperPrimary  Grades 4–6
+       juniorSchool  Grades 7–9
+   Stored (flat keyed objects, so two admins editing at once never overwrite each other):
+       learningAreas/{bandId}/{areaId} = { name, code, order, active, createdAt, createdBy, updatedAt, updatedBy }
+   Everything here is pure (no DOM / Firebase) — the Results portal, Quick Entry, mark-sheet
+   download, reminders and admin screens all read through these functions.
+   ════════════════════════════════════════════════════════════════════════════ */
+
+export const LEARNING_AREAS_NODE = 'learningAreas';
+
+export const LEARNING_BANDS = [
+  { id: 'lowerPrimary', label: 'Lower Primary', short: 'Lower Primary', from: 1, to: 3 },
+  { id: 'upperPrimary', label: 'Upper Primary', short: 'Upper Primary', from: 4, to: 6 },
+  { id: 'juniorSchool', label: 'Junior School', short: 'Junior School', from: 7, to: 9 }
+];
+
+/** 'Grade 5' / 'Grade 5 East' / 5 / '5' -> 'upperPrimary' ('' when the grade is outside 1–9). */
+export function bandForGrade(value){
+  const m = String(value == null ? '' : value).match(/^\s*(?:Grade\s*)?(\d{1,2})(?!\d)/i);
+  if(!m) return '';
+  const n = parseInt(m[1], 10);
+  const band = LEARNING_BANDS.find(b => n >= b.from && n <= b.to);
+  return band ? band.id : '';
+}
+
+export function bandInfo(bandId){
+  return LEARNING_BANDS.find(b => b.id === bandId) || null;
+}
+
+export function gradesInBand(bandId){
+  const b = bandInfo(bandId);
+  if(!b) return [];
+  const out = [];
+  for(let n = b.from; n <= b.to; n++) out.push(`Grade ${n}`);
+  return out;
+}
+
+/** Display form of a learning-area name: trimmed, single spaces. */
+export function cleanAreaName(name){
+  return String(name || '').replace(/\s+/g, ' ').trim();
+}
+
+/** Identity used to detect duplicates ("Maths" vs "maths " are the same name; case/space-insensitive). */
+export function areaNameKey(name){
+  return cleanAreaName(name).toLowerCase();
+}
+
+/** Stable id for a new area: slug of the name + a short suffix, safe as a Firebase key. */
+export function newAreaId(name){
+  const slug = cleanAreaName(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32) || 'area';
+  return `${slug}-${Date.now().toString(36).slice(-4)}${Math.random().toString(36).slice(2, 4)}`;
+}
+
+/** Short column code, e.g. "Mathematics" -> "MAT", "Social Studies" -> "SST". Used for narrow/mobile headers. */
+export function suggestAreaCode(name){
+  const words = cleanAreaName(name).split(' ').filter(w => !/^(and|&|of|the)$/i.test(w));
+  if(!words.length) return '';
+  if(words.length === 1) return words[0].slice(0, 3).toUpperCase();
+  return words.map(w => w[0]).join('').slice(0, 4).toUpperCase();
+}
+
+/**
+ * Ordered list of learning areas for one band.
+ *   config — value of the learningAreas node ({bandId: {areaId: {...}}}) — may be null/partial
+ *   opts.includeRetired — also return areas switched off (active:false); default false
+ * Each item: { id, name, code, order, active }
+ */
+export function learningAreaList(config, bandId, { includeRetired = false } = {}){
+  const node = config && config[bandId];
+  if(!node || typeof node !== 'object') return [];
+  return Object.entries(node)
+    .filter(([, a]) => a && typeof a === 'object' && cleanAreaName(a.name))
+    .map(([id, a]) => ({
+      id,
+      name: cleanAreaName(a.name),
+      code: String(a.code || '').trim() || suggestAreaCode(a.name),
+      order: Number.isFinite(Number(a.order)) ? Number(a.order) : 9999,
+      active: a.active !== false
+    }))
+    .filter(a => includeRetired || a.active)
+    .sort((x, y) => x.order - y.order || x.name.localeCompare(y.name));
+}
+
+/** Active learning-area NAMES for a grade ("Grade 5 East" is fine), in the configured order. [] when not configured. */
+export function learningAreaNames(config, grade){
+  const band = bandForGrade(grade);
+  return band ? learningAreaList(config, band).map(a => a.name) : [];
+}
+
+/** True once at least one band has an active learning area — i.e. the school has set this up. */
+export function learningAreasConfigured(config){
+  return LEARNING_BANDS.some(b => learningAreaList(config, b.id).length > 0);
+}
+
+/** Position of a subject name in the configured order for a grade (unknown names sort last). */
+export function learningAreaOrder(config, grade){
+  const names = learningAreaNames(config, grade);
+  const idx = new Map(names.map((n, i) => [areaNameKey(n), i]));
+  return name => idx.has(areaNameKey(name)) ? idx.get(areaNameKey(name)) : 9999;
+}
+
+/** Sort subject names: configured learning areas first (in order), anything else after, alphabetically. */
+export function sortByLearningAreaOrder(config, grade, names){
+  const rank = learningAreaOrder(config, grade);
+  return Array.from(names).sort((a, b) => rank(a) - rank(b) || String(a).localeCompare(String(b)));
+}
+
+/**
+ * Starter lists following the CBC structure by level. They are only a STARTING POINT that an admin
+ * loads once with one click and then edits — always check them against the school's own timetable.
+ */
+export const DEFAULT_LEARNING_AREAS = {
+  lowerPrimary: [
+    'Mathematics', 'English', 'Kiswahili', 'Indigenous Language', 'Environmental Activities',
+    'Religious Education', 'Creative Activities'
+  ],
+  upperPrimary: [
+    'Mathematics', 'English', 'Kiswahili', 'Science and Technology', 'Social Studies',
+    'Agriculture and Nutrition', 'Creative Arts', 'Religious Education'
+  ],
+  juniorSchool: [
+    'Mathematics', 'English', 'Kiswahili', 'Integrated Science', 'Social Studies', 'Pre-Technical Studies',
+    'Agriculture', 'Health Education', 'Creative Arts and Sports', 'Religious Education'
+  ]
+};
+
+/**
+ * Build a Firebase multi-path update that adds the given names to a band (skipping ones already present,
+ * case/space-insensitive) and numbers them after the current last item.
+ *   basePath — path of the learningAreas node, no trailing slash
+ */
+export function addLearningAreasUpdates(config, bandId, names, basePath, by = '', now = Date.now()){
+  const existing = learningAreaList(config, bandId, { includeRetired: true });
+  const have = new Set(existing.map(a => areaNameKey(a.name)));
+  let order = existing.reduce((m, a) => Math.max(m, a.order === 9999 ? 0 : a.order), 0);
+  const updates = {}, added = [];
+  names.forEach(raw => {
+    const name = cleanAreaName(raw);
+    const k = areaNameKey(name);
+    if(!name || have.has(k)) return;
+    have.add(k);
+    order += 10;
+    const id = newAreaId(name);
+    updates[`${basePath}/${bandId}/${id}`] = {
+      name, code: suggestAreaCode(name), order, active: true,
+      createdAt: now, createdBy: by, updatedAt: now, updatedBy: by
+    };
+    added.push(name);
+  });
+  return { updates, added };
+}
+
+/** Re-number a band's areas 10,20,30… in the given id order (drag/↑↓ reorder). */
+export function reorderLearningAreaUpdates(bandId, orderedIds, basePath, by = '', now = Date.now()){
+  const u = {};
+  orderedIds.forEach((id, i) => {
+    u[`${basePath}/${bandId}/${id}/order`] = (i + 1) * 10;
+    u[`${basePath}/${bandId}/${id}/updatedAt`] = now;
+    u[`${basePath}/${bandId}/${id}/updatedBy`] = by;
+  });
+  return u;
+}
