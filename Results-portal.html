@@ -26138,6 +26138,7 @@ function _qeClearRosterSourceWarning(){
 /* Roster check: one line on the sheet saying where the roster came from and what saved Add/Remove changes did to it,
    so nobody has to guess whether a name comes from Enrollment, from this exam's saved list, or from a manual change. */
 function _qeShowRosterCheck(info){
+  window._qeRcInfo = info; // kept so the Admin's “hidden learners” panel can update this line after a reinstatement
   const old = document.getElementById('qe-roster-check'); if(old) old.remove();
   const esc = s => (typeof _qeEsc === 'function' ? _qeEsc(String(s)) : String(s));
   const nm = r => esc(r['Official Student Name'] || 'Unnamed');
@@ -26156,6 +26157,8 @@ function _qeShowRosterCheck(info){
   el.style.cssText = 'margin-top:12px;font-size:12px;line-height:1.6;border-radius:var(--radius-md);padding:9px 14px;color:var(--text);' +
     (warn ? 'background:rgba(231,76,60,.08);border:1px solid rgba(231,76,60,.35)' : 'background:rgba(39,174,96,.07);border:1px solid rgba(39,174,96,.28)');
   el.innerHTML = bits.join(' · ');
+  if(info.removed.length && isAdvancedAdmin && !_qeLocked)
+    el.innerHTML += ' <button class="btn btn-outline btn-sm" style="margin-left:6px;padding:2px 9px" onclick="_qeOpenHiddenPanel()" title="See who was hidden from this sheet and put them back">👁 View / reinstate</button>';
   const anchor = document.getElementById('qe-draft-banner');
   if(anchor && anchor.parentNode) anchor.parentNode.insertBefore(el, anchor);
 }
@@ -27593,7 +27596,7 @@ function _qeReqOnSnapshot(all){
   });
   decided.forEach(r=>{
     const ok = r.status === 'approved', verb = r.type === 'add' ? 'add' : 'remove';
-    notify(`${ok ? '✅' : '❌'} Your request to <strong>${verb}</strong> <strong>${_qeEsc(r.learnerName)}</strong> was <strong>${ok ? 'approved' : 'declined'}</strong> by ${_qeEsc(r.decidedBy || 'the Class Teacher')}.${r.decisionNote ? ` “${_qeEsc(r.decisionNote)}”` : ''}${ok && r.type === 'add' ? ' They will appear on the sheet once registered in Enrollment.' : ''}`, ok ? 'success' : 'warn', 12000);
+    notify(`${ok ? '✅' : '❌'} Your request to <strong>${verb}</strong> <strong>${_qeEsc(r.learnerName)}</strong> was <strong>${ok ? 'approved' : 'declined'}</strong> by ${_qeEsc(r.decidedBy || 'the Class Teacher')}.${r.decisionNote ? ` “${_qeEsc(r.decisionNote)}”` : ''}${ok && r.type === 'add' ? (r.reinstated ? ' They are back on the sheet.' : ' They will appear on the sheet once registered in Enrollment.') : ''}`, ok ? 'success' : 'warn', 12000);
     try{ _playNotifSound(ok ? 'success' : 'warn'); }catch(e){}
   });
   _qeReqRefreshBadge();
@@ -27672,7 +27675,7 @@ function _qeRenderRequestsPanel(){
     return `<div style="${card}"><div><strong>${r.type === 'add' ? '➕ ADD' : '🗑️ REMOVE'}</strong> · <strong>${_qeEsc(r.learnerName)}</strong>${r.assessmentNo ? ` <span style="color:var(--text2)">(${_qeEsc(r.assessmentNo)})</span>` : ''}</div>
       <div style="color:var(--text2);margin-top:2px">from ${_qeEsc(r.requestedByName)} · ${_qeEsc(_qeReqWhen(r.requestedAt))}</div>
       <div style="margin-top:6px">“${_qeEsc(r.reason)}”</div>
-      ${r.type === 'add' && canDec ? `<div style="margin-top:6px;color:var(--text2)">Approving tells them you will register this learner in the <a href="https://kanyadet-school-admin.web.app/#enrollment" target="_blank" rel="noopener noreferrer">Enrollment Portal</a>; the row then appears here automatically.</div>` : ''}
+      ${r.type === 'add' && canDec ? `<div style="margin-top:6px;color:var(--text2)">If this learner was removed from the sheet by mistake, approving puts them back. Otherwise approving tells them you will register them in the <a href="https://kanyadet-school-admin.web.app/#enrollment" target="_blank" rel="noopener noreferrer">Enrollment Portal</a>; the row then appears here automatically.</div>` : ''}
       ${r.type === 'remove' && !onSheet ? `<div style="margin-top:6px;color:var(--text2)">This learner is no longer on the sheet.</div>` : ''}
       ${hasSc ? `<div style="margin-top:6px;color:var(--red);font-weight:700">⚠ This learner already has scores on the sheet — removing them drops those unsaved marks from the sheet.</div>` : ''}
       ${canDec ? `<input id="qr-note-${id}" maxlength="300" placeholder="Note to ${_qeEsc(r.requestedByName)} (required to decline)" style="width:100%;box-sizing:border-box;margin-top:8px;padding:6px 9px;border:1.5px solid var(--border,#ccc);border-radius:8px;font:inherit">` : `<div style="margin-top:8px;color:var(--text2);font-weight:700">⏳ Waiting for an Admin to register this learner in the Enrollment Portal.</div>`}
@@ -27681,6 +27684,74 @@ function _qeRenderRequestsPanel(){
   const doneHtml = done.length ? `<div style="margin-top:10px;font-size:11px;text-align:left"><strong>Recently decided</strong>${done.map(([id,r])=>`<div style="padding:5px 0;border-top:1px solid var(--border,#e3e3e3)">${r.type === 'add' ? '➕' : '🗑️'} ${_qeEsc(r.learnerName)} — <strong>${_qeEsc(r.status)}</strong> by ${_qeEsc(r.decidedBy || '')}${r.decisionNote ? ` · “${_qeEsc(r.decisionNote)}”` : ''}</div>`).join('')}</div>` : '';
   root.innerHTML = pendHtml + doneHtml;
 }
+/* An approved ADD for a learner who is already in Enrollment but was taken off THIS sheet by mistake: lift the removal so the row comes back
+   (live on this sheet; other open sheets pick it up through _qeWatchRemoved). Returns the learner's name when reinstated, '' when nothing was removed. */
+async function _qeReinstateLearner(ek, r){
+  const F = window._fb, grade = r.grade || _qeReqGradeOf(ek), norm = x => String(x || '').toLowerCase().replace(/\s+/g,' ').trim();
+  let snap; try{ snap = await F.get(F.ref(db, `${QE_ROSTER_OVERRIDES_PATH}/${ek}/removed`)); }catch(e){ return ''; }
+  const dbKeys = Object.keys(snap.val() || {}); if(!dbKeys.length) return '';
+  const dec = k => { try{ return decodeURIComponent(k); }catch(e){ return k; } };
+  let row = null;
+  try{
+    const rows = await _qeEnrollmentRosterRows(grade) || [], a = _qeAsmKey(r.assessmentNo || '');
+    row = rows.find(x => a && _qeAsmKey(x['Assessment No']) === a) || rows.find(x => norm(x['Official Student Name']) === norm(r.learnerName)) || null;
+  }catch(e){}
+  const rowKey = row ? _qeStudentKey(row) : '', rowAsm = row ? _qeAsmKey(row['Assessment No']) : _qeAsmKey(r.assessmentNo || '');
+  const hit = dbKeys.filter(k => { const d = dec(k); return (rowKey && d === rowKey) || (rowAsm && _qeAsmKey(d) === rowAsm) || d === 'name:' + norm(r.learnerName); });
+  if(!hit.length) return '';
+  await Promise.all(hit.map(k => F.remove(F.ref(db, `${QE_ROSTER_OVERRIDES_PATH}/${ek}/removed/${k}`))));
+  try{ const ov = _qeReadLocalRoster(ek) || _qeEmptyOverrides(); hit.forEach(k => { delete ov.removed[dec(k)]; delete ov.removed[k]; }); _qeWriteLocalRoster(ek, ov); }catch(e){}
+  if(row && _qeCompound === dec(ek) && !_qeLocked && !_qeStudents.some(x => _qeStudentKey(x) === _qeStudentKey(row))){
+    _qeStudents.push(row); _qeStudents.sort(_qeStudentCmp);
+    renderQuickEntryTable(_qeCollectScores(), _qeLocked);
+  }
+  return String((row && row['Official Student Name']) || r.learnerName || 'Learner');
+}
+/* ── Admin: see learners hidden from this sheet by saved changes (🗑️ / approved removals) and put them back ── */
+function _qeOpenHiddenPanel(){
+  const info = window._qeRcInfo;
+  if(!isAdvancedAdmin){ notify('Only an Admin can reinstate hidden learners.','error'); return; }
+  if(!info || !info.removed.length){ notify('No learners are hidden on this sheet.','info'); return; }
+  showConfirm('➖ Hidden from this sheet', '<div id="qh-root" style="max-height:60vh;overflow:auto"></div>', '👁', 'Close', 'btn-blue');
+  _qeRenderHiddenPanel();
+}
+window._qeOpenHiddenPanel = _qeOpenHiddenPanel;
+function _qeRenderHiddenPanel(){
+  const root = document.getElementById('qh-root'), info = window._qeRcInfo; if(!root || !info) return;
+  const rows = info.removed;
+  root.innerHTML = rows.length
+    ? `<div style="text-align:left;font-size:12px;color:var(--text2);margin-bottom:6px">These learners are active in Enrollment but were taken off this exam’s sheet. Reinstating puts the row back; scores already saved are untouched.</div>` +
+      rows.map((r,i)=>`<div style="display:flex;align-items:center;gap:8px;border:1px solid var(--border,#ddd);border-radius:10px;padding:8px 10px;margin:6px 0;text-align:left;font-size:12px"><div style="flex:1"><strong>${_qeEsc(r['Official Student Name']||'Unnamed')}</strong><div style="color:var(--text2)">${_qeEsc(r['Assessment No']||'no Assessment No')}</div></div><button class="btn btn-green btn-sm" onclick="_qeReinstateHidden(${i})">↩ Reinstate</button></div>`).join('') +
+      (rows.length > 1 ? `<div style="text-align:right;margin-top:8px"><button class="btn btn-outline btn-sm" onclick="_qeReinstateHidden(-1)">↩ Reinstate all (${rows.length})</button></div>` : '')
+    : '<div style="padding:14px;text-align:center;color:var(--text2);font-size:12px">No learners are hidden any more.</div>';
+}
+async function _qeReinstateHidden(i){
+  const info = window._qeRcInfo; if(!info || !isAdvancedAdmin) return;
+  if(_qeLocked){ notify('🔒 This exam is locked.','warn'); return; }
+  if(!_qeIsOnline()){ notify('📴 You need a connection to reinstate a learner.','error'); return; }
+  const picks = i < 0 ? info.removed.slice() : [info.removed[i]].filter(Boolean);
+  const F = window._fb, ek = encodeURIComponent(_qeCompound), dec = k => { try{ return decodeURIComponent(k); }catch(e){ return k; } };
+  try{
+    const snap = await F.get(F.ref(db, `${QE_ROSTER_OVERRIDES_PATH}/${ek}/removed`)), dbKeys = Object.keys(snap.val() || {});
+    const ov = _qeReadLocalRoster(ek) || _qeEmptyOverrides();
+    for(const row of picks){
+      const key = _qeStudentKey(row), asm = _qeAsmKey(row['Assessment No']);
+      const hit = dbKeys.filter(k => { const d = dec(k); return d === key || (asm && _qeAsmKey(d) === asm); });
+      if(!hit.includes(_qeFbKey(key))) hit.push(_qeFbKey(key));
+      await Promise.all(hit.map(k => F.remove(F.ref(db, `${QE_ROSTER_OVERRIDES_PATH}/${ek}/removed/${k}`))));
+      hit.forEach(k => { delete ov.removed[dec(k)]; delete ov.removed[k]; }); delete ov.removed[key];
+      if(!_qeStudents.some(x => _qeStudentKey(x) === key)) _qeStudents.push(row);
+      info.removed = info.removed.filter(x => x !== row); info.total++;
+    }
+    _qeWriteLocalRoster(ek, ov);
+    _qeStudents.sort(_qeStudentCmp);
+    renderQuickEntryTable(_qeCollectScores(), _qeLocked);
+    _qeShowRosterCheck(info);
+    _qeRenderHiddenPanel();
+    notify(`↩ <strong>${picks.map(r=>_qeEsc(r['Official Student Name']||'Learner')).join(', ')}</strong> put back on this sheet.`,'success',5000);
+  }catch(e){ notify('Could not reinstate: ' + _qeEsc(e && e.message || 'permission denied'), 'error', 7000); }
+}
+window._qeReinstateHidden = _qeReinstateHidden;
 async function _qeDecideRequest(id, decision){
   const ek = encodeURIComponent(_qeCompound), r = (_qeReqAll[ek] || {})[id];
   if(!r || r.status !== 'pending'){ notify('That request has already been handled.', 'info'); return; }
@@ -27699,25 +27770,32 @@ async function _qeDecideRequest(id, decision){
         renderQuickEntryTable(sc, _qeLocked);
       }
     }
-    await window._fb.update(window._fb.ref(db, `${QE_REQ_PATH}/${ek}/${id}`), {
+    let _reinst = '';
+    if(decision === 'approved' && r.type === 'add') _reinst = await _qeReinstateLearner(ek, r);
+    await window._fb.update(window._fb.ref(db, `${QE_REQ_PATH}/${ek}/${id}`), Object.assign({
       status: decision, decidedBy: String((window._currentUser && window._currentUser.name) || currentAdminName || 'Class Teacher').slice(0,80),
-      decidedByUid: _qeMyUid(), decidedAt: Date.now(), decisionNote: note });
-    notify(decision === 'approved' ? `✅ Approved${r.type === 'remove' ? ' — learner removed from the sheet.' : '.'}` : '❌ Declined — the teacher has been told.', 'success', 4500);
+      decidedByUid: _qeMyUid(), decidedAt: Date.now(), decisionNote: note }, _reinst ? { reinstated: true } : {}));
+    notify(decision === 'approved' ? `✅ Approved${r.type === 'remove' ? ' — learner removed from the sheet.' : (_reinst ? ` — <strong>${_qeEsc(_reinst)}</strong> was removed from this sheet earlier and has been put back.` : ' — not removed from this sheet, so register them in the Enrollment Portal.')}` : '❌ Declined — the teacher has been told.', 'success', 4500);
   }catch(e){ notify('Could not save the decision: ' + _qeEsc(e && e.message || 'permission denied'), 'error', 7000); }
 }
 window._qeDecideRequest = _qeDecideRequest;
 
 /* A removal decided elsewhere (Class Teacher's 🗑️ or an approved request) takes effect on every OPEN sheet at once. */
-let _qeRmUnsub = null, _qeRmCompound = null;
+let _qeRmUnsub = null, _qeRmCompound = null, _qeRmPrev = null;
 function _qeWatchRemoved(){
   const F = window._fb;
   if(!F || !F.onValue || !_qeCompound || typeof db === 'undefined' || !db) return;
   if(_qeRmUnsub && _qeRmCompound === _qeCompound) return;
   if(_qeRmUnsub){ try{ _qeRmUnsub(); }catch(e){} _qeRmUnsub = null; }
-  const comp = _qeCompound; _qeRmCompound = comp; let first = true;
+  const comp = _qeCompound; _qeRmCompound = comp; _qeRmPrev = null; let first = true;
   _qeRmUnsub = F.onValue(F.ref(db, `${QE_ROSTER_OVERRIDES_PATH}/${encodeURIComponent(comp)}/removed`), snap => {
     const keys = new Set(Object.keys(snap.val() || {}));
+    const _was = _qeRmPrev; _qeRmPrev = keys;
     if(first){ first = false; return; }                         // baseline = what the sheet loaded with
+    if(_was && [..._was].some(k=>!keys.has(k))){                // a removal was lifted (approved ADD) → refresh the local mirror and bring the row back
+      try{ const ek = encodeURIComponent(comp), ov = _qeReadLocalRoster(ek) || _qeEmptyOverrides(); ov.removed = {}; keys.forEach(k=>{ try{ ov.removed[decodeURIComponent(k)] = true; }catch(e){ ov.removed[k] = true; } }); _qeWriteLocalRoster(ek, ov); }catch(e){}
+      setTimeout(()=>{ try{ _qeNewLearnerCheck(); }catch(e){} }, 300);
+    }
     const apply = () => {
       if(_qeCompound !== comp || _qeLocked) return;
       const gone = _qeStudents.filter(x=>keys.has(_qeFbKey(_qeStudentKey(x))));
