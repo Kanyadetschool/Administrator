@@ -31857,14 +31857,14 @@ function drawSummary(doc, student, stats) {
     doc.setFontSize(8);
     doc.setFont(undefined, 'normal');
     doc.setTextColor(80, 80, 80);
-    doc.text('Mean Score:', 22, yPos + 12);
+    doc.text('Perc Index', 22, yPos + 12);
     doc.setFont(undefined, 'bold');
     doc.setTextColor(0, 0, 0);
     doc.text(`${stats.average}%`, 55, yPos + 12);
 
     doc.setFont(undefined, 'normal');
     doc.setTextColor(80, 80, 80);
-    doc.text('Total Points (CBC):', pageWidth / 2, yPos + 12);
+    doc.text('Total Points (CBE)::', pageWidth / 2, yPos + 12);
     doc.setFont(undefined, 'bold');
     doc.setTextColor(0, 0, 0);
     doc.text(`${stats.totalPoints} / ${stats.maxPoints}`, pageWidth / 2 + 38, yPos + 12);
@@ -31896,12 +31896,16 @@ function drawSummary(doc, student, stats) {
     doc.setTextColor(0, 0, 0);
     doc.text(`${stats.assessedSubjects}`, 75, yPos + 28);
 
+    // CBE has no class position — show how many learning areas the learner is at Meeting Expectation (5+ points) or above.
+    const _meet = getSubjects_rc(student)
+        .map(subj => parseFloat(getGradeFromScore(student[subj]).grade))
+        .filter(p => !isNaN(p) && p >= 5).length;
     doc.setFont(undefined, 'normal');
     doc.setTextColor(80, 80, 80);
-    doc.text('Position in Class:', pageWidth / 2, yPos + 28);
+    doc.text('Areas Meeting Expectation:', pageWidth / 2, yPos + 28);
     doc.setFont(undefined, 'bold');
     doc.setTextColor(0, 0, 0);
-    doc.text(`${student['Position'] || 'N/A'}`, pageWidth / 2 + 36, yPos + 28);
+    doc.text(`${_meet} / ${stats.assessedSubjects}`, pageWidth / 2 + 46, yPos + 28);
 
     // --- ROW 4: Best | Weakest (inline, same row) ---
     if (best || worst) {
