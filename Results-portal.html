@@ -58,6 +58,8 @@ if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js')
       .then((reg) => {
         console.log('[SW] registered, scope:', reg.scope);
+        // Ask the browser not to clear this app's cached files and saved rosters/drafts when the phone runs low on space.
+        try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
         // Long-open tabs: look for a new sw.js whenever the tab regains focus.
         document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
       })

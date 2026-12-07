@@ -1,8 +1,10 @@
 // ══════════════════════════════════════════════════════════════
 // Kanyadet School Portal — Service Worker
 // Strategy:
-//   • HTML pages (this app + siblings)  → network-first, cache fallback
-//   • Static assets (css/js/images/CDN) → cache-first (stale-while-revalidate)
+//   • HTML pages (this app + siblings)  → network-first (4 s timeout), cache fallback
+//   • Same-origin JS / CSS / JSON       → network-first (4 s timeout), cache fallback,
+//     so a new deploy never runs old script against new HTML
+//   • Images / fonts / CDN libraries    → stale-while-revalidate, runtime cache capped
 //   • Firebase / Google API traffic     → never intercepted, goes straight
 //     to network (SW cannot make RTDB/Firestore/Auth calls work offline —
 //     that's handled by app-level caching, not here)
@@ -11,9 +13,16 @@
 // precached file, or returning users will keep seeing the old version.
 // ══════════════════════════════════════════════════════════════
 
-const CACHE_VERSION = 'v14'; // enrollment-core.js always network-first; Quick Entry roster check
+const CACHE_VERSION = 'v15'; // network timeout, precache enrollment-core + teachers, capped runtime cache, JS/CSS network-first
 const SHELL_CACHE = `kanyadet-shell-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `kanyadet-runtime-${CACHE_VERSION}`;
+
+// On a weak connection a plain fetch can hang for a very long time. After this many ms we serve the cached copy
+// (if there is one) and let the network request finish in the background to refresh it.
+const NETWORK_TIMEOUT_MS = 4000;
+// Student photos etc. are cached at runtime; keep only the newest N so phone storage is never exhausted
+// (a full disk makes the browser wipe ALL site data, including these caches).
+const RUNTIME_MAX_ENTRIES = 300;
 
 // Core files needed for the app shell to boot offline.
 // Add/remove paths here to match your actual file layout.
@@ -21,6 +30,8 @@ const PRECACHE_URLS = [
   './',
   './index.html',
   './Results-portal.html',
+  './teachers.html',
+  './js/enrollment-core.js',
   './lunch/lunch.html',
   './lunch/food.html',
   './images/logo.png',
@@ -102,7 +113,11 @@ self.addEventListener('activate', (event) => {
           .filter((k) => k !== SHELL_CACHE && k !== RUNTIME_CACHE)
           .map((k) => caches.delete(k))
       )
-    ).then(() => self.clients.claim())
+    ).then(async () => {
+      // Navigation preload: start the page request while the SW boots (saves ~50-200 ms per page load).
+      try { if (self.registration.navigationPreload) await self.registration.navigationPreload.enable(); } catch (e) {}
+      return self.clients.claim();
+    })
   );
 });
 
@@ -110,6 +125,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return; // never intercept writes
+  if (request.headers.has('range')) return; // audio/video range requests: let the browser handle them
   const url = request.url;
 
   if (shouldBypass(url)) return; // let Firebase/Google traffic pass straight through
@@ -117,52 +133,94 @@ self.addEventListener('fetch', (event) => {
   // enrollment-core.js decides who counts as a student (rosters, counts). Never serve a stale copy while the
   // network is up; the cached copy is only the offline fallback.
   if (/\/js\/enrollment-core\.js(\?|$)/.test(url)) {
-    event.respondWith(networkFirst(request));
+    event.respondWith(networkFirst(event));
     return;
   }
 
   // HTML navigations → network-first, cache fallback, offline fallback last
   if (request.mode === 'navigate' || (request.headers.get('accept') || '').includes('text/html')) {
-    event.respondWith(networkFirst(request));
+    event.respondWith(networkFirst(event));
     return;
   }
 
-  // Everything else (css/js/img/fonts/CDN libs) → stale-while-revalidate
-  event.respondWith(staleWhileRevalidate(request));
+  // Same-origin code and data (js / css / json / manifest) → network-first, so the page and its scripts
+  // are always from the same deploy when online, and still work from cache when offline.
+  const u = new URL(url);
+  if (u.origin === self.location.origin && /\.(?:m?js|css|json|webmanifest)$/i.test(u.pathname)) {
+    event.respondWith(networkFirst(event));
+    return;
+  }
+
+  // Everything else (images/fonts/CDN libs) → stale-while-revalidate
+  event.respondWith(staleWhileRevalidate(event));
 });
 
-async function networkFirst(request) {
-  try {
-    const fresh = await fetch(request);
-    if (fresh && fresh.ok) {
-      // Store under the URL WITHOUT ?query/#hash so deep links (?qe=...) don't create
-      // one cache entry per link, and an offline reload still finds the page.
-      const u = new URL(request.url); u.search = ''; u.hash = '';
-      const cache = await caches.open(SHELL_CACHE);
-      cache.put(u.href, fresh.clone());
+function timeoutAfter(ms) { return new Promise((resolve) => setTimeout(() => resolve(null), ms)); }
+
+async function networkFirst(event) {
+  const { request } = event;
+  // Store under the URL WITHOUT ?query/#hash so deep links (?qe=...) don't create
+  // one cache entry per link, and an offline reload still finds the page.
+  const key = new URL(request.url); key.search = ''; key.hash = '';
+
+  const networkPromise = (async () => {
+    const preloaded = event.preloadResponse ? await event.preloadResponse : null;
+    const fresh = preloaded || await fetch(request);
+    if (fresh && fresh.ok && fresh.type !== 'opaque') {
+      const copy = fresh.clone();
+      // waitUntil keeps the worker alive until the cache write finishes
+      event.waitUntil(caches.open(SHELL_CACHE).then((c) => c.put(key.href, copy)).catch(() => {}));
     }
     return fresh;
+  })();
+  networkPromise.catch(() => {}); // avoid an unhandled rejection if the cache answers first
+
+  try {
+    // Fast path: network answers within the timeout.
+    const first = await Promise.race([networkPromise, timeoutAfter(NETWORK_TIMEOUT_MS)]);
+    if (first) return first;
+    // Slow network: prefer the cached copy now; the request keeps running and refreshes the cache.
+    const cached = await caches.match(request, { ignoreSearch: true });
+    if (cached) return cached;
+    return await networkPromise; // nothing cached: keep waiting for the network
   } catch (err) {
     const cached = await caches.match(request, { ignoreSearch: true });
     if (cached) return cached;
-    // last resort: try the root shell page so the app still boots
-    const shellFallback = await caches.match('./index.html');
-    if (shellFallback) return shellFallback;
-    return new Response(
-      '<h1>Offline</h1><p>This page has not been cached yet. Connect once online to enable offline access.</p>',
-      { headers: { 'Content-Type': 'text/html' } }
-    );
+    // last resort for pages: the root shell so the app still boots
+    if (request.mode === 'navigate') {
+      const shellFallback = await caches.match('./index.html');
+      if (shellFallback) return shellFallback;
+      return new Response(
+        '<h1>Offline</h1><p>This page has not been cached yet. Connect once online to enable offline access.</p>',
+        { status: 503, headers: { 'Content-Type': 'text/html' } }
+      );
+    }
+    return new Response('', { status: 504 }); // scripts/styles must fail cleanly, not return an HTML page
   }
 }
 
-async function staleWhileRevalidate(request) {
+// Keep only the newest `max` entries (cache.keys() is in insertion order, oldest first).
+async function trimCache(cacheName, max) {
+  try {
+    const cache = await caches.open(cacheName);
+    const keys = await cache.keys();
+    for (let i = 0; i < keys.length - max; i++) await cache.delete(keys[i]);
+  } catch (e) {}
+}
+
+async function staleWhileRevalidate(event) {
+  const { request } = event;
   const cache = await caches.open(RUNTIME_CACHE);
   const cached = await cache.match(request);
   const networkFetch = fetch(request)
     .then((response) => {
-      if (response && response.status === 200) cache.put(request, response.clone());
+      if (response && response.status === 200) {
+        const copy = response.clone();
+        event.waitUntil(cache.put(request, copy).then(() => trimCache(RUNTIME_CACHE, RUNTIME_MAX_ENTRIES)).catch(() => {}));
+      }
       return response;
     })
     .catch(() => null);
-  return cached || (await networkFetch) || new Response('', { status: 504 });
+  if (cached) { event.waitUntil(networkFetch); return cached; } // refresh in the background
+  return (await networkFetch) || new Response('', { status: 504 });
 }

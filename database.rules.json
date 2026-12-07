@@ -14,7 +14,7 @@
       }
     },
     "students": {
-      ".read": true,
+      ".read": "auth != null",
       ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
       ".indexOn": [
         "Assessment No",
@@ -22,7 +22,7 @@
       ]
     },
     "teachers": {
-      ".read": true,
+      ".read": "auth != null",
       ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
       ".indexOn": [
         "name",
@@ -72,22 +72,31 @@
     },
     "wishlists": {
       ".read": "auth != null",
-      ".write": "auth != null"
+      ".write": "auth != null && root.child('staff').child(auth.uid).val() === 'admin'",
+      "$id": {
+        ".write": "auth != null"
+      }
     },
     "reservations": {
       ".read": "auth != null",
-      ".write": "auth != null",
+      ".write": "auth != null && root.child('staff').child(auth.uid).val() === 'admin'",
       ".indexOn": [
         "studentId",
         "requestedAt"
-      ]
+      ],
+      "$id": {
+        ".write": "auth != null"
+      }
     },
     "reservationsByStudent": {
       ".read": "auth != null",
-      ".write": "auth != null"
+      ".write": "auth != null && root.child('staff').child(auth.uid).val() === 'admin'",
+      "$id": {
+        ".write": "auth != null"
+      }
     },
     "issuance": {
-      ".read": true,
+      ".read": "auth != null",
       ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
       ".indexOn": [
         "studentId",
@@ -98,7 +107,7 @@
       ]
     },
     "issuances": {
-      ".read": true,
+      ".read": "auth != null",
       ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
       ".indexOn": [
         "studentId",
@@ -108,7 +117,7 @@
       ]
     },
     "lost_books": {
-      ".read": true,
+      ".read": "auth != null",
       ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
       ".indexOn": [
         "studentId",
@@ -132,12 +141,15 @@
     },
     "activities": {
       ".read": "auth != null",
-      ".write": "auth != null",
+      ".write": "auth != null && root.child('staff').child(auth.uid).val() === 'admin'",
       ".indexOn": [
         "timestamp",
         "type",
         "userId"
-      ]
+      ],
+      "$id": {
+        ".write": "auth != null"
+      }
     },
     "messages": {
       ".read": "root.child('staff').child(auth.uid).val() === 'admin'",
@@ -156,13 +168,16 @@
       }
     },
     "message_threads": {
-      ".read": true,
-      ".write": "auth != null",
+      ".read": "auth != null",
+      ".write": "auth != null && root.child('staff').child(auth.uid).val() === 'admin'",
       ".indexOn": [
         "timestamp",
         "userId",
         "read"
-      ]
+      ],
+      "$id": {
+        ".write": "auth != null"
+      }
     },
     "artifacts": {
       "$appId": {
@@ -238,7 +253,10 @@
         },
         "messages": {
           ".read": "auth != null",
-          ".write": "auth != null"
+          ".write": "auth != null && root.child('staff').child(auth.uid).val() === 'admin'",
+          "$id": {
+            ".write": "auth != null"
+          }
         },
         "pendingEnrollments": {
           ".read": "auth != null",
@@ -261,7 +279,7 @@
     "Results": {
       "$appId": {
         "students": {
-          ".read": true,
+          ".read": "auth != null",
           ".write": "auth != null && root.child('staff').child(auth.uid).val() === 'admin'",
           ".indexOn": [
             "Assessment No",
@@ -318,29 +336,52 @@
         }
       }
     },
-
     "enrollmentProfiles": {
       ".read": "auth != null && root.child('staff').child(auth.uid).val() === 'admin'",
       "$assessmentNo": {
         ".read": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || (root.child('staff').child(auth.uid).val() === 'staff' && ((root.child('Results').child('default-app-id').child('students').child('__enrollment_registry_v1__').child($assessmentNo).child('enrollmentGrade').exists() && root.child('enrollmentGradeAccess').child(auth.uid).child('grades').child(root.child('Results').child('default-app-id').child('students').child('__enrollment_registry_v1__').child($assessmentNo).child('enrollmentGrade').val()).val() === true) || (root.child('Results').child('default-app-id').child('students').child('__enrollment_registry_v1__').child($assessmentNo).child('Grade').exists() && root.child('enrollmentGradeAccess').child(auth.uid).child('grades').child(root.child('Results').child('default-app-id').child('students').child('__enrollment_registry_v1__').child($assessmentNo).child('Grade').val()).val() === true) || (root.child('Results').child('default-app-id').child('students').child($assessmentNo).child('Grade').exists() && root.child('enrollmentGradeAccess').child(auth.uid).child('grades').child(root.child('Results').child('default-app-id').child('students').child($assessmentNo).child('Grade').val()).val() === true))))",
         ".write": "auth != null && root.child('staff').child(auth.uid).val() === 'admin'",
         ".validate": "newData.hasChildren(['updatedAt', 'updatedBy', 'createdAt']) && newData.child('updatedAt').isNumber() && newData.child('updatedBy').isString() && newData.child('createdAt').isNumber()",
-        "officialName": { ".validate": "newData.isString() && newData.val().length <= 120" },
-        "preferredName": { ".validate": "newData.isString() && newData.val().length <= 80" },
-        "uli": { ".validate": "newData.isString() && newData.val().length <= 80" },
+        "officialName": {
+          ".validate": "newData.isString() && newData.val().length <= 120"
+        },
+        "preferredName": {
+          ".validate": "newData.isString() && newData.val().length <= 80"
+        },
+        "uli": {
+          ".validate": "newData.isString() && newData.val().length <= 80"
+        },
         "dateOfBirth": {
           ".write": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || (root.child('staff').child(auth.uid).val() === 'staff' && root.child('enrollmentGradeAccess').child(auth.uid).child('students').child($assessmentNo).val() === true))",
           ".validate": "newData.isString() && newData.val().length <= 10"
         },
-        "guardianRelationship": { ".validate": "newData.isString() && newData.val().length <= 60" },
-        "gender": { ".validate": "newData.isString() && newData.val().length <= 40" },
-        "currentGrade": { ".validate": "newData.isString() && newData.val().length <= 80" },
-        "classStream": { ".validate": "newData.isString() && newData.val().length <= 80" },
-        "admissionDate": { ".validate": "newData.isString() && newData.val().length <= 10" },
-        "previousSchool": { ".validate": "newData.isString() && newData.val().length <= 160" },
-        "lastGradeCompleted": { ".validate": "newData.isString() && newData.val().length <= 80" },
-        "nationality": { ".validate": "newData.isString() && newData.val().length <= 80" },
-        "homeLanguage": { ".validate": "newData.isString() && newData.val().length <= 100" },
+        "guardianRelationship": {
+          ".validate": "newData.isString() && newData.val().length <= 60"
+        },
+        "gender": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "currentGrade": {
+          ".validate": "newData.isString() && newData.val().length <= 80"
+        },
+        "classStream": {
+          ".validate": "newData.isString() && newData.val().length <= 80"
+        },
+        "admissionDate": {
+          ".validate": "newData.isString() && newData.val().length <= 10"
+        },
+        "previousSchool": {
+          ".validate": "newData.isString() && newData.val().length <= 160"
+        },
+        "lastGradeCompleted": {
+          ".validate": "newData.isString() && newData.val().length <= 80"
+        },
+        "nationality": {
+          ".validate": "newData.isString() && newData.val().length <= 80"
+        },
+        "homeLanguage": {
+          ".validate": "newData.isString() && newData.val().length <= 100"
+        },
         "guardianName": {
           ".write": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || (root.child('staff').child(auth.uid).val() === 'staff' && root.child('enrollmentGradeAccess').child(auth.uid).child('students').child($assessmentNo).val() === true))",
           ".validate": "newData.isString() && newData.val().length <= 120"
@@ -349,26 +390,62 @@
           ".write": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || (root.child('staff').child(auth.uid).val() === 'staff' && root.child('enrollmentGradeAccess').child(auth.uid).child('students').child($assessmentNo).val() === true))",
           ".validate": "newData.isString() && newData.val().length <= 40"
         },
-        "guardianEmail": { ".validate": "newData.isString() && newData.val().length <= 120" },
-        "emergencyContactName": { ".validate": "newData.isString() && newData.val().length <= 120" },
-        "emergencyContactRelationship": { ".validate": "newData.isString() && newData.val().length <= 60" },
-        "emergencyContactPhone": { ".validate": "newData.isString() && newData.val().length <= 40" },
-        "homeAddress": { ".validate": "newData.isString() && newData.val().length <= 300" },
+        "guardianEmail": {
+          ".validate": "newData.isString() && newData.val().length <= 120"
+        },
+        "emergencyContactName": {
+          ".validate": "newData.isString() && newData.val().length <= 120"
+        },
+        "emergencyContactRelationship": {
+          ".validate": "newData.isString() && newData.val().length <= 60"
+        },
+        "emergencyContactPhone": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "homeAddress": {
+          ".validate": "newData.isString() && newData.val().length <= 300"
+        },
         "homeContacts": {
           ".write": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || (root.child('staff').child(auth.uid).val() === 'staff' && root.child('enrollmentGradeAccess').child(auth.uid).child('students').child($assessmentNo).val() === true))",
-          "birthCertificateNo": { ".validate": "newData.isString() && newData.val().length <= 40" },
-          "fatherName": { ".validate": "newData.isString() && newData.val().length <= 120" },
-          "fatherIdNo": { ".validate": "newData.isString() && newData.val().length <= 40" },
-          "fatherPhone": { ".validate": "newData.isString() && newData.val().length <= 40" },
-          "motherName": { ".validate": "newData.isString() && newData.val().length <= 120" },
-          "motherIdNo": { ".validate": "newData.isString() && newData.val().length <= 40" },
-          "motherPhone": { ".validate": "newData.isString() && newData.val().length <= 40" },
-          "guardianIdNo": { ".validate": "newData.isString() && newData.val().length <= 40" },
-          "homePhone": { ".validate": "newData.isString() && newData.val().length <= 40" },
-          "primary": { ".validate": "newData.isString() && newData.val().matches(/^(|Father|Mother|Guardian|Home)$/)" },
-          "preferredMethod": { ".validate": "newData.isString() && newData.val().matches(/^(|Call|SMS|WhatsApp)$/)" },
-          "preferredTime": { ".validate": "newData.isString() && newData.val().matches(/^(|Anytime|Morning|Afternoon|Evening)$/)" },
-          "note": { ".validate": "newData.isString() && newData.val().length <= 300" }
+          "birthCertificateNo": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "fatherName": {
+            ".validate": "newData.isString() && newData.val().length <= 120"
+          },
+          "fatherIdNo": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "fatherPhone": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "motherName": {
+            ".validate": "newData.isString() && newData.val().length <= 120"
+          },
+          "motherIdNo": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "motherPhone": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "guardianIdNo": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "homePhone": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "primary": {
+            ".validate": "newData.isString() && newData.val().matches(/^(|Father|Mother|Guardian|Home)$/)"
+          },
+          "preferredMethod": {
+            ".validate": "newData.isString() && newData.val().matches(/^(|Call|SMS|WhatsApp)$/)"
+          },
+          "preferredTime": {
+            ".validate": "newData.isString() && newData.val().matches(/^(|Anytime|Morning|Afternoon|Evening)$/)"
+          },
+          "note": {
+            ".validate": "newData.isString() && newData.val().length <= 300"
+          }
         },
         "updatedAt": {
           ".write": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || (root.child('staff').child(auth.uid).val() === 'staff' && root.child('enrollmentGradeAccess').child(auth.uid).child('students').child($assessmentNo).val() === true))",
@@ -397,10 +474,18 @@
         ".read": "auth != null && root.child('staff').child(auth.uid).val() === 'admin'",
         ".write": "auth != null && root.child('staff').child(auth.uid).val() === 'admin'",
         ".validate": "newData.hasChildren(['emergencyAlert', 'updatedAt', 'updatedBy']) && newData.child('emergencyAlert').isString() && newData.child('emergencyAlert').val().length <= 500 && newData.child('updatedAt').isNumber() && newData.child('updatedBy').isString()",
-        "emergencyAlert": { ".validate": "newData.isString() && newData.val().length <= 500" },
-        "updatedAt": { ".validate": "newData.isNumber()" },
-        "updatedBy": { ".validate": "newData.isString() && newData.val().length <= 254" },
-        "updatedByUid": { ".validate": "newData.isString() && newData.val().length <= 128" }
+        "emergencyAlert": {
+          ".validate": "newData.isString() && newData.val().length <= 500"
+        },
+        "updatedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "updatedBy": {
+          ".validate": "newData.isString() && newData.val().length <= 254"
+        },
+        "updatedByUid": {
+          ".validate": "newData.isString() && newData.val().length <= 128"
+        }
       }
     },
     "enrollmentPrivate": {
@@ -414,7 +499,6 @@
         }
       }
     },
-
     "enrollmentRequests": {
       ".read": "auth != null && root.child('staff').child(auth.uid).val() === 'admin'",
       ".write": "auth != null && root.child('staff').child(auth.uid).val() === 'admin'",
@@ -422,7 +506,6 @@
         ".read": "auth != null"
       }
     },
-
     "enrollmentSubmissions": {
       ".read": "auth != null && root.child('staff').child(auth.uid).val() === 'admin'",
       "$uid": {
@@ -430,45 +513,91 @@
         "$childKey": {
           ".write": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || (auth.uid === $uid && newData.exists() && root.child('approvedParents').child(auth.uid).val() === true && (!data.exists() || data.child('status').val() !== 'approved')))",
           ".validate": "newData.hasChildren(['asm','status','submittedAt','data']) && newData.child('status').isString() && newData.child('status').val().matches(/^(pending|approved|rejected)$/) && (root.child('staff').child(auth.uid).val() === 'admin' || (newData.child('status').val() === 'pending' && newData.child('parentUid').val() === auth.uid))",
-            "asm": { ".validate": "newData.isString() && newData.val().length <= 40" },
-            "childName": { ".validate": "newData.isString() && newData.val().length <= 200" },
-            "grade": { ".validate": "newData.isString() && newData.val().length <= 80" },
-            "parentUid": { ".validate": "newData.isString() && newData.val().length <= 128" },
-            "parentName": { ".validate": "newData.isString() && newData.val().length <= 254" },
-            "parentEmail": { ".validate": "newData.isString() && newData.val().length <= 254" },
-            "submittedAs": { ".validate": "newData.isString() && newData.val().length <= 60" },
-            "reviewedBy": { ".validate": "newData.isString() && newData.val().length <= 254" },
-            "rejectReason": { ".validate": "newData.isString() && newData.val().length <= 300" },
-            "appliedFields": { ".validate": "newData.isString() && newData.val().length <= 300" },
-            "returnFields": { ".validate": "newData.isString() && newData.val().length <= 300" },
-            "status": { ".validate": "newData.isString()" },
-            "submittedAt": { ".validate": "newData.isNumber()" },
-            "reviewedAt": { ".validate": "newData.isNumber()" },
-            "data": {
-              "officialName": { ".validate": "newData.isString() && newData.val().length <= 120" },
-              "preferredName": { ".validate": "newData.isString() && newData.val().length <= 80" },
-              "gender": { ".validate": "newData.isString() && newData.val().length <= 40" },
-              "nationality": { ".validate": "newData.isString() && newData.val().length <= 80" },
-              "homeLanguage": { ".validate": "newData.isString() && newData.val().length <= 100" },
-              "previousSchool": { ".validate": "newData.isString() && newData.val().length <= 160" },
-              "lastGradeCompleted": { ".validate": "newData.isString() && newData.val().length <= 80" },
-              "homeAddress": { ".validate": "newData.isString() && newData.val().length <= 300" },
-              "$other": { ".validate": false }
+          "asm": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "childName": {
+            ".validate": "newData.isString() && newData.val().length <= 200"
+          },
+          "grade": {
+            ".validate": "newData.isString() && newData.val().length <= 80"
+          },
+          "parentUid": {
+            ".validate": "newData.isString() && newData.val().length <= 128"
+          },
+          "parentName": {
+            ".validate": "newData.isString() && newData.val().length <= 254"
+          },
+          "parentEmail": {
+            ".validate": "newData.isString() && newData.val().length <= 254"
+          },
+          "submittedAs": {
+            ".validate": "newData.isString() && newData.val().length <= 60"
+          },
+          "reviewedBy": {
+            ".validate": "newData.isString() && newData.val().length <= 254"
+          },
+          "rejectReason": {
+            ".validate": "newData.isString() && newData.val().length <= 300"
+          },
+          "appliedFields": {
+            ".validate": "newData.isString() && newData.val().length <= 300"
+          },
+          "returnFields": {
+            ".validate": "newData.isString() && newData.val().length <= 300"
+          },
+          "status": {
+            ".validate": "newData.isString()"
+          },
+          "submittedAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "reviewedAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "data": {
+            "officialName": {
+              ".validate": "newData.isString() && newData.val().length <= 120"
             },
-            "$other": { ".validate": false }
+            "preferredName": {
+              ".validate": "newData.isString() && newData.val().length <= 80"
+            },
+            "gender": {
+              ".validate": "newData.isString() && newData.val().length <= 40"
+            },
+            "nationality": {
+              ".validate": "newData.isString() && newData.val().length <= 80"
+            },
+            "homeLanguage": {
+              ".validate": "newData.isString() && newData.val().length <= 100"
+            },
+            "previousSchool": {
+              ".validate": "newData.isString() && newData.val().length <= 160"
+            },
+            "lastGradeCompleted": {
+              ".validate": "newData.isString() && newData.val().length <= 80"
+            },
+            "homeAddress": {
+              ".validate": "newData.isString() && newData.val().length <= 300"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
         }
       }
     },
-
     "studentContacts": {
-     ".read": "auth != null && root.child('staff').child(auth.uid).val() === 'admin'",
-     ".write": "auth != null && root.child('staff').child(auth.uid).val() === 'admin'",
-     "$assessmentNo": {
-       ".read": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || (root.child('staff').child(auth.uid).val() === 'staff' && root.child('enrollmentGradeAccess').child(auth.uid).child('students').child($assessmentNo).val() === true))",
-       ".write": "auth != null && root.child('staff').child(auth.uid).val() === 'admin'"
-     }
-},
-
+      ".read": "auth != null && root.child('staff').child(auth.uid).val() === 'admin'",
+      ".write": "auth != null && root.child('staff').child(auth.uid).val() === 'admin'",
+      "$assessmentNo": {
+        ".read": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || (root.child('staff').child(auth.uid).val() === 'staff' && root.child('enrollmentGradeAccess').child(auth.uid).child('students').child($assessmentNo).val() === true))",
+        ".write": "auth != null && root.child('staff').child(auth.uid).val() === 'admin'"
+      }
+    },
     "approvedParents": {
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || root.child('staff').child(auth.uid).val() === 'admin')",
@@ -476,7 +605,6 @@
         ".validate": "newData.isBoolean()"
       }
     },
-
     "contactSubmissions": {
       ".read": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
       "$uid": {
@@ -487,7 +615,6 @@
         }
       }
     },
-
     "parentView": {
       ".read": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
       "$uid": {
@@ -495,7 +622,6 @@
         ".write": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
       }
     },
-
     "contactSyncRequests": {
       ".read": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
       "$uid": {
@@ -505,7 +631,6 @@
         }
       }
     },
-
     "reportAcks": {
       ".read": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
       "$uid": {
@@ -516,7 +641,6 @@
         }
       }
     },
-
     "admissionRequests": {
       ".read": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff' || (query.orderByChild === 'parentUid' && query.equalTo === auth.uid))",
       ".write": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
@@ -531,14 +655,13 @@
         ".validate": "data.exists() || (newData.hasChildren(['parentUid','childName','guardianName','phone','status','timestamp']) && newData.child('parentUid').val() === auth.uid && newData.child('status').val() === 'pending' && newData.child('timestamp').isNumber())"
       }
     },
-
     "interventions": {
-  ".read": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
-  ".write": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
-},
+      ".read": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
+      ".write": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+    },
     "termLocks": {
       ".read": "auth != null",
-      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+      ".write": "auth != null && root.child('staff').child(auth.uid).val() === 'admin'"
     },
     "maintenance": {
       ".read": true,
@@ -550,7 +673,10 @@
     },
     "pendingExams": {
       ".read": "auth != null",
-      ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
+      ".write": "auth != null && root.child('staff').child(auth.uid).val() === 'admin'",
+      "$key": {
+        ".write": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || (root.child('staff').child(auth.uid).val() === 'staff' && !newData.exists()))"
+      }
     },
     "editScoreActive": {
       ".read": "auth != null",
@@ -596,8 +722,6 @@
       ".read": "auth != null",
       ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
     },
-
-    
     "qe_entry_log": {
       "$exam": {
         ".read": "root.child('staff').child(auth.uid).val() === 'admin'",
@@ -607,7 +731,6 @@
         }
       }
     },
-    
     "quickEntryDrafts": {
       ".read": "auth != null",
       ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
@@ -733,18 +856,14 @@
       ".read": "auth != null",
       ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
     },
-
-    
     "learningAreas": {
-  ".read": "auth != null",
-  ".write": "root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff'"
-},
-"dashboardSettings": {
-  ".read": "auth != null",
-  ".write": "root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff'"
-},
-
-
+      ".read": "auth != null",
+      ".write": "root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff'"
+    },
+    "dashboardSettings": {
+      ".read": "auth != null",
+      ".write": "root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff'"
+    },
     "announcements": {
       ".read": true,
       ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
@@ -866,7 +985,7 @@
     },
     "Kpsea-adminPortal": {
       "assessments": {
-        ".read": true,
+        ".read": "auth != null",
         ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
       }
     },
@@ -876,7 +995,7 @@
         ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
       },
       "assessments": {
-        ".read": true,
+        ".read": "auth != null",
         ".write": "(root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
       },
       "activityFeed": {
@@ -911,12 +1030,15 @@
     ".write": false,
     "bookRequests": {
       ".read": "auth != null",
-      ".write": "auth != null",
+      ".write": "auth != null && root.child('staff').child(auth.uid).val() === 'admin'",
       ".indexOn": [
         "status",
         "priority",
         "studentId"
-      ]
+      ],
+      "$id": {
+        ".write": "auth != null"
+      }
     },
     "pendingEnrollments": {
       ".read": "auth != null",
