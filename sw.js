@@ -13,7 +13,7 @@
 // precached file, or returning users will keep seeing the old version.
 // ══════════════════════════════════════════════════════════════
 
-const CACHE_VERSION = 'v15'; // network timeout, precache enrollment-core + teachers, capped runtime cache, JS/CSS network-first
+const CACHE_VERSION = 'v16'; // network timeout, precache enrollment-core + teachers, capped runtime cache, JS/CSS network-first
 const SHELL_CACHE = `kanyadet-shell-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `kanyadet-runtime-${CACHE_VERSION}`;
 
