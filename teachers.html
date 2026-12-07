@@ -1620,7 +1620,7 @@ window._teacherAvatarFillHtml = teacherAvatarFillHtml;
 /* ══════════════════════════════════════════
    STUDENT PHOTO AVATARS — ported from Results/Results-portal.html and
    admin index.html's approach: look for a real photo on disk at
-   ./Report-Cards/student_images/{Grade}/{Name}.jpg (a few path variants
+   ./Report-Cards/student_images/{Name}.jpg (flat, grade-independent; a few path variants
    tried for encoding/casing), silently fall back to initials if missing.
    No new storage/schema — reads whatever the admin side already writes.
 ══════════════════════════════════════════ */
@@ -1636,19 +1636,20 @@ function _stuLoadImg(src){
     img.src=src;
   });
 }
-async function loadStudentPhoto(name, grade){
-  const g=(grade||'').match(/Grade\s*\d+/i)?.[0]||grade||'';
-  const cleanName=(name||'').trim();
-  const encGrade=encodeURIComponent(g);
-  const encName=encodeURIComponent(cleanName);
-  const paths=[
-    `./Report-Cards/student_images/${g}/${cleanName}.jpg`,
-    `./Report-Cards/student_images/${encGrade}/${encName}.jpg`,
-    `./Report-Cards/student_images/${g}/${encName}.jpg`,
-    `./student_images/${g}/${cleanName}.jpg`,
-    `./student_images/${encGrade}/${encName}.jpg`,
+// Photos live in ONE flat folder keyed by student name, so promotions and
+// class/folder renames never break photo paths.
+function _stuPhotoPaths(name){
+  const n=(name||'').trim();
+  const eN=encodeURIComponent(n);
+  return [
+    `./Report-Cards/student_images/${n}.jpg`,
+    `./Report-Cards/student_images/${eN}.jpg`,
+    `./student_images/${n}.jpg`,
+    `./student_images/${eN}.jpg`,
   ];
-  for(const p of paths){
+}
+async function loadStudentPhoto(name, grade){
+  for(const p of _stuPhotoPaths(name)){
     const src = await _stuLoadImg(p);
     if(src) return src;
   }

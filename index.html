@@ -4428,7 +4428,7 @@
 
     /* ══════════════════════════════════════════
        STUDENT PHOTO LOADING — ported from Results/Results-portal.html
-       Priority: 1) ./Report-Cards/student_images/{Grade}/{Name}.jpg
+       Priority: 1) ./Report-Cards/student_images/{Name}.jpg  (flat, grade-independent)
                  2) Default avatar (silently falls back to initials if missing)
     ══════════════════════════════════════════ */
     const _imgCache = {};
@@ -4443,19 +4443,20 @@
         img.src=src;
       });
     }
-    async function loadStudentPhoto(name, grade){
-      const g=(grade||'').match(/Grade\s*\d+/i)?.[0]||grade||'';
-      const cleanName=(name||'').trim();
-      const encGrade=encodeURIComponent(g);
-      const encName=encodeURIComponent(cleanName);
-      const paths=[
-        `./Report-Cards/student_images/${g}/${cleanName}.jpg`,
-        `./Report-Cards/student_images/${encGrade}/${encName}.jpg`,
-        `./Report-Cards/student_images/${g}/${encName}.jpg`,
-        `./student_images/${g}/${cleanName}.jpg`,
-        `./student_images/${encGrade}/${encName}.jpg`,
+    // Photos live in ONE flat folder keyed by student name, so promotions and
+    // class/folder renames never break photo paths.
+    function _photoPaths(name){
+      const n=(name||'').trim();
+      const eN=encodeURIComponent(n);
+      return [
+        `./Report-Cards/student_images/${n}.jpg`,
+        `./Report-Cards/student_images/${eN}.jpg`,
+        `./student_images/${n}.jpg`,
+        `./student_images/${eN}.jpg`,
       ];
-      for(const p of paths){
+    }
+    async function loadStudentPhoto(name, grade){
+      for(const p of _photoPaths(name)){
         const src=await _loadImg(p);
         if(src) return src;
       }
@@ -4482,18 +4483,7 @@
     // the same _loadImg cache, so it costs nothing extra for students whose
     // photo (or lack thereof) has already been resolved elsewhere on screen.
     async function _studentHasOwnPhoto(name, grade){
-      const g=(grade||'').match(/Grade\s*\d+/i)?.[0]||grade||'';
-      const cleanName=(name||'').trim();
-      const encGrade=encodeURIComponent(g);
-      const encName=encodeURIComponent(cleanName);
-      const paths=[
-        `./Report-Cards/student_images/${g}/${cleanName}.jpg`,
-        `./Report-Cards/student_images/${encGrade}/${encName}.jpg`,
-        `./Report-Cards/student_images/${g}/${encName}.jpg`,
-        `./student_images/${g}/${cleanName}.jpg`,
-        `./student_images/${encGrade}/${encName}.jpg`,
-      ];
-      for(const p of paths){
+      for(const p of _photoPaths(name)){
         const src=await _loadImg(p);
         if(src) return true;
       }

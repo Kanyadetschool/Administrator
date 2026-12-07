@@ -13,7 +13,7 @@
 // precached file, or returning users will keep seeing the old version.
 // ══════════════════════════════════════════════════════════════
 
-const CACHE_VERSION = 'v16'; // network timeout, precache enrollment-core + teachers, capped runtime cache, JS/CSS network-first
+const CACHE_VERSION = 'v17'; // flat student_images/{Name}.jpg photo paths (purges old grade-folder photo cache), precache default.jpg
 const SHELL_CACHE = `kanyadet-shell-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `kanyadet-runtime-${CACHE_VERSION}`;
 
@@ -38,6 +38,7 @@ const PRECACHE_URLS = [
   './imgs/logo.png',
   './js/image-popup.js',
   './Report-Cards/css/swalOnly.css',
+  './Report-Cards/student_images/default.jpg', // fallback avatar so photos degrade gracefully offline
   // Pinned CDN libs (versioned URLs = safe to cache long-term)
   'https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css',
   'https://cdn.jsdelivr.net/npm/sweetalert2@11',
