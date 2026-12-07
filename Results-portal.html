@@ -5156,7 +5156,7 @@ setInterval(function(){ if(!document.hidden) _rotateAuthTip(); }, 5000);
             <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
               <div>
                 <label style="font-size:11px;color:var(--text2);display:block;margin-bottom:4px">Year</label>
-                <input type="number" id="qe-ne-year" class="sel" style="width:90px" placeholder="2026">
+                <input type="number" id="qe-ne-year" class="sel" style="width:90px" placeholder="2026" min="2000" max="2100" title="Defaults to the current year; you can change it" oninput="_qeUpdateNewExamPreview()" onchange="_qeUpdateNewExamPreview()">
               </div>
               <div>
                 <label style="font-size:11px;color:var(--text2);display:block;margin-bottom:4px">Term</label>
@@ -7329,30 +7329,6 @@ function getLatestStudentRecord(name, studentId){
   , null);
 }
 
-/** Finds the single most recent exam identity that already has real records
- *  for the given short grade (e.g. "Grade 3"), or null if that grade has no
- *  results on file at all yet. Used to seed a brand-new/pending exam's roster
- *  from the latest class list instead of merging every past term together. */
-function _qeLatestTermForGrade(grade, beforeCompound){
-  // beforeCompound (optional): the exam identity being opened. When given,
-  // terms chronologically AFTER it are excluded — otherwise a stray/preloaded
-  // future term already on file (e.g. next term's exam created early, or a
-  // couple of scores entered ahead of time) gets treated as "latest" and its
-  // roster gets borrowed instead of the actual latest-so-far class list,
-  // wrongly flagging students as "already on sheet" for a term they were
-  // never really rostered into.
-  const beforeKey = beforeCompound ? _qeCompoundOrderKey(beforeCompound) : null;
-  const compounds = new Set();
-  allData.forEach(r => {
-    if(gShort(r['Grade']) !== grade) return;
-    const t = getRecordTerm(r);
-    if(!t || t === 'Unknown') return;
-    if(beforeKey && _qeCompoundOrderKey(t).localeCompare(beforeKey) > 0) return;
-    compounds.add(t);
-  });
-  if(!compounds.size) return null;
-  return [...compounds].sort((a,b) => _qeCompoundOrderKey(b).localeCompare(_qeCompoundOrderKey(a)))[0];
-}
 function barColor(score){
   const n=parseFloat(score);if(isNaN(n))return'#777';
   if(n>=75)return'#27ae60';if(n>=58)return'#f39c12';if(n>=41)return'#e67e22';return'#e74c3c';
@@ -18181,22 +18157,17 @@ function _waNormalizePhone(raw){
  *  which is exactly why the reminder's names/counts didn't match what's
  *  actually on the sheet. Returns { students, subjects, missingBySubject }. */
 async function computeLiveMissingScoresForExam(grade, compound){
-  // ── Roster: exact-exam records, or the single most recent PRIOR exam for
-  //    this grade if none exist yet — identical source Quick Entry borrows. ──
+  // ── Roster: Enrollment (locked exams with records keep their saved roster). ──
   const exactRows = allData.filter(r => getRecordTerm(r) === compound);
   const useExact = exactRows.length > 0;
-  let rosterRows = exactRows;
-  if(!useExact){
-    const borrowedFromTerm = _qeLatestTermForGrade(grade, compound);
-    rosterRows = borrowedFromTerm ? allData.filter(r => getRecordTerm(r) === borrowedFromTerm) : [];
-  }
+  const rosterRows = exactRows; // only seeds a locked exam's saved roster; every other roster comes from Enrollment
 
   // Roster = Enrollment (same rule as loadQuickEntry); a locked exam with records keeps its saved roster.
   const _lk = _lockedTerms[_lockKeyFor(compound)];
   let rosterSource = (useExact && _lk && _lk.locked) ? rosterRows : await _qeEnrollmentRosterRows(grade);
   if(!rosterSource){
-    console.warn('[Quick Entry] missing-scores check: Enrollment unreadable ('+(window._qeEnrollFailReason||'unknown')+') — using exam records for '+compound);
-    rosterSource = rosterRows;
+    // Never guess a roster from old exam records: callers show "couldn't read this sheet" instead of wrong names/counts.
+    throw new Error('Enrollment unreadable ('+(window._qeEnrollFailReason||'unknown')+')');
   }
 
   // Dedup exactly like loadQuickEntry: Assessment No → ULI → name.
@@ -18695,7 +18666,9 @@ async function remindPendingExamTeachers(key){
   if(!firestoreDb){ notify('Firestore not ready.','error'); return; }
 
   notify('⏳ Checking current Quick Entry sheet…','info',2500);
-  const { missingBySubject } = await computeLiveMissingScoresForExam(grade, compound);
+  let missingBySubject;
+  try{ ({ missingBySubject } = await computeLiveMissingScoresForExam(grade, compound)); }
+  catch(e){ notify('⚠️ Could not read Enrollment, so the missing-scores list cannot be built. Check the connection and try again.','error',7000); return; }
 
   if(!Object.keys(missingBySubject).length){
     notify(`.No missing scores found for ${grade} · "${compound}" — every subject is fully entered.`,'success');
@@ -23213,7 +23186,17 @@ async function commitImport(){
   const compoundCol = _importHeaders.includes('Term') ? 'Term' : null;
 
   let count=0, skipped=0, created=0, invalidScoresSkipped=0, lockSkipped=0;
+  const notEnrolled = [];
   try{
+    // Enrollment is the only source of who is a student: every imported row must match an ACTIVE enrolled learner by Assessment No.
+    await _qeEnsureEnrollCore();
+    const _enrReg = _dupRegistry();
+    if(!_enrReg || !_enrReg.size){
+      notify('⛔ Enrollment could not be read, so nothing was imported. Check the connection and try again.','error',8000);
+      btn.disabled=false; btn.textContent='.Commit to Database';
+      return;
+    }
+    const _enrFind = v => { const mk=_enrollCore.enrollmentMatchKey(v); const r=mk && _enrReg.get(mk); return (r && _enrollCore.learnerStatus(r)==='active') ? r : null; };
     if(isTemplateUpload){
       // ── Template mode: ALWAYS create new records (new exam results) ───────
       // But skip true duplicates: same student + same compound Grade already exists
@@ -23225,6 +23208,8 @@ async function commitImport(){
         const compound = getRecordTerm(r).trim().toLowerCase();
         const uli  = String(r['ULI']||'').trim().toLowerCase();
         const name = String(r['Official Student Name']||'').trim().toLowerCase();
+        const asmK = _qeAsmKey(r['Assessment No']);
+        if(asmK && compound) existingKeys.add('asm:' + asmK + '|' + compound);
         if(uli && compound)  existingKeys.add('uli:'  + uli  + '|' + compound);
         if(name && compound) existingKeys.add('name:' + name + '|' + compound);
       });
@@ -23239,10 +23224,15 @@ async function commitImport(){
 
         if(!name && !uli) continue; // no student identity
 
+        // ── Enrollment gate: unknown, inactive or number-less learners are never created from a file ──
+        const _reg = _enrFind(row['Assessment No']);
+        if(!_reg){ notEnrolled.push(name || uli || String(row['Assessment No']||'?')); continue; }
+
         // ── Duplicate check: skip if this exact student+exam already exists ─
         const uliKey  = ('uli:'  + uli.toLowerCase()  + '|' + compound.toLowerCase());
         const nameKey = ('name:' + name.toLowerCase() + '|' + compound.toLowerCase());
-        const isDupe  = (uli && existingKeys.has(uliKey)) || existingKeys.has(nameKey);
+        const asmDupKey = 'asm:' + _qeAsmKey(_reg['Assessment No']) + '|' + compound.toLowerCase();
+        const isDupe  = existingKeys.has(asmDupKey) || (uli && existingKeys.has(uliKey)) || existingKeys.has(nameKey);
         if(isDupe){ skipped++; continue; }
 
         // ── Collect subject scores from the row — reject out-of-range values ─
@@ -23273,9 +23263,9 @@ async function commitImport(){
         // Grade = plain compound exam identity, no suffix.
         // Term  = same compound WITH the unique per-student -INDxx suffix.
         const rec = {
-          'Official Student Name': name,
-          'ULI':          uli,
-          'Assessment No':asmNo,
+          'Official Student Name': String(_reg['Official Student Name'] || name).trim(),
+          'ULI':          uli || String(_reg['ULI'] || '').trim(),
+          'Assessment No':_qeCanonAsm(_reg['Assessment No']), // Enrollment's own number and spelling
           'Grade':        compound,
           'Term':         `${compound}-${idxTracker.next(compound)}`,
           ...scores
@@ -23289,6 +23279,7 @@ async function commitImport(){
       let msg = `.Bulk upload complete — <strong>${created}</strong> new result records created.`;
       if(skipped) msg += ` <span style="color:var(--orange)">${skipped} skipped (already exist for this exam).</span>`;
       if(lockSkipped) msg += ` <span style="color:var(--red)">🔒 ${lockSkipped} skipped (term is locked).</span>`;
+      if(notEnrolled.length) msg += ` <span style="color:var(--red)">⛔ ${notEnrolled.length} skipped (not an active learner in Enrollment, matched by Assessment No): ${notEnrolled.slice(0,6).map(_qeEsc).join(', ')}${notEnrolled.length>6?' …':''}.</span>`;
       if(invalidScoresSkipped) msg += ` <span style="color:var(--red)">${invalidScoresSkipped} invalid score cell(s) ignored (out of 0–100 range).</span>`;
       notify(msg, 'success', 7000);
 
@@ -23303,16 +23294,20 @@ async function commitImport(){
         });
         if(!rec['Official Student Name']&&!rec['Assessment No'])continue;
         if(isTermLocked(rec)){ lockSkipped++; continue; }
+        const _reg2 = _enrFind(rec['Assessment No']);
+        if(!_reg2){ notEnrolled.push(rec['Official Student Name'] || rec['Assessment No'] || '?'); continue; }
+        rec['Assessment No'] = _qeCanonAsm(_reg2['Assessment No']);
         await push(ref(db,DB_PATH),rec);
         count++;
       }
       notify(`.Imported <strong>${count}</strong> records successfully!`+(lockSkipped?` <span style="color:var(--red)">🔒 ${lockSkipped} row(s) skipped — term is locked.</span>`:''),lockSkipped?'warn':'success',7000);
     }
 
+    if(!isTemplateUpload && notEnrolled.length) notify(`⛔ ${notEnrolled.length} row(s) skipped: not an active learner in Enrollment (matched by Assessment No): ${notEnrolled.slice(0,6).map(_qeEsc).join(', ')}${notEnrolled.length>6?' …':''}.`,'warn',9000);
     btn.textContent='.Done!';
     logActivity(`📥 Imported ${count} records via ${isTemplateUpload?'teacher bulk template':'CSV'} upload`,'act-green',currentAdminName,{
       category:'import',
-      extra:`File: ${window._lastImportFilename||'unknown'} · Created: ${created}${skipped?' · Skipped (dupes): '+skipped:''}${lockSkipped?' · Skipped (locked): '+lockSkipped:''}`
+      extra:`File: ${window._lastImportFilename||'unknown'} · Created: ${created}${skipped?' · Skipped (dupes): '+skipped:''}${lockSkipped?' · Skipped (locked): '+lockSkipped:''}${notEnrolled.length?' · Skipped (not in Enrollment): '+notEnrolled.length:''}`
     });
     setTimeout(()=>{ refreshData(); btn.disabled=false; btn.textContent='.Commit to Database'; },1500);
   }catch(err){
@@ -23450,13 +23445,17 @@ window.downloadResultsTemplate = async function(){
   let students = [];
 
   // Roster = Enrollment (same rule as Quick Entry): active, registered learners currently in the grade(s).
-  // Only if Enrollment cannot be read do we fall back to the old results-based list below.
+  // If Enrollment cannot be read the template is not built (no guessing from past results).
   let _fromEnrollment = false;
   {
     const gradesWanted = targetGrade ? [gShort(targetGrade) || targetGrade]
       : (myGrades ? myGrades.map(g => gShort(g) || g) : [1,2,3,4,5,6,7,8,9].map(n => 'Grade '+n));
     const parts = await Promise.all([...new Set(gradesWanted)].map(g => _qeEnrollmentRosterRows(g)));
-    if(parts.every(Boolean)){
+    if(!parts.every(Boolean)){
+      notify('⛔ Could not read Enrollment, so the template was not built. Check the connection and try again.','error',8000);
+      return;
+    }
+    {
       _fromEnrollment = true;
       const seen = new Set();
       parts.flat().forEach(r => {
@@ -23464,38 +23463,7 @@ window.downloadResultsTemplate = async function(){
         if(seen.has(k) || !String(r['Official Student Name']||'').trim()) return;
         seen.add(k); students.push(r);
       });
-    }else{
-      notify('⚠️ Could not read Enrollment — the template roster comes from past results instead.','warn',6000);
     }
-  }
-
-  if(!_fromEnrollment) {
-    const seenAsmNo    = new Set();
-    const seenULI      = new Set();
-    const seenNoIdName = new Set();
-    allData.forEach(r => {
-      if(targetGrade){
-        if(gShort(r['Grade']) !== targetGrade && r['Grade'] !== targetGrade) return;
-      } else if(myGrades){
-        if(!myGrades.includes(gShort(r['Grade'])) && !myGrades.includes(r['Grade'])) return;
-      }
-      const asmNo = _qeRealId(r['Assessment No']);
-      const uli   = _qeRealId(r['ULI']);
-      const name  = String(r['Official Student Name']||'').trim().toLowerCase();
-      if(!name) return;
-      if(asmNo){
-        if(seenAsmNo.has(asmNo)) return;
-        seenAsmNo.add(asmNo);
-      } else if(uli){
-        if(seenULI.has(uli)) return;
-        seenULI.add(uli);
-      } else {
-        // Neither Assessment No nor ULI — fall back to name as the only identity we have
-        if(seenNoIdName.has(name)) return;
-        seenNoIdName.add(name);
-      }
-      students.push(r);
-    });
   }
 
   if(!students.length){
@@ -24385,11 +24353,13 @@ function _qeToggleNewExamBuilder(){
   if(!termEl || !panel) return;
   if(termEl.value === '__new__' && isAdvancedAdmin){
     panel.style.display = 'block';
-    if(!document.getElementById('qe-ne-year').value) document.getElementById('qe-ne-year').value = new Date().getFullYear();
+    // Year defaults to the current year every time the builder opens (still editable); a past edit never sticks to the next exam.
+    if(panel.dataset.opened !== '1'){ document.getElementById('qe-ne-year').value = new Date().getFullYear(); panel.dataset.opened = '1'; }
     _qeUpdateNewExamPreview();
   } else {
     if(termEl.value === '__new__') termEl.value = ''; // non-admin can never land on this option
     panel.style.display = 'none';
+    panel.dataset.opened = '';
   }
 }
 window._qeToggleNewExamBuilder = _qeToggleNewExamBuilder;
@@ -24420,7 +24390,21 @@ async function _qeUseNewExam(){
   const btn = document.querySelector('#qe-new-exam-builder button.btn-green');
   if(btn){ btn.disabled = true; btn.textContent = '⏳ Publishing…'; }
 
+  let _enr = null;
   try{
+    // Enrollment decides who sits this exam: make sure it can actually supply a roster before publishing.
+    _enr = await _qeEnrollmentRosterRows(gradeEl.value.trim() || gradeVal);
+    if(_enr && !_enr.length){
+      notify(`⛔ Enrollment has no active learners in ${gradeEl.value.trim() || gradeVal}, so "${compound}" was not published. Register or activate the learners in the Enrollment Portal first.`,'error',9000);
+      if(btn){ btn.disabled = false; btn.textContent = '📤 Create & Publish to Teacher'; }
+      return;
+    }
+    if(!_enr){
+      const ok = await showConfirm('⚠️ Enrollment unreadable',
+        `Enrollment could not be read right now, so I cannot confirm that <strong>${gradeEl.value.trim() || gradeVal}</strong> has learners. Teachers will get the roster from Enrollment when they open the sheet.<br><br>Publish anyway?`,
+        '⚠️','Publish anyway','btn-green');
+      if(!ok){ if(btn){ btn.disabled = false; btn.textContent = '📤 Create & Publish to Teacher'; } return; }
+    }
     const {ref, set} = window._fb;
     await set(ref(db, `${PENDING_EXAMS_PATH}/${encodeURIComponent(compound)}`), {
       compound,
@@ -24430,13 +24414,15 @@ async function _qeUseNewExam(){
       createdAt: Date.now()
     });
     logActivity(`📤 Created exam "${compound}" for ${gradeVal} — pending teacher entry`,'act-blue',currentAdminName,{category:'import'});
-    notify(`."${compound}" published — visible to ${gradeVal}'s teacher(s) in Quick Entry.`,'success',6000);
+    notify(`."${compound}" published — visible to ${gradeVal}'s teacher(s) in Quick Entry` + (_enr ? ` (${_enr.length} enrolled learners).` : '.'),'success',6000);
   }catch(e){
     notify('Error publishing exam: '+e.message,'error');
   }
 
   if(btn){ btn.disabled = false; btn.textContent = '📤 Create & Publish to Teacher'; }
   document.getElementById('qe-new-exam-builder').style.display = 'none';
+  document.getElementById('qe-new-exam-builder').dataset.opened = '';
+  document.getElementById('qe-ne-year').value = new Date().getFullYear();
   document.getElementById('qe-term').value = '';
 }
 window._qeUseNewExam = _qeUseNewExam;
@@ -25747,17 +25733,11 @@ async function loadQuickEntry(){
   const exactRows = allData.filter(r => getRecordTerm(r) === selCompound);
   const useExact = exactRows.length > 0;
   const pendingGrade = selGrade || gShort(selCompound);
-  let rosterRows = exactRows;
-  let _qeBorrowedFromTerm = null; // set below if this pending exam's roster was copied from an existing term
-  if(!useExact){
-    _qeBorrowedFromTerm = _qeLatestTermForGrade(pendingGrade, selCompound);
-    rosterRows = _qeBorrowedFromTerm ? allData.filter(r => getRecordTerm(r) === _qeBorrowedFromTerm) : [];
-  }
+  const rosterRows = exactRows; // seeds a locked exam's saved roster and legacy subject columns only; never decides who is on a sheet
   // ── ROSTER = ENROLLMENT ONLY ────────────────────────────────────────────────
   // Enrollment is the single source of "who is a student" (see _qeEnrollmentRosterRows). Score records supply
   // scores and any legacy columns only. A LOCKED exam that already has records is frozen history: it keeps
   // the roster it was saved with.
-  _qeBorrowedFromTerm = null; // roster is no longer copied from a past term (rosterRows still seeds legacy columns)
   let rosterSourceRows;
   let _rcSource = 'enrollment'; // 'enrollment' | 'saved' (locked exam) | 'records' (fallback) — shown in the roster check line
   if(useExact && locked){
@@ -25766,13 +25746,16 @@ async function loadQuickEntry(){
   }else{
     const _enr = await _qeEnrollmentRosterRows(pendingGrade);
     if(mySeq !== _qeLoadSeq) return;
-    if(_enr){ rosterSourceRows = _enr; }
+    if(_enr){ rosterSourceRows = _enr; if(window._qeEnrollCachedAt) _rcSource = 'cached'; }
     else{
-      // Fallback: past exam records. For a new exam this is the latest term on file, so say so loudly and keep it on screen.
-      notify('⚠️ Could not read Enrollment — this roster comes from past exam records, not Enrollment. Reload to retry.','error',12000);
+      // No live Enrollment and no saved copy: BLOCK. A roster guessed from old exam records could be wrong, and scores
+      // entered against it would be saved to the wrong learners.
+      _qeShowSheetLoading(false);
+      const tc = document.getElementById('qe-table-card'); if(tc) tc.style.display = 'none';
+      _qeCompound = ''; _qeStudents = [];
       _qeShowRosterSourceWarning(window._qeEnrollFailReason);
-      rosterSourceRows = rosterRows;
-      _rcSource = 'records';
+      notify('⛔ Enrollment could not be read, so this sheet is not opened. Check the connection and reload to retry.','error',12000);
+      return;
     }
   }
   _qeWasPending = !useExact; // remembered so submitQuickEntry can double-check with the user
@@ -25881,11 +25864,7 @@ async function loadQuickEntry(){
   const _rcRemoved = students.filter(r => _removedKeys.has(_qeStudentKey(r)));
   let finalStudents = students.filter(r => !_removedKeys.has(_qeStudentKey(r)));
   const _presentKeys = new Set(finalStudents.map(r=>_qeStudentKey(r)));
-  const _rcAdded = [];
-  Object.values(_rosterOverrides.added||{}).forEach(stu=>{
-    const k = _qeStudentKey(stu);
-    if(!_presentKeys.has(k)){ finalStudents.push(stu); _presentKeys.add(k); _rcAdded.push(stu); }
-  });
+  const _rcAdded = []; // sheet-only additions are retired: Enrollment is the only source of who is on a sheet
   // Ordered by Assessment No (natural/alphanumeric order, blanks last); name only breaks ties.
   finalStudents.sort(_qeStudentCmp);
   _qeShowRosterCheck({ source:_rcSource, base:students.length, added:_rcAdded, removed:_rcRemoved, total:finalStudents.length, grade:pendingGrade });
@@ -26165,8 +26144,8 @@ function _qeShowRosterSourceWarning(reason){
   el.id = 'qe-roster-source-banner';
   el.setAttribute('role','alert');
   el.style.cssText = 'margin-top:12px;font-size:12px;line-height:1.55;background:rgba(231,76,60,.10);border:1px solid rgba(231,76,60,.45);border-radius:var(--radius-md);padding:10px 14px;color:var(--text)';
-  el.innerHTML = '<strong style="color:#e74c3c">⚠️ This roster is NOT from Enrollment.</strong> It was built from past exam records because ' + why +
-    '. Learners who have joined, left or been promoted may be missing or wrong. Reload to retry, and tell the admin if it keeps happening before you submit scores.';
+  el.innerHTML = '<strong style="color:#e74c3c">⛔ Sheet not opened.</strong> The roster comes only from Enrollment, and ' + why +
+    ', with no saved copy on this device yet. Open Quick Entry once while online so a copy is kept, then reload. Tell the admin if it keeps happening.';
   const anchor = document.getElementById('qe-draft-banner');
   if(anchor && anchor.parentNode) anchor.parentNode.insertBefore(el, anchor);
   else document.body.appendChild(el);
@@ -26185,6 +26164,7 @@ function _qeShowRosterCheck(info){
   const plural = n => n + ' learner' + (n === 1 ? '' : 's');
   const src = info.source === 'enrollment' ? '✅ From <strong>Enrollment</strong> (active learners in ' + esc(info.grade || 'this grade') + ')'
     : info.source === 'saved' ? '🔒 From this locked exam\'s <strong>saved records</strong> (history is not changed)'
+    : info.source === 'cached' ? '⚠️ From the <strong>last saved copy of Enrollment</strong> on this device (' + new Date(window._qeEnrollCachedAt || Date.now()).toLocaleString('en-KE',{dateStyle:'medium',timeStyle:'short'}) + ') — Enrollment could not be read live; learners who joined or left since may differ'
     : '⚠️ From <strong>past exam records</strong> — NOT Enrollment';
   const bits = ['<strong>Roster check:</strong> ' + plural(info.total) + ' on this sheet', src + ' — ' + plural(info.base)];
   if(info.added.length) bits.push('➕ ' + info.added.length + ' added by saved changes (' + list(info.added) + ')');
@@ -26192,7 +26172,7 @@ function _qeShowRosterCheck(info){
   if(!info.added.length && !info.removed.length) bits.push('no saved changes applied');
   const el = document.createElement('div');
   el.id = 'qe-roster-check';
-  const warn = info.source === 'records';
+  const warn = info.source === 'records' || info.source === 'cached';
   el.style.cssText = 'margin-top:12px;font-size:12px;line-height:1.6;border-radius:var(--radius-md);padding:9px 14px;color:var(--text);' +
     (warn ? 'background:rgba(231,76,60,.08);border:1px solid rgba(231,76,60,.35)' : 'background:rgba(39,174,96,.07);border:1px solid rgba(39,174,96,.28)');
   el.innerHTML = bits.join(' · ');
@@ -26201,25 +26181,55 @@ function _qeShowRosterCheck(info){
   const anchor = document.getElementById('qe-draft-banner');
   if(anchor && anchor.parentNode) anchor.parentNode.insertBefore(el, anchor);
 }
+/* Last good copy of each grade's Enrollment roster. Used ONLY when Enrollment cannot be read live (offline, module or
+   database failure), so Quick Entry still opens from Enrollment data instead of guessing from old exam records. */
+const QE_ENR_CACHE_PREFIX = 'kss_qe_enr_';
+const _QE_ENR_KEEP = ['Official Student Name','Assessment No','ULI','UPI','Gender','Grade','Class','Status','_storageKey'];
+function _qeEnrCacheKey(want){ return QE_ENR_CACHE_PREFIX + String(want).toLowerCase().replace(/\s+/g,''); }
+function _qeEnrCacheSave(want, rows){
+  try{
+    const slim = rows.map(r => { const o = {}; _QE_ENR_KEEP.forEach(k => { if(r[k] !== undefined) o[k] = r[k]; }); return o; });
+    localStorage.setItem(_qeEnrCacheKey(want), JSON.stringify({ ts: Date.now(), rows: slim }));
+  }catch(e){ /* storage full/unavailable — live reads still work */ }
+}
+function _qeEnrCacheLoad(want){
+  try{
+    const o = JSON.parse(localStorage.getItem(_qeEnrCacheKey(want)) || 'null');
+    if(o && Array.isArray(o.rows) && o.rows.length) return o;
+  }catch(e){}
+  return null;
+}
+window._qeEnrollCachedAt = 0; // >0 when the last roster came from the saved copy, not a live read
 async function _qeEnrollmentRosterRows(grade){
   window._qeEnrollFailReason = '';
+  window._qeEnrollCachedAt = 0;
+  const fromCache = (want) => {
+    const c = want ? _qeEnrCacheLoad(want) : null;
+    if(!c) return null;
+    window._qeEnrollCachedAt = c.ts;
+    return c.rows.map(r => ({...r, id: r._storageKey}));
+  };
+  const wantGuess = String(grade || '').match(/\d+/);
+  const guessKey = wantGuess ? 'Grade ' + wantGuess[0] : '';
   const core = await _qeEnsureEnrollCore();
-  if(!core){ window._qeEnrollFailReason = 'module'; return null; }
+  if(!core){ window._qeEnrollFailReason = 'module'; return fromCache(guessKey); }
   let root = window._enrollmentRoot;
   if(!root || !Object.keys(root).length){
     try{
       const {ref, get} = window._fb;
       const snap = await get(ref(db, DB_PATH));
       root = snap.exists() ? snap.val() : {};
-    }catch(err){ console.warn('[Quick Entry] Could not load the enrollment roster:', err); window._qeEnrollFailReason = 'database'; return null; }
+    }catch(err){ console.warn('[Quick Entry] Could not load the enrollment roster:', err); window._qeEnrollFailReason = 'database'; return fromCache(guessKey); }
   }
   const want = core.shortGrade(grade);
   if(!want) return [];
   // legacy + registry, de-duplicated (2026/001 = 2026001), promotion-aware grade, status-aware:
   // only registered, ACTIVE learners whose current grade is this grade.
-  return core.enrollmentRows(root).rows
+  const rows = core.enrollmentRows(root).rows
     .filter(r => !r._pendingBackfill && core.learnerStatus(r) === 'active' && core.shortGrade(r.Grade || r.Class) === want)
     .map(r => ({...r, id: r._storageKey}));
+  if(rows.length) _qeEnrCacheSave(want, rows);
+  return rows;
 }
 
 /* ── LEARNING AREAS (subject columns) ─────────────────────────────────────────
