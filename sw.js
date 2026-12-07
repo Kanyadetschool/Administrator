@@ -11,7 +11,7 @@
 // precached file, or returning users will keep seeing the old version.
 // ══════════════════════════════════════════════════════════════
 
-const CACHE_VERSION = 'v13'; // enrollment-core.js always network-first; Quick Entry roster check
+const CACHE_VERSION = 'v14'; // enrollment-core.js always network-first; Quick Entry roster check
 const SHELL_CACHE = `kanyadet-shell-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `kanyadet-runtime-${CACHE_VERSION}`;
 

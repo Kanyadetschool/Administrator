@@ -13275,8 +13275,10 @@ function loadAllData(){
     // ── Pending exams listener: exam identities Advanced Admin has created,
     //    awaiting the assigned teacher to enter scores ─────────────────────
     onValue(ref(db, PENDING_EXAMS_PATH), (snap) => {
+      const _prevPending = _pendingExams || {};
       _pendingExams = snap.val() || {};
       _cachePendingExams(_pendingExams);
+      try{ _qePendingGoneWatch(_prevPending); }catch(e){}
       if(document.getElementById('view-quickentry')?.classList.contains('active')) _qeScheduleSelectorsRefresh();
       if(document.getElementById('view-settings')?.classList.contains('active')) renderPendingExamsSettings();
     });
@@ -24188,6 +24190,43 @@ function _qeScheduleSelectorsRefresh(){
 }
 window._qeScheduleSelectorsRefresh = _qeScheduleSelectorsRefresh;
 
+/* An Admin deletes (or renames) a pending exam while a teacher still has its sheet open → close that sheet on every device,
+   instead of leaving a sheet whose exam no longer exists (scores typed there could never be submitted to a real exam). */
+let _qeGoneTimer = null;
+function _qePendingGoneWatch(prev){
+  if(!_qeCompound || !_qeWasPending) return;
+  const same = p => _normTermStr(p && p.compound) === _normTermStr(_qeCompound);
+  if(!Object.values(prev || {}).some(same)) return;                 // this sheet was not an Admin-created pending exam
+  if(Object.values(_pendingExams || {}).some(same)) return;        // still there
+  clearTimeout(_qeGoneTimer);
+  _qeGoneTimer = setTimeout(_qePendingGoneClose, 1500);              // short wait so a rename (remove + create) settles first
+}
+function _qePendingGoneClose(){
+  const card = document.getElementById('qe-table-card');
+  if(!_qeCompound || !_qeWasPending || !card || card.style.display === 'none') return;
+  const same = p => _normTermStr(p && p.compound) === _normTermStr(_qeCompound);
+  if(Object.values(_pendingExams || {}).some(same)) return;
+  if((allData || []).some(r => r && r.recordType !== 'enrollment' && getRecordTerm(r) === _qeCompound)) return; // scores now exist → it is a real exam, not deleted
+  const name = _qeCompound, typed = (_qeDirtyCells && _qeDirtyCells.size) || (_qePendingCells && _qePendingCells.size);
+  try{ _qeStopWatchingSharedDraft(); }catch(e){}
+  try{ _qeStopWatchingRawConfig(); }catch(e){}
+  try{ _qeStopPresence(); }catch(e){}
+  try{ if(_qeRmUnsub){ _qeRmUnsub(); _qeRmUnsub = null; } }catch(e){}
+  _qeCompound = ''; _qeStudents = []; _qeWasPending = false; _qeDirtyCells = new Set(); _qePendingCells = new Set();
+  card.style.display = 'none';
+  ['qe-roster-check','qe-offline-banner','qe-pending-banner','qe-draft-banner','qe-lock-banner'].forEach(id=>{
+    const b = document.getElementById(id); if(!b) return;
+    if(id === 'qe-roster-check') b.remove(); else { b.style.display = 'none'; b.innerHTML = ''; }
+  });
+  const splash = document.getElementById('qe-deadline-splash');
+  if(splash){
+    splash.style.display = 'block';
+    splash.innerHTML = `<div style="border:2px solid #e74c3c;border-radius:16px;padding:20px 22px;background:linear-gradient(135deg,#e74c3c14,var(--surface2))"><div style="font-size:13px;font-weight:800;color:#e74c3c;margin-bottom:8px">🗑️ This exam was deleted</div><div style="font-size:13px;color:var(--text);line-height:1.6">An Admin deleted (or renamed) “<strong>${_qeEsc(name)}</strong>”, so this sheet has been closed.${typed ? ' Scores you had typed but not submitted were not saved.' : ''} Pick the exam again from the list if it was renamed.</div></div>`;
+  }
+  const te = document.getElementById('qe-term'); if(te) te.value = '';
+  notify(`🗑️ <strong>${_qeEsc(name)}</strong> was deleted by an Admin — this sheet has been closed.`, 'warn', 9000);
+  try{ _qeScheduleSelectorsRefresh(); }catch(e){}
+}
 function _qeShowSheetLoading(show){
   const el = document.getElementById('qe-sheet-loading-card');
   if(el) el.style.display = show ? 'block' : 'none';
@@ -28568,6 +28607,7 @@ document.addEventListener('paste', e=>{
  *  of everything currently on screen is still mirrored to localStorage so
  *  offline restore/resync has a complete fallback snapshot. */
 async function _qeSaveDraft(){
+  if(!_qeCompound) return; // sheet was closed (e.g. its pending exam was deleted)
   const statusEl = document.getElementById('qe-save-status');
   const draftKey = encodeURIComponent(_qeCompound);
   const scores = _qeCollectScores();
