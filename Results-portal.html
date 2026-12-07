@@ -571,8 +571,7 @@ html[data-fx="lite"] .vt-enter .tp-card,html[data-fx="lite"] .vt-enter .iv-row{a
 #qe-table-card tr.qe-inact-row:not(.qe-inact-on)>td{background:rgba(231,76,60,.10)!important;}
 #qe-table-card tr.qe-new-row>td{background:rgba(39,174,96,.13)!important;}
 #qe-table-card tr.qe-new-row>td:nth-child(2)::after{content:'🆕 newly enrolled — added live';display:block;margin-top:3px;font-size:10px;font-weight:700;color:var(--green);}
-#qe-table-card tr.qe-inact-row>td:nth-child(2)::after{content:'⚠ marked inactive in Enrollment';display:block;margin-top:3px;font-size:10px;font-weight:700;color:var(--red);}
-#qe-table-card tr.qe-inact-row.qe-inact-hasscore>td:nth-child(2)::after{content:'⚠ marked inactive — has scores, review';}
+#qe-table-card tr.qe-inact-row>td:nth-child(2)::after{content:attr(data-qe-note);display:block;margin-top:3px;font-size:10px;font-weight:700;color:var(--red);}
 .data-table tbody tr:last-child{border-bottom:none;}
 .data-table tbody tr:hover{background:rgba(41,128,185,.05);}
 .data-table td{padding:10px 14px;color:var(--text);}
@@ -3875,7 +3874,7 @@ setInterval(function(){ if(!document.hidden) _rotateAuthTip(); }, 5000);
         <div class="sec-hdr">
           <h2>Student Directory</h2>
           <div class="actions-row">
-            <a class="btn btn-green btn-sm" id="add-student-btn" href="https://kanyadet-school-admin.web.app/#enrollment" target="_blank" rel="noopener noreferrer" title="New learners are registered in the Enrollment Portal, not here" style="text-decoration:none">🎓 Add learners in Enrollment Portal</a>
+            <a class="btn btn-green btn-sm" id="add-student-btn" href="https://kanyadet-school-admin.web.app/#enrollment" target="_blank" rel="noopener noreferrer" title="New learners are registered in the Enrollment Portal, not here" style="text-decoration:none;display:none">🎓 Add learners in Enrollment Portal</a>
             <button class="btn btn-outline btn-sm" onclick="exportStudentsCSV()">📥 Export CSV</button>
             <button class="btn btn-outline btn-sm" id="missing-photo-btn" onclick="toggleMissingPhotoFilter()" title="Scan the directory for students without a photo on file">📷 Check Photos</button>
             <span id="sc-toolbar" style="display:none;gap:6px;align-items:center;flex-wrap:wrap">
@@ -5216,6 +5215,8 @@ setInterval(function(){ if(!document.hidden) _rotateAuthTip(); }, 5000);
               <label style="font-size:11px;color:var(--text2);cursor:pointer;white-space:nowrap" title="After you type a score, jump to the next student's box in the same subject"><input type="checkbox" id="qe-autoadv" checked style="vertical-align:middle;margin-right:3px">↓ Auto-next</label>
               <span id="qe-final-status" style="font-size:11px;font-weight:700"></span>
               <a class="btn btn-outline btn-sm" id="qe-add-student-btn" href="https://kanyadet-school-admin.web.app/#enrollment" target="_blank" rel="noopener noreferrer" title="A learner missing from this sheet must be registered in the Enrollment Portal" style="text-decoration:none">🎓 Missing a learner? Enrollment Portal</a>
+              <button class="btn btn-outline btn-sm" id="qe-roster-request-btn" style="display:none" onclick="_qeOpenRosterRequestModal()" title="You are not the Class Teacher of this grade — ask them (and the Admins) to add a missing learner or remove one who should not be here">📨 Request roster change</button>
+              <button class="btn btn-outline btn-sm" id="qe-roster-review-btn" style="display:none" onclick="_qeOpenRequestsPanel()" title="Add / remove requests from subject teachers">📨 Requests<span id="qe-req-badge" class="qe-lp-badge bad" style="display:none"></span></button>
               <button class="btn btn-outline btn-sm" id="qe-add-subject-btn" style="display:none" onclick="_qeAddSubjectToSheet()">➕ Add Subject</button>
               <button class="btn btn-outline btn-sm" id="qe-clear-scores-btn" style="display:none;color:var(--red);border-color:var(--red)" onclick="_qeOpenClearScoresModal()" title="Advanced Admin — wipe every score in one subject column, or every score in one student's row">🧹 Clear Scores</button>
               <button class="btn btn-outline btn-sm" onclick="downloadQuickEntryMarkSheet()" title="Excel mark sheet with the current roster, in the same order shown below — fill in offline, then re-enter here">⬇️ Download Mark Sheet</button>
@@ -6197,7 +6198,7 @@ body.lem-on .tr-chip{top:calc(var(--tr-top,calc(env(safe-area-inset-top,0px) + 1
             <ol>
               <li>Use the search box or grade filter to find a student quickly.</li>
               <li>Click a student's row to open their profile card (photo, contacts, results history).</li>
-              <li>New learners are added in the <b>Enrollment Portal</b>, not here. Use the edit icon to update an existing record.</li>
+              <li>Only an Admin adds learners (in the <b>Enrollment Portal</b>). Missing or wrong learner? Send a request from Quick Entry (📨). Use the edit icon to update an existing record.</li>
             </ol>
           </div></div>
         </div>
@@ -9619,6 +9620,7 @@ function _applyTeacherProfile(data, uid){
 
   if(data.Advancedadmin === true){
     isAdvancedAdmin = true;
+    { const _asb=document.getElementById('add-student-btn'); if(_asb) _asb.style.display=''; }
     canImportData = true; // Advanced Admins always retain Import Data access
     currentAssignedGrade = null;
     currentAssignedGrades = [];
@@ -9643,6 +9645,7 @@ function _applyTeacherProfile(data, uid){
 
   } else {
     isAdvancedAdmin = false;
+    { const _asb=document.getElementById('add-student-btn'); if(_asb) _asb.style.display='none'; }
     // Import Data access for regular teachers: defaults to true (existing
     // behavior) unless an Advanced Admin has explicitly revoked it by
     // setting canImportData:false on this teacher's users/{uid} doc.
@@ -13198,6 +13201,7 @@ function loadAllData(){
       const data = snap.val();
       window._enrollmentRoot = data || {}; // full snapshot incl. registry — feeds the shared learner count
       try{ if(typeof _qeInactiveScan === 'function') _qeInactiveScan(false); }catch(e){}
+      try{ if(typeof _enrollChangeWatch === 'function') _enrollChangeWatch(); }catch(e){}
       _legacyEnrollmentProfiles = data
         ? Object.entries(data)
             .filter(([key, record]) => key !== ENROLLMENT_NODE && isEnrollmentOnlyResultRecord(record))
@@ -16445,7 +16449,7 @@ window.loadSubjectsForGrade=loadSubjectsForGrade;
 
 function openAddStudentModal(){
   // New learners are NOT created in this portal. Enrollment is the single source of who is a student.
-  notify('🎓 New learners are added in the <strong>Enrollment Portal</strong>, not here. Ask the admin or open the Enrollment Portal.','info',8000);
+  notify(isAdvancedAdmin ? '🎓 New learners are added in the <strong>Enrollment Portal</strong>, not here.' : '🎓 Only an <strong>Admin</strong> can add learners. Missing one? Open the exam in Quick Entry and press <strong>📨 Request roster change</strong>.','info',8000);
 }
 window.openAddStudentModal=openAddStudentModal;
 
@@ -23836,6 +23840,7 @@ async function _qeClearRosterOverrides(examKey){
       const {ref, remove} = window._fb;
       await remove(ref(db, `${QE_ROSTER_OVERRIDES_PATH}/${examKey}`));
     }catch(e){ /* harmless — next successful submit will retry the clear */ }
+    try{ await window._fb.remove(window._fb.ref(db, `${QE_REQ_PATH}/${examKey}`)); }catch(e){ /* only the Class Teacher / Admin may clear requests — fine */ }
   }
 }
 
@@ -26020,9 +26025,13 @@ async function loadQuickEntry(){
   if(clearScoresBtn) clearScoresBtn.style.display = (isAdvancedAdmin && !viewOnly) ? '' : 'none';
   const addStudentBtn = document.getElementById('qe-add-student-btn');
   if(addStudentBtn){
-    const canAddStudent = !viewOnly && _isClassTeacherOfGrade(selGrade || gShort(selCompound));
+    const canAddStudent = !viewOnly && isAdvancedAdmin; // only an Admin registers learners (Enrollment); everyone else sends a request
     addStudentBtn.style.display = canAddStudent ? '' : 'none';
   }
+  { const _g = selGrade || gShort(selCompound), _isCT = _isClassTeacherOfGrade(_g);
+    const rq = document.getElementById('qe-roster-request-btn'); if(rq) rq.style.display = (!viewOnly && !isAdvancedAdmin) ? '' : 'none';
+    const rv = document.getElementById('qe-roster-review-btn'); if(rv) rv.style.display = (!viewOnly && _isCT) ? '' : 'none';
+    try{ _qeWatchRemoved(); _qeReqRefreshBadge(); }catch(e){} }
   document.getElementById('qe-table-card').style.display='block';
   _qeShowSheetLoading(false);
 
@@ -27296,8 +27305,113 @@ async function _qeReinstateCheck(){
   if(!names.length) return;
   _qeStudents.sort(_qeStudentCmp);
   renderQuickEntryTable(_qeCollectScores(), _qeLocked);
-  notify(`✅ <strong>${names.map(_qeEsc).join(', ')}</strong> reinstated in Enrollment — back on this sheet.`,'success',6000);
+  notify(`✅ <strong>${names.map(_qeEsc).join(', ')}</strong> reinstated in Enrollment — back on this sheet.${_enrollMyHint(_qeGrade || gShort(_qeCompound))}`,'success',8000);
 }
+/* ── Portal-wide heads-up for enrollment changes ────────────────────────────────
+   Quick Entry reacts to changes on its own open sheet. This covers everyone else: a teacher who is on another page
+   (or has a different class open) still gets a toast + sound when a learner in a class they can see is enrolled,
+   marked inactive (listed by mistake) or reinstated. Skips events the open, visible sheet already announces itself. */
+let _enrollPrev = null;
+function _openQuickEntryFromToast(){ try{ navTo('quickentry', document.querySelector('.nav-item[data-label="Quick Entry"]')); }catch(e){} }
+window._openQuickEntryFromToast = _openQuickEntryFromToast;
+/** Does this teacher have a stake in this class? Class Teacher (all subjects) or any subject ticked for them in it.
+ *  Returns null if not (assigned a class but no subjects → cannot enter scores there, so nothing to tell them). */
+function _enrollMyRole(grade){
+  if(isAdvancedAdmin) return { hint:'' };
+  const g = gShort(grade);
+  if(_isClassTeacherOfGrade(g)) return { hint:'all subjects (Class Teacher)' };
+  const list = currentAssignedSubjects && (currentAssignedSubjects[g] || currentAssignedSubjects[grade]);
+  if(Array.isArray(list) && list.length) return { hint:list.join(', ') };
+  return null;
+}
+function _enrollMyHint(grade){ const r = _enrollMyRole(grade); return r && r.hint ? ` <em>Your scores to enter: ${_qeEsc(r.hint)}.</em>` : ''; }
+function _enrollChangeWatch(){
+  if(!_enrollCore || !window._enrollmentRoot) return;
+  const core = _enrollCore, cur = {};
+  core.enrollmentRows(window._enrollmentRoot).rows.forEach(r=>{
+    if(r._pendingBackfill && !r.enrollmentStatus) return;
+    const k = _qeAsmKey(r['Assessment No']); if(!k) return;
+    cur[k] = { raw: r['Assessment No'], st: core.learnerStatus(r), grade: core.shortGrade(r.Grade || r.Class) || '', name: String(r['Official Student Name']||'').trim() || 'A learner' };
+  });
+  const prev = _enrollPrev; _enrollPrev = cur;
+  if(!prev) return; // first snapshot = baseline, never announce it
+  const sheetCard = document.getElementById('qe-table-card');
+  const sheetOpen = !!(sheetCard && sheetCard.style.display !== 'none' && _qeStudents.length && !_qeLocked);
+  const sheetGrade = sheetOpen ? (_qeGrade || gShort(_qeCompound)) : null;
+  const ev = { added:[], inactive:[], back:[] };
+  Object.keys(cur).forEach(k=>{
+    const n = cur[k], o = prev[k];
+    const role = _enrollMyRole(n.grade); if(!role) return; // not Class Teacher / no subject in that class → nothing to enter
+    if(sheetGrade && gShort(sheetGrade) === n.grade) return; // the open sheet announces this one itself
+    n.hint = role.hint;
+    if(n.st === 'active' && (!o || (o.st !== 'active' && o.st !== 'inactive'))) ev.added.push(n);
+    else if(n.st === 'inactive' && o && o.st === 'active') ev.inactive.push(n);
+    else if(n.st === 'active' && o && o.st === 'inactive') ev.back.push(n);
+  });
+  const total = ev.added.length + ev.inactive.length + ev.back.length;
+  if(!total) return;
+  const link = ` <a href="#" onclick="_openQuickEntryFromToast();return false" style="color:inherit;font-weight:800;text-decoration:underline">Open Quick Entry</a>`;
+  const list = a => a.slice(0,4).map(x=>`<strong>${_qeEsc(x.name)}</strong> (${_qeEsc(x.grade)})`).join(', ') + (a.length>4 ? ` +${a.length-4} more` : '');
+  // "Your scores to enter: …" — once per class, so each subject teacher knows exactly which columns are theirs
+  const hints = a => { const seen = {}; a.forEach(x=>{ if(x.hint) seen[x.grade] = x.hint; });
+    const ks = Object.keys(seen); return ks.length ? ` <em>Your scores to enter: ${ks.map(g=>`${_qeEsc(g)} — ${_qeEsc(seen[g])}`).join('; ')}.</em>` : ''; };
+  if(total > 6){
+    notify(`📋 ${total} enrollment changes in your classes (${ev.added.length} enrolled, ${ev.inactive.length} marked inactive, ${ev.back.length} reinstated). Open Quick Entry sheets update automatically.${link}`,'info',12000);
+    try{ _playNotifSound('warn'); }catch(e){}
+    return;
+  }
+  if(ev.inactive.length){
+    try{ _playNotifSound('error'); }catch(e){}
+    Promise.all(ev.inactive.map(n=>_qeDepartureInfo(n.raw).then(i=>{ n.dep = i; }).catch(()=>{}))).then(()=>{
+      const listDep = a => a.slice(0,4).map(x=>`<strong>${_qeEsc(x.name)}</strong> (${_qeEsc(x.grade)}${_qeEsc(_qeDepSuffix(x.dep))})`).join(', ') + (a.length>4 ? ` +${a.length-4} more` : '');
+      notify(`⚠️ ${listDep(ev.inactive)} ${ev.inactive.length>1?'were':'was'} marked <strong>inactive</strong>. On an open score sheet their row is removed after a minute if no scores were entered; any entered scores are flagged for review.${hints(ev.inactive)}${link}`,'warn',14000);
+    });
+  }
+  if(ev.added.length){
+    notify(`🆕 ${list(ev.added)} just enrolled — a score row is added to ${ev.added.length>1?'their':'that'} class sheet${ev.added.length>1?'s':''} automatically.${hints(ev.added)}${link}`,'success',12000);
+    try{ _playNotifSound('success'); }catch(e){}
+  }
+  if(ev.back.length){
+    notify(`✅ ${list(ev.back)} ${ev.back.length>1?'were':'was'} <strong>reinstated</strong> — back on the score sheet — their scores still need entering.${hints(ev.back)}${link}`,'success',10000);
+    try{ _playNotifSound('success'); }catch(e){}
+  }
+}
+/** " on 5 Dec 2026" from the public enrollment node's exitAt (departure date). The departure category/reason lives in the
+ *  restricted history and is deliberately NOT read or shown here — it can be sensitive (e.g. a bereavement). */
+function _qeExitText(asm){
+  try{
+    const row = _enrollCore.enrollmentRows(window._enrollmentRoot).rows.find(r=>_qeAsmKey(r['Assessment No'])===asm);
+    const t = row && row.exitAt ? new Date(typeof row.exitAt === 'number' ? row.exitAt : String(row.exitAt)) : null;
+    return t && !isNaN(t) ? ' on ' + t.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}) : '';
+  }catch(e){ return ''; }
+}
+/** Departure date (public exitAt) + reason (category/details from the RESTRICTED enrollmentPrivate history).
+ *  Database rules only let admins and staff with grade access read that history, so a teacher without access simply
+ *  gets the date and no reason — never an error. */
+const _qeDepCache = {};
+const _QE_DEP_CATS = { transfer:'Transfer', death:'Death', withdrawal:'Withdrawal', other:'Other' };
+async function _qeDepartureInfo(rawAsm){
+  const asm = _qeAsmKey(rawAsm), date = _qeExitText(asm), ck = asm + '|' + date;
+  if(_qeDepCache[ck]) return _qeDepCache[ck];
+  const out = { date, reason:'' };
+  let cache = true;
+  try{
+    const { ref, get } = window._fb;
+    const snap = await Promise.race([ get(ref(db, `enrollmentPrivate/${_enrollCore.enrollmentKey(rawAsm)}/events`)), new Promise(res=>setTimeout(()=>res(null), 2500)) ]);
+    if(snap === null) cache = false; // slow network — try again next time
+    else{
+      const ev = Object.values(snap.val() || {}).filter(x=>x && x.action === 'departure').sort((a,b)=>Number(b.recordedAt||0)-Number(a.recordedAt||0))[0];
+      if(ev){
+        const cat = _QE_DEP_CATS[ev.category] || String(ev.category||'').trim();
+        let d = String(ev.details||'').trim(); if(d.length > 90) d = d.slice(0,87) + '…';
+        out.reason = [cat, d].filter(Boolean).join(': ');
+      }
+    }
+  }catch(e){ /* no access to the restricted history — date only */ }
+  if(cache) _qeDepCache[ck] = out;
+  return out;
+}
+const _qeDepSuffix = dep => (dep && dep.date ? ' — left' + dep.date : '') + (dep && dep.reason ? ' — ' + dep.reason : '');
 const _qeNewMap = {};                 // key -> {compound, name} — learners added live from Enrollment (tagged green)
 const _qeNewSeen = new Set();         // compound|asm already auto-added this session — never added twice
 let _qeNewBusy = false;
@@ -27340,7 +27454,7 @@ async function _qeNewLearnerCheck(){
     renderQuickEntryTable(_qeCollectScores(), _qeLocked);
     if(!_qeInactiveTimer) _qeInactiveTimer = setInterval(_qeInactiveTick, 500);
     _qeInactiveTick();
-    notify(`🆕 <strong>${fresh.map(r=>_qeEsc(r['Official Student Name']||'A learner')).join(', ')}</strong> ${fresh.length>1?'were':'was'} just enrolled in ${_qeEsc(_qeGrade || gShort(_qeCompound))} — ${fresh.length>1?'rows added':'row added'} to this sheet (scores typed so far are kept).`,'success',8000);
+    notify(`🆕 <strong>${fresh.map(r=>_qeEsc(r['Official Student Name']||'A learner')).join(', ')}</strong> ${fresh.length>1?'were':'was'} just enrolled in ${_qeEsc(_qeGrade || gShort(_qeCompound))} — ${fresh.length>1?'rows added':'row added'} to this sheet (scores typed so far are kept).${_enrollMyHint(_qeGrade || gShort(_qeCompound))}`,'success',8000);
     _qeGoToInactiveRow(_qeStudentKey(fresh[fresh.length-1]));
   }catch(e){ console.warn('[Quick Entry] new-learner check failed', e); }
   finally{ _qeNewBusy = false; }
@@ -27365,13 +27479,17 @@ function _qeInactiveScan(quiet){
       const key = _qeStudentKey(r); if(_qeInactiveMap[key]) return;
       const has = _qeInactHasScore(key), name = r['Official Student Name'] || 'A learner';
       _qeInactiveMap[key] = { t0: Date.now(), compound: _qeCompound, name, hasScore: has, blinks: !(quiet && has) };
+      _qeDepartureInfo(r['Assessment No']).then(info=>{ const en = _qeInactiveMap[key]; if(en) en.dep = info; }).catch(()=>{});
       if(quiet && has) return; // reloaded sheet: just tag it, no alarm
-      notify(has
-        ? `⚠️ <strong>${_qeEsc(name)}</strong> was marked <strong>inactive</strong> in Enrollment but already has scores. The row is flagged red and will NOT be deleted — review it.`
-        : `⚠️ <strong>${_qeEsc(name)}</strong> was marked <strong>inactive</strong> in Enrollment (listed by mistake). This row will be removed in 1 minute.`,
-        'warn', 9000);
       try{ _playNotifSound('error'); }catch(e){}
       _jumpKey = key;
+      _qeDepartureInfo(r['Assessment No']).then(info=>{
+      const _dt = (info.date || '') + (info.reason ? ` (${_qeEsc(info.reason)})` : '');
+      notify(has
+        ? `⚠️ <strong>${_qeEsc(name)}</strong> was marked <strong>inactive</strong>${_dt} but already has scores. The row is flagged red and will NOT be deleted — review it.`
+        : `⚠️ <strong>${_qeEsc(name)}</strong> was marked <strong>inactive</strong>${_dt}. They are not on the class list, so this row is removed in 1 minute.`,
+        'warn', 14000);
+      }).catch(()=>{});
     });
     if(Object.keys(_qeInactiveMap).length && !_qeInactiveTimer) _qeInactiveTimer = setInterval(_qeInactiveTick, 500);
     _qeInactiveTick();
@@ -27399,6 +27517,8 @@ function _qeInactiveTick(){
       el.classList.add('qe-inact-row');
       el.classList.toggle('qe-inact-hasscore', !!e.hasScore);
       el.classList.toggle('qe-inact-on', live && phase);
+      const c = el.children[1], note = (e.hasScore ? '⚠ marked inactive — has scores, review' : '⚠ marked inactive') + _qeDepSuffix(e.dep).replace(' — left',' · left').replace(/ — /g,' · ');
+      if(c && c.getAttribute('data-qe-note') !== note) c.setAttribute('data-qe-note', note);
     });
     if(live && (!e.lastBeep || now - e.lastBeep > 5000)){ e.lastBeep = now; try{ _playNotifSound('error'); }catch(_){} }
     if(age >= QE_INACT_MS && !e.hasScore && !typing) toDelete.push(k);
@@ -27418,6 +27538,203 @@ function _qeInactiveTick(){
   const scores = _qeCollectScores(); toDelete.forEach(k=>delete scores[k]);
   renderQuickEntryTable(scores, _qeLocked);
 }
+/* ── ROSTER CHANGE REQUESTS ───────────────────────────────────────────────────────
+   A teacher who is NOT the Class Teacher of a grade cannot add or remove learners on its sheet. Instead they send a
+   request (stored per exam in quickEntryRosterRequests) that the Class Teacher of that grade and any Advanced Admin
+   are told about at once, wherever they are in the portal. Reviewers approve or decline with a note; the requester is
+   told the outcome.
+     • REMOVE approved → the learner is removed from the sheet (same effect as the Class Teacher's 🗑️), live on every open sheet.
+     • ADD approved    → a sheet only ever lists learners registered in Enrollment, so approval tells the requester the
+                         learner will be registered; once they are, the row appears on the sheet automatically.
+   The database rules enforce who may create, decide and delete requests — this code is only the interface. */
+const QE_REQ_PATH = 'quickEntryRosterRequests';
+let _qeReqAll = {};          // { examKey: { requestId: request } } — live
+let _qeReqSeen = null;       // requestId -> last known status (null until the first snapshot, which is only a baseline)
+let _qeReqUnsub = null;
+const _qeMyUid = () => (window._currentUser && window._currentUser.uid) || '';
+const _qeReqGradeOf = ek => { try{ return gShort(decodeURIComponent(ek)); }catch(e){ return ''; } };
+const _qeCanReview = ek => { const g = _qeReqGradeOf(ek); return isAdvancedAdmin || (!!g && g !== 'N/A' && _isClassTeacherOfGrade(g)); };
+const _qeReqWhen = t => { try{ return new Date(Number(t)).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}); }catch(e){ return ''; } };
+const _qeCanDecide = (ek, r) => (r && r.type === 'add') ? !!isAdvancedAdmin : _qeCanReview(ek); // adding = Enrollment = Admin only
+const _qeReqPending = ek => Object.entries(_qeReqAll[ek] || {}).filter(([id,r]) => r && r.status === 'pending');
+
+function _qeReqRefreshBadge(){
+  const b = document.getElementById('qe-req-badge'); if(!b) return;
+  const n = _qeCompound ? _qeReqPending(encodeURIComponent(_qeCompound)).length : 0;
+  b.textContent = n; b.style.display = n ? '' : 'none';
+}
+function _qeReqWatchStart(tries){
+  tries = tries || 0;
+  try{
+    if(_qeReqUnsub) return;
+    const F = window._fb;
+    if(!F || !F.onValue || typeof db === 'undefined' || !db || !_qeMyUid()){ if(tries < 120) setTimeout(()=>_qeReqWatchStart(tries+1), 1000); return; }
+    _qeReqUnsub = F.onValue(F.ref(db, QE_REQ_PATH), snap => _qeReqOnSnapshot(snap.val() || {}),
+      err => console.warn('[Roster requests] listener refused:', err && err.message));
+  }catch(e){ console.warn('[Roster requests] could not start', e); }
+}
+function _qeReqOnSnapshot(all){
+  const prev = _qeReqSeen, next = {}, me = _qeMyUid(), fresh = [], decided = [];
+  _qeReqAll = all;
+  Object.keys(all).forEach(ek=>{
+    Object.keys(all[ek] || {}).forEach(id=>{
+      const r = all[ek][id]; if(!r || typeof r !== 'object') return;
+      next[id] = r.status;
+      if(prev === null) return;                                   // first snapshot = baseline, never announced
+      if(!(id in prev)){ if(r.status === 'pending' && r.requestedByUid !== me && _qeCanReview(ek)) fresh.push(r); }
+      else if(prev[id] === 'pending' && r.status !== 'pending' && r.requestedByUid === me) decided.push(r);
+    });
+  });
+  _qeReqSeen = next;
+  const link = ` <a href="#" onclick="_openQuickEntryFromToast();return false" style="color:inherit;font-weight:800;text-decoration:underline">Open Quick Entry</a>`;
+  fresh.slice(0,4).forEach(r=>{
+    notify(`📨 <strong>${_qeEsc(r.requestedByName)}</strong> asks to <strong>${r.type === 'add' ? 'ADD' : 'REMOVE'}</strong> <strong>${_qeEsc(r.learnerName)}</strong> (${_qeEsc(r.grade || '')}) — “${_qeEsc(r.reason)}”. Review it from the 📨 Requests button on that sheet.${link}`,'info',14000);
+    try{ _playNotifSound('announce'); }catch(e){}
+  });
+  decided.forEach(r=>{
+    const ok = r.status === 'approved', verb = r.type === 'add' ? 'add' : 'remove';
+    notify(`${ok ? '✅' : '❌'} Your request to <strong>${verb}</strong> <strong>${_qeEsc(r.learnerName)}</strong> was <strong>${ok ? 'approved' : 'declined'}</strong> by ${_qeEsc(r.decidedBy || 'the Class Teacher')}.${r.decisionNote ? ` “${_qeEsc(r.decisionNote)}”` : ''}${ok && r.type === 'add' ? ' They will appear on the sheet once registered in Enrollment.' : ''}`, ok ? 'success' : 'warn', 12000);
+    try{ _playNotifSound(ok ? 'success' : 'warn'); }catch(e){}
+  });
+  _qeReqRefreshBadge();
+  { const _m = document.getElementById('confirm-modal'); if(_m && _m.classList.contains('on') && document.getElementById('qr-panel-root')) _qeRenderRequestsPanel(); }   // keep an open review panel live
+}
+
+/* ── Requester side ── */
+async function _qeOpenRosterRequestModal(pre){
+  if(_qeLocked){ notify('🔒 This exam is locked.','warn'); return; }
+  const grade = _qeGrade || gShort(_qeCompound), ek = encodeURIComponent(_qeCompound), me = _qeMyUid();
+  const v = Object.assign({ type:'remove', key:'', name:'', asm:'', reason:'' }, pre || {});
+  const _ctOnly = _isClassTeacherOfGrade(grade); // Class Teachers can already remove directly (🗑️); what they lack is adding — that is Admin-only
+  if(_ctOnly) v.type = 'add';
+  const opts = '<option value="">— choose a learner on this sheet —</option>' + _qeStudents.slice().sort(_qeStudentCmp).map(r=>{
+    const k = _qeStudentKey(r); return `<option value="${_qeEsc(k)}"${k === v.key ? ' selected' : ''}>${_qeEsc(r['Official Student Name'] || '')}</option>`;
+  }).join('');
+  const mine = Object.entries(_qeReqAll[ek] || {}).filter(([id,r])=>r && r.requestedByUid === me).sort((a,b)=>Number(b[1].requestedAt||0)-Number(a[1].requestedAt||0)).slice(0,5);
+  const mineHtml = mine.length ? `<div style="margin-top:12px;font-size:11px;text-align:left"><strong>Your requests on this exam</strong>${mine.map(([id,r])=>`<div style="padding:4px 0;border-top:1px solid var(--border,#e3e3e3)">${r.type === 'add' ? '➕' : '🗑️'} ${_qeEsc(r.learnerName)} — <strong>${_qeEsc(r.status)}</strong>${r.decisionNote ? ` · “${_qeEsc(r.decisionNote)}”` : ''}</div>`).join('')}</div>` : '';
+  const inp = 'style="width:100%;box-sizing:border-box;margin-top:4px;padding:7px 9px;border:1.5px solid var(--border,#ccc);border-radius:8px;font:inherit"';
+  const ok = await showConfirm('📨 Request a roster change',
+    `<div style="text-align:left;font-size:12px">${_ctOnly ? 'Only an <strong>Admin</strong> can register a learner in Enrollment. Send the Admins a request — they are notified immediately.' : `Only an <strong>Admin</strong> can register learners, and only the Class Teacher of <strong>${_qeEsc(grade)}</strong> or an Admin can take one off this sheet. Your request goes to the Class Teacher and the Admins — they are notified immediately.`}
+      <label style="display:block;margin-top:10px"><strong>What do you need?</strong>
+        <select id="qr-type" ${inp} onchange="document.getElementById('qr-rm').style.display=this.value==='remove'?'':'none';document.getElementById('qr-ad').style.display=this.value==='add'?'':'none'">
+          ${_ctOnly ? '' : `<option value="remove"${v.type === 'remove' ? ' selected' : ''}>Remove a learner who should not be on this sheet</option>`}
+          <option value="add"${v.type === 'add' ? ' selected' : ''}>Add a learner who is missing from this sheet</option></select></label>
+      <div id="qr-rm" style="display:${v.type === 'remove' ? '' : 'none'}"><label style="display:block;margin-top:8px"><strong>Learner</strong><select id="qr-key" ${inp}>${opts}</select></label></div>
+      <div id="qr-ad" style="display:${v.type === 'add' ? '' : 'none'}">
+        <label style="display:block;margin-top:8px"><strong>Learner’s full name</strong><input id="qr-name" maxlength="120" value="${_qeEsc(v.name)}" ${inp}></label>
+        <label style="display:block;margin-top:8px"><strong>Assessment No</strong> (if known)<input id="qr-asm" maxlength="40" value="${_qeEsc(v.asm)}" ${inp}></label></div>
+      <label style="display:block;margin-top:8px"><strong>Reason</strong> (required)<textarea id="qr-reason" maxlength="300" rows="3" placeholder="e.g. Transferred to another school in Term 1 / Learner sits with us in Grade 5 but is not on the list" ${inp}>${_qeEsc(v.reason)}</textarea></label>${mineHtml}</div>`,
+    '📨', 'Send request', 'btn-blue');
+  if(!ok) return;
+  const g = id => { const el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
+  const type = g('qr-type'), reason = g('qr-reason'), key = g('qr-key'), name = g('qr-name'), asm = g('qr-asm');
+  const redo = msg => { notify(msg, 'warn', 5000); _qeOpenRosterRequestModal({ type, key, name, asm, reason }); };
+  if(type === 'remove' && !key) return redo('Choose the learner to remove.');
+  if(type === 'add' && name.length < 3) return redo('Enter the missing learner’s full name.');
+  if(reason.length < 5) return redo('Give a short reason so the Class Teacher can decide.');
+  const st = type === 'remove' ? _qeStudents.find(x=>_qeStudentKey(x) === key) : null;
+  if(type === 'remove' && !st) return redo('That learner is no longer on the sheet.');
+  const learnerName = type === 'remove' ? String(st['Official Student Name'] || 'Learner') : name;
+  if(Object.values(_qeReqAll[ek] || {}).some(r=>r && r.status === 'pending' && r.requestedByUid === me && r.type === type && String(r.learnerName).toLowerCase() === learnerName.toLowerCase())){
+    notify('You already have a pending request for this learner.', 'info'); return;
+  }
+  if(!_qeIsOnline()){ notify('📴 You need a connection to send a request.', 'error'); return; }
+  try{
+    const F = window._fb, id = F.push(F.ref(db, `${QE_REQ_PATH}/${ek}`)).key;
+    const req = { type, status:'pending', requestedByUid: me, requestedByName: String((window._currentUser && window._currentUser.name) || currentAdminName || 'Teacher').slice(0,80),
+      requestedAt: Date.now(), reason: reason.slice(0,300), learnerName: learnerName.slice(0,120), grade: String(grade).slice(0,30) };
+    if(type === 'remove'){ req.learnerKey = key.slice(0,200); if(st['Assessment No']) req.assessmentNo = String(st['Assessment No']).slice(0,40); }
+    else if(asm) req.assessmentNo = asm.slice(0,40);
+    await F.set(F.ref(db, `${QE_REQ_PATH}/${ek}/${id}`), req);
+    notify(`📨 Request sent to ${_ctOnly ? 'the Admins' : `the Class Teacher of <strong>${_qeEsc(grade)}</strong> and the Admins`}. You’ll be told when it’s decided.`, 'success', 7000);
+  }catch(e){ notify('Could not send the request: ' + _qeEsc(e && e.message || 'permission denied'), 'error', 7000); }
+}
+window._qeOpenRosterRequestModal = _qeOpenRosterRequestModal;
+
+/* ── Reviewer side (Class Teacher of the grade / Advanced Admin) ── */
+function _qeOpenRequestsPanel(){
+  const ek = encodeURIComponent(_qeCompound);
+  if(!_qeCanReview(ek)){ notify('Only the Class Teacher of this grade or an Admin can review requests.', 'error'); return; }
+  showConfirm('📨 Roster change requests', '<div id="qr-panel-root" style="max-height:60vh;overflow:auto"></div>', '📨', 'Close', 'btn-blue');
+  _qeRenderRequestsPanel();
+}
+window._qeOpenRequestsPanel = _qeOpenRequestsPanel;
+function _qeRenderRequestsPanel(){
+  const root = document.getElementById('qr-panel-root'); if(!root) return;
+  const ek = encodeURIComponent(_qeCompound), all = Object.entries(_qeReqAll[ek] || {}).filter(([id,r])=>r && typeof r === 'object');
+  const pend = all.filter(([id,r])=>r.status === 'pending').sort((a,b)=>Number(a[1].requestedAt||0)-Number(b[1].requestedAt||0));
+  const done = all.filter(([id,r])=>r.status !== 'pending').sort((a,b)=>Number(b[1].decidedAt||0)-Number(a[1].decidedAt||0)).slice(0,8);
+  const card = 'border:1px solid var(--border,#ddd);border-radius:10px;padding:10px;margin:8px 0;text-align:left;font-size:12px';
+  const pendHtml = pend.map(([id,r])=>{
+    const onSheet = r.type === 'remove' && _qeStudents.some(x=>_qeStudentKey(x) === r.learnerKey);
+    const hasSc = onSheet && _qeInactHasScore(r.learnerKey);
+    const canDec = _qeCanDecide(ek, r);
+    return `<div style="${card}"><div><strong>${r.type === 'add' ? '➕ ADD' : '🗑️ REMOVE'}</strong> · <strong>${_qeEsc(r.learnerName)}</strong>${r.assessmentNo ? ` <span style="color:var(--text2)">(${_qeEsc(r.assessmentNo)})</span>` : ''}</div>
+      <div style="color:var(--text2);margin-top:2px">from ${_qeEsc(r.requestedByName)} · ${_qeEsc(_qeReqWhen(r.requestedAt))}</div>
+      <div style="margin-top:6px">“${_qeEsc(r.reason)}”</div>
+      ${r.type === 'add' && canDec ? `<div style="margin-top:6px;color:var(--text2)">Approving tells them you will register this learner in the <a href="https://kanyadet-school-admin.web.app/#enrollment" target="_blank" rel="noopener noreferrer">Enrollment Portal</a>; the row then appears here automatically.</div>` : ''}
+      ${r.type === 'remove' && !onSheet ? `<div style="margin-top:6px;color:var(--text2)">This learner is no longer on the sheet.</div>` : ''}
+      ${hasSc ? `<div style="margin-top:6px;color:var(--red);font-weight:700">⚠ This learner already has scores on the sheet — removing them drops those unsaved marks from the sheet.</div>` : ''}
+      ${canDec ? `<input id="qr-note-${id}" maxlength="300" placeholder="Note to ${_qeEsc(r.requestedByName)} (required to decline)" style="width:100%;box-sizing:border-box;margin-top:8px;padding:6px 9px;border:1.5px solid var(--border,#ccc);border-radius:8px;font:inherit">` : `<div style="margin-top:8px;color:var(--text2);font-weight:700">⏳ Waiting for an Admin to register this learner in the Enrollment Portal.</div>`}
+      ${canDec ? `<div style="margin-top:8px;display:flex;gap:8px"><button class="btn btn-green btn-sm" onclick="_qeDecideRequest('${id}','approved')">✓ Approve</button><button class="btn btn-outline btn-sm" style="color:var(--red);border-color:var(--red)" onclick="_qeDecideRequest('${id}','declined')">✕ Decline</button></div>` : ''}</div>`;
+  }).join('') || '<div style="padding:14px;color:var(--text2);text-align:center;font-size:12px">No pending requests.</div>';
+  const doneHtml = done.length ? `<div style="margin-top:10px;font-size:11px;text-align:left"><strong>Recently decided</strong>${done.map(([id,r])=>`<div style="padding:5px 0;border-top:1px solid var(--border,#e3e3e3)">${r.type === 'add' ? '➕' : '🗑️'} ${_qeEsc(r.learnerName)} — <strong>${_qeEsc(r.status)}</strong> by ${_qeEsc(r.decidedBy || '')}${r.decisionNote ? ` · “${_qeEsc(r.decisionNote)}”` : ''}</div>`).join('')}</div>` : '';
+  root.innerHTML = pendHtml + doneHtml;
+}
+async function _qeDecideRequest(id, decision){
+  const ek = encodeURIComponent(_qeCompound), r = (_qeReqAll[ek] || {})[id];
+  if(!r || r.status !== 'pending'){ notify('That request has already been handled.', 'info'); return; }
+  if(!_qeCanDecide(ek, r)){ notify(r.type === 'add' ? 'Only an Admin can approve adding a learner.' : 'Only the Class Teacher of this grade or an Admin can decide requests.', 'error'); return; }
+  const noteEl = document.getElementById('qr-note-' + id), note = (noteEl ? noteEl.value : '').trim().slice(0,300);
+  if(decision === 'declined' && !note){ notify('Add a short reason for declining.', 'warn'); if(noteEl) noteEl.focus(); return; }
+  if(!_qeIsOnline()){ notify('📴 You need a connection to decide a request.', 'error'); return; }
+  try{
+    if(decision === 'approved' && r.type === 'remove'){
+      if(_qeLocked){ notify('🔒 This exam is locked — cannot remove learners.', 'warn'); return; }
+      const st = _qeStudents.find(x=>_qeStudentKey(x) === r.learnerKey);
+      await _qeSaveRosterRemove(ek, r.learnerKey, !!(st && String(st.id || '').startsWith('NEW_')));
+      if(st){
+        _qeStudents = _qeStudents.filter(x=>_qeStudentKey(x) !== r.learnerKey);
+        const sc = _qeCollectScores(); delete sc[r.learnerKey];
+        renderQuickEntryTable(sc, _qeLocked);
+      }
+    }
+    await window._fb.update(window._fb.ref(db, `${QE_REQ_PATH}/${ek}/${id}`), {
+      status: decision, decidedBy: String((window._currentUser && window._currentUser.name) || currentAdminName || 'Class Teacher').slice(0,80),
+      decidedByUid: _qeMyUid(), decidedAt: Date.now(), decisionNote: note });
+    notify(decision === 'approved' ? `✅ Approved${r.type === 'remove' ? ' — learner removed from the sheet.' : '.'}` : '❌ Declined — the teacher has been told.', 'success', 4500);
+  }catch(e){ notify('Could not save the decision: ' + _qeEsc(e && e.message || 'permission denied'), 'error', 7000); }
+}
+window._qeDecideRequest = _qeDecideRequest;
+
+/* A removal decided elsewhere (Class Teacher's 🗑️ or an approved request) takes effect on every OPEN sheet at once. */
+let _qeRmUnsub = null, _qeRmCompound = null;
+function _qeWatchRemoved(){
+  const F = window._fb;
+  if(!F || !F.onValue || !_qeCompound || typeof db === 'undefined' || !db) return;
+  if(_qeRmUnsub && _qeRmCompound === _qeCompound) return;
+  if(_qeRmUnsub){ try{ _qeRmUnsub(); }catch(e){} _qeRmUnsub = null; }
+  const comp = _qeCompound; _qeRmCompound = comp; let first = true;
+  _qeRmUnsub = F.onValue(F.ref(db, `${QE_ROSTER_OVERRIDES_PATH}/${encodeURIComponent(comp)}/removed`), snap => {
+    const keys = new Set(Object.keys(snap.val() || {}));
+    if(first){ first = false; return; }                         // baseline = what the sheet loaded with
+    const apply = () => {
+      if(_qeCompound !== comp || _qeLocked) return;
+      const gone = _qeStudents.filter(x=>keys.has(_qeFbKey(_qeStudentKey(x))));
+      if(!gone.length) return;
+      if(document.activeElement && document.activeElement.matches && document.activeElement.matches('#qe-table-card input')){ setTimeout(apply, 3000); return; }
+      const goneKeys = new Set(gone.map(x=>_qeStudentKey(x)));
+      _qeStudents = _qeStudents.filter(x=>!goneKeys.has(_qeStudentKey(x)));
+      const sc = _qeCollectScores(); goneKeys.forEach(k=>delete sc[k]);
+      renderQuickEntryTable(sc, _qeLocked);
+      notify(`🗑️ <strong>${gone.map(x=>_qeEsc(x['Official Student Name'] || 'A learner')).join(', ')}</strong> removed from this sheet by the Class Teacher.`, 'info', 6000);
+    };
+    apply();
+  }, () => {});
+}
+window._qeWatchRemoved = _qeWatchRemoved;
+setTimeout(()=>{ try{ _qeReqWatchStart(0); }catch(e){} }, 2000);
+
 async function _qeRemoveStudentRow(key){
   if(_qeLocked){ notify('🔒 This exam is locked — cannot remove students.','warn'); return; }
   // ── Class Teacher guard — same authority as adding a student.
