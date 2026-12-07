@@ -37,13 +37,6 @@ const CONTACT_FIELDS = [
   ['preferredTime', 'Preferred Contact Time'],
   ['note', 'Notes']
 ];
-const CONTACT_CARD_FIELDS = {
-  father: ['fn','fid','fp'],
-  mother: ['mn','mid','mp'],
-  guardian: ['gn','gid','gp'],
-  home: ['bc','dob','home'],
-  preferences: ['primary','preferredMethod','preferredTime','note']
-};
 const CONTACT_HISTORY_LIMIT = 20;
 const CONTACT_CONFIRMATION_DAYS = 30;
 const PREFERRED_METHODS = ['Call','SMS','WhatsApp'];
@@ -262,7 +255,7 @@ function fillMessage(template, student, recipient){
 export async function mountHomeContacts(area, options){
   const {
     db, ref, get, update, students, allowedGrades, admin, user,
-    onActivity, postParentNotification, onMessage, loadPhoto
+    onActivity, postParentNotification, onMessage, loadPhoto, enrollmentSummary
   } = options;
   const memoryCacheKey = [
     user && user.uid || 'anonymous',
@@ -305,6 +298,17 @@ export async function mountHomeContacts(area, options){
       .hc-native .hc-toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
       .hc-native .hc-toolbar input,.hc-native .hc-toolbar select{max-width:320px;min-width:180px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface2);color:var(--text);font:inherit}
       .hc-native .hc-summary{font-size:12px;color:var(--text2)}
+      .hc-native .hc-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+      .hc-native .hc-stat{padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface);display:grid;gap:2px;text-align:left;font:inherit;color:var(--text)}
+      .hc-native button.hc-stat{cursor:pointer;transition:transform .12s ease,box-shadow .12s ease}
+      .hc-native button.hc-stat:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(0,0,0,.1)}
+      .hc-native .hc-stat-num{font-size:22px;font-weight:800;line-height:1.1}
+      .hc-native .hc-stat-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text3)}
+      .hc-native .hc-stat.warn .hc-stat-num{color:var(--red)}
+      .hc-native .hc-stat.good .hc-stat-num{color:var(--green,#27ae60)}
+      .hc-native tr[data-hc-row]{cursor:pointer}
+      .hc-native tr[data-hc-row]:hover td{background:var(--surface2)}
+      .hc-native tr[data-hc-row].hc-row-open td{background:var(--surface2)}
       .hc-native .hc-table-wrap{overflow:auto}
       .hc-native table{width:100%;border-collapse:collapse;min-width:850px}
       .hc-native th,.hc-native td{padding:10px 12px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top;font-size:12px}
@@ -325,6 +329,66 @@ export async function mountHomeContacts(area, options){
       .hc-native .hc-photo-meta span{padding:4px 10px;border-radius:999px;background:var(--surface2,#f4f6f8);border:1px solid var(--border,#d8dee8);font-size:12px;font-weight:700}
       .hc-native .hc-photo-close{position:absolute;top:8px;right:8px;width:34px;height:34px;border:0;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;font-size:20px;line-height:1;cursor:pointer}
       .hc-native .hc-muted{color:var(--text3)}
+      .hc-native .hc-det-overlay{z-index:2400;padding:20px;backdrop-filter:blur(3px)}
+      .hc-native .hc-det-container{width:min(860px,100%);height:min(760px,calc(100vh - 40px));margin:0;display:flex;flex-direction:column;border:1px solid var(--border);border-radius:18px;background:var(--surface);color:var(--text);box-shadow:0 28px 80px rgba(0,0,0,.4);overflow:hidden}
+      .hc-native .hc-det-header,.hc-native .hc-det-footer{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 22px;background:var(--surface)}
+      .hc-native .hc-det-header{border-bottom:1px solid var(--border)}
+      .hc-native .hc-det-header h2{margin:0;font-size:1.1rem;font-weight:800;letter-spacing:-.01em}
+      .hc-native .hc-det-footer{border-top:1px solid var(--border);justify-content:flex-end;flex-wrap:wrap}
+      .hc-native .hc-det-status{margin-right:auto;font-size:.78rem;color:var(--text2)}
+      .hc-native .hc-det-status.is-dirty{color:var(--orange,#e67e22);font-weight:700}
+      .hc-native .hc-det-status.is-error{color:var(--red,#e74c3c);font-weight:700}
+      .hc-native .hc-det-close{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:inherit;font-size:1.35rem;cursor:pointer}
+      .hc-native .hc-det-close:hover{background:var(--surface2)}
+      .hc-native .hc-det-content{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:14px;padding:18px 22px 0}
+      .hc-native .hc-det-hero{flex:none;display:flex;align-items:center;gap:14px;padding:14px 16px;border:1px solid var(--border);border-radius:14px;background:linear-gradient(135deg,var(--surface2),var(--surface))}
+      .hc-native .hc-det-avatar{position:relative;overflow:hidden;flex:none;display:flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,var(--blue,#2980b9),var(--blue-dk,#1a5276));color:#fff;font-size:1.05rem;font-weight:800}
+      .hc-native .hc-det-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+      .hc-native .hc-det-hero-text{min-width:0;flex:1}
+      .hc-native .hc-det-name{font-size:1.05rem;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .hc-native .hc-det-meta{margin-top:3px;font-size:.78rem;color:var(--text2)}
+      .hc-native .hc-det-tags{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+      .hc-native .hc-det-tag{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;background:var(--surface2);font-size:.72rem;font-weight:700;white-space:nowrap}
+      .hc-native .hc-det-tag.warn{background:rgba(230,126,34,.15);color:var(--orange,#e67e22)}
+      .hc-native .hc-det-tag.ok{background:rgba(39,174,96,.15);color:var(--green,#27ae60)}
+      .hc-native .hc-det-navrow{flex:none;display:flex;align-items:center;gap:8px}
+      .hc-native .hc-det-nav{flex:1;display:flex;gap:4px;padding:4px;border:1px solid var(--border);border-radius:12px;background:var(--surface2);overflow-x:auto}
+      .hc-native .hc-det-nav button{flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--text2);font:inherit;font-size:.78rem;font-weight:600;cursor:pointer;white-space:nowrap}
+      .hc-native .hc-det-nav button:hover{color:var(--text)}
+      .hc-native .hc-det-nav button.is-on{background:var(--surface);color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,.16)}
+      .hc-native .hc-det-nav button.has-changes::after{content:"";width:7px;height:7px;border-radius:50%;background:var(--orange,#e67e22)}
+      .hc-native .hc-det-scroll{flex:1;min-height:0;overflow-y:auto;padding:2px 6px 22px 2px}
+      .hc-native .hc-det-panel[hidden]{display:none}
+      .hc-native .hc-det-sec{margin-bottom:26px}
+      .hc-native .hc-det-sec:last-child{margin-bottom:6px}
+      .hc-native .hc-det-sec-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+      .hc-native .hc-det-sec-icon{flex:none;display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:9px;background:var(--surface2);font-size:.95rem}
+      .hc-native .hc-det-sec-head h3{margin:0;font-size:.95rem;font-weight:800;display:flex;align-items:center;gap:8px}
+      .hc-native .hc-det-sec-head p{margin:2px 0 0;font-size:.76rem;color:var(--text2)}
+      .hc-native .hc-det-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px}
+      .hc-native .hc-det-span2{grid-column:1/-1}
+      .hc-native .hc-det-field{display:block;margin:0;font-size:.82rem;font-weight:600;color:var(--text)}
+      .hc-native .hc-det-label{display:flex;align-items:center;gap:6px;min-height:18px}
+      .hc-native .hc-det-field input,.hc-native .hc-det-field select,.hc-native .hc-det-field textarea{display:block;width:100%;box-sizing:border-box;margin:6px 0 0;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface2);color:var(--text);font:inherit;font-size:.88rem;font-weight:500;transition:border-color .15s,box-shadow .15s}
+      .hc-native .hc-det-field textarea{min-height:76px;resize:vertical}
+      .hc-native .hc-det-field input:focus,.hc-native .hc-det-field select:focus,.hc-native .hc-det-field textarea:focus{outline:none;border-color:var(--blue,#2980b9);box-shadow:0 0 0 3px var(--blue-glow,rgba(41,128,185,.2))}
+      .hc-native .hc-det-field [aria-invalid=true]{border-color:var(--red,#e74c3c);box-shadow:0 0 0 3px rgba(231,76,60,.18)}
+      .hc-native .hc-det-hint{display:block;margin-top:5px;font-size:.72rem;font-weight:400;color:var(--text3)}
+      .hc-native .hc-det-check{display:flex;align-items:center;gap:8px;font-size:.84rem;font-weight:600}
+      .hc-native .hc-det-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:12px}
+      .hc-native .hc-det-actions.hc-stale a,.hc-native .hc-det-actions.hc-stale button{pointer-events:none;opacity:.4}
+      .hc-native .hc-det-actions.hc-stale::after{content:"Save to use the new number";font-size:.72rem;font-weight:700;color:var(--orange,#e67e22)}
+      .hc-native .hc-det-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+      .hc-native .hc-det-fact{display:grid;gap:2px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface2)}
+      .hc-native .hc-det-fact span{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text3)}
+      .hc-native .hc-det-fact b{font-size:.86rem;word-break:break-word}
+      .hc-native .hc-det-person{padding:14px;margin-bottom:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+      .hc-native .hc-det-person-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+      .hc-native .hc-det-removed{display:none;align-items:center;justify-content:space-between;gap:10px;font-size:.8rem;color:var(--orange,#e67e22);font-weight:700}
+      .hc-native .hc-det-person.is-removed{background:rgba(230,126,34,.07);border-color:rgba(230,126,34,.35)}
+      .hc-native .hc-det-person.is-removed .hc-det-removed{display:flex}
+      .hc-native .hc-det-person.is-removed .hc-det-grid,.hc-native .hc-det-person.is-removed .hc-det-actions,.hc-native .hc-det-person.is-removed .hc-det-person-head button{display:none}
+      @media(max-width:640px){.hc-native .hc-det-overlay{padding:10px}.hc-native .hc-det-container{height:calc(100vh - 20px)}.hc-native .hc-det-content{padding:14px 14px 0}.hc-native .hc-det-grid{grid-template-columns:1fr}.hc-native .hc-det-hero{flex-wrap:wrap}.hc-native .hc-det-tags{justify-content:flex-start;width:100%}.hc-native .hc-det-navrow{flex-wrap:wrap}}
       .hc-native .hc-actions{white-space:nowrap;display:flex;gap:5px}
       .hc-native .hc-composer{display:grid;gap:8px;margin-top:12px}
       .hc-native .hc-composer textarea,.hc-native .hc-composer input{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface2);color:var(--text);font:inherit}
@@ -354,8 +418,6 @@ export async function mountHomeContacts(area, options){
       .hc-native .hc-pdf-browser-item:hover{background:var(--surface2);border-color:var(--blue)}
       .hc-native .hc-history-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--border)}
       .hc-native .hc-history-row:last-child{border-bottom:0}
-      .hc-native .hc-editable-contact{cursor:pointer;transition:border-color .15s,box-shadow .15s}
-      .hc-native .hc-editable-contact:hover,.hc-native .hc-editable-contact:focus{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue-glow);outline:none}
       .hc-native .hc-card h4{font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px}
       .hc-native .hc-card p{font-size:12px;line-height:1.55;margin:4px 0}
       .hc-native .hc-btn-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
@@ -366,10 +428,6 @@ export async function mountHomeContacts(area, options){
       .hc-native .hc-dialog{width:min(720px,100%);max-height:90vh;overflow:auto;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:18px;box-shadow:0 24px 70px rgba(0,0,0,.35)}
       .hc-native .hc-dialog-head,.hc-native .hc-dialog-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--border)}
       .hc-native .hc-dialog-foot{justify-content:flex-end;border-bottom:0;border-top:1px solid var(--border)}
-      .hc-native .hc-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:18px}
-      .hc-native .hc-field{display:grid;gap:5px;font-size:10px;font-weight:800;color:var(--text2);text-transform:uppercase}
-      .hc-native .hc-field input,.hc-native .hc-field select,.hc-native .hc-field textarea{width:100%;padding:9px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface2);color:var(--text);font:inherit;text-transform:none}
-      .hc-native .hc-wide{grid-column:1/-1}
       .hc-native .hc-contact-save{display:inline-flex;align-items:center;gap:6px}
       .hc-native .hc-contact-tick{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:#1fa653;color:#fff;font-size:11px;opacity:0}
       .hc-native .hc-contact-save.saved .hc-contact-tick{animation:hcContactTick 1s ease-out forwards}
@@ -378,7 +436,6 @@ export async function mountHomeContacts(area, options){
       .hc-native .hc-followup{color:var(--orange,#e07826);font-size:11px;font-weight:700}
       .hc-native .hc-pagination{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
       .hc-native .hc-pagination select{padding:7px 9px;border:1px solid var(--border);border-radius:8px;background:var(--surface2);color:var(--text);font:inherit}
-      @media(max-width:600px){.hc-native .hc-form{grid-template-columns:1fr}.hc-native .hc-wide{grid-column:auto}}
     </style>
     <div class="hc-native">
       <div class="sec-hdr">
@@ -392,6 +449,7 @@ export async function mountHomeContacts(area, options){
           <button class="btn btn-outline btn-sm" type="button" data-hc-refresh>🔄 Refresh</button>
         </div>
       </div>
+      <div class="hc-stats" data-hc-stats aria-label="Home Contacts statistics"></div>
       <div class="card">
         <div class="hc-toolbar">
           <input type="search" data-hc-search placeholder="Search learner, assessment no, parent or phone">
@@ -420,44 +478,12 @@ export async function mountHomeContacts(area, options){
       </div>
       <div class="card hc-table-wrap" data-hc-list><div class="empty-state"><div class="es-icon">⏳</div><div class="es-sub">Reading enrollment profiles…</div></div></div>
       <div class="hc-pagination" data-hc-pagination aria-label="Home Contacts pagination"></div>
-      <div class="hc-overlay" data-hc-contact-overlay role="dialog" aria-modal="true" aria-labelledby="hc-contact-title">
-        <div class="hc-dialog">
-          <div class="hc-dialog-head"><h3 data-hc-contact-title id="hc-contact-title">Edit contact</h3><button class="btn btn-outline btn-sm" type="button" data-hc-contact-close aria-label="Close">✕</button></div>
-          <form data-hc-contact-form>
-            <div class="hc-form" data-hc-contact-fields></div>
-            <div class="hc-dialog-foot"><span class="hc-muted" data-hc-contact-status aria-live="polite"></span><button class="btn btn-outline btn-sm" type="button" data-hc-contact-close>Cancel</button><button class="btn btn-green btn-sm hc-contact-save" type="submit"><span class="hc-contact-tick" aria-hidden="true">✓</span> Save changes</button></div>
-          </form>
-        </div>
-      </div>
-      <div class="hc-overlay" data-hc-pickup-overlay role="dialog" aria-modal="true" aria-labelledby="hc-pickup-title">
-        <div class="hc-dialog">
-          <div class="hc-dialog-head"><h3 data-hc-pickup-title id="hc-pickup-title">Authorised pick-up person</h3><button class="btn btn-outline btn-sm" type="button" data-hc-pickup-close aria-label="Close">✕</button></div>
-          <form data-hc-pickup-form>
-            <div class="hc-form">
-              <label class="hc-field hc-wide">Full Name<input name="name" autocomplete="name" required></label>
-              <label class="hc-field">Relationship<input name="rel" list="hc-pickup-relationships" required><datalist id="hc-pickup-relationships">${PICKUP_RELATIONSHIPS.map(item => `<option value="${esc(item)}">`).join('')}</datalist></label>
-              <label class="hc-field">Phone<input name="phone" type="tel" autocomplete="tel" required></label>
-              <label class="hc-field hc-wide">National ID No. (checked at the gate)<input name="nid" autocomplete="off"></label>
-            </div>
-            <div class="hc-dialog-foot"><button class="btn btn-outline btn-sm" type="button" data-hc-pickup-close>Cancel</button><button class="btn btn-green btn-sm" type="submit">💾 Save Person</button></div>
-          </form>
-        </div>
-      </div>
-      <div class="hc-overlay" data-hc-log-overlay role="dialog" aria-modal="true" aria-labelledby="hc-log-title">
-        <div class="hc-dialog">
-          <div class="hc-dialog-head"><h3 data-hc-log-title id="hc-log-title">Log contact</h3><button class="btn btn-outline btn-sm" type="button" data-hc-log-close aria-label="Close">✕</button></div>
-          <form data-hc-log-form>
-            <div class="hc-form">
-              <label class="hc-field">How<select name="via"><option>Call</option><option>WhatsApp</option><option>SMS</option><option>Visited school</option><option>Home visit</option><option>Parent Portal</option></select></label>
-              <label class="hc-field">Number<select name="number"></select></label>
-              <label class="hc-field">Outcome<select name="outcome"><option>Reached</option><option>No answer</option><option>Wrong number</option><option>Follow-up required</option><option>Other</option></select></label>
-              <label class="hc-field">Follow-up date<input name="date" type="date"></label>
-              <label class="hc-field hc-wide">Note<textarea name="note" rows="3" maxlength="300"></textarea></label>
-              <label class="hc-field hc-wide" style="display:flex;align-items:center;grid-template-columns:auto 1fr"><input name="flag" type="checkbox" style="width:auto"> Mark selected number wrong/unreachable</label>
-            </div>
-            <div class="hc-dialog-foot"><button class="btn btn-outline btn-sm" type="button" data-hc-log-close>Cancel</button><button class="btn btn-green btn-sm" type="submit">💾 Save Contact Log</button></div>
-          </form>
-        </div>
+      <div class="hc-overlay hc-det-overlay" data-hc-details-overlay role="dialog" aria-modal="true" aria-labelledby="hc-det-title">
+        <form class="hc-det-container" data-hc-details-form novalidate>
+          <header class="hc-det-header"><h2 id="hc-det-title" data-hc-details-title>Learner details</h2><button type="button" class="hc-det-close" data-hc-details-close aria-label="Close dialog">×</button></header>
+          <main class="hc-det-content" data-hc-details-body></main>
+          <footer class="hc-det-footer" data-hc-details-foot></footer>
+        </form>
       </div>
       <div class="hc-overlay" data-hc-pdf-browser role="dialog" aria-modal="true" aria-labelledby="hc-pdf-browser-title">
         <div class="hc-dialog">
@@ -533,14 +559,6 @@ export async function mountHomeContacts(area, options){
   const messageInput = root.querySelector('[data-hc-message]');
   const titleInput = root.querySelector('[data-hc-title]');
   const templateSelect = root.querySelector('[data-hc-template]');
-  const contactOverlay = root.querySelector('[data-hc-contact-overlay]');
-  const contactForm = root.querySelector('[data-hc-contact-form]');
-  const contactFields = root.querySelector('[data-hc-contact-fields]');
-  const contactStatus = root.querySelector('[data-hc-contact-status]');
-  const pickupOverlay = root.querySelector('[data-hc-pickup-overlay]');
-  const pickupForm = root.querySelector('[data-hc-pickup-form]');
-  const logOverlay = root.querySelector('[data-hc-log-overlay]');
-  const logForm = root.querySelector('[data-hc-log-form]');
   const pdfBrowserOverlay = root.querySelector('[data-hc-pdf-browser]');
   const pdfBrowserSearch = root.querySelector('[data-hc-pdf-search]');
   const pdfBrowserGrade = root.querySelector('[data-hc-pdf-grade]');
@@ -572,11 +590,6 @@ export async function mountHomeContacts(area, options){
   const hasCachedContacts = () => studentContactsCacheKey === memoryCacheKey && studentContactsCache !== null;
   let contacts = hasCachedContacts() ? studentContactsCache : {};
   let contactMutationVersion = 0;
-  let activeStudent = null;
-  let activeContactStudent = null;
-  let activeContactFields = [];
-  let activePickupId = null;
-  let activeLogStudent = null;
   let expanded = new Set();
   let showingIds = new Set();
   let pageSize = 25;
@@ -653,13 +666,18 @@ export async function mountHomeContacts(area, options){
     });
   }
 
-  async function saveContactDetails(student, changedFields, action = 'edit'){
+  async function saveContactDetails(student, changedFields, action = 'edit', extra = {}){
     const current = contacts[student.key] || {};
     const changed = CONTACT_FIELDS
       .map(([key]) => key)
       .filter(key => Object.prototype.hasOwnProperty.call(changedFields, key) &&
         String(current[key] || '') !== String(changedFields[key] || ''));
-    if(!changed.length) return false;
+    const hasExtra = Object.keys(extra).length > 0;
+    if(!changed.length && !hasExtra) return false;
+    if(!changed.length){
+      await patchContact(student, extra);
+      return true;
+    }
     const now = Date.now();
     const fields = Object.fromEntries(CONTACT_FIELDS.map(([key]) => [key, String(current[key] || '')]));
     const revisions = Object.entries(current.changeHistory || {})
@@ -668,6 +686,7 @@ export async function mountHomeContacts(area, options){
     const revisionId = `v${now.toString(36)}_${Math.random().toString(36).slice(2,8)}`;
     const patch = {
       ...changedFields,
+      ...extra,
       updatedAt: now,
       updatedBy: user && user.uid || '',
       updatedByName: byName,
@@ -706,149 +725,6 @@ export async function mountHomeContacts(area, options){
       ].join(' ').toLowerCase();
       return !query || haystack.includes(query);
     });
-  }
-
-  function contactCard(student, item){
-    const contact = contacts[student.key] || {};
-    const idKey = {father:'fid',mother:'mid',guardian:'gid',home:'bc'}[item.key];
-    const idValue = item.key === 'home'
-      ? contact.bc || student.biodata.birthCertificateNo || ''
-      : contact[idKey] || '';
-    const isShown = showingIds.has(student.key);
-    const dobText = item.key === 'home' ? dateOfBirthText(contact.dob || student.biodata.dob) : '';
-    const label = `${item.label}${item.name ? ' · '+item.name : ''}`;
-    const cardAttrs = `data-hc-edit-card data-student="${esc(student.key)}" data-contact-card="${item.key}" role="group" tabindex="0" aria-label="${esc(label)} contact details. Click or press Enter to edit."`;
-    if(item.bad){
-      return `<div class="hc-card hc-editable-contact" ${cardAttrs}>
-        <h4>${item.icon} ${esc(item.label)}${item.name ? ' · '+esc(item.name) : ''}</h4>
-        ${item.key === 'home' ? `<p>Date of Birth: ${dobText ? esc(dobText) : '<span class="hc-muted">—</span>'}</p>` : ''}
-        <p class="hc-status">🚫 ${esc(item.phone)} — marked wrong/unreachable</p>
-        <button class="btn btn-outline btn-sm" type="button" data-hc-action="flag" data-student="${esc(student.key)}" data-number="${esc(item.key)}">✅ Restore number</button>
-      </div>`;
-    }
-    const intl = item.phone ? internationalPhone(item.phone) : '';
-    const recipient = esc(item.name || item.label);
-    return `<div class="hc-card hc-editable-contact" ${cardAttrs}>
-      <h4>${item.icon} ${esc(item.label)}${item.name ? ' · '+recipient : ''}</h4>
-      <p>Phone: ${item.phone ? `<b>${esc(item.phone)}</b>` : '<span class="hc-muted">No phone number saved</span>'}</p>
-      ${item.key === 'home' ? `<p>Date of Birth: ${dobText ? esc(dobText) : '<span class="hc-muted">—</span>'}</p>` : ''}
-      ${idValue ? `<p>${idKey === 'bc' ? 'Birth Certificate' : 'National ID'}: <code>${esc(isShown ? idValue : maskId(idValue))}</code></p>` : ''}
-      ${item.phone ? `<div class="hc-btn-row">
-        <a class="btn btn-outline btn-sm" href="tel:+${esc(intl)}" data-hc-call data-student="${esc(student.key)}" data-number="${esc(item.key)}">📞 Call</a>
-        <button class="btn btn-outline btn-sm" type="button" data-hc-action="whatsapp" data-student="${esc(student.key)}" data-number="${esc(item.key)}">💬 WhatsApp</button>
-        <a class="btn btn-outline btn-sm" href="sms:+${esc(intl)}" data-hc-sms data-student="${esc(student.key)}" data-number="${esc(item.key)}">✉️ SMS</a>
-        <button class="btn btn-outline btn-sm" type="button" data-hc-action="flag" data-student="${esc(student.key)}" data-number="${esc(item.key)}">🚫 Wrong no.</button>
-      </div>` : ''}
-      ${idValue ? `<button class="btn btn-outline btn-sm" type="button" data-hc-action="toggle-ids" data-student="${esc(student.key)}">${isShown ? '🙈 Hide ID' : '👁 Show ID'}</button>` : ''}
-    </div>`;
-  }
-
-  function contactCardsHtml(student){
-    const contact = contacts[student.key] || {};
-    const items = [
-      {key:'father',label:'Father',icon:'👨',name:contact.fn,phone:contact.fp},
-      {key:'mother',label:'Mother',icon:'👩',name:contact.mn,phone:contact.mp},
-      {key:'guardian',label:'Guardian',icon:'🧑',name:contact.gn,phone:contact.gp},
-      {key:'home',label:'Home contact',icon:'🏠',name:'',phone:contact.home}
-    ].map(item => ({
-      ...item,
-      bad: !!(contact.bad && contact.bad[item.key])
-    }));
-    return items.map(item => contactCard(student, item)).join('');
-  }
-
-  function contactPreferencesCard(student){
-    const contact = contacts[student.key] || {};
-    return `<div class="hc-card hc-editable-contact" data-hc-edit-card data-student="${esc(student.key)}" data-contact-card="preferences" role="group" tabindex="0" aria-label="Contact preferences. Click or press Enter to edit.">
-      <h4>⚙️ Contact preferences</h4>
-      <p>Primary contact: <b>${esc(contact.primary || 'Not selected')}</b></p>
-      <p>Preferred method: ${esc(contact.preferredMethod || 'Not specified')}</p>
-      <p>Preferred time: ${esc(contact.preferredTime || 'Not specified')}</p>
-      <p>Notes: ${contact.note ? esc(contact.note) : '<span class="hc-muted">None</span>'}</p>
-    </div>`;
-  }
-
-  function contactChangeHistoryCard(student, contact){
-    const revisions = Object.entries(contact.changeHistory || {})
-      .filter(([, revision]) => revision && revision.at)
-      .sort((a,b) => Number(b[1].at) - Number(a[1].at))
-      .slice(0, 5);
-    const rows = revisions.length ? revisions.map(([id, revision], index) => {
-      const after = revisions[index - 1] ? revisions[index - 1][1].fields : contact;
-      const changed = CONTACT_FIELDS
-        .filter(([key]) => String(revision.fields && revision.fields[key] || '') !== String(after && after[key] || ''))
-        .map(([, label]) => label);
-      const action = {edit:'Edit', restore:'Restore'}[revision.action] || revision.action || 'Edit';
-      return `<div class="hc-history-row">
-        <div><b>${esc(new Date(revision.at).toLocaleString())}</b><br><span class="hc-muted">${esc(revision.byName || 'Staff')} · ${esc(action)}${changed.length ? ` · changed: ${esc(changed.join(', '))}` : ''}</span></div>
-        <button class="btn btn-outline btn-sm" type="button" data-hc-action="restore-contact-version" data-student="${esc(student.key)}" data-revision="${esc(id)}">Restore</button>
-      </div>`;
-    }).join('') : '<p class="hc-muted">No contact changes recorded yet.</p>';
-    return `<div class="hc-card hc-wide"><h4>🕘 Contact change history</h4>${rows}</div>`;
-  }
-
-  function pickupCard(student){
-    const list = pickupList(contacts[student.key] || {});
-    const isShown = showingIds.has(student.key);
-    return `<div class="hc-card hc-wide">
-      <h4>🚸 Authorised pick-up persons (${list.length}/6)</h4>
-      ${list.length ? list.map(person => {
-        const intl = internationalPhone(person.phone);
-        return `<div style="padding:8px 0;border-bottom:1px dashed var(--border)">
-          <p><b>${esc(person.name)}</b> <span class="hc-muted">(${esc(person.rel)})</span></p>
-          <p>${esc(person.phone)}${person.nid ? ` · ID <code>${esc(isShown ? person.nid : maskId(person.nid))}</code>` : ''}</p>
-          <div class="hc-btn-row">
-            <a class="btn btn-outline btn-sm" href="tel:+${esc(intl)}" data-hc-pick-call data-student="${esc(student.key)}" data-pickup="${esc(person.id)}">📞 Call</a>
-            <button class="btn btn-outline btn-sm" type="button" data-hc-action="pickup-whatsapp" data-student="${esc(student.key)}" data-pickup="${esc(person.id)}">💬 WhatsApp</button>
-            <a class="btn btn-outline btn-sm" href="sms:+${esc(intl)}" data-hc-pick-sms data-student="${esc(student.key)}" data-pickup="${esc(person.id)}">✉️ SMS</a>
-            <button class="btn btn-outline btn-sm" type="button" data-hc-action="edit-pickup" data-student="${esc(student.key)}" data-pickup="${esc(person.id)}">Edit</button>
-            <button class="btn btn-outline btn-sm" type="button" data-hc-action="delete-pickup" data-student="${esc(student.key)}" data-pickup="${esc(person.id)}">🗑 Remove</button>
-          </div>
-        </div>`;
-      }).join('') : '<p class="hc-muted">No one registered yet.</p>'}
-      ${list.length < 6 ? `<button class="btn btn-outline btn-sm" type="button" data-hc-action="add-pickup" data-student="${esc(student.key)}">➕ Add pick-up person</button>` : ''}
-      ${list.some(person => person.nid) ? `<button class="btn btn-outline btn-sm" type="button" data-hc-action="toggle-ids" data-student="${esc(student.key)}">${isShown ? '🙈 Hide IDs' : '👁 Show IDs'}</button>` : ''}
-    </div>`;
-  }
-
-  function biodataCard(student){
-    const contact = contacts[student.key] || {};
-    const rawDob = contact.dob || student.biodata.dob;
-    const dob = rawDob ? dateOfBirthText(rawDob) || String(rawDob) : '';
-    const birthCertificateNo = contact.bc || student.biodata.birthCertificateNo;
-    const fields = [
-      ['Assessment No.', student.assessmentNo],
-      ['Class', student.biodata.className],
-      ['Gender', student.biodata.gender],
-      ['Date of birth', dob],
-      ['ULI', student.biodata.uli],
-      ['Birth certificate no.', birthCertificateNo
-        ? showingIds.has(student.key) ? birthCertificateNo : maskId(birthCertificateNo)
-        : '']
-    ];
-    return `<div class="hc-card">
-      <h4>🎓 Student biodata</h4>
-      ${fields.map(([label, value]) => `<p><b>${esc(label)}:</b> ${value ? esc(value) : '<span class="hc-muted">Not recorded</span>'}</p>`).join('')}
-    </div>`;
-  }
-
-  function birthCertificateCard(student){
-    const result = birthCertCache.get(student.key);
-    const pending = birthCertPending.has(student.key);
-    const status = pending
-      ? '<p class="hc-muted">Checking for certificate…</p>'
-      : result && result.url
-        ? `<p>Certificate PDF found.</p><div class="hc-btn-row"><button class="btn btn-outline btn-sm" type="button" data-hc-action="view-cert" data-student="${esc(student.key)}">📄 View PDF</button><a class="btn btn-outline btn-sm" href="${esc(result.url)}" download="${esc(student.name)}.pdf">⬇️ Download PDF</a></div>`
-        : result && result.error
-          ? `<p class="hc-status">Could not check the certificate: ${esc(result.error)}</p>`
-          : '<p class="hc-muted">No certificate PDF found.</p>';
-    const retry = !pending && (!result || result.error)
-      ? `<button class="btn btn-outline btn-sm" type="button" data-hc-action="check-cert" data-student="${esc(student.key)}">${result && result.error ? 'Retry check' : 'Check again'}</button>`
-      : '';
-    return `<div class="hc-card">
-      <h4>📑 Birth certificate PDF</h4>
-      ${status}${retry}
-    </div>`;
   }
 
   async function findBirthCertificate(student){
@@ -1188,50 +1064,624 @@ export async function mountHomeContacts(area, options){
     renderCertificateBrowser();
   }
 
-  function detailsHtml(student){
-    const contact = contacts[student.key] || {};
-    const recent = Object.values(contact.history || {}).sort((a,b) => (b.at || 0) - (a.at || 0)).slice(0,6);
+  // ── Details pop-up ────────────────────────────────────────────────────────
+  // One pop-up per learner, laid out like the Enrollment profile dialog: a hero,
+  // tabs (Learner · Contacts · Pick-up · Contact log) and ONE Save button.
+  // Every editable field lives inside this pop-up; nothing opens a second dialog.
+  const FIELD_LABELS = Object.fromEntries(CONTACT_FIELDS);
+  const ID_FIELDS = ['bc', 'fid', 'mid', 'gid'];
+  const PHONE_FIELDS = ['home', 'fp', 'mp', 'gp'];
+  const DETAIL_TABS = [
+    ['learner', '🎓 Learner'],
+    ['contacts', '📞 Contacts'],
+    ['pickup', '🚸 Pick-up'],
+    ['log', '📝 Contact log']
+  ];
+  const LOG_VIA = ['Call', 'WhatsApp', 'SMS', 'Visited school', 'Home visit', 'Parent Portal'];
+  const LOG_OUTCOMES = ['Reached', 'No answer', 'Wrong number', 'Follow-up required', 'Other'];
+  const MAX_PICKUP = 6;
+  const fieldTab = key => (key === 'bc' || key === 'dob') ? 'learner' : 'contacts';
+
+  const detailsOverlay = root.querySelector('[data-hc-details-overlay]');
+  const detailsForm = root.querySelector('[data-hc-details-form]');
+  const detailsTitle = root.querySelector('[data-hc-details-title]');
+  const detailsBody = root.querySelector('[data-hc-details-body]');
+  const detailsFoot = root.querySelector('[data-hc-details-foot]');
+  let detailsKey = null;
+  let detailsTab = 'learner';
+  let logTouched = false;
+  let savingDetails = false;
+  let pickupSeq = 0;
+
+  function confirmationStatusText(contact){
+    const verify = contact.verify || {};
+    if(isContactConfirmationDue(contact)) return '⚠️ Parent confirmation due';
+    if(verify.status === 'verified') return `✅ Confirmed ${new Date(verify.at).toLocaleDateString()}`;
+    return verify.sentAt
+      ? `⏳ Reminder sent ${new Date(verify.sentAt).toLocaleDateString()}`
+      : 'No confirmation requested yet';
+  }
+
+  function heroTagsHtml(student, contact){
+    const due = isContactConfirmationDue(contact);
+    const certState = certificateStatus(student);
+    const certText = certState === 'found' ? '✓ Birth cert PDF'
+      : certState === 'missing' ? 'No birth cert PDF'
+      : 'Birth cert: ' + (certState === 'error' ? 'check failed' : 'checking…');
+    return `<span class="hc-det-tag ${due ? 'warn' : ''}">${esc(confirmationStatusText(contact))}</span>
+      <span class="hc-det-tag ${certState === 'found' ? 'ok' : ''}">${esc(certText)}</span>`;
+  }
+
+  // Call / WhatsApp / SMS / flag buttons for one saved number (Father, Mother, Guardian, Home).
+  function groupActionsHtml(student, key){
+    const item = phoneList(contacts[student.key] || {}).find(entry => entry.key === key);
+    if(!item) return '<span class="hc-muted">No phone number saved yet.</span>';
+    const attrs = `data-student="${esc(student.key)}" data-number="${esc(item.key)}"`;
+    if(item.bad){
+      return `<span class="hc-status">🚫 ${esc(item.phone)} — marked wrong/unreachable</span>
+        <button class="btn btn-outline btn-sm" type="button" data-hc-action="flag" ${attrs}>✅ Restore number</button>`;
+    }
+    const intl = internationalPhone(item.phone);
+    return `<a class="btn btn-outline btn-sm" href="tel:+${esc(intl)}" data-hc-call ${attrs}>📞 Call</a>
+      <button class="btn btn-outline btn-sm" type="button" data-hc-action="whatsapp" ${attrs}>💬 WhatsApp</button>
+      <a class="btn btn-outline btn-sm" href="sms:+${esc(intl)}" data-hc-sms ${attrs}>✉️ SMS</a>
+      <button class="btn btn-outline btn-sm" type="button" data-hc-action="flag" ${attrs}>🚫 Wrong no.</button>`;
+  }
+
+  function logStatusHtml(student, contact){
     const last = contact.lastContact;
     const followup = contact.followUp;
-    const confirmationDue = isContactConfirmationDue(contact);
-    const verify = contact.verify || {};
-    const confirmationStatus = confirmationDue
-      ? '⚠️ Parent confirmation due'
-      : verify.status === 'verified'
-        ? `✅ Confirmed ${new Date(verify.at).toLocaleDateString()}`
-        : `⏳ Reminder sent ${new Date(verify.sentAt).toLocaleDateString()}`;
-    const notes = recent.length
+    const due = isContactConfirmationDue(contact);
+    return `<h4>🕘 Contact status</h4>
+      <p>${last && last.at ? `Last contact: ${esc(new Date(last.at).toLocaleDateString())} · ${esc(last.via || '')}${last.outcome ? ' · ' + esc(last.outcome) : ''}${last.by ? ' · ' + esc(last.by) : ''}` : 'Not contacted yet'}</p>
+      <p class="${due ? 'hc-followup' : 'hc-muted'}">${esc(confirmationStatusText(contact))}</p>
+      ${due ? `<button class="btn btn-outline btn-sm" type="button" data-hc-action="prepare-confirmation-reminder" data-student="${esc(student.key)}">Prepare reminder</button>` : ''}
+      ${followup && followup.date ? `<p class="hc-followup">⏰ Follow-up ${esc(followup.date)}${followup.note ? ' · ' + esc(followup.note) : ''}</p><button class="btn btn-outline btn-sm" type="button" data-hc-action="complete-followup" data-student="${esc(student.key)}">✓ Close follow-up</button>` : ''}
+      ${contact.updatedAt ? `<p class="hc-muted">Contacts updated ${esc(new Date(contact.updatedAt).toLocaleDateString())}${contact.updatedByName ? ' by ' + esc(contact.updatedByName) : ''}</p>` : ''}`;
+  }
+
+  function logHistoryHtml(contact){
+    const recent = Object.values(contact.history || {}).sort((a,b) => (b.at || 0) - (a.at || 0)).slice(0, 6);
+    return `<h4>🕘 Recent contact history</h4>${recent.length
       ? recent.map(item => `<p>${esc(item.at ? new Date(item.at).toLocaleDateString() : '')} · ${esc(item.via || '')} · <b>${esc(item.outcome || '')}</b>${item.note ? ` — ${esc(item.note)}` : ''}<br><span class="hc-muted">${esc(item.by || '')}</span></p>`).join('')
-      : '<p class="hc-muted">No contact history.</p>';
-    return `<div class="hc-details">
-      <div class="hc-toolbar" style="justify-content:space-between;margin-bottom:10px">
-        <b>Contacts for ${esc(student.name)} · ${esc(student.grade)}</b>
-        <div class="hc-btn-row">
-          <span class="hc-muted">Select a contact card to edit its details</span>
-          <button class="btn btn-outline btn-sm" type="button" data-hc-action="log" data-student="${esc(student.key)}">📝 Log contact</button>
-          <button class="btn btn-outline btn-sm" type="button" data-hc-action="portal" data-student="${esc(student.key)}"${postParentNotification ? '' : ' disabled'}>🔔 Parent Portal notice</button>
-        </div>
+      : '<p class="hc-muted">No contact history.</p>'}`;
+  }
+
+  function changeHistoryHtml(student, contact){
+    const revisions = Object.entries(contact.changeHistory || {})
+      .filter(([, revision]) => revision && revision.at)
+      .sort((a,b) => Number(b[1].at) - Number(a[1].at))
+      .slice(0, 5);
+    const rows = revisions.length ? revisions.map(([id, revision], index) => {
+      const after = revisions[index - 1] ? revisions[index - 1][1].fields : contact;
+      const changed = CONTACT_FIELDS
+        .filter(([key]) => String(revision.fields && revision.fields[key] || '') !== String(after && after[key] || ''))
+        .map(([, label]) => label);
+      const action = {edit:'Edit', restore:'Restore'}[revision.action] || revision.action || 'Edit';
+      return `<div class="hc-history-row">
+        <div><b>${esc(new Date(revision.at).toLocaleString())}</b><br><span class="hc-muted">${esc(revision.byName || 'Staff')} · ${esc(action)}${changed.length ? ` · changed: ${esc(changed.join(', '))}` : ''}</span></div>
+        <button class="btn btn-outline btn-sm" type="button" data-hc-action="restore-contact-version" data-student="${esc(student.key)}" data-revision="${esc(id)}">Restore</button>
+      </div>`;
+    }).join('') : '<p class="hc-muted">No contact changes recorded yet.</p>';
+    return `<h4>🕘 Contact change history</h4>${rows}`;
+  }
+
+  const optionsHtml = (items, current, blank) => {
+    const matched = items.some(([value]) => value === current);
+    return `<option value=""${matched ? '' : ' selected'}>${esc(blank)}</option>` +
+      items.map(([value, label]) => `<option value="${esc(value)}"${value === current ? ' selected' : ''}>${esc(label)}</option>`).join('');
+  };
+
+  // One labelled editable field. data-hc-field ties it to CONTACT_FIELDS; the saved value is
+  // the control's default, so "changed" is simply value !== default.
+  function fieldHtml(student, key, value, o = {}){
+    const id = `hc-f-${key}`;
+    const common = `id="${id}" data-hc-field="${key}"`;
+    const isPhone = PHONE_FIELDS.includes(key);
+    const isSecret = ID_FIELDS.includes(key);
+    let control;
+    if(o.options){
+      control = `<select ${common}>${optionsHtml(o.options, value, o.blank || 'Not specified')}</select>`;
+    }else if(o.textarea){
+      control = `<textarea ${common} rows="3" maxlength="300">${esc(value)}</textarea>`;
+    }else{
+      const type = key === 'dob' ? 'date' : isPhone ? 'tel' : isSecret && !showingIds.has(student.key) ? 'password' : 'text';
+      control = `<input ${common} type="${type}" value="${esc(value)}" autocomplete="${isPhone ? 'tel' : isSecret ? 'new-password' : 'off'}"${isPhone ? ' inputmode="tel"' : ''}${isSecret ? ' data-hc-secret spellcheck="false"' : ''}${key === 'dob' ? ` max="${today}"` : ''}${o.placeholder ? ` placeholder="${esc(o.placeholder)}"` : ''}>`;
+    }
+    return `<label class="hc-det-field${o.span ? ' hc-det-span2' : ''}" for="${id}">
+      <span class="hc-det-label">${esc(FIELD_LABELS[key])}</span>${control}${o.hint ? `<span class="hc-det-hint">${esc(o.hint)}</span>` : ''}
+    </label>`;
+  }
+
+  const detSection = (icon, title, desc, body, extra = '') => `<section class="hc-det-sec">
+    <div class="hc-det-sec-head"><span class="hc-det-sec-icon" aria-hidden="true">${icon}</span><div><h3>${title}${extra}</h3><p>${desc}</p></div></div>
+    ${body}
+  </section>`;
+
+  function birthCertificateBody(student){
+    const result = birthCertCache.get(student.key);
+    const pending = birthCertPending.has(student.key);
+    const status = pending
+      ? '<p class="hc-muted">Checking for certificate…</p>'
+      : result && result.url
+        ? `<p>Certificate PDF found.</p><div class="hc-btn-row"><button class="btn btn-outline btn-sm" type="button" data-hc-action="view-cert" data-student="${esc(student.key)}">📄 View PDF</button><a class="btn btn-outline btn-sm" href="${esc(result.url)}" download="${esc(student.name)}.pdf">⬇️ Download PDF</a></div>`
+        : result && result.error
+          ? `<p class="hc-status">Could not check the certificate: ${esc(result.error)}</p>`
+          : '<p class="hc-muted">No certificate PDF found.</p>';
+    const retry = !pending && (!result || result.error)
+      ? `<button class="btn btn-outline btn-sm" type="button" data-hc-action="check-cert" data-student="${esc(student.key)}">${result && result.error ? 'Retry check' : 'Check again'}</button>`
+      : '';
+    return `${status}${retry}`;
+  }
+
+  function pickupRowHtml(student, id, person, isNew){
+    const rid = `hc-pk-${id}`;
+    const secret = !showingIds.has(student.key);
+    const field = (name, label, value, attrs, span) => `<label class="hc-det-field${span ? ' hc-det-span2' : ''}" for="${rid}-${name}">
+        <span class="hc-det-label">${label}</span>
+        <input id="${rid}-${name}" data-hc-pk="${name}" value="${esc(value || '')}" ${attrs}>
+      </label>`;
+    const intl = person.phone ? internationalPhone(person.phone) : '';
+    const attrs = `data-student="${esc(student.key)}" data-pickup="${esc(id)}"`;
+    const actions = !isNew && person.phone
+      ? `<div class="hc-det-actions" data-watch="${rid}-phone" data-saved="${esc(person.phone)}">
+          <a class="btn btn-outline btn-sm" href="tel:+${esc(intl)}" data-hc-pick-call ${attrs}>📞 Call</a>
+          <button class="btn btn-outline btn-sm" type="button" data-hc-action="pickup-whatsapp" ${attrs}>💬 WhatsApp</button>
+          <a class="btn btn-outline btn-sm" href="sms:+${esc(intl)}" data-hc-pick-sms ${attrs}>✉️ SMS</a>
+        </div>`
+      : '';
+    return `<div class="hc-det-person" data-hc-pickup-row data-pickup="${esc(id)}"${isNew ? ' data-new="1"' : ''}>
+      <div class="hc-det-person-head">
+        <b data-hc-person-title>${esc(person.name || 'New person')}</b>
+        <button class="btn btn-outline btn-sm" type="button" data-hc-modal-action="remove-pickup">🗑 Remove</button>
       </div>
-      <div class="hc-detail-grid">
-        ${biodataCard(student)}
-        ${birthCertificateCard(student)}
-        ${contactCardsHtml(student)}
-        ${contactPreferencesCard(student)}
-        ${pickupCard(student)}
-        <div class="hc-card">
-          <h4>🕘 Contact status</h4>
-          <p>${last && last.at ? `Last contact: ${esc(new Date(last.at).toLocaleDateString())} · ${esc(last.via || '')}${last.outcome ? ' · '+esc(last.outcome) : ''}${last.by ? ' · '+esc(last.by) : ''}` : 'Not contacted yet'}</p>
-          <p class="${confirmationDue ? 'hc-followup' : 'hc-muted'}">${esc(confirmationStatus)}</p>
-          ${confirmationDue ? `<button class="btn btn-outline btn-sm" type="button" data-hc-action="prepare-confirmation-reminder" data-student="${esc(student.key)}">Prepare reminder</button>` : ''}
-          ${followup && followup.date ? `<p class="hc-followup">⏰ Follow-up ${esc(followup.date)}${followup.note ? ' · '+esc(followup.note) : ''}</p><button class="btn btn-outline btn-sm" type="button" data-hc-action="complete-followup" data-student="${esc(student.key)}">✓ Close follow-up</button>` : ''}
-          ${contact.updatedAt ? `<p class="hc-muted">Contacts updated ${esc(new Date(contact.updatedAt).toLocaleDateString())}${contact.updatedByName ? ' by '+esc(contact.updatedByName) : ''}</p>` : ''}
-        </div>
-        <div class="hc-card">
-          <h4>🕘 Recent contact history</h4>${notes}
-        </div>
-        ${contactChangeHistoryCard(student, contact)}
+      <div class="hc-det-removed"><span>This person will be removed when you save.</span><button class="btn btn-outline btn-sm" type="button" data-hc-modal-action="undo-remove-pickup">Undo</button></div>
+      <div class="hc-det-grid">
+        ${field('name', 'Full name', person.name, 'autocomplete="name" maxlength="80"', true)}
+        ${field('rel', 'Relationship', person.rel, 'list="hc-pickup-relationships" autocomplete="off" maxlength="40"')}
+        ${field('phone', 'Phone', person.phone, 'type="tel" inputmode="tel" autocomplete="tel"')}
+        ${field('nid', 'National ID No. (checked at the gate)', person.nid, `type="${secret ? 'password' : 'text'}" autocomplete="new-password" spellcheck="false" data-hc-secret maxlength="20"`, true)}
       </div>
+      ${actions}
     </div>`;
+  }
+
+  function panelsHtml(student, contact){
+    const dobValue = normaliseDob(contact.dob || student.biodata.dob) || '';
+    const bcValue = contact.bc || student.biodata.birthCertificateNo || '';
+    const facts = [
+      ['Assessment No.', student.assessmentNo], ['Grade', student.grade], ['Class', student.biodata.className],
+      ['Gender', student.biodata.gender], ['ULI', student.biodata.uli]
+    ];
+    const learner =
+      detSection('🧒', 'Learner details', 'From the Enrollment record',
+        `<div class="hc-det-facts">${facts.map(([label, value]) => `<div class="hc-det-fact"><span>${esc(label)}</span><b>${value ? esc(value) : '<span class="hc-muted">Not recorded</span>'}</b></div>`).join('')}</div>`) +
+      detSection('🪪', 'Identity', 'Date of birth and birth certificate number',
+        `<div class="hc-det-grid">${fieldHtml(student, 'dob', dobValue, {hint: dobValue ? dateOfBirthText(dobValue) : 'Not recorded'})}${fieldHtml(student, 'bc', bcValue)}</div>`) +
+      detSection('📑', 'Birth certificate PDF', 'Scanned certificate on file', '<div data-hc-slot="cert"></div>');
+
+    const parent = (group, icon, title, desc, nameKey, phoneKey, idKey) => detSection(icon, title, desc,
+      `<div class="hc-det-grid">
+        ${fieldHtml(student, nameKey, contact[nameKey] || '', {span: true})}
+        ${fieldHtml(student, phoneKey, contact[phoneKey] || '', {placeholder: 'e.g. 0712 345 678'})}
+        ${fieldHtml(student, idKey, contact[idKey] || '')}
+      </div>
+      <div class="hc-det-actions" data-hc-slot="actions" data-group="${group}" data-watch="hc-f-${phoneKey}"></div>`);
+    const contactsPanel =
+      parent('father', '👨', 'Father', 'Name, phone and ID number', 'fn', 'fp', 'fid') +
+      parent('mother', '👩', 'Mother', 'Name, phone and ID number', 'mn', 'mp', 'mid') +
+      parent('guardian', '🧑', 'Guardian', 'Only if someone other than a parent looks after the learner', 'gn', 'gp', 'gid') +
+      detSection('🏠', 'Home contact', 'A household or landline number',
+        `<div class="hc-det-grid">${fieldHtml(student, 'home', contact.home || '', {placeholder: 'e.g. 0712 345 678'})}</div>
+         <div class="hc-det-actions" data-hc-slot="actions" data-group="home" data-watch="hc-f-home"></div>`) +
+      detSection('⚙️', 'Contact preferences', 'Who to call first, and how and when',
+        `<div class="hc-det-grid">
+          ${fieldHtml(student, 'primary', contact.primary || '', {options: [['Father','Father'],['Mother','Mother'],['Guardian','Guardian'],['Home','Home contact']], blank: 'Select'})}
+          ${fieldHtml(student, 'preferredMethod', contact.preferredMethod || '', {options: PREFERRED_METHODS.map(item => [item, item])})}
+          ${fieldHtml(student, 'preferredTime', contact.preferredTime || '', {options: PREFERRED_TIMES.map(item => [item, item])})}
+          ${fieldHtml(student, 'note', contact.note || '', {textarea: true, span: true})}
+        </div>`);
+
+    const pickups = pickupList(contact);
+    const pickupPanel = detSection('🚸', 'Authorised pick-up persons',
+      `People allowed to collect this learner — up to ${MAX_PICKUP}`,
+      `<datalist id="hc-pickup-relationships">${PICKUP_RELATIONSHIPS.map(item => `<option value="${esc(item)}">`).join('')}</datalist>
+       <p class="hc-muted" data-hc-pickup-empty${pickups.length ? ' hidden' : ''}>No one registered yet.</p>
+       <div data-hc-pickup-list>${pickups.map(person => pickupRowHtml(student, person.id, person, false)).join('')}</div>
+       <button class="btn btn-outline btn-sm" type="button" data-hc-modal-action="add-pickup">➕ Add pick-up person</button>`,
+      ' <span class="hc-chip" data-hc-pickup-count></span>');
+
+    const numbers = phoneList(contact);
+    const numberOptions = numbers.length
+      ? numbers.map(item => `<option value="${esc(item.key)}">${esc(item.label)} — ${esc(item.phone)}${item.bad ? ' (flagged)' : ''}</option>`).join('')
+      : '<option value="">No number on file</option>';
+    const logPanel =
+      detSection('📝', 'Log a contact', 'Recorded together with your other changes when you press Save',
+        `<div class="hc-det-grid" data-hc-log-section>
+          <label class="hc-det-field"><span class="hc-det-label">How</span><select data-hc-log="via">${LOG_VIA.map(item => `<option>${esc(item)}</option>`).join('')}</select></label>
+          <label class="hc-det-field"><span class="hc-det-label">Number</span><select data-hc-log="number">${numberOptions}</select></label>
+          <label class="hc-det-field"><span class="hc-det-label">Outcome</span><select data-hc-log="outcome">${LOG_OUTCOMES.map(item => `<option>${esc(item)}</option>`).join('')}</select></label>
+          <label class="hc-det-field"><span class="hc-det-label">Follow-up date</span><input data-hc-log="date" type="date" min="${today}"></label>
+          <label class="hc-det-field hc-det-span2"><span class="hc-det-label">Note</span><textarea data-hc-log="note" rows="3" maxlength="300"></textarea></label>
+          <label class="hc-det-check hc-det-span2"><input data-hc-log="flag" type="checkbox"> Mark selected number wrong/unreachable</label>
+          <div class="hc-det-span2"><button class="btn btn-outline btn-sm" type="button" data-hc-modal-action="clear-log">Clear this entry</button></div>
+        </div>`) +
+      detSection('🕘', 'Status &amp; history', 'Last contact, follow-ups and recent contact attempts',
+        `<div class="hc-detail-grid"><div class="hc-card" data-hc-slot="log-status"></div><div class="hc-card" data-hc-slot="log-history"></div></div>`) +
+      detSection('🗂️', 'Change history', 'The last five edits to contact details, with the option to restore one',
+        '<div class="hc-card" data-hc-slot="change-history"></div>');
+
+    return {learner, contacts: contactsPanel, pickup: pickupPanel, log: logPanel};
+  }
+
+  // Everything that is not an input: refreshed whenever the table re-renders, never touches typed text.
+  function fillSlots(student){
+    const contact = contacts[student.key] || {};
+    const set = (name, html) => {
+      const el = detailsBody.querySelector(`[data-hc-slot="${name}"]`);
+      if(el) el.innerHTML = html;
+    };
+    const photo = photoCache.get(student.key);
+    set('avatar', photo ? `<img src="${esc(photo)}" alt="">` : esc(learnerInitials(student.name)));
+    set('hero-tags', heroTagsHtml(student, contact));
+    set('cert', birthCertificateBody(student));
+    detailsBody.querySelectorAll('[data-hc-slot="actions"]').forEach(box => {
+      const item = phoneList(contact).find(entry => entry.key === box.dataset.group);
+      box.dataset.saved = item ? item.phone : '';
+      box.innerHTML = groupActionsHtml(student, box.dataset.group);
+    });
+    set('log-status', logStatusHtml(student, contact));
+    set('log-history', logHistoryHtml(contact));
+    set('change-history', changeHistoryHtml(student, contact));
+    syncStale();
+  }
+
+  // Call/SMS buttons use the SAVED number, so grey them out while the field holds an unsaved one.
+  function syncStale(){
+    detailsBody.querySelectorAll('[data-watch]').forEach(box => {
+      const input = detailsBody.querySelector(`#${box.dataset.watch}`);
+      const stale = !!input && normalisePhone(input.value) !== normalisePhone(box.dataset.saved || '');
+      box.classList.toggle('hc-stale', stale);
+    });
+  }
+
+  function fieldDirty(el){
+    if(el.tagName === 'SELECT') return [...el.options].some(option => option.selected !== option.defaultSelected);
+    if(el.type === 'checkbox') return el.checked !== el.defaultChecked;
+    return el.value !== el.defaultValue;
+  }
+
+  function pickupRowState(row){
+    const inputs = [...row.querySelectorAll('[data-hc-pk]')];
+    const values = Object.fromEntries(inputs.map(input => [input.dataset.hcPk, input.value.trim()]));
+    return {
+      id: row.dataset.pickup,
+      isNew: !!row.dataset.new,
+      removed: !!row.dataset.removed,
+      dirty: inputs.some(fieldDirty),
+      blank: !values.name && !values.rel && !values.phone && !values.nid,
+      values,
+      inputs
+    };
+  }
+
+  function dirtyState(){
+    const dirty = {learner:false, contacts:false, pickup:false, log:logTouched};
+    detailsBody.querySelectorAll('[data-hc-field]').forEach(el => {
+      if(fieldDirty(el)) dirty[fieldTab(el.dataset.hcField)] = true;
+    });
+    detailsBody.querySelectorAll('[data-hc-pickup-row]').forEach(row => {
+      const state = pickupRowState(row);
+      if(state.removed ? !state.isNew : state.isNew ? !state.blank : state.dirty) dirty.pickup = true;
+    });
+    return dirty;
+  }
+
+  function isDetailsDirty(){
+    return !!detailsKey && Object.values(dirtyState()).some(Boolean);
+  }
+
+  function resetSaveLabel(button){
+    button.classList.remove('saved');
+    button.innerHTML = '<span class="hc-contact-tick" aria-hidden="true">✓</span> Save changes';
+  }
+
+  function updateDirtyUi(){
+    if(!detailsKey) return;
+    const dirty = dirtyState();
+    const any = Object.values(dirty).some(Boolean);
+    detailsBody.querySelectorAll('[data-hc-tab]').forEach(button => button.classList.toggle('has-changes', !!dirty[button.dataset.hcTab]));
+    const save = detailsFoot.querySelector('[data-hc-details-save]');
+    const status = detailsFoot.querySelector('[data-hc-details-status]');
+    if(save){
+      if(any && save.classList.contains('saved')) resetSaveLabel(save);
+      save.disabled = savingDetails || !any;
+    }
+    if(status && !savingDetails){
+      status.classList.remove('is-error');
+      status.classList.toggle('is-dirty', any);
+      status.textContent = any ? 'Unsaved changes' : '';
+    }
+  }
+
+  function setTab(name){
+    if(!DETAIL_TABS.some(([id]) => id === name)) name = 'learner';
+    detailsTab = name;
+    detailsBody.querySelectorAll('[data-hc-tab]').forEach(button => {
+      const on = button.dataset.hcTab === name;
+      button.classList.toggle('is-on', on);
+      button.setAttribute('aria-selected', on ? 'true' : 'false');
+      button.tabIndex = on ? 0 : -1;
+    });
+    detailsBody.querySelectorAll('[data-hc-panel]').forEach(panel => { panel.hidden = panel.dataset.hcPanel !== name; });
+    const scroller = detailsBody.querySelector('[data-hc-details-scroll]');
+    if(scroller) scroller.scrollTop = 0;
+  }
+
+  function updatePickupMeta(){
+    const list = detailsBody.querySelector('[data-hc-pickup-list]');
+    if(!list) return;
+    const active = [...list.querySelectorAll('[data-hc-pickup-row]')].filter(row => !row.dataset.removed).length;
+    detailsBody.querySelector('[data-hc-pickup-count]').textContent = `${active}/${MAX_PICKUP}`;
+    detailsBody.querySelector('[data-hc-pickup-empty]').hidden = !!list.querySelector('[data-hc-pickup-row]');
+    detailsBody.querySelector('[data-hc-modal-action="add-pickup"]').disabled = active >= MAX_PICKUP;
+  }
+
+  function applyIdVisibility(){
+    const shown = !!detailsKey && showingIds.has(detailsKey);
+    detailsBody.querySelectorAll('input[data-hc-secret]').forEach(input => { input.type = shown ? 'text' : 'password'; });
+    const toggle = detailsBody.querySelector('[data-hc-modal-action="toggle-ids"]');
+    if(toggle) toggle.textContent = shown ? '🙈 Hide IDs' : '👁 Show IDs';
+  }
+
+  function resetLogForm(){
+    const get = name => detailsBody.querySelector(`[data-hc-log="${name}"]`);
+    get('via').selectedIndex = 0;
+    get('number').selectedIndex = 0;
+    get('outcome').selectedIndex = 0;
+    get('date').value = '';
+    get('note').value = '';
+    get('flag').checked = false;
+    logTouched = false;
+  }
+
+  function buildDetailsModal(student, keepTab){
+    const contact = contacts[student.key] || {};
+    const panels = panelsHtml(student, contact);
+    detailsTitle.textContent = student.name;
+    detailsBody.innerHTML = `<div class="hc-det-hero">
+        <div class="hc-det-avatar" data-hc-slot="avatar"></div>
+        <div class="hc-det-hero-text">
+          <div class="hc-det-name">${esc(student.name)}</div>
+          <div class="hc-det-meta">${esc(student.grade)} · ${esc(student.assessmentNo)}${student.biodata.uli ? ' · ULI ' + esc(student.biodata.uli) : ''}</div>
+        </div>
+        <div class="hc-det-tags" data-hc-slot="hero-tags"></div>
+      </div>
+      <div class="hc-det-navrow">
+        <nav class="hc-det-nav" role="tablist" aria-label="Learner detail sections">
+          ${DETAIL_TABS.map(([id, label]) => `<button type="button" role="tab" id="hc-tab-${id}" aria-controls="hc-panel-${id}" data-hc-tab="${id}">${label}</button>`).join('')}
+        </nav>
+        <button class="btn btn-outline btn-sm" type="button" data-hc-modal-action="toggle-ids"></button>
+      </div>
+      <div class="hc-det-scroll" data-hc-details-scroll>
+        ${DETAIL_TABS.map(([id]) => `<div class="hc-det-panel" role="tabpanel" id="hc-panel-${id}" aria-labelledby="hc-tab-${id}" data-hc-panel="${id}" hidden>${panels[id]}</div>`).join('')}
+      </div>`;
+    detailsFoot.innerHTML = `<span class="hc-det-status" data-hc-details-status aria-live="polite"></span>
+      <button class="btn btn-outline btn-sm" type="button" data-hc-action="portal" data-student="${esc(student.key)}"${postParentNotification ? '' : ' disabled'}>🔔 Parent Portal notice</button>
+      <button class="btn btn-outline btn-sm" type="button" data-hc-details-close>Close</button>
+      <button class="btn btn-green btn-sm hc-contact-save" type="submit" data-hc-details-save disabled><span class="hc-contact-tick" aria-hidden="true">✓</span> Save changes</button>`;
+    logTouched = false;
+    fillSlots(student);
+    updatePickupMeta();
+    applyIdVisibility();
+    setTab(keepTab ? detailsTab : 'learner');
+    updateDirtyUi();
+  }
+
+  function refreshDetailsLive(){
+    if(!detailsKey) return;
+    const student = roster.get(detailsKey);
+    if(!student){ closeDetailsModal(true); return; }
+    fillSlots(student);
+  }
+
+  function openDetailsModal(student){
+    detailsKey = student.key;
+    expanded.add(student.key);
+    if(!birthCertCache.has(student.key)) checkBirthCertificate(student);
+    buildDetailsModal(student, false);
+    detailsOverlay.classList.add('open');
+    const activeTab = detailsBody.querySelector('[data-hc-tab].is-on');
+    if(activeTab) activeTab.focus();
+  }
+
+  function closeDetailsModal(force){
+    if(!force && isDetailsDirty() && !window.confirm('You have unsaved changes. Discard them and close?')) return false;
+    if(detailsKey) expanded.delete(detailsKey);
+    detailsKey = null;
+    logTouched = false;
+    detailsOverlay.classList.remove('open');
+    return true;
+  }
+
+  async function toggleIds(student){
+    if(showingIds.has(student.key)) showingIds.delete(student.key);
+    else{
+      showingIds.add(student.key);
+      await audit(`Viewed home-contact ID details — ${student.name}`, student, 'ID values not logged');
+    }
+    applyIdVisibility();
+  }
+
+  async function handleModalAction(button){
+    const student = detailsKey && roster.get(detailsKey);
+    if(!student) return;
+    const action = button.dataset.hcModalAction;
+    if(action === 'toggle-ids'){
+      await toggleIds(student);
+    }else if(action === 'add-pickup'){
+      const list = detailsBody.querySelector('[data-hc-pickup-list]');
+      const active = [...list.querySelectorAll('[data-hc-pickup-row]')].filter(row => !row.dataset.removed).length;
+      if(active >= MAX_PICKUP){
+        showMessage(`A learner can have at most ${MAX_PICKUP} authorised pick-up persons.`, 'error');
+        return;
+      }
+      const id = `p${Date.now()}_${pickupSeq++}`;
+      list.insertAdjacentHTML('beforeend', pickupRowHtml(student, id, {}, true));
+      updatePickupMeta();
+      const nameInput = list.querySelector(`#hc-pk-${id}-name`);
+      if(nameInput){ nameInput.scrollIntoView({block:'center'}); nameInput.focus(); }
+      updateDirtyUi();
+    }else if(action === 'remove-pickup'){
+      const row = button.closest('[data-hc-pickup-row]');
+      if(!row) return;
+      if(row.dataset.new) row.remove();
+      else{ row.dataset.removed = '1'; row.classList.add('is-removed'); }
+      updatePickupMeta();
+      updateDirtyUi();
+    }else if(action === 'undo-remove-pickup'){
+      const row = button.closest('[data-hc-pickup-row]');
+      if(!row) return;
+      delete row.dataset.removed;
+      row.classList.remove('is-removed');
+      updatePickupMeta();
+      updateDirtyUi();
+    }else if(action === 'clear-log'){
+      resetLogForm();
+      updateDirtyUi();
+    }
+  }
+
+  // One Save for the whole pop-up: changed contact fields + pick-up changes + an optional log entry,
+  // written in a single database update.
+  async function saveDetails(){
+    if(savingDetails || !detailsKey) return;
+    const student = roster.get(detailsKey);
+    if(!student || !isDetailsDirty()) return;
+    if(!admin && !allowed.has(student.grade)){
+      showMessage('You cannot edit contacts for this learner.', 'error');
+      return;
+    }
+    const status = detailsFoot.querySelector('[data-hc-details-status]');
+    const saveButton = detailsFoot.querySelector('[data-hc-details-save]');
+    const fail = (message, tab, el) => {
+      status.textContent = message;
+      status.classList.remove('is-dirty');
+      status.classList.add('is-error');
+      showMessage(message, 'error');
+      setTab(tab);
+      if(el){
+        el.setAttribute('aria-invalid', 'true');
+        if(el.scrollIntoView) el.scrollIntoView({block:'center'});
+        el.focus();
+      }
+    };
+
+    // 1. contact fields (only those that changed)
+    const before = contacts[student.key] || {};
+    const changedFields = {};
+    detailsBody.querySelectorAll('[data-hc-field]').forEach(el => {
+      if(!fieldDirty(el)) return;
+      const key = el.dataset.hcField;
+      let value = String(el.value || '').trim();
+      if(PHONE_FIELDS.includes(key)){ value = normalisePhone(value); el.value = value; }
+      changedFields[key] = value;
+    });
+    const invalidKey = validateContact(changedFields);
+    if(invalidKey){
+      fail(`Check ${FIELD_LABELS[invalidKey]}; the value does not look valid.`, fieldTab(invalidKey),
+        detailsBody.querySelector(`[data-hc-field="${invalidKey}"]`));
+      return;
+    }
+    const contactChanged = Object.keys(changedFields)
+      .some(key => String(before[key] || '') !== String(changedFields[key] || ''));
+
+    // 2. pick-up persons
+    const extra = {};
+    const rows = [...detailsBody.querySelectorAll('[data-hc-pickup-row]')].map(pickupRowState);
+    const savedPickup = before.pickup || {};
+    if(rows.filter(row => !row.removed && !(row.isNew && row.blank)).length > MAX_PICKUP){
+      fail(`A learner can have at most ${MAX_PICKUP} authorised pick-up persons.`, 'pickup');
+      return;
+    }
+    let pickupChanged = false;
+    const stampBase = Date.now();
+    for(const [index, row] of rows.entries()){
+      if(row.removed){
+        if(!row.isNew){ extra[`pickup/${row.id}`] = null; pickupChanged = true; }
+        continue;
+      }
+      if((row.isNew && row.blank) || (!row.isNew && !row.dirty)) continue;
+      const input = name => row.inputs.find(item => item.dataset.hcPk === name);
+      const phone = normalisePhone(row.values.phone);
+      input('phone').value = phone;
+      if(!row.values.name){ fail('Enter the pick-up person’s name.', 'pickup', input('name')); return; }
+      if(!row.values.rel){ fail('Enter the pick-up person’s relationship to the learner.', 'pickup', input('rel')); return; }
+      if(!/^\+?\d{9,13}$/.test(phone)){ fail('Check the pick-up person’s phone number.', 'pickup', input('phone')); return; }
+      if(row.values.nid && !/^[A-Za-z0-9\/\-]{4,20}$/.test(row.values.nid)){ fail('Check the pick-up person’s National ID number.', 'pickup', input('nid')); return; }
+      const existing = savedPickup[row.id] || {};
+      extra[`pickup/${row.id}`] = {
+        name: row.values.name, rel: row.values.rel, phone, nid: row.values.nid,
+        at: existing.at || stampBase + index, by: byName
+      };
+      pickupChanged = true;
+    }
+
+    // 3. optional contact-log entry
+    let logSummary = '';
+    if(logTouched){
+      const get = name => detailsBody.querySelector(`[data-hc-log="${name}"]`);
+      const via = get('via').value;
+      const outcome = get('outcome').value;
+      const numberKey = get('number').value;
+      const note = get('note').value.trim().slice(0, 300);
+      const date = get('date').value;
+      const flag = get('flag').checked || outcome === 'Wrong number';
+      const stamp = Date.now();
+      extra[`history/t${stamp}`] = {at:stamp, via, outcome, num:numberKey, note, by:byName};
+      extra.lastContact = {at:stamp, via, outcome, by:byName};
+      if(date) extra.followUp = {date, note:note.slice(0, 120)};
+      else if(before.followUp) extra.followUp = null;
+      if(flag && numberKey) extra[`bad/${numberKey}`] = {at:stamp, by:byName, reason:outcome};
+      logSummary = `${via}: ${outcome}`;
+    }
+
+    savingDetails = true;
+    saveButton.disabled = true;
+    status.classList.remove('is-error', 'is-dirty');
+    status.textContent = 'Saving…';
+    try{
+      const saved = await saveContactDetails(student, changedFields, 'edit', extra);
+      savingDetails = false;
+      if(!saved){
+        updateDirtyUi();
+        status.textContent = 'No changes to save.';
+        return;
+      }
+      if(contactChanged) await audit(`Updated home contacts — ${student.name}`, student, 'Home contacts (values not logged)');
+      if(pickupChanged) await audit(`Updated authorised pick-up persons — ${student.name}`, student, 'Pick-up details not logged');
+      if(logSummary) await audit(`Logged contact — ${student.name} (${logSummary})`, student, 'Contact note text not logged');
+      render();
+      if(detailsKey === student.key){
+        buildDetailsModal(student, true);
+        const fresh = detailsFoot.querySelector('[data-hc-details-save]');
+        const freshStatus = detailsFoot.querySelector('[data-hc-details-status]');
+        fresh.classList.add('saved');
+        fresh.innerHTML = '<span class="hc-contact-tick" aria-hidden="true">✓</span> Saved';
+        freshStatus.textContent = 'All changes saved.';
+        setTimeout(() => {
+          if(fresh.isConnected && fresh.classList.contains('saved')) resetSaveLabel(fresh);
+        }, 1400);
+      }
+      showMessage('Changes saved.', 'success');
+    }catch(error){
+      savingDetails = false;
+      updateDirtyUi();
+      status.classList.remove('is-dirty');
+      status.classList.add('is-error');
+      status.textContent = 'Save failed.';
+      showMessage(`Could not save changes: ${error && error.message || error}`, 'error');
+    }
   }
 
   function render(){
@@ -1263,6 +1713,28 @@ export async function mountHomeContacts(area, options){
     const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
     if(currentPage > pageCount) currentPage = pageCount;
     const pageRows = rows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+    const statsBox = root.querySelector('[data-hc-stats]');
+    if(statsBox){
+      const stat = (num, label, cls = '', filter = '') => {
+        const inner = `<span class="hc-stat-num">${esc(String(num))}</span><span class="hc-stat-label">${esc(label)}</span>`;
+        return filter
+          ? `<button type="button" class="hc-stat ${cls}" data-hc-stat-filter="${filter}" title="Click to filter">${inner}</button>`
+          : `<div class="hc-stat ${cls}">${inner}</div>`;
+      };
+      statsBox.innerHTML = [
+        stat(roster.size, enrollmentSummary ? 'Active learners' : 'Learners'),
+        ...(enrollmentSummary && enrollmentSummary.active !== roster.size
+          ? [stat(enrollmentSummary.active, 'Active in Enrollment', 'warn')]
+          : []),
+        stat(rows.length, 'Matching filter'),
+        stat(complete, 'Reachable number', 'good'),
+        stat(roster.size - complete, 'No reachable number', (roster.size - complete) ? 'warn' : ''),
+        stat(missingDobCount, 'Missing DOB', missingDobCount ? 'warn' : '', 'dob-missing'),
+        stat(certificateCounts.found, 'Birth certs found', 'good', 'cert-with'),
+        stat(certificateCounts.missing, 'Birth certs missing', certificateCounts.missing ? 'warn' : '', 'cert-without'),
+        stat(dueCount, 'Confirmations due', dueCount ? 'warn' : '')
+      ].join('');
+    }
     summary.textContent = `${rows.length} matching · ${missingDobCount} missing date of birth · ${complete} of ${roster.size} learners have a reachable number · ${dueCount} confirmations due`;
     certificateSummary.textContent = pdfScan.scanning
       ? `Certificates: ${certificateCounts.found} found · scanning ${pdfScan.scanned}/${pdfScan.total}`
@@ -1284,13 +1756,12 @@ export async function mountHomeContacts(area, options){
         const primary = primaryPhone(contact);
         const pickup = pickupList(contact);
         const last = contact.lastContact;
-        const open = expanded.has(student.key);
         const primaryHtml = primary ? `<div>${primary.icon} ${esc(primary.name || primary.label)}: ${esc(primary.phone)}</div><div class="hc-btn-row">
           <a class="btn btn-outline btn-sm" href="tel:+${esc(internationalPhone(primary.phone))}" data-hc-call data-student="${esc(student.key)}" data-number="${esc(primary.key)}">📞</a>
           <button class="btn btn-outline btn-sm" type="button" data-hc-action="whatsapp" data-student="${esc(student.key)}" data-number="${esc(primary.key)}">💬</button>
           <a class="btn btn-outline btn-sm" href="sms:+${esc(internationalPhone(primary.phone))}" data-hc-sms data-student="${esc(student.key)}" data-number="${esc(primary.key)}">✉️</a>
         </div>` : '<span class="hc-muted">No reachable number</span>';
-        return `<tr>
+        return `<tr data-hc-row data-student="${esc(student.key)}" title="Click to open details">
           <td><div class="hc-student-cell">
             <div class="hc-avatar" data-hc-avatar="${esc(student.key)}" role="button" tabindex="0" aria-label="View ${esc(student.name)} photo">${esc(learnerInitials(student.name))}</div>
             <div><div class="hc-student">${esc(student.name)}${normaliseDob((contacts[student.key] || {}).dob || student.biodata.dob) ? '' : ' <span class="hc-status">⚠️ Missing DOB</span>'}</div><span class="hc-muted">${esc(student.assessmentNo)}</span></div>
@@ -1302,11 +1773,12 @@ export async function mountHomeContacts(area, options){
           <td>${pickup.length ? `<span class="hc-chip">🚸 ${pickup.length} authorised</span>` : '<span class="hc-muted">None</span>'}</td>
           <td>${last && last.at ? `${esc(new Date(last.at).toLocaleDateString())} · ${esc(last.via || '')}` : '<span class="hc-muted">Not contacted</span>'}</td>
           <td class="hc-actions">
-            <button class="btn btn-outline btn-sm" type="button" data-hc-action="toggle" data-student="${esc(student.key)}">${open ? '▴ Details' : '▾ Details'}</button>
+            <button class="btn btn-outline btn-sm" type="button" data-hc-action="open-cert" data-student="${esc(student.key)}">🪪 Birth cert</button>
           </td>
-        </tr>${open ? `<tr><td colspan="8">${detailsHtml(student)}</td></tr>` : ''}`;
+        </tr>`;
       }).join('')
     }</tbody></table>`;
+    refreshDetailsLive();
     pageRows.forEach(student => {
       if(expanded.has(student.key) && !birthCertCache.has(student.key)){
         checkBirthCertificate(student);
@@ -1384,48 +1856,6 @@ export async function mountHomeContacts(area, options){
     if(event.key === 'Escape' && photoBox.classList.contains('open')) closeLearnerPhoto();
   });
 
-  function openContactEditor(student, cardKey){
-    const keys = CONTACT_CARD_FIELDS[cardKey];
-    if(!keys) return;
-    if(!admin && !allowed.has(student.grade)){
-      showMessage('You cannot edit contacts for this learner.', 'error');
-      return;
-    }
-    activeContactStudent = student;
-    activeContactFields = keys;
-    const contact = contacts[student.key] || {};
-    const labels = Object.fromEntries(CONTACT_FIELDS);
-    const html = keys.map(key => {
-      const value = esc(key === 'dob' ? normaliseDob(contact[key]) : contact[key] || '');
-      if(key === 'primary'){
-        return `<label class="hc-field">${labels[key]}<select name="${key}">
-          <option value="">Select</option>
-          ${['Father','Mother','Guardian','Home'].map(item => `<option value="${item}"${contact[key] === item ? ' selected' : ''}>${item === 'Home' ? 'Home contact' : item}</option>`).join('')}
-        </select></label>`;
-      }
-      if(key === 'preferredMethod' || key === 'preferredTime'){
-        const options = key === 'preferredMethod' ? PREFERRED_METHODS : PREFERRED_TIMES;
-        return `<label class="hc-field">${labels[key]}<select name="${key}">
-          <option value="">Not specified</option>
-          ${options.map(item => `<option value="${item}"${contact[key] === item ? ' selected' : ''}>${item}</option>`).join('')}
-        </select></label>`;
-      }
-      if(key === 'note') return `<label class="hc-field">${labels[key]}<textarea name="${key}" rows="3" maxlength="300">${value}</textarea></label>`;
-      if(key === 'dob') return `<label class="hc-field">${labels[key]}<input name="${key}" type="date" value="${value}" autocomplete="off"></label>`;
-      const type = ['home','fp','mp','gp'].includes(key) ? 'tel' : 'text';
-      return `<label class="hc-field">${labels[key]}<input name="${key}" type="${type}" value="${value}"${type === 'tel' ? ' autocomplete="tel"' : ' autocomplete="off"'}></label>`;
-    }).join('');
-    const title = cardKey === 'home' ? 'home contact' : cardKey === 'preferences' ? 'contact preferences' : cardKey+' contact';
-    root.querySelector('[data-hc-contact-title]').textContent = `Edit ${title} — ${student.name}`;
-    contactFields.innerHTML = html;
-    contactStatus.textContent = '';
-    const saveButton = contactForm.querySelector('[type="submit"]');
-    saveButton.disabled = false;
-    saveButton.classList.remove('saved');
-    saveButton.innerHTML = '<span class="hc-contact-tick" aria-hidden="true">✓</span> Save changes';
-    contactOverlay.classList.add('open');
-  }
-
   async function restoreContactVersion(student, revisionId){
     if(!admin && !allowed.has(student.grade)){
       showMessage('You cannot edit contacts for this learner.', 'error');
@@ -1437,7 +1867,8 @@ export async function mountHomeContacts(area, options){
       showMessage('That contact revision is no longer available.', 'error');
       return;
     }
-    if(!window.confirm(`Restore the contact details saved on ${new Date(revision.at).toLocaleString()} for ${student.name}?`)) return;
+    const discard = detailsKey === student.key && isDetailsDirty() ? '\n\nYour unsaved changes in this pop-up will be discarded.' : '';
+    if(!window.confirm(`Restore the contact details saved on ${new Date(revision.at).toLocaleString()} for ${student.name}?${discard}`)) return;
     const fields = Object.fromEntries(CONTACT_FIELDS.map(([key]) => [key, String(revision.fields[key] || '')]));
     const invalid = validateContact(fields);
     if(invalid){
@@ -1452,6 +1883,7 @@ export async function mountHomeContacts(area, options){
       }
       await audit(`Restored previous home-contact details — ${student.name}`, student, 'Contact values not logged');
       render();
+      if(detailsKey === student.key) buildDetailsModal(student, true);
       showMessage('Previous contact details restored.', 'success');
     }catch(error){
       showMessage(`Could not restore contact details: ${error && error.message || error}`, 'error');
@@ -1465,48 +1897,6 @@ export async function mountHomeContacts(area, options){
     messageInput.value = template.text;
     messageInput.focus();
     showMessage('Confirmation reminder prepared. Send it through the Parent Portal or a contact card.', 'success');
-  }
-
-  function openPickupEditor(student, pickupId){
-    const contact = contacts[student.key] || {};
-    const existing = pickupId ? (contact.pickup || {})[pickupId] || {} : {};
-    activeStudent = student;
-    activePickupId = pickupId || null;
-    root.querySelector('[data-hc-pickup-title]').textContent = `🚸 Pick-up person — ${student.name}`;
-    pickupForm.elements.namedItem('name').value = existing.name || '';
-    pickupForm.elements.namedItem('rel').value = existing.rel || '';
-    pickupForm.elements.namedItem('phone').value = existing.phone || '';
-    pickupForm.elements.namedItem('nid').value = existing.nid || '';
-    pickupOverlay.classList.add('open');
-  }
-
-  function openContactLog(student){
-    activeLogStudent = student;
-    const contact = contacts[student.key] || {};
-    const numbers = phoneList(contact);
-    const numberSelect = logForm.elements.namedItem('number');
-    numberSelect.innerHTML = numbers.length
-      ? numbers.map(item => `<option value="${esc(item.key)}">${esc(item.label)} — ${esc(item.phone)}${item.bad ? ' (flagged)' : ''}</option>`).join('')
-      : '<option value="">No number on file</option>';
-    logForm.elements.namedItem('via').value = 'Call';
-    logForm.elements.namedItem('outcome').value = 'Reached';
-    logForm.elements.namedItem('date').value = '';
-    logForm.elements.namedItem('date').min = today;
-    logForm.elements.namedItem('note').value = '';
-    logForm.elements.namedItem('flag').checked = false;
-    root.querySelector('[data-hc-log-title]').textContent = `📝 Log contact — ${student.name}`;
-    logOverlay.classList.add('open');
-  }
-
-  function closeOverlays(){
-    contactOverlay.classList.remove('open');
-    pickupOverlay.classList.remove('open');
-    logOverlay.classList.remove('open');
-    activeContactStudent = null;
-    activeContactFields = [];
-    activeStudent = null;
-    activePickupId = null;
-    activeLogStudent = null;
   }
 
   function populateGrades(){
@@ -2085,6 +2475,16 @@ export async function mountHomeContacts(area, options){
   search.addEventListener('input', () => { currentPage = 1; render(); });
   gradeSelect.addEventListener('change', () => { currentPage = 1; render(); });
   dobFilter.addEventListener('change', () => { currentPage = 1; render(); });
+  root.querySelector('[data-hc-stats]').addEventListener('click', event => {
+    const statBtn = event.target.closest('[data-hc-stat-filter]');
+    if(!statBtn) return;
+    const f = statBtn.dataset.hcStatFilter;
+    const sel = f === 'dob-missing' ? dobFilter : certificateFilter;
+    const val = f === 'dob-missing' ? 'missing' : (f === 'cert-with' ? 'with' : 'without');
+    sel.value = sel.value === val ? '' : val;
+    currentPage = 1;
+    render();
+  });
   certificateFilter.addEventListener('change', () => { currentPage = 1; render(); });
   pdfBrowserSearch.addEventListener('input', renderCertificateBrowser);
   pdfBrowserGrade.addEventListener('change', renderCertificateBrowser);
@@ -2252,7 +2652,8 @@ export async function mountHomeContacts(area, options){
     audit(`Exported parent contacts to vCard (${count} numbers)`, null, 'Phone values not logged');
   });
 
-  list.addEventListener('click', async event => {
+  const listClickHandler = async event => {
+    if(event.target.closest('.hc-stale')){ event.preventDefault(); return; }
     const photoAvatar = event.target.closest('[data-hc-avatar]');
     if(photoAvatar){
       const student = roster.get(photoAvatar.dataset.hcAvatar);
@@ -2287,10 +2688,10 @@ export async function mountHomeContacts(area, options){
       if(student && person) openSms(student, person.phone, {name:person.name,phone:person.phone});
       return;
     }
-    const editableCard = event.target.closest('[data-hc-edit-card]');
-    if(editableCard && !event.target.closest('button,a,input,select,textarea')){
-      const student = roster.get(editableCard.dataset.student);
-      if(student) openContactEditor(student, editableCard.dataset.contactCard);
+    const rowEl = event.target.closest('tr[data-hc-row]');
+    if(rowEl && !event.target.closest('button,a,input,select,textarea,label')){
+      const rowStudent = roster.get(rowEl.dataset.student);
+      if(rowStudent) openDetailsModal(rowStudent);
       return;
     }
     const button = event.target.closest('[data-hc-action]');
@@ -2300,16 +2701,21 @@ export async function mountHomeContacts(area, options){
     const contact = contacts[student.key] || {};
     const action = button.dataset.hcAction;
     if(action === 'toggle'){
-      if(expanded.has(student.key)){
-        expanded.delete(student.key);
-      }else expanded.add(student.key);
-      render();
+      openDetailsModal(student);
     }else if(action === 'check-cert'){
       birthCertCache.delete(student.key);
       checkBirthCertificate(student, true);
       render();
     }else if(action === 'view-cert'){
       openCertificateViewer(student);
+    }else if(action === 'open-cert'){
+      let certResult = birthCertCache.get(student.key);
+      if(!certResult || certResult.error){
+        showMessage(`Checking ${student.name}'s birth certificate…`, 'info');
+        certResult = await checkBirthCertificate(student, true);
+      }
+      if(certResult && certResult.url) openCertificateViewer(student);
+      else showMessage(certResult && certResult.error ? `Could not check the certificate: ${certResult.error}` : `No birth certificate PDF found for ${student.name}.`, certResult && certResult.error ? 'error' : 'info');
     }else if(action === 'whatsapp'){
       const number = phoneList(contact).find(item => item.key === button.dataset.number);
       if(number && !number.bad) openWhatsApp(student, number.phone, number);
@@ -2318,29 +2724,7 @@ export async function mountHomeContacts(area, options){
       if(person && person.phone) openWhatsApp(student, person.phone, {name:person.name,phone:person.phone});
     }else if(action === 'flag'){
       await markNumber(student, button.dataset.number);
-    }else if(action === 'toggle-ids'){
-      if(showingIds.has(student.key)) showingIds.delete(student.key);
-      else{
-        showingIds.add(student.key);
-        await audit(`Viewed home-contact ID details — ${student.name}`, student, 'ID values not logged');
-      }
-      render();
-    }else if(action === 'add-pickup'){
-      if(pickupList(contact).length >= 6){ showMessage('A learner can have at most 6 authorised pick-up persons.', 'error'); return; }
-      openPickupEditor(student, '');
-    }else if(action === 'edit-pickup'){
-      openPickupEditor(student, button.dataset.pickup);
-    }else if(action === 'delete-pickup'){
-      const person = (contact.pickup || {})[button.dataset.pickup];
-      if(!person || !window.confirm(`Remove ${person.name || 'this person'} from ${student.name}'s authorised pick-up list?`)) return;
-      try{
-        await patchContact(student, {[`pickup/${button.dataset.pickup}`]:null});
-        await audit(`Removed authorised pick-up person — ${student.name}`, student, 'Pick-up details not logged');
-        render();
-      }catch(error){ showMessage(`Could not remove pick-up person: ${error && error.message || error}`, 'error'); }
-    }else if(action === 'log'){
-      openContactLog(student);
-    }else if(action === 'portal'){
+    }else if(action === 'portal'){    }else if(action === 'portal'){
       await sendPortalNotice(student);
     }else if(action === 'prepare-confirmation-reminder'){
       prepareConfirmationReminder();
@@ -2354,9 +2738,48 @@ export async function mountHomeContacts(area, options){
         showMessage('Follow-up closed.', 'success');
       }catch(error){ showMessage(`Could not close follow-up: ${error && error.message || error}`, 'error'); }
     }
+  };
+  list.addEventListener('click', listClickHandler);
+  detailsOverlay.addEventListener('click', event => {
+    if(event.target === detailsOverlay){ closeDetailsModal(); return; }
+    if(event.target.closest('[data-hc-details-close]')){ closeDetailsModal(); return; }
+    const tab = event.target.closest('[data-hc-tab]');
+    if(tab){ setTab(tab.dataset.hcTab); return; }
+    const modalAction = event.target.closest('[data-hc-modal-action]');
+    if(modalAction){ handleModalAction(modalAction); return; }
+    listClickHandler(event);
+  });
+  detailsForm.addEventListener('submit', event => {
+    event.preventDefault();
+    saveDetails();
+  });
+  const onDetailsEdit = event => {
+    const target = event.target;
+    if(!target || !detailsKey || !target.closest) return;
+    if(target.closest('[data-hc-log-section]')) logTouched = true;
+    if(target.removeAttribute) target.removeAttribute('aria-invalid');
+    const isPhone = PHONE_FIELDS.includes(target.dataset.hcField) || target.dataset.hcPk === 'phone';
+    if(event.type === 'change' && isPhone) target.value = normalisePhone(target.value);
+    if(target.dataset.hcPk === 'name'){
+      const title = target.closest('[data-hc-pickup-row]').querySelector('[data-hc-person-title]');
+      if(title) title.textContent = target.value.trim() || 'New person';
+    }
+    syncStale();
+    updateDirtyUi();
+  };
+  detailsOverlay.addEventListener('input', onDetailsEdit);
+  detailsOverlay.addEventListener('change', onDetailsEdit);
+  detailsOverlay.addEventListener('keydown', event => {
+    const tab = event.target.closest && event.target.closest('[data-hc-tab]');
+    if(!tab || (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft')) return;
+    event.preventDefault();
+    const ids = DETAIL_TABS.map(([id]) => id);
+    const next = ids[(ids.indexOf(tab.dataset.hcTab) + (event.key === 'ArrowRight' ? 1 : ids.length - 1)) % ids.length];
+    setTab(next);
+    detailsBody.querySelector(`[data-hc-tab="${next}"]`).focus();
   });
 
-  list.addEventListener('keydown', event => {
+  const listKeyHandler = event => {
     const photoAvatar = event.target.closest && event.target.closest('[data-hc-avatar]');
     if(photoAvatar && event.target === photoAvatar && (event.key === 'Enter' || event.key === ' ')){
       event.preventDefault();
@@ -2364,128 +2787,13 @@ export async function mountHomeContacts(area, options){
       if(student) openLearnerPhoto(student, photoAvatar.dataset.hcPhotoSrc || photoCache.get(student.key) || '');
       return;
     }
-    if((event.key !== 'Enter' && event.key !== ' ') || event.target !== event.target.closest('[data-hc-edit-card]')) return;
-    const card = event.target.closest('[data-hc-edit-card]');
-    if(!card) return;
-    event.preventDefault();
-    const student = roster.get(card.dataset.student);
-    if(student) openContactEditor(student, card.dataset.contactCard);
-  });
-
-  root.querySelectorAll('[data-hc-contact-close]').forEach(button => button.addEventListener('click', closeOverlays));
-  root.querySelectorAll('[data-hc-pickup-close]').forEach(button => button.addEventListener('click', closeOverlays));
-  root.querySelectorAll('[data-hc-log-close]').forEach(button => button.addEventListener('click', closeOverlays));
-  [contactOverlay,pickupOverlay,logOverlay].forEach(layer => layer.addEventListener('click', event => {
-    if(event.target === layer) closeOverlays();
-  }));
-
-  contactForm.addEventListener('submit', async event => {
-    event.preventDefault();
-    const student = activeContactStudent;
-    if(!student || !activeContactFields.length) return;
-    const contact = {};
-    activeContactFields.forEach(key => {
-      const input = contactForm.elements.namedItem(key);
-      contact[key] = String(input && input.value || '').trim();
-    });
-    ['home','fp','mp','gp'].filter(key => activeContactFields.includes(key)).forEach(key => {
-      contact[key] = normalisePhone(contact[key]);
-      contactForm.elements.namedItem(key).value = contact[key];
-    });
-    const invalid = validateContact(contact);
-    if(invalid){
-      const message = `Check ${CONTACT_FIELDS.find(field => field[0] === invalid)[1]}; the value does not look valid.`;
-      contactStatus.textContent = message;
-      showMessage(message, 'error');
-      return;
-    }
-    const button = contactForm.querySelector('[type="submit"]');
-    button.disabled = true;
-    contactStatus.textContent = 'Saving…';
-    try{
-      const saved = await saveContactDetails(student, contact);
-      if(!saved){
-        contactStatus.textContent = 'No changes to save.';
-        button.disabled = false;
-        return;
-      }
-      await audit(`Updated home contacts — ${student.name}`, student, 'Home contacts (values not logged)');
-      button.classList.add('saved');
-      button.innerHTML = '<span class="hc-contact-tick" aria-hidden="true">✓</span> Saved';
-      contactStatus.textContent = 'Contacts saved.';
-      setTimeout(() => {
-        if(!contactOverlay.classList.contains('open')) return;
-        closeOverlays();
-        render();
-      }, 1200);
-      showMessage('Home contacts saved.', 'success');
-    }catch(error){
-      contactStatus.textContent = 'Save failed.';
-      showMessage(`Could not save home contacts: ${error && error.message || error}`, 'error');
-      button.disabled = false;
-    }
-  });
-
-  pickupForm.addEventListener('submit', async event => {
-    event.preventDefault();
-    if(!activeStudent) return;
-    const name = pickupForm.elements.namedItem('name').value.trim();
-    const rel = pickupForm.elements.namedItem('rel').value.trim();
-    const phone = normalisePhone(pickupForm.elements.namedItem('phone').value);
-    const nid = pickupForm.elements.namedItem('nid').value.trim();
-    const existing = activePickupId ? ((contacts[activeStudent.key] || {}).pickup || {})[activePickupId] || {} : {};
-    if(!name || !rel){ showMessage('Enter the pick-up person’s name and relationship.', 'error'); return; }
-    if(!/^\+?\d{9,13}$/.test(phone)){ showMessage('Check the pick-up person’s phone number.', 'error'); return; }
-    if(nid && !/^[A-Za-z0-9\/\-]{4,20}$/.test(nid)){ showMessage('Check the National ID number.', 'error'); return; }
-    if(!activePickupId && pickupList(contacts[activeStudent.key] || {}).length >= 6){
-      showMessage('A learner can have at most 6 authorised pick-up persons.', 'error');
-      return;
-    }
-    const button = pickupForm.querySelector('[type="submit"]');
-    button.disabled = true;
-    try{
-      const student = activeStudent;
-      const id = activePickupId || `p${Date.now()}`;
-      const person = {name,rel,phone,nid,at:existing.at || Date.now(),by:byName};
-      await patchContact(student, {[`pickup/${id}`]:person});
-      closeOverlays();
-      render();
-      await audit(`${activePickupId ? 'Updated' : 'Added'} authorised pick-up person — ${student.name}`, student, 'Pick-up details not logged');
-      showMessage('Authorised pick-up person saved.', 'success');
-    }catch(error){
-      showMessage(`Could not save pick-up person: ${error && error.message || error}`, 'error');
-    }finally{ button.disabled = false; }
-  });
-
-  logForm.addEventListener('submit', async event => {
-    event.preventDefault();
-    if(!activeLogStudent) return;
-    const student = activeLogStudent;
-    const via = logForm.elements.namedItem('via').value;
-    const outcome = logForm.elements.namedItem('outcome').value;
-    const numberKey = logForm.elements.namedItem('number').value;
-    const note = logForm.elements.namedItem('note').value.trim().slice(0,300);
-    const date = logForm.elements.namedItem('date').value;
-    const flag = logForm.elements.namedItem('flag').checked || outcome === 'Wrong number';
-    const stamp = Date.now();
-    const patch = {
-      [`history/t${stamp}`]: {at:stamp,via,outcome,num:numberKey,note,by:byName},
-      lastContact: {at:stamp,via,outcome,by:byName}
-    };
-    if(date) patch.followUp = {date,note:note.slice(0,120)};
-    else if((contacts[student.key] || {}).followUp) patch.followUp = null;
-    if(flag && numberKey) patch[`bad/${numberKey}`] = {at:stamp,by:byName,reason:outcome};
-    const button = logForm.querySelector('[type="submit"]');
-    button.disabled = true;
-    try{
-      await patchContact(student, patch);
-      closeOverlays();
-      render();
-      await audit(`Logged contact — ${student.name} (${via}: ${outcome})`, student, 'Contact note text not logged');
-      showMessage('Contact logged.', 'success');
-    }catch(error){
-      showMessage(`Could not save contact log: ${error && error.message || error}`, 'error');
-    }finally{ button.disabled = false; }
+  };
+  list.addEventListener('keydown', listKeyHandler);
+  document.addEventListener('keydown', event => {
+    if(event.key !== 'Escape' || !detailsOverlay.classList.contains('open')) return;
+    if([...root.querySelectorAll('.hc-overlay.open')].some(layer => layer !== detailsOverlay)) return;
+    if(photoBox.classList.contains('open')) return;
+    closeDetailsModal();
   });
 
   if(hasCachedContacts()){

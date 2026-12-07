@@ -5,6 +5,7 @@ import {
   promotionYears, planUndoPromotion, undoPromotionUpdates, cleanClass
 } from './enrollment-core.js';
 import { downloadReportPdf, collectFilterInfo } from './report-pdf.js';
+import { createCertificateViewer } from './certificate-viewer.js';
 const ENROLLMENT_PRIVATE_PATH = 'enrollmentPrivate';
 const PARENT_REQUEST_PATH = 'enrollmentRequests';      // admin writes  → parents read   (keyed by child)
 const PARENT_SUBMISSION_PATH = 'enrollmentSubmissions'; // parents write → admin reviews (keyed by parent uid / child)
@@ -292,7 +293,7 @@ function enrollmentPageStyles(){
     .em-count{margin-left:auto;font-size:.78rem;color:var(--text2)}
     .em-card{border:1px solid var(--border);border-radius:var(--em-r);background:var(--surface)}
     .em-table{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed}
-    .em-table th:nth-child(1){width:24%}.em-table th:nth-child(2){width:13%}.em-table th:nth-child(3){width:19%}.em-table th:nth-child(4){width:13%}.em-table th:nth-child(5){width:11%}.em-table th:nth-child(6){width:200px}
+    .em-table th:nth-child(1){width:24%}.em-table th:nth-child(2){width:13%}.em-table th:nth-child(3){width:19%}.em-table th:nth-child(4){width:13%}.em-table th:nth-child(5){width:11%}.em-table th:nth-child(6){width:120px}.em-table th:nth-child(7){width:200px}
     .em-table tbody tr.em-row-click{cursor:pointer}
     .em-table th{position:sticky;top:0;z-index:1;padding:11px 14px;background:var(--surface2);border-bottom:1px solid var(--border);color:var(--text2);font-size:.7rem;font-weight:700;letter-spacing:.07em;text-align:left;text-transform:uppercase;white-space:nowrap}
     .em-table th:first-child{border-top-left-radius:var(--em-r)}.em-table th:last-child{border-top-right-radius:var(--em-r);text-align:right}
@@ -324,6 +325,7 @@ function enrollmentPageStyles(){
     .em-grade--warn{background:rgba(230,126,34,.14);color:var(--em-warn)}
     .em-pill{display:inline-flex;align-items:center;white-space:nowrap;gap:6px;padding:4px 10px;border-radius:999px;font-size:.74rem;font-weight:700;background:color-mix(in srgb,var(--em-pill) 15%,transparent);color:var(--em-pill)}
     .em-pill::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--em-pill)}
+    button.em-pill{border:0;cursor:pointer;font-family:inherit}button.em-pill:hover{filter:brightness(.95);text-decoration:underline}
     .em-pill--active{--em-pill:var(--em-ok)}.em-pill--needs_review{--em-pill:var(--em-warn)}.em-pill--inactive{--em-pill:var(--em-off)}
     .em-muted{color:var(--text3)}
     .em-act{display:inline-flex;align-items:center;gap:6px;justify-content:flex-end}
@@ -432,6 +434,54 @@ function enrollmentPageStyles(){
 
 
 
+// Birth certificate PDFs live at Report-Cards/student_pdf/<Grade>/<Name>.pdf (same lookup Home Contacts uses).
+const enrollmentCertCache = new Map();   // cacheKey -> {url} | {url:'', error}
+const enrollmentCertPending = new Map(); // cacheKey -> Promise
+function enrollmentCertShortGrade(value){
+  const match = String(value || '').match(/Grade\s*\d+/i);
+  return match ? match[0].replace(/\s+/g, ' ').trim() : '';
+}
+function enrollmentCertCandidates(row){
+  const name = String(row['Official Student Name'] || row.Name || '').trim();
+  const grade = enrollmentCertShortGrade(row.Grade || row.Class);
+  if(!name || !grade) return [];
+  const base = `./Report-Cards/student_pdf/${encodeURIComponent(grade)}/${encodeURIComponent(name)}`;
+  return [`${base}.pdf`, `${base}.PDF`];
+}
+function enrollmentCertKey(row){
+  return enrollmentCertCandidates(row)[0] || '';
+}
+function enrollmentCertState(row){
+  const key = enrollmentCertKey(row);
+  if(!key) return 'none';
+  const hit = enrollmentCertCache.get(key);
+  if(!hit) return 'checking';
+  if(hit.error) return 'error';
+  return hit.url ? 'found' : 'missing';
+}
+function checkEnrollmentCert(row){
+  const key = enrollmentCertKey(row);
+  if(!key) return Promise.resolve({url:''});
+  if(enrollmentCertCache.has(key)) return Promise.resolve(enrollmentCertCache.get(key));
+  if(enrollmentCertPending.has(key)) return enrollmentCertPending.get(key);
+  const request = (async () => {
+    let lastError = null;
+    for(const url of enrollmentCertCandidates(row)){
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 10000);
+      try{
+        const response = await fetch(url, {method:'HEAD', cache:'no-store', signal:controller.signal});
+        if(response.ok) return {url};
+      }catch(error){ lastError = error; }
+      finally{ clearTimeout(timer); }
+    }
+    return lastError ? {url:'', error:lastError.message || String(lastError)} : {url:''};
+  })().then(result => { enrollmentCertCache.set(key, result); return result; })
+    .finally(() => enrollmentCertPending.delete(key));
+  enrollmentCertPending.set(key, request);
+  return request;
+}
+
 export async function renderEnrollmentManager(container, options){
   const {
     db, ref, get, remove, update, push, runTransaction, resultsPath,
@@ -505,6 +555,7 @@ export async function renderEnrollmentManager(container, options){
         <select class="em-select" data-em-gradyear aria-label="Filter by graduation year"><option value="">All graduation years</option></select>
         <select class="em-select" data-em-uli aria-label="Filter by ULI"><option value="">All ULI</option><option value="has">Has ULI</option><option value="missing">Missing ULI</option><option value="std">Standard format (KEN…-#)</option><option value="nonstd">Not standard format</option></select>
         <select class="em-select" data-em-asm aria-label="Filter by Assessment No"><option value="">All Assessment Nos</option><option value="has">Has Assessment No</option><option value="missing">Missing Assessment No</option><option value="kan">KAN format (KAN…)</option><option value="notkan">Not KAN format</option><option value="mismatch">Differs from Results</option></select>
+        <select class="em-select" data-em-cert aria-label="Filter by birth certificate"><option value="">All birth certs</option><option value="has">Has birth cert PDF</option><option value="missing">Missing birth cert PDF</option></select>
         <button type="button" class="em-btn em-btn--sm" data-em-clear hidden>✕ Clear filters</button>
         <select data-enrollment-status hidden>
           <option value="">All statuses</option><option value="active">Active</option><option value="needs_review">Needs review</option><option value="inactive">Inactive</option>
@@ -520,9 +571,10 @@ export async function renderEnrollmentManager(container, options){
             <th data-em-th="uli"><button type="button" class="em-th" data-em-sort="uli">ULI</button></th>
             <th data-em-th="grade"><button type="button" class="em-th" data-em-sort="grade">Grade</button></th>
             <th data-em-th="status"><button type="button" class="em-th" data-em-sort="status">Status</button></th>
+            <th data-em-th="cert"><button type="button" class="em-th" data-em-sort="cert">Birth cert</button></th>
             <th>Actions</th>
           </tr></thead>
-          <tbody data-enrollment-body><tr><td colspan="6" class="em-empty"><span class="em-skel"></span></td></tr></tbody>
+          <tbody data-enrollment-body><tr><td colspan="7" class="em-empty"><span class="em-skel"></span></td></tr></tbody>
         </table>
         <div class="em-pager" data-em-pager></div>
       </div>
@@ -608,6 +660,7 @@ export async function renderEnrollmentManager(container, options){
   const gradYearSelect = container.querySelector('[data-em-gradyear]');
   const uliSelect = container.querySelector('[data-em-uli]');
   const asmSelect = container.querySelector('[data-em-asm]');
+  const certSelect = container.querySelector('[data-em-cert]');
   const ageState = { status: 'idle', profile: {}, contact: {} };   // idle | loading | ready | failed
   const ageOf = row => {
     const asm = row['Assessment No'];
@@ -671,7 +724,8 @@ export async function renderEnrollmentManager(container, options){
     assessment: row => String(row['Assessment No'] || ''),
     uli: row => String(row.ULI || ''),
     grade: row => gradeOf(row),
-    status: row => statusOrder[rowStatus(row)] ?? 9
+    status: row => statusOrder[rowStatus(row)] ?? 9,
+    cert: row => ({found:'1', missing:'2', error:'3', checking:'4', none:'5'}[enrollmentCertState(row)] || '9')
   };
   function compareRows(a, b){
     const get = sortValue[view.sortKey] || sortValue.name;
@@ -703,10 +757,10 @@ export async function renderEnrollmentManager(container, options){
     resetPage(); renderRows();
   }));
   gradeSelect.addEventListener('change', () => { resetPage(); renderRows(); });
-  [ageSelect, uliSelect, asmSelect, gradYearSelect].forEach(select => select.addEventListener('change', () => { resetPage(); renderRows(); }));
+  [ageSelect, uliSelect, asmSelect, gradYearSelect, certSelect].forEach(select => select.addEventListener('change', () => { resetPage(); renderRows(); }));
   clearButton.addEventListener('click', () => {
     searchInput.value = ''; gradeSelect.value = ''; statusFilter.value = '';
-    ageSelect.value = ''; uliSelect.value = ''; asmSelect.value = ''; gradYearSelect.value = '';
+    ageSelect.value = ''; uliSelect.value = ''; asmSelect.value = ''; gradYearSelect.value = ''; certSelect.value = '';
     syncFilterUi(); resetPage(); renderRows(); searchInput.focus();
   });
   searchInput.addEventListener('keydown', event => {
@@ -1075,6 +1129,52 @@ export async function renderEnrollmentManager(container, options){
     notify(`Exported ${records.length} student${records.length === 1 ? '' : 's'}.`, 'success');
   }
 
+  // Same full-screen PDF viewer Home Contacts uses (zoom, rotate, pages, previous/next learner).
+  let certViewer = null;
+  const certEntry = row => {
+    const hit = enrollmentCertCache.get(enrollmentCertKey(row));
+    if(!hit || !hit.url) return null;
+    return { key: row.key, name: nameOf(row), grade: enrollmentCertShortGrade(row.Grade || row.Class), url: hit.url, row };
+  };
+  const getCertViewer = () => certViewer || (certViewer = createCertificateViewer({
+    getEntries: () => data.rows.filter(row => !row._pendingBackfill).map(certEntry).filter(Boolean),
+    photoCandidates: entry => enrollmentPhotoCandidates(entry.row)
+  }));
+  container.addEventListener('click', event => {
+    const button = event.target.closest('[data-em-cert-open]');
+    if(!button) return;
+    event.stopPropagation();
+    const row = data.rows.find(r => r.key === button.dataset.emCertOpen);
+    const entry = row && certEntry(row);
+    if(entry) getCertViewer().open(entry);
+  });
+
+  function certCell(row){
+    const st = enrollmentCertState(row);
+    if(st === 'found'){
+      return `<button type="button" class="em-pill em-pill--active" data-em-cert-open="${enrollmentEscape(row.key)}" title="Open birth certificate PDF">✓ PDF</button>`;
+    }
+    if(st === 'missing') return '<span class="em-muted">No PDF</span>';
+    if(st === 'error') return '<span class="em-muted" title="The check failed. Reload to retry.">Check failed</span>';
+    if(st === 'none') return '<span class="em-muted">—</span>';
+    return '<span class="em-muted">Checking…</span>';
+  }
+  let certScanRunning = false;
+  function scheduleCertScan(rows){
+    if(certScanRunning) return;
+    const todo = rows.filter(row => !row._pendingBackfill && enrollmentCertState(row) === 'checking');
+    if(!todo.length) return;
+    certScanRunning = true;
+    (async () => {
+      const batch = 20;
+      for(let i = 0; i < todo.length; i += batch){
+        await Promise.all(todo.slice(i, i + batch).map(row => checkEnrollmentCert(row)));
+        if(!container.isConnected) break;
+        renderRows();
+      }
+    })().finally(() => { certScanRunning = false; });
+  }
+
   function renderRows(){
     const scopedRows = data.rows.filter(row => canManage(row.Grade || row.Class));
     const counts = { active: 0, needs_review: 0, inactive: 0 };
@@ -1142,8 +1242,8 @@ export async function renderEnrollmentManager(container, options){
       gradYears.map(y => `<option value="${y}"${String(y) === chosenGradYear ? ' selected' : ''}>Graduated ${y} (${gradYearCounts.get(y)})</option>`).join('') +
       (gradYears.length ? `<option value="none"${chosenGradYear === 'none' ? ' selected' : ''}>Not graduated</option>` : '');
     gradYearSelect.value = chosenGradYear;
-    const chosenUli = uliSelect.value, chosenAsm = asmSelect.value;
-    clearButton.hidden = !(queryText || selectedStatus || chosenGrade || chosenAge || chosenGradYear || chosenUli || chosenAsm);
+    const chosenUli = uliSelect.value, chosenAsm = asmSelect.value, chosenCert = certSelect.value;
+    clearButton.hidden = !(queryText || selectedStatus || chosenGrade || chosenAge || chosenGradYear || chosenUli || chosenAsm || chosenCert);
     container.querySelectorAll('[data-em-th]').forEach(th => {
       th.setAttribute('aria-sort', th.dataset.emTh === view.sortKey ? (view.sortDir === 'asc' ? 'ascending' : 'descending') : 'none');
     });
@@ -1157,9 +1257,18 @@ export async function renderEnrollmentManager(container, options){
         (!chosenAge || (chosenAge === 'none' ? ageOf(row) === null : ageOf(row) === Number(chosenAge))) &&
         (!chosenUli || (chosenUli === 'missing' ? uliMissing(row) : chosenUli === 'std' ? uliStandard(row) : chosenUli === 'nonstd' ? !uliMissing(row) && !uliStandard(row) : !uliMissing(row))) &&
         (!chosenAsm || (chosenAsm === 'missing' ? asmMissing(row) : chosenAsm === 'mismatch' ? asmDiffers(row) : chosenAsm === 'kan' ? asmIsKan(row) : chosenAsm === 'notkan' ? !asmMissing(row) && !asmIsKan(row) : !asmMissing(row))) &&
+        (!chosenCert || (chosenCert === 'has' ? enrollmentCertState(row) === 'found' : enrollmentCertState(row) === 'missing')) &&
         (!queryText || name.includes(queryText) || assessmentNo.includes(queryText) || String(row.ULI || '').toLowerCase().includes(queryText));
     }).sort(compareRows);
     filteredRows = filtered;
+    {
+      const certCounts = {found:0, missing:0, pending:0};
+      scopedRows.forEach(row => { const st = enrollmentCertState(row); if(st === 'found') certCounts.found++; else if(st === 'missing') certCounts.missing++; else if(st === 'checking') certCounts.pending++; });
+      const keep = certSelect.value;
+      certSelect.innerHTML = `<option value="">All birth certs${certCounts.pending ? ' (checking…)' : ''}</option><option value="has">Has birth cert PDF (${certCounts.found})</option><option value="missing">Missing birth cert PDF (${certCounts.missing})</option>`;
+      certSelect.value = keep;
+      scheduleCertScan(scopedRows);
+    }
     const reinstatable = filtered.filter(row => !row._pendingBackfill && rowStatus(row) === 'inactive');
     reinstateAllButton.style.display = isAdmin() && reinstatable.length ? '' : 'none';
     reinstateAllButton.textContent = `↺ Reinstate ${reinstatable.length} inactive (this filter)`;
@@ -1180,7 +1289,7 @@ export async function renderEnrollmentManager(container, options){
 
     if(!visible.length){
       shownLabel.textContent = '0 shown';
-      body.innerHTML = '<tr><td colspan="6" class="em-empty"><strong>No students found</strong>Try a different search or clear the status filter.</td></tr>';
+      body.innerHTML = '<tr><td colspan="7" class="em-empty"><strong>No students found</strong>Try a different search or clear the status filter.</td></tr>';
       return;
     }
     shownLabel.textContent = `${filtered.length} of ${scopedRows.length} shown`;
@@ -1236,6 +1345,7 @@ export async function renderEnrollmentManager(container, options){
         <td data-label="ULI"><span class="em-uli" title="${enrollmentEscape(row.ULI || '')}">${enrollmentEscape(row.ULI || '—')}</span></td>
         <td data-label="Grade"><span class="em-grade${(confirmed || fromExam) ? '' : ' em-grade--warn'}" title="${enrollmentEscape(gradeTip)}">${enrollmentEscape(gradeLabel)}</span></td>
         <td data-label="Status"><span class="em-pill em-pill--${status}">${label}</span></td>
+        <td data-label="Birth cert">${certCell(row)}</td>
         <td class="em-td-actions">${actions}</td>
       </tr>`;
     }).join('');
@@ -1333,7 +1443,7 @@ export async function renderEnrollmentManager(container, options){
   }
 
   async function load(){
-    body.innerHTML = '<tr><td colspan="6" class="em-empty"><span class="em-skel"></span><div style="margin-top:8px">Loading enrollment records…</div></td></tr>';
+    body.innerHTML = '<tr><td colspan="7" class="em-empty"><span class="em-skel"></span><div style="margin-top:8px">Loading enrollment records…</div></td></tr>';
     try{
       const snapshot = await get(ref(db, resultsPath));
       root = snapshot.exists() ? snapshot.val() || {} : {};
@@ -1373,7 +1483,7 @@ export async function renderEnrollmentManager(container, options){
       renderRows();
       if(ageState.status !== 'loading') loadAges();
     }catch(error){
-      body.innerHTML = `<tr><td colspan="6" class="em-empty em-empty--err"><strong>Could not load enrollment records</strong>${enrollmentEscape(error.message)}</td></tr>`;
+      body.innerHTML = `<tr><td colspan="7" class="em-empty em-empty--err"><strong>Could not load enrollment records</strong>${enrollmentEscape(error.message)}</td></tr>`;
     }
   }
 

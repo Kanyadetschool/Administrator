@@ -3985,7 +3985,7 @@
     import { getDatabase, ref, get, set, push, update, remove, onValue, query, orderByChild, limitToLast, runTransaction } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
     import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
     import { SessionManager } from './js/session-manager.js';
-    import { mountHomeContacts } from './js/home-contacts-view.js?v=20261203-11';
+    import { mountHomeContacts } from './js/home-contacts-view.js?v=20261207-2';
     import { renderEnrollmentManager } from './js/enrollment-manager.js';
     import { downloadReportPdf, collectFilterInfo } from './js/report-pdf.js';
     import { summarizeLearners, enrollmentRows as coreEnrollmentRows, learnerStatus, enrollmentMatchKey as coreMatchKey } from './js/enrollment-core.js';
@@ -5355,6 +5355,31 @@
       if(document.readyState === 'complete') run(); else window.addEventListener('load', run);
     })();
     function homeContactsRoster(){
+      // Enrollment is the master list: when its snapshot is loaded, Home Contacts lists exactly its ACTIVE learners
+      // (same people and same current grade as the Enrollment page), so the counts agree.
+      try{
+        if(state.enrollmentRoot){
+          const latest = new Map();
+          (state.results || []).forEach(rec => {
+            const k = coreMatchKey(rec['Assessment No']);
+            if(!k) return;
+            const hk = gradeTermSortKey(String(rec.Grade || rec.grade || ''));
+            const prev = latest.get(k);
+            if(!prev || hk.localeCompare(prev.hk) > 0) latest.set(k, { rec, hk });
+          });
+          return coreEnrollmentRows(state.enrollmentRoot).rows
+            .filter(r => learnerStatus(r) === 'active')
+            .filter(r => { const a = String(r['Assessment No'] || '').trim(); return a && !/^-+$/.test(a) && !/^pending/i.test(a); })
+            .map(r => {
+              const merged = { ...((latest.get(coreMatchKey(r['Assessment No'])) || {}).rec || {}) };
+              ['Official Student Name', 'Gender', 'ULI', 'Assessment No'].forEach(f => {
+                if(r[f] !== undefined && r[f] !== null && r[f] !== '') merged[f] = r[f];
+              });
+              merged.Grade = r.Grade || r.Class || merged.Grade || '';
+              return merged;
+            });
+        }
+      }catch(e){ console.warn('Home Contacts roster from Enrollment failed, using Results-derived roster', e); }
       const latestByAssessmentNo = new Map();
       (state.results || []).forEach(record => {
         const assessmentNo = String(record['Assessment No'] || '').trim();
@@ -5376,6 +5401,7 @@
           get,
           update,
           students: homeContactsRoster(),
+          enrollmentSummary: enrolledSummary(),
           loadPhoto: loadStudentPhoto,
           allowedGrades: null,
           admin: true,
