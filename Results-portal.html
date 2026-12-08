@@ -3980,6 +3980,11 @@ setInterval(function(){ if(!document.hidden) _rotateAuthTip(); }, 5000);
             <option value="BE1">BE1</option>
             <option value="BE2">BE2</option>
           </select>
+          <select class="sel" id="filter-graduate" onchange="filterStudents()" title="Graduates come from Enrollment (finished the top grade)">
+            <option value="">All Learners</option>
+            <option value="grad">🎓 Graduates only</option>
+            <option value="notgrad">Hide graduates</option>
+          </select>
         </div>
         <div class="card" style="padding:0">
           <div class="table-wrap">
@@ -13200,6 +13205,7 @@ function loadAllData(){
       }
       const data = snap.val();
       window._enrollmentRoot = data || {}; // full snapshot incl. registry — feeds the shared learner count
+      try{ if(typeof filteredStudents!=='undefined' && filteredStudents.length && document.getElementById('students-tbody')) renderStudentsTable(); }catch(e){} // show/hide graduate badges once enrollment loads
       try{ if(typeof _qeInactiveScan === 'function') _qeInactiveScan(false); }catch(e){}
       try{ if(typeof _enrollChangeWatch === 'function') _enrollChangeWatch(); }catch(e){}
       _legacyEnrollmentProfiles = data
@@ -13531,6 +13537,28 @@ function populatePrintSelectors(){populateFilters();}
 /* Shared learner count — same module Enrollment and the Admin dashboard use, so the numbers cannot differ.
    Tries this site's /js folder first, then the main site. If neither loads, the old count is used. */
 let _enrollCore = null;
+/* GRADUATES — Enrollment stamps graduatedYear/graduatedAt on a learner who finished the top grade (see enrollment-core
+   enrollmentRows -> row._graduated). Results records link to it by Assessment No match key. Rebuilt only when the
+   enrollment snapshot object changes. Returns {year, from} or null. */
+let _gradMapRoot = null, _gradMap = new Map();
+function _graduateInfo(asm){
+  try{
+    if(!_enrollCore || !window._enrollmentRoot || !asm) return null;
+    if(_gradMapRoot !== window._enrollmentRoot){
+      const m = new Map();
+      _enrollCore.enrollmentRows(window._enrollmentRoot).rows.forEach(r=>{
+        if(r._graduated) m.set(_enrollCore.enrollmentMatchKey(r['Assessment No']), { year: Number(r.graduatedYear)||0, from: r.promotedFrom||r.Grade||'' });
+      });
+      _gradMap = m; _gradMapRoot = window._enrollmentRoot;
+    }
+    return _gradMap.get(_enrollCore.enrollmentMatchKey(asm)) || null;
+  }catch(e){ return null; }
+}
+function _graduateBadge(asm){
+  const g = _graduateInfo(asm);
+  if(!g) return '';
+  return `<span title="Graduated${g.year?' in '+g.year:''} (from Enrollment)" style="display:inline-block;margin-left:6px;padding:1px 7px;border-radius:10px;background:rgba(243,156,18,.16);color:#d68910;font-size:9px;font-weight:800;letter-spacing:.3px;vertical-align:middle">🎓 GRADUATE${g.year?' '+g.year:''}</span>`;
+}
 (function(){
   const done = m => { _enrollCore = m; try{ if(typeof allData !== 'undefined' && allData.length) renderKPIs(); }catch(e){} };
   import('./js/enrollment-core.js').then(done).catch(() =>
@@ -16062,6 +16090,7 @@ function filterStudents(){
   const t=document.getElementById('filter-term')?.value||'';
   const gend=document.getElementById('filter-gender')?.value||'';
   const lv=document.getElementById('filter-level')?.value||'';
+  const gradF=document.getElementById('filter-graduate')?.value||'';
 
   // Parse score/avg range from search query: avg>70, score<=80, >60, <40
   let scoreFilter=null;
@@ -16102,6 +16131,7 @@ function filterStudents(){
     }
     if(gend&&r['Gender']!==gend) return false;
     if(lv&&!calcStats(r).level.includes(lv)) return false;
+    if(gradF){ const _gi=_graduateInfo(r['Assessment No']); if(gradF==='grad'&&!_gi) return false; if(gradF==='notgrad'&&_gi) return false; }
     return true;
   });
   // Deduplicate by Assessment No — keep record with highest average; attach all records for that student
@@ -16169,7 +16199,7 @@ function renderStudentsTable(){
         <div style="display:flex;align-items:center;gap:9px">
           ${_avHtml}
           <div>
-            <div style="font-size:12px;font-weight:700;color:var(--text)">${_qeEsc(r['Official Student Name']||'—')}</div>
+            <div style="font-size:12px;font-weight:700;color:var(--text)">${_qeEsc(r['Official Student Name']||'—')}${_graduateBadge(r['Assessment No'])}</div>
             <div style="font-size:10px;color:var(--text3)">ULI: ${_qeEsc(r['ULI']||'N/A')} · <span style="color:var(--blue-lt);font-weight:700">${recCount} record${recCount===1?'':'s'}</span></div>
           </div>
         </div>
@@ -32818,7 +32848,7 @@ async function generateStudentReportCard(student, includeWatermark = true) {
     doc.setFont(undefined, 'normal'); doc.setFontSize(9);
     const studentInfo = [
         [`Name: ${student['Official Student Name'] || 'N/A'}`, `Assessment No: ${student['Assessment No'] || 'N/A'}`],
-        [`ULI: ${student['ULI'] || 'N/A'}`, `${student['Grade'] || 'N/A'}`],
+        [`ULI: ${student['ULI'] || 'N/A'}`, `${student['Grade'] || 'N/A'}${(()=>{ const _g=_graduateInfo(student['Assessment No']); return _g ? '  |  GRADUATE' + (_g.year ? ' ' + _g.year : '') : ''; })()}`],
         [`Gender: ${student['Gender'] || 'N/A'}`, `Age: ${_rcAgeText(student)}`]
     ];
     let infoY = yPos + 16;
@@ -32920,7 +32950,7 @@ async function _drawMultiTermReportPage(doc, mergedStudent, logoRes, studentImag
     const infoRows = [
         [`Name: ${mergedStudent['Official Student Name'] || 'N/A'}`,   `Assessment No: ${mergedStudent['Assessment No'] || 'N/A'}`],
         [`ULI:  ${mergedStudent['ULI'] || 'N/A'}`,                     `Gender: ${mergedStudent['Gender'] || 'N/A'}`],
-        [`Age: ${_rcAgeText(mergedStudent)}`, ``],
+        [`Age: ${_rcAgeText(mergedStudent)}`, (() => { const _g = _graduateInfo(mergedStudent['Assessment No']); return _g ? `Status: GRADUATE${_g.year ? ' ' + _g.year : ''}` : ''; })()],
     ];
     let iy = yPos + 14;
     infoRows.forEach(([l, r]) => {

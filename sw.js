@@ -13,7 +13,7 @@
 // precached file, or returning users will keep seeing the old version.
 // ══════════════════════════════════════════════════════════════
 
-const CACHE_VERSION = 'v17'; // flat student_images/{Name}.jpg photo paths (purges old grade-folder photo cache), precache default.jpg
+const CACHE_VERSION = 'v1'; // flat student_images/{Name}.jpg photo paths (purges old grade-folder photo cache), precache default.jpg
 const SHELL_CACHE = `kanyadet-shell-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `kanyadet-runtime-${CACHE_VERSION}`;
 
