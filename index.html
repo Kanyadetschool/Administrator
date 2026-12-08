@@ -4443,20 +4443,54 @@
         img.src=src;
       });
     }
-    // Photos live in ONE flat folder keyed by student name, so promotions and
-    // class/folder renames never break photo paths.
-    function _photoPaths(name){
-      const n=(name||'').trim();
-      const eN=encodeURIComponent(n);
-      return [
-        `./Report-Cards/student_images/${n}.jpg`,
-        `./Report-Cards/student_images/${eN}.jpg`,
-        `./student_images/${n}.jpg`,
-        `./student_images/${eN}.jpg`,
-      ];
+    /* Student photos: ./Report-Cards/student_images/{AssessmentNo}.jpg — ONE flat folder, independent of grade/class/name.
+       Characters not allowed in file names ( / \\ : * ? " < > | ) become "-", e.g. 2025/001 -> 2025-001.jpg
+       (2025001.jpg is accepted too). {Student Name}.jpg is only a migration fallback, never used when two learners share a name. */
+    let _photoIdxSrc=null,_photoIdxLen=-1,_photoByName=new Map();
+    const _photoNameKey=(n)=>String(n||'').toLowerCase().replace(/\s+/g,' ').trim();
+    const _photoAsmKey=(a)=>String(a||'').toLowerCase().replace(/[^a-z0-9]+/g,'');
+    function studentAsm(s){ return String((s && (s['Assessment No'] || s.AssessmentNo || s.assessmentNo)) || '').trim(); }
+    function _photoIndex(){
+      const list=(typeof state!=='undefined' && state && state.students) || [];
+      if(_photoIdxSrc===list && _photoIdxLen===list.length) return;
+      const byName=new Map();
+      for(const s of list){
+        const asm=studentAsm(s), nk=_photoNameKey(studentName(s));
+        if(!asm||!nk) continue;
+        const prev=byName.get(nk);
+        if(prev===undefined) byName.set(nk, asm);
+        else if(prev!==null && _photoAsmKey(prev)!==_photoAsmKey(asm)) byName.set(nk, null);
+      }
+      _photoByName=byName; _photoIdxSrc=list; _photoIdxLen=list.length;
     }
-    async function loadStudentPhoto(name, grade){
-      for(const p of _photoPaths(name)){
+    function _photoFileNames(asm){
+  const a=String(asm||'').trim();
+  if(!a) return [];
+  const safe=a.replace(/[\\/:*?"<>|]+/g,'-').replace(/\s+/g,' ').trim();   // 2025/001 -> 2025-001
+  const compact=a.replace(/[^A-Za-z0-9]+/g,'');                              // 2025001
+  return [...new Set([safe,compact].filter(Boolean))];
+}
+    function _photoPaths(name, asm){
+      let a=String(asm||'').trim();
+      const nk=_photoNameKey(name);
+      let ambiguous=false;
+      try{
+        _photoIndex();
+        if(!a){ const v=_photoByName.get(nk); if(v) a=v; }
+        ambiguous=(_photoByName.get(nk)===null);
+      }catch(e){}
+      const dirs=['./Report-Cards/student_images/','./student_images/'];
+      const out=[];
+      for(const f of _photoFileNames(a)) for(const d of dirs) out.push(d+encodeURIComponent(f)+'.jpg');
+      const n=(name||'').trim();
+      if(n && !ambiguous){
+        const eN=encodeURIComponent(n);
+        out.push(`./Report-Cards/student_images/${n}.jpg`,`./Report-Cards/student_images/${eN}.jpg`,`./student_images/${n}.jpg`,`./student_images/${eN}.jpg`);
+      }
+      return out;
+    }
+    async function loadStudentPhoto(name, grade, asm){
+      for(const p of _photoPaths(name, asm)){
         const src=await _loadImg(p);
         if(src) return src;
       }
@@ -4482,8 +4516,8 @@
     // be used to flag students who are still missing a real photo. Shares
     // the same _loadImg cache, so it costs nothing extra for students whose
     // photo (or lack thereof) has already been resolved elsewhere on screen.
-    async function _studentHasOwnPhoto(name, grade){
-      for(const p of _photoPaths(name)){
+    async function _studentHasOwnPhoto(name, grade, asm){
+      for(const p of _photoPaths(name, asm)){
         const src=await _loadImg(p);
         if(src) return true;
       }
@@ -4491,11 +4525,11 @@
     }
     // Build a photo avatar element and async-load the image
     // wrapClass: CSS class(es) for the wrapper div
-    function makePhotoAvatar(name, grade, wrapClass){
+    function makePhotoAvatar(name, grade, wrapClass, asm){
       const uid='av_'+Math.random().toString(36).slice(2,8);
       const html=`<div class="stu-av-wrap ${wrapClass}" id="${uid}">${escapeHtml(initials(name))}</div>`;
       requestAnimationFrame(()=>{
-        loadStudentPhoto(name, grade).then(src=>{
+        loadStudentPhoto(name, grade, asm).then(src=>{
           if(!src) return;
           const el=document.getElementById(uid);
           if(el) _applyPhotoToAvatar(el, src, name, grade);
@@ -7549,7 +7583,7 @@
         return `
           <div class="personnel-row" data-drill-id="${escapeHtml(s.id)}" style="cursor:pointer;">
             <div class="stu-name-cell" style="flex:1;min-width:0;">
-              ${makePhotoAvatar(studentName(s), studentGrade(s), 'stu-av-sm')}
+              ${makePhotoAvatar(studentName(s), studentGrade(s), 'stu-av-sm', studentAsm(s))}
               <div style="min-width:0;flex:1;">
                 <div class="personnel-name">${escapeHtml(studentName(s))} <span style="float:right;">${open ? '▲' : '▼'}</span></div>
                 <div class="personnel-email">${escapeHtml(studentGrade(s))} · ${seg.field}: ${escapeHtml(String(s[seg.field] || s[seg.field.toLowerCase()] || '—'))} · <span style="color:var(--blue);font-weight:700;">Tap to edit</span></div>
@@ -8093,7 +8127,7 @@
           for(let i=0;i<list.length;i+=BATCH){
             const batch = list.slice(i, i+BATCH);
             await Promise.all(batch.map(async s=>{
-              const has = await _studentHasOwnPhoto(studentName(s), studentGrade(s));
+              const has = await _studentHasOwnPhoto(studentName(s), studentGrade(s), studentAsm(s));
               if(!has) missing.add(studentPhotoKey(s));
             }));
           }
@@ -8169,7 +8203,7 @@
         const status = String(s.Status || s.status || 'Active');
         const pill = /active/i.test(status) ? 'ok' : 'warn';
         return `<tr data-row-id="${escapeHtml(s.id)}">
-          <td><div class="stu-name-cell">${makePhotoAvatar(studentName(s), studentGrade(s), 'stu-av-sm')}<strong style="color:var(--text)">${escapeHtml(studentName(s))}</strong></div></td>
+          <td><div class="stu-name-cell">${makePhotoAvatar(studentName(s), studentGrade(s), 'stu-av-sm', studentAsm(s))}<strong style="color:var(--text)">${escapeHtml(studentName(s))}</strong></div></td>
           <td>${escapeHtml(s['Assessment No'] || s.AssessmentNumber || '—')}</td>
           <td>${escapeHtml(studentGrade(s))}</td>
           <td>${escapeHtml(studentGender(s))}</td>
@@ -8199,7 +8233,7 @@
       const subjectFields = Object.keys(s).filter(k =>
         !RESULTS_META_FIELDS.has(k) && !k.startsWith('_') && !['id','firebaseKey'].includes(k) && s[k] !== '' && s[k] != null);
       const viewHtml = `
-        <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">${makePhotoAvatar(studentName(s), studentGrade(s), 'stu-av-lg')}<div style="font-weight:900;font-size:14px;color:var(--text);">${escapeHtml(studentName(s))}</div></div>
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">${makePhotoAvatar(studentName(s), studentGrade(s), 'stu-av-lg', studentAsm(s))}<div style="font-weight:900;font-size:14px;color:var(--text);">${escapeHtml(studentName(s))}</div></div>
         ${metaRows.map(([k,v]) => `<div class="dfield-row"><div class="dfk">${escapeHtml(k)}</div><div class="dfv">${escapeHtml(v)}</div></div>`).join('')}
         <div style="margin:14px 0 6px;font-weight:800;font-size:11px;color:var(--text3);letter-spacing:.04em;">SUBJECT SCORES</div>
         ${subjectFields.length ? subjectFields.map(f => `<div class="dfield-row"><div class="dfk">${escapeHtml(f)}</div><div class="dfv">${escapeHtml(s[f])}</div></div>`).join('') : '<div class="muted">No subject scores on this record.</div>'}
@@ -8400,7 +8434,7 @@
         const st = state.attDraft[id] || 'P';
         if(!state.attDraft[id]) state.attDraft[id] = 'P';
         return `<tr data-sid="${escapeHtml(id)}">
-          <td><div class="stu-name-cell">${makePhotoAvatar(studentName(s), studentGrade(s), 'stu-av-sm')}<strong style="color:var(--text)">${escapeHtml(studentName(s))}</strong></div></td>
+          <td><div class="stu-name-cell">${makePhotoAvatar(studentName(s), studentGrade(s), 'stu-av-sm', studentAsm(s))}<strong style="color:var(--text)">${escapeHtml(studentName(s))}</strong></div></td>
           <td>${escapeHtml(s['Assessment No'] || s.AssessmentNumber || '—')}</td>
           <td class="mono">${escapeHtml(studentUli(s))}</td>
           <td>

@@ -1636,20 +1636,44 @@ function _stuLoadImg(src){
     img.src=src;
   });
 }
-// Photos live in ONE flat folder keyed by student name, so promotions and
-// class/folder renames never break photo paths.
-function _stuPhotoPaths(name){
-  const n=(name||'').trim();
-  const eN=encodeURIComponent(n);
-  return [
-    `./Report-Cards/student_images/${n}.jpg`,
-    `./Report-Cards/student_images/${eN}.jpg`,
-    `./student_images/${n}.jpg`,
-    `./student_images/${eN}.jpg`,
-  ];
+/* Student photos: ./Report-Cards/student_images/{AssessmentNo}.jpg — ONE flat folder, independent of grade/class/name.
+   Characters not allowed in file names ( / \\ : * ? " < > | ) become "-", e.g. 2025/001 -> 2025-001.jpg
+   (2025001.jpg is accepted too). {Student Name}.jpg is only a migration fallback, never used when two learners share a name.
+   Names are mapped to Assessment Nos by _photoRegister(), called as the results data is read. */
+const _photoByName = new Map();
+const _photoNameKey = (n)=>String(n||'').toLowerCase().replace(/\s+/g,' ').trim();
+const _photoAsmKey = (a)=>String(a||'').toLowerCase().replace(/[^a-z0-9]+/g,'');
+function _photoRegister(name, asm){
+  const nk=_photoNameKey(name), a=String(asm||'').trim();
+  if(!nk||!a) return;
+  const prev=_photoByName.get(nk);
+  if(prev===undefined) _photoByName.set(nk, a);
+  else if(prev!==null && _photoAsmKey(prev)!==_photoAsmKey(a)) _photoByName.set(nk, null);
 }
-async function loadStudentPhoto(name, grade){
-  for(const p of _stuPhotoPaths(name)){
+function _photoFileNames(asm){
+  const a=String(asm||'').trim();
+  if(!a) return [];
+  const safe=a.replace(/[\\/:*?"<>|]+/g,'-').replace(/\s+/g,' ').trim();   // 2025/001 -> 2025-001
+  const compact=a.replace(/[^A-Za-z0-9]+/g,'');                              // 2025001
+  return [...new Set([safe,compact].filter(Boolean))];
+}
+function _stuPhotoPaths(name, asm){
+  let a=String(asm||'').trim();
+  const nk=_photoNameKey(name);
+  if(!a){ const v=_photoByName.get(nk); if(v) a=v; }
+  const ambiguous=(_photoByName.get(nk)===null);
+  const dirs=['./Report-Cards/student_images/','./student_images/'];
+  const out=[];
+  for(const f of _photoFileNames(a)) for(const d of dirs) out.push(d+encodeURIComponent(f)+'.jpg');
+  const n=(name||'').trim();
+  if(n && !ambiguous){
+    const eN=encodeURIComponent(n);
+    out.push(`./Report-Cards/student_images/${n}.jpg`,`./Report-Cards/student_images/${eN}.jpg`,`./student_images/${n}.jpg`,`./student_images/${eN}.jpg`);
+  }
+  return out;
+}
+async function loadStudentPhoto(name, grade, asm){
+  for(const p of _stuPhotoPaths(name, asm)){
     const src = await _stuLoadImg(p);
     if(src) return src;
   }
@@ -1671,11 +1695,11 @@ function _applyPhotoToAvatar(el, src, name, grade){
 }
 // Build a photo avatar element (initials shown immediately, photo swapped
 // in async once/if found). wrapClass: 'stu-av-sm' | 'stu-av-md'
-function makePhotoAvatar(name, grade, wrapClass){
+function makePhotoAvatar(name, grade, wrapClass, asm){
   const uid = 'av_'+Math.random().toString(36).slice(2,8);
   const html = `<div class="stu-av-wrap ${wrapClass||'stu-av-sm'}" id="${uid}">${esc(initials(name))}</div>`;
   requestAnimationFrame(()=>{
-    loadStudentPhoto(name, grade).then(src=>{
+    loadStudentPhoto(name, grade, asm).then(src=>{
       if(!src) return;
       const el = document.getElementById(uid);
       if(el) _applyPhotoToAvatar(el, src, name, grade);
@@ -2470,6 +2494,7 @@ VIEW_RENDERERS['dashboard'] = async function(area){
         const g = gShortJS(rec && rec['Grade']);
         const gradeKey = String(g || '').trim();
         const identity = studentIdentityKey(rec);
+        _photoRegister(rec['Official Student Name'], rec['Assessment No']);   // name -> Assessment No for photo files
         if(_enr){
           const mk = enrollmentMatchKey(rec['Assessment No']);
           if(mk){ if(_enr.inactive.has(mk)) return; genderByKey.set(mk, rec['Gender'] || rec['gender'] || ''); }
@@ -3161,7 +3186,7 @@ VR2['classes'] = async function(area){
           return;
         }
         mountPaginated(list, 15, (pageItems, start) =>
-          pageItems.map((s,i)=>`<tr><td>${start+i+1}</td><td><div class="stu-name-cell">${makePhotoAvatar(s.name, g, 'stu-av-sm')}<span>${esc2(s.name)}</span></div></td><td>${esc2(s.gender)}</td><td>${esc2(s.assessmentNo)}</td><td>${esc2(s.ULI)}</td></tr>`).join(''),
+          pageItems.map((s,i)=>`<tr><td>${start+i+1}</td><td><div class="stu-name-cell">${makePhotoAvatar(s.name, g, 'stu-av-sm', s.assessmentNo)}<span>${esc2(s.name)}</span></div></td><td>${esc2(s.gender)}</td><td>${esc2(s.assessmentNo)}</td><td>${esc2(s.ULI)}</td></tr>`).join(''),
           'roster-tbody', 'roster-pg');
       };
       renderRoster(roster);
@@ -3223,7 +3248,7 @@ VR2['attendance'] = async function(area){
     const grid = document.getElementById('att-grid');
     const g = document.getElementById('att-grade').value;
     grid.innerHTML = roster.length ? roster.map(s=>`
-      <div class="att-cell ${state[s.key]}" data-key="${esc2(s.key)}">${makePhotoAvatar(s.name, g, 'stu-av-sm')}${esc2(s.name)}<br><small>${labelIcon[state[s.key]]}</small></div>
+      <div class="att-cell ${state[s.key]}" data-key="${esc2(s.key)}">${makePhotoAvatar(s.name, g, 'stu-av-sm', s.assessmentNo)}${esc2(s.name)}<br><small>${labelIcon[state[s.key]]}</small></div>
     `).join('') : `<div class="empty-state"><div class="es-sub">No students in this grade yet.</div></div>`;
     grid.querySelectorAll('.att-cell').forEach(cell=>{
       cell.addEventListener('click', ()=>{
@@ -3231,7 +3256,7 @@ VR2['attendance'] = async function(area){
         state[key] = cycle[state[key]] || 'present';
           const student = roster.find(r=>r.key===key);
           cell.className = 'att-cell ' + state[key];
-          cell.innerHTML = `${makePhotoAvatar(student.name, g, 'stu-av-sm')}${esc2(student.name)}<br><small>${labelIcon[state[key]]}</small>`;
+          cell.innerHTML = `${makePhotoAvatar(student.name, g, 'stu-av-sm', student.assessmentNo)}${esc2(student.name)}<br><small>${labelIcon[state[key]]}</small>`;
         updateCounts();
       });
     });
