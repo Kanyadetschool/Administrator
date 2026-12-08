@@ -13557,7 +13557,7 @@ function _graduateInfo(asm){
 function _graduateBadge(asm){
   const g = _graduateInfo(asm);
   if(!g) return '';
-  return `<span title="Graduated${g.year?' in '+g.year:''} (from Enrollment)" style="display:inline-block;margin-left:6px;padding:1px 7px;border-radius:10px;background:rgba(243,156,18,.16);color:#d68910;font-size:9px;font-weight:800;letter-spacing:.3px;vertical-align:middle">🎓 GRADUATE${g.year?' '+g.year:''}</span>`;
+  return `<span title="Graduated${g.year?' in '+g.year:''} (from Enrollment)" style="display:inline-block;margin-left:6px;padding:2px 8px;border-radius:10px;background:#c0392b;color:#fff;font-size:9px;font-weight:800;letter-spacing:.4px;vertical-align:middle">GRADUATE${g.year?' '+g.year:''}</span>`;
 }
 (function(){
   const done = m => { _enrollCore = m; try{ if(typeof allData !== 'undefined' && allData.length) renderKPIs(); }catch(e){} };
@@ -32601,6 +32601,134 @@ window.sigOpenWindow = function(){
 
 // ─── SHARED: draw remarks + parent ack + signatures + QR safely ──────────
 // COMPACT VERSION: tighter spacing throughout
+/* Paints the "Graduation" button (white round button, mortarboard, gold script, name, class-of year) on a 2D canvas context.
+   S = canvas size in px. Pure drawing (no DOM) so it can render in the browser and be unit-tested. */
+function _rcPaintGraduationButton(ctx, S, name, year, F) {
+    const GOLD = '#a8935a', INK = '#111111', cx = S / 2;
+    const spaced = (txt, x, y, spacing) => {            // centred text with manual letter-spacing (works in every browser)
+        const ws = [...txt].map(ch => ctx.measureText(ch).width);
+        const total = ws.reduce((a, b) => a + b, 0) + spacing * (txt.length - 1);
+        let px = x - total / 2;
+        ctx.textAlign = 'left';
+        [...txt].forEach((ch, i) => { ctx.fillText(ch, px, y); px += ws[i] + spacing; });
+        ctx.textAlign = 'center';
+        return total;
+    };
+    const fit = (txt, size, maxW, font, spacingEm, weight) => {   // shrink until it fits the button width
+        let s = size;
+        for (let i = 0; i < 40; i++) {
+            ctx.font = `${weight || ''} ${s}px ${font}`;
+            const w = [...txt].reduce((a, ch) => a + ctx.measureText(ch).width, 0) + s * spacingEm * (txt.length - 1);
+            if (w <= maxW || s < 8) break;
+            s *= 0.94;
+        }
+        return s;
+    };
+    ctx.clearRect(0, 0, S, S);
+    // button disc with soft shadow + thin rim
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,.28)'; ctx.shadowBlur = S * 0.035; ctx.shadowOffsetY = S * 0.018;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(cx, cx, S * 0.42, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    ctx.lineWidth = S * 0.006; ctx.strokeStyle = '#e4dfd6';
+    ctx.beginPath(); ctx.arc(cx, cx, S * 0.42, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = S * 0.003; ctx.strokeStyle = '#f1eee8';
+    ctx.beginPath(); ctx.arc(cx, cx, S * 0.405, 0, Math.PI * 2); ctx.stroke();
+
+    // mortarboard
+    const cy = S * 0.225, hw = S * 0.155, hh = S * 0.052;
+    ctx.fillStyle = INK;
+    ctx.beginPath();                                    // cap body (under the board)
+    ctx.moveTo(cx - hw * 0.52, cy + hh * 0.35);
+    ctx.lineTo(cx - hw * 0.52, cy + hh * 2.1);
+    ctx.quadraticCurveTo(cx, cy + hh * 3.1, cx + hw * 0.52, cy + hh * 2.1);
+    ctx.lineTo(cx + hw * 0.52, cy + hh * 0.35);
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath();                                    // board (flat diamond)
+    ctx.moveTo(cx - hw, cy); ctx.lineTo(cx, cy - hh); ctx.lineTo(cx + hw, cy); ctx.lineTo(cx, cy + hh);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = S * 0.0055; ctx.lineJoin = 'round';
+    ctx.beginPath();                                    // white edge line gives the 3-D look
+    ctx.moveTo(cx - hw * 0.93, cy + hh * 0.18); ctx.lineTo(cx, cy + hh * 0.98); ctx.lineTo(cx + hw * 0.93, cy + hh * 0.18);
+    ctx.stroke();
+    ctx.strokeStyle = INK; ctx.lineWidth = S * 0.0045;  // tassel
+    ctx.beginPath(); ctx.moveTo(cx + hw * 0.86, cy + hh * 0.08); ctx.lineTo(cx + hw * 0.86, cy + hh * 1.7); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx + hw * 0.86, cy + hh * 1.95, S * 0.0085, 0, Math.PI * 2); ctx.fill();
+
+    ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'center';
+    // "Graduation" (gold script)
+    const s1 = fit('Graduation', S * 0.15, S * 0.6, F.script, 0, '');
+    ctx.font = `${s1}px ${F.script}`; ctx.fillStyle = GOLD; ctx.fillText('Graduation', cx, S * 0.49);
+    // Student name (black, wide-spaced caps). Long names wrap onto two lines instead of shrinking to nothing.
+    const nm = (name || '').toUpperCase().trim().replace(/\s+/g, ' ');
+    let extra = 0;
+    if (nm) {
+        const base = S * 0.062, maxW = S * 0.62;
+        let sz = fit(nm, base, maxW, F.sans, 0.14, '500');
+        const words = nm.split(' ');
+        if (sz < base * 0.78 && words.length > 1) {              // two balanced lines
+            let best = 1, bestDiff = 1e9;
+            for (let i = 1; i < words.length; i++) {
+                const d = Math.abs(words.slice(0, i).join(' ').length - words.slice(i).join(' ').length);
+                if (d < bestDiff) { bestDiff = d; best = i; }
+            }
+            const l1 = words.slice(0, best).join(' '), l2 = words.slice(best).join(' ');
+            sz = Math.min(fit(l1, base * 0.92, maxW, F.sans, 0.14, '500'), fit(l2, base * 0.92, maxW, F.sans, 0.14, '500'));
+            ctx.font = `500 ${sz}px ${F.sans}`; ctx.fillStyle = INK;
+            spaced(l1, cx, S * 0.60, sz * 0.14);
+            spaced(l2, cx, S * 0.60 + sz * 1.3, sz * 0.14);
+            extra = sz * 1.3;
+        } else {
+            ctx.font = `500 ${sz}px ${F.sans}`; ctx.fillStyle = INK; spaced(nm, cx, S * 0.605, sz * 0.14);
+        }
+    }
+    // CLASS OF / year (gold, wide-spaced caps)
+    const s3 = S * 0.054;
+    ctx.font = `400 ${s3}px ${F.sans}`; ctx.fillStyle = GOLD;
+    spaced('CLASS OF', cx, S * 0.70 + extra, s3 * 0.2);
+    if (year) spaced(String(year), cx, S * 0.78 + extra, s3 * 0.2);
+}
+
+/* ── Graduation button for the report-card footer (graduates only; data from Enrollment) ──
+   Rendered on a canvas (so it can use a script font), cached per name+year, then placed as an image. If the web fonts
+   cannot load (offline) the fallback fonts below are used, so the button still prints. */
+const _RC_GRAD_FONTS = { script: "'Great Vibes', 'Brush Script MT', 'Segoe Script', cursive", sans: "'Jost', 'Century Gothic', 'Montserrat', Arial, sans-serif" };
+let _rcGradFontsP = null;
+function _rcLoadGradFonts() {
+    if (_rcGradFontsP) return _rcGradFontsP;
+    _rcGradFontsP = (async () => {
+        try {
+            if (!document.getElementById('rc-grad-fonts')) {
+                const l = document.createElement('link');
+                l.id = 'rc-grad-fonts'; l.rel = 'stylesheet';
+                l.href = 'https://fonts.googleapis.com/css2?family=Great+Vibes&family=Jost:wght@400;500&display=swap';
+                await new Promise((res) => { l.onload = res; l.onerror = res; setTimeout(res, 2500); document.head.appendChild(l); });
+            }
+            await Promise.race([
+                Promise.all([document.fonts.load("64px 'Great Vibes'"), document.fonts.load("400 40px 'Jost'"), document.fonts.load("500 40px 'Jost'")]),
+                new Promise((res) => setTimeout(res, 3000))
+            ]);
+        } catch (e) { /* fall back to system fonts */ }
+    })();
+    return _rcGradFontsP;
+}
+const _rcGradBtnCache = new Map();
+async function _rcGraduationButtonImage(student) {
+    const g = _graduateInfo(student && student['Assessment No']);
+    if (!g) return null;
+    const name = String(student['Official Student Name'] || student['Name'] || '').trim();
+    const key = name.toUpperCase() + '|' + g.year;
+    if (_rcGradBtnCache.has(key)) return _rcGradBtnCache.get(key);
+    await _rcLoadGradFonts();
+    const S = 640, c = document.createElement('canvas');
+    c.width = c.height = S;
+    _rcPaintGraduationButton(c.getContext('2d'), S, name, g.year, _RC_GRAD_FONTS);
+    const url = c.toDataURL('image/png');
+    _rcGradBtnCache.set(key, url);
+    return url;
+}
+
 async function drawBottomSection(d, yPos, student, pageWidth, pageHeight) {
     const FOOTER_TOP    = pageHeight - 38;
     const SIG_Y         = pageHeight - 20;
@@ -32674,6 +32802,12 @@ async function drawBottomSection(d, yPos, student, pageWidth, pageHeight) {
     d.setFontSize(6.5); d.setTextColor(128,128,128);
     d.text(`Generated: ${new Date().toLocaleDateString()}  |  Verify: kanyadet-school-portal.web.app/verify.html`,
         pageWidth / 2, FOOTER_TEXT_Y, { align: 'center' });
+
+    // Graduation button — centred in the footer, between the Class Teacher and Head Teacher signatures (graduates only)
+    try {
+        const _gbImg = await _rcGraduationButtonImage(student);
+        if (_gbImg) { const _gbBox = 34; d.addImage(_gbImg, 'PNG', pageWidth / 2 - _gbBox / 2, SIG_Y - 3 - _gbBox / 2, _gbBox, _gbBox, undefined, 'FAST'); }
+    } catch (e) { console.warn('Graduation button skipped:', e); }
 
     // QR code — bottom-right corner
     await addQrCode(d, _tok, pageWidth - 28, SIG_Y - 12, 22);
@@ -32809,6 +32943,24 @@ function _rcCertHeader(doc, logoRes, pw, termLines, title) {
 // ═══════════════════════════════════════════════════════════
 //  SINGLE REPORT CARD — COMPACT ONE-PAGE LAYOUT
 // ═══════════════════════════════════════════════════════════
+/* Red rounded "GRADUATE 2026" badge (white bold text). Drawn under the Age line on every report-card layout when
+   Enrollment says the learner graduated. Returns true when drawn. Restores font/colours so layout code is unaffected. */
+function _rcDrawGraduateBadge(doc, x, y, asm) {
+    const g = _graduateInfo(asm);
+    if (!g) return false;
+    const label = 'GRADUATE' + (g.year ? ' ' + g.year : '');
+    const prevSize = doc.getFontSize();
+    doc.setFont(undefined, 'bold'); doc.setFontSize(8);
+    const w = doc.getTextWidth(label) + 9, h = 6.2;
+    doc.setFillColor(192, 57, 43);
+    doc.roundedRect(x, y, w, h, 2.2, 2.2, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.text(label, x + w / 2, y + h / 2 + 1.05, { align: 'center' });
+    doc.setTextColor(0, 0, 0); doc.setFont(undefined, 'normal'); doc.setFontSize(prevSize);
+    doc.setFillColor(240, 240, 240);
+    return true;
+}
+
 async function generateStudentReportCard(student, includeWatermark = true) {
     await _rcPreloadContacts();
     if (!window.jspdf) {
@@ -32848,7 +33000,7 @@ async function generateStudentReportCard(student, includeWatermark = true) {
     doc.setFont(undefined, 'normal'); doc.setFontSize(9);
     const studentInfo = [
         [`Name: ${student['Official Student Name'] || 'N/A'}`, `Assessment No: ${student['Assessment No'] || 'N/A'}`],
-        [`ULI: ${student['ULI'] || 'N/A'}`, `${student['Grade'] || 'N/A'}${(()=>{ const _g=_graduateInfo(student['Assessment No']); return _g ? '  |  GRADUATE' + (_g.year ? ' ' + _g.year : '') : ''; })()}`],
+        [`ULI: ${student['ULI'] || 'N/A'}`, `${student['Grade'] || 'N/A'}`],
         [`Gender: ${student['Gender'] || 'N/A'}`, `Age: ${_rcAgeText(student)}`]
     ];
     let infoY = yPos + 16;
@@ -32857,6 +33009,7 @@ async function generateStudentReportCard(student, includeWatermark = true) {
         doc.text(right, pageWidth / 2 + 5, infoY);
         infoY += 7;
     });
+    _rcDrawGraduateBadge(doc, pageWidth / 2 + 5, yPos + 32, student['Assessment No']); // below Age
 
     // Academic performance table
     yPos = 95;
@@ -32932,9 +33085,10 @@ async function _drawMultiTermReportPage(doc, mergedStudent, logoRes, studentImag
 
     // ── STUDENT INFO ─────────────────────────────────────────
     let yPos = 38 + hLines.length * 2;
+    const _isGradM = !!_graduateInfo(mergedStudent['Assessment No']); // graduates get an extra line under Age for the badge
     doc.setTextColor(0, 0, 0);
     doc.setFillColor(240, 240, 240);
-    doc.rect(15, yPos, pageWidth - 30, 34, 'F');
+    doc.rect(15, yPos, pageWidth - 30, 34 + (_isGradM ? 8 : 0), 'F');
     if (studentImageData && studentImageData.loaded) {
         try { doc.addImage(studentImageData.img, 'JPEG', pageWidth - 50, yPos + 2, 30, 30); } catch(e) {}
     }
@@ -32950,7 +33104,7 @@ async function _drawMultiTermReportPage(doc, mergedStudent, logoRes, studentImag
     const infoRows = [
         [`Name: ${mergedStudent['Official Student Name'] || 'N/A'}`,   `Assessment No: ${mergedStudent['Assessment No'] || 'N/A'}`],
         [`ULI:  ${mergedStudent['ULI'] || 'N/A'}`,                     `Gender: ${mergedStudent['Gender'] || 'N/A'}`],
-        [`Age: ${_rcAgeText(mergedStudent)}`, (() => { const _g = _graduateInfo(mergedStudent['Assessment No']); return _g ? `Status: GRADUATE${_g.year ? ' ' + _g.year : ''}` : ''; })()],
+        [`Age: ${_rcAgeText(mergedStudent)}`, ``],
     ];
     let iy = yPos + 14;
     infoRows.forEach(([l, r]) => {
@@ -32958,6 +33112,7 @@ async function _drawMultiTermReportPage(doc, mergedStudent, logoRes, studentImag
         if (r) doc.text(r, pageWidth / 2 - 5, iy);
         iy += 7;
     });
+    if (_isGradM) { _rcDrawGraduateBadge(doc, 20, iy - 4.5, mergedStudent['Assessment No']); iy += 8; } // below Age
 
     // ── PERFORMANCE TABLE ────────────────────────────────────
     yPos = iy + 5;
@@ -33544,6 +33699,7 @@ function _drawCompactReportPage(doc, student, stats, studentImageData, logoRes, 
         doc.text(right, pageWidth / 2 - 10, infoY);
         infoY += 7;
     });
+    _rcDrawGraduateBadge(doc, pageWidth / 2 - 10, yPos + 32, student['Assessment No']); // below Age
 
     // ── PERFORMANCE TABLE ──
     yPos = 95;
