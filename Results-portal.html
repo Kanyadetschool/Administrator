@@ -6650,7 +6650,7 @@ function _applyPhotoToAvatar(el, src, name, grade, gender) {
     if (el.dataset.clickManaged !== '1') {
       el.style.cursor = 'pointer';
       el.title = (name ? name+' — ' : '') + 'click to view photo';
-      el.onclick = (e) => { e.stopPropagation(); openStudentPhotoLightbox(src, name, grade, gender); };
+      el.onclick = (e) => { e.stopPropagation(); const _em = _photoMeta(name, el.dataset.studentId||''); openStudentPhotoLightbox(src, name, _em.grade||grade, _em.gender||gender); };
     }
 }
 
@@ -6810,7 +6810,8 @@ function makePhotoAvatar(name, grade, wrapClass, extraStyle='', studentId=''){
       const latest = (typeof getLatestStudentRecord === 'function') ? getLatestStudentRecord(name, studentId) : null;
       const latestGrade  = latest ? gShort(latest['Grade']||latest['Term']||'') : (grade ? gShort(grade) : '');
       const latestGender = latest ? (latest['Gender']||'') : '';
-      _applyPhotoToAvatar(el, src, name, latestGrade, latestGender);
+      const _em = _photoMeta(name, studentId, latest);
+      _applyPhotoToAvatar(el, src, name, _em.grade||latestGrade, _em.gender||latestGender);
     });
   });
   return html;
@@ -6885,7 +6886,8 @@ function injectPhoto(elemId, name, grade, studentId=''){
     const latest = (typeof getLatestStudentRecord === 'function') ? getLatestStudentRecord(name, studentId) : null;
     const latestGrade  = latest ? gShort(latest['Grade']||latest['Term']||'') : (grade ? gShort(grade) : '');
     const latestGender = latest ? (latest['Gender']||'') : '';
-    _applyPhotoToAvatar(el2, src, name, latestGrade, latestGender);
+    const _em = _photoMeta(name, studentId, latest);
+    _applyPhotoToAvatar(el2, src, name, _em.grade||latestGrade, _em.gender||latestGender);
   });
 }
 
@@ -7484,6 +7486,36 @@ function getLatestStudentRecord(name, studentId){
   return candidates.reduce((latest, r) =>
     (!latest || _qeCompoundOrderKey(getRecordTerm(r)).localeCompare(_qeCompoundOrderKey(getRecordTerm(latest))) > 0) ? r : latest
   , null);
+}
+
+/** Grade + gender for the student-photo pop-up, taken from ENROLLMENT (the master learner list).
+ *  Matched by Assessment No (spelling-proof match key), falling back to the name. Grade is promotion-aware.
+ *  Returns {grade:'', gender:''} when Enrollment is not loaded or has no value, so callers can fall back. */
+let _enrMetaRoot = null, _enrMetaByNo = new Map(), _enrMetaByName = new Map();
+function _photoMeta(name, studentId, rec){
+  const out = { grade:'', gender:'' };
+  try{
+    if(!_enrollCore || !window._enrollmentRoot) return out;
+    if(_enrMetaRoot !== window._enrollmentRoot){
+      const byNo = new Map(), byName = new Map();
+      _enrollCore.enrollmentRows(window._enrollmentRoot).rows.forEach(r=>{
+        const mk = _enrollCore.enrollmentMatchKey(r['Assessment No']);
+        if(mk) byNo.set(mk, r);
+        const nk = String(r['Official Student Name']||'').trim().toLowerCase().replace(/\s+/g,' ');
+        if(nk && !byName.has(nk)) byName.set(nk, r);
+      });
+      _enrMetaByNo = byNo; _enrMetaByName = byName; _enrMetaRoot = window._enrollmentRoot;
+    }
+    const self = rec || (studentId ? allData.find(x=>x.id===studentId) : null);
+    const asm = self && self['Assessment No'];
+    let row = asm ? _enrMetaByNo.get(_enrollCore.enrollmentMatchKey(asm)) : null;
+    if(!row && name) row = _enrMetaByName.get(String(name).trim().toLowerCase().replace(/\s+/g,' '));
+    if(!row) return out;
+    out.grade = gShort(row['Grade']||row['Class']||'') || '';
+    const g = String(row['Gender']||row['gender']||row['Sex']||'').trim();
+    out.gender = /^m/i.test(g) ? 'M' : /^f/i.test(g) ? 'F' : g;
+  }catch(e){}
+  return out;
 }
 
 function barColor(score){
@@ -16587,7 +16619,7 @@ function viewStudent(id){
         const img=_avEl.querySelector('img');
         if(img && img.src){
           const _latest = getLatestStudentRecord(_name, rec.id) || rec;
-          openStudentPhotoLightbox(img.src, _name, gShort(_latest['Grade']||_latest['Term']||''), _latest['Gender']||'');
+          { const _em=_photoMeta(_name, rec.id, _latest); openStudentPhotoLightbox(img.src, _name, _em.grade||gShort(_latest['Grade']||_latest['Term']||''), _em.gender||_latest['Gender']||''); }
         }
         else _copyHandler();
       };
@@ -22403,7 +22435,7 @@ function openRecordsModal(masterId){
         const img=recAvEl.querySelector('img');
         if(img && img.src){
           const _latest = getLatestStudentRecord(name, masterId) || entry;
-          openStudentPhotoLightbox(img.src, name, gShort(_latest['Grade']||_latest['Term']||''), _latest['Gender']||'');
+          { const _em=_photoMeta(name, masterId, _latest); openStudentPhotoLightbox(img.src, name, _em.grade||gShort(_latest['Grade']||_latest['Term']||''), _em.gender||_latest['Gender']||''); }
         }
         else _copyHandler();
       };
@@ -23183,7 +23215,7 @@ function openProgressModal(masterId){
         const img=pmAv.querySelector('img');
         if(img && img.src){
           const _latest = getLatestStudentRecord(name, masterId) || entry;
-          openStudentPhotoLightbox(img.src, name, gShort(_latest['Grade']||_latest['Term']||''), _latest['Gender']||'');
+          { const _em=_photoMeta(name, masterId, _latest); openStudentPhotoLightbox(img.src, name, _em.grade||gShort(_latest['Grade']||_latest['Term']||''), _em.gender||_latest['Gender']||''); }
         }
         else _copyHandler();
       };
