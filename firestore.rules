@@ -41,6 +41,32 @@ service cloud.firestore {
       return isAdminByUID() || isAdmin() || isAdvancedAdmin();
     }
 
+    // ── PROPOSED: server-side version of the login whitelist (config/loginAccessControl). ──
+    // Today the whitelist is enforced only in the browser, so any account that can sign in can
+    // call Firestore directly. When the whitelist is ON, only listed + verified emails pass here.
+    // When it is OFF (or the doc is missing) this behaves exactly like `request.auth != null`.
+    function whitelistOn() {
+      return exists(/databases/$(database)/documents/config/loginAccessControl) &&
+             get(/databases/$(database)/documents/config/loginAccessControl).data.get('enabled', false) == true;
+    }
+    function onWhitelist() {
+      let list = get(/databases/$(database)/documents/config/loginAccessControl).data.get('allowedEmails', []);
+      return request.auth.token.email_verified == true &&
+             (request.auth.token.email in list || request.auth.token.email.lower() in list);
+    }
+    function signedInAllowed() {
+      return request.auth != null && (!whitelistOn() || onWhitelist());
+    }
+    // Parents keep the read access they have today (they are not on the staff whitelist).
+    function isApprovedParent() {
+      return request.auth != null &&
+             exists(/databases/$(database)/documents/parents/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/parents/$(request.auth.uid)).data.get('status', '') == 'approved';
+    }
+    function canReadLearnerData() {
+      return signedInAllowed() || isApprovedParent();
+    }
+
     function isAssignedClaimTeacher(reportId) {
       return request.auth != null &&
         isTeacher() &&
@@ -84,6 +110,9 @@ service cloud.firestore {
     // Fields a person may never change on their OWN doc (admin tiers only).
     function touchesSelfLockedFields() {
       return touchesAdvancedOnlyFields()
+        // PROPOSED: once a role exists, a person cannot change it on their own doc
+        || (request.resource.data.diff(resource.data).affectedKeys().hasAny(['role'])
+            && string(resource.data.get('role', '')) != '')
         || request.resource.data.diff(resource.data).affectedKeys().hasAny(['disabled'])
         || (request.resource.data.diff(resource.data).affectedKeys().hasAny(['role'])
             && string(request.resource.data.get('role', '')).lower() == 'admin');
@@ -411,34 +440,34 @@ service cloud.firestore {
     }
 
     match /Students/{document=**} {
-      allow read: if request.auth != null;
+      allow read: if canReadLearnerData();
       allow write: if request.auth != null && isAdmin();
     }
 
     match /Activities/{document=**} {
-      allow read: if request.auth != null;
+      allow read: if canReadLearnerData();
       allow write: if request.auth != null && isAdmin();
     }
 
     // Teachers: signed-in only (was public).
     match /teachers/{document=**} {
-      allow read: if request.auth != null;
+      allow read: if canReadLearnerData();
       allow write: if request.auth != null && isAdmin();
     }
 
     match /subjects/{document=**} {
-      allow read: if request.auth != null;
+      allow read: if canReadLearnerData();
       allow write: if request.auth != null && isAdmin();
     }
 
     // Submissions: staff only may write.
     match /submissions/{document=**} {
-      allow read: if request.auth != null;
+      allow read: if canReadLearnerData();
       allow write: if request.auth != null && (isAnyAdmin() || isTeacher());
     }
 
     match /teacherSubmissions/{document=**} {
-      allow read: if request.auth != null;
+      allow read: if canReadLearnerData();
       allow write: if request.auth != null && (isAnyAdmin() || isTeacher());
     }
 
@@ -448,7 +477,7 @@ service cloud.firestore {
     }
 
     match /issuance/{document=**} {
-      allow read: if request.auth != null;
+      allow read: if canReadLearnerData();
       allow write: if request.auth != null && isAdmin();
     }
 
@@ -464,37 +493,39 @@ service cloud.firestore {
     // Audit log: append-only, admins read.
     match /auditLogs/{document=**} {
       allow read: if request.auth != null && isAnyAdmin();
-      allow create: if request.auth != null;
+      // PROPOSED: only signed-in, allowed users can add entries. (Add `&& request.resource.data.uid == request.auth.uid`
+      // once you confirm every writer sets a `uid` field.)
+      allow create: if signedInAllowed();
       allow update, delete: if false;
     }
 
     match /Results/{appId}/students/{document=**} {
-      allow read: if request.auth != null;
+      allow read: if canReadLearnerData();
       allow write: if request.auth != null && isAdmin();
     }
 
     match /JuniorSchoolResultsDatabase/{appId}/students/{document=**} {
-      allow read: if request.auth != null;
+      allow read: if canReadLearnerData();
       allow write: if request.auth != null && isAdmin();
     }
 
     match /DeletedResults/{appId}/artifacts/{document=**} {
-      allow read: if request.auth != null;
+      allow read: if canReadLearnerData();
       allow write: if request.auth != null && isAdmin();
     }
 
     match /JuniorSchoolDeletedResults/{appId}/artifacts/{document=**} {
-      allow read: if request.auth != null;
+      allow read: if canReadLearnerData();
       allow write: if request.auth != null && isAdmin();
     }
 
     match /Deletedstudents/{appId}/artifacts/{document=**} {
-      allow read: if request.auth != null;
+      allow read: if canReadLearnerData();
       allow write: if request.auth != null && isAdmin();
     }
 
     match /artifacts/{appId}/students/{document=**} {
-      allow read: if request.auth != null;
+      allow read: if canReadLearnerData();
       allow write: if request.auth != null && isAdmin();
     }
 
@@ -516,7 +547,7 @@ service cloud.firestore {
       // or a re-enabled state. Advanced Admins may create anything.
       allow create: if request.auth != null &&
                        (
-                         (request.auth.uid == userId && noElevatedClaims(request.resource.data))
+                         (request.auth.uid == userId && noElevatedClaims(request.resource.data) && signedInAllowed())
                          || isAdvancedAdmin()
                          || ((isAdminByUID() || isAdmin()) && noElevatedClaims(request.resource.data))
                        );

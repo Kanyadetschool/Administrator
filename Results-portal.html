@@ -8,8 +8,8 @@
 <link rel="manifest" href="./manifest.json">
 
  <link rel="stylesheet" href="./Report-Cards/css/swalOnly.css">
- <link href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css" rel="stylesheet">
- <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+ <link href="https://cdn.jsdelivr.net/npm/sweetalert2@11.26.26/dist/sweetalert2.min.css" rel="stylesheet" integrity="sha384-dCW5imOdApH6OwpFau8cZNKjqVbJYnCA5q+8YsMYP3XwXKsV6Jfz1u6MZLnXaBsS" crossorigin="anonymous">
+ <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.26.26/dist/sweetalert2.min.js" integrity="sha384-3pD12cc9u27d/2O+U/2GRTd0qIzk7MY7yC3zJ/gJIUpueWR5T+BZ8h4hns7d3Ajw" crossorigin="anonymous"></script>
 <script src="./image-popup.js"></script>
 <!-- Google One Tap: loaded via dynamic import() in _initResultsOneTap() (google-one-tap.js is an ES module) -->
 
@@ -36,12 +36,39 @@ const session = guardPage({
 // Wrapped in try/catch: some embedded/sandboxed webviews strip console.time,
 // which would otherwise throw and break the boot sequence entirely.
 window._perfT0 = performance.now();
-window._perfMark = (label) => { try{ console.log(`⏱ +${(performance.now() - window._perfT0).toFixed(0)}ms — ${label}`); }catch(e){} };
-window._perfTime = (label) => { try{ console.time(label); }catch(e){} };
-window._perfTimeEnd = (label) => { try{ console.timeEnd(label); }catch(e){} };
+window._perfMark = (label) => { try{ if(!/[?&]perf\b/.test(location.search)) return; console.log(`⏱ +${(performance.now() - window._perfT0).toFixed(0)}ms — ${label}`); }catch(e){} };
+window._perfTime = (label) => { try{ if(!/[?&]perf\b/.test(location.search)) return; console.time(label); }catch(e){} };
+window._perfTimeEnd = (label) => { try{ if(!/[?&]perf\b/.test(location.search)) return; console.timeEnd(label); }catch(e){} };
 window._perfTime('⏱ TOTAL: page load → app ready');
 </script>
 <script>
+window._hx = window._hx || function(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); };
+window.showPrivacyNotice = function(lang){
+  lang = lang === 'sw' ? 'sw' : 'en';
+  var T = {
+    en:{ t:'Privacy notice', close:'Close', other:'Kiswahili', items:[
+      ['What we keep','Learners\u2019 names, admission/assessment numbers, class, scores and report cards; teachers\u2019 names, emails and sign-in records.'],
+      ['Why','To record, calculate and report assessment (CBC) results to the school and learners\u2019 families.'],
+      ['Who can see it','Signed-in, authorised teachers and administrators, for their own classes. Parents see only their own child.'],
+      ['How it is protected','Sign-in is required, access depends on role, and admin activity is logged. Cached profile data is removed from the device when you sign out. On a shared computer, always sign out.'],
+      ['Your rights','Under the Kenya Data Protection Act, 2019, you may ask to see, correct or delete data about you or your child. Contact the Head Teacher or the school office.']
+    ]},
+    sw:{ t:'Taarifa ya Faragha', close:'Funga', other:'English', items:[
+      ['Tunachohifadhi','Majina ya wanafunzi, nambari za usajili/tathmini, darasa, alama na kadi za ripoti; majina ya walimu, barua pepe na rekodi za kuingia.'],
+      ['Kwa nini','Kurekodi, kukokotoa na kuripoti matokeo ya tathmini (CBC) kwa shule na familia za wanafunzi.'],
+      ['Nani anaweza kuona','Walimu na wasimamizi walioidhinishwa waliojiunga, kwa madarasa yao pekee. Wazazi huona mtoto wao pekee.'],
+      ['Jinsi inavyolindwa','Kuingia kunahitajika, ufikiaji unategemea jukumu, na shughuli za wasimamizi zinarekodiwa. Data ya wasifu iliyohifadhiwa kwenye kifaa huondolewa unapotoka. Kwenye kompyuta ya pamoja, hakikisha umetoka (sign out).'],
+      ['Haki zako','Chini ya Sheria ya Ulinzi wa Data ya Kenya, 2019, unaweza kuomba kuona, kusahihisha au kufuta data yako au ya mtoto wako. Wasiliana na Mwalimu Mkuu au ofisi ya shule.']
+    ]}
+  }[lang];
+  var html = '<div style="text-align:left;font-size:.85rem;line-height:1.5">' + T.items.map(function(x){
+    return '<p style="margin:0 0 .65rem"><strong>' + x[0] + '</strong><br>' + x[1] + '</p>';
+  }).join('') + '</div>';
+  if (!window.Swal) { alert(T.t + '\n\n' + T.items.map(function(x){ return x[0] + ': ' + x[1]; }).join('\n\n')); return; }
+  Swal.fire({ title:T.t, html:html, confirmButtonText:T.close, showDenyButton:true, denyButtonText:T.other }).then(function(r){
+    if (r.isDenied) window.showPrivacyNotice(lang === 'en' ? 'sw' : 'en');
+  });
+};
 // ── Service Worker registration (offline app-shell caching) ──────────────
 if ('serviceWorker' in navigator) {
   // Update banner: when a new sw.js (bumped CACHE_VERSION) takes over a page that was already
@@ -157,7 +184,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <!-- DataTables + ColumnControl — powers the Quick Entry score sheet (sort / search / per-column filter list) -->
 <link rel="stylesheet" href="https://cdn.datatables.net/2.3.8/css/dataTables.dataTables.min.css">
 <link rel="stylesheet" href="https://cdn.datatables.net/columncontrol/1.2.1/css/columnControl.dataTables.min.css">
-<script defer src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script defer src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha384-1H217gwSVyLSIfaLxHbE7dRb3v4mYCKbpQvzx0cegeju1MVsGrX5xXxAvs/HgeFs" crossorigin="anonymous"></script>
 <script defer src="https://cdn.datatables.net/2.3.8/js/dataTables.min.js"></script>
 <script defer src="https://cdn.datatables.net/columncontrol/1.2.1/js/dataTables.columnControl.min.js"></script>
 <link rel="stylesheet" href="https://cdn.datatables.net/fixedcolumns/5.0.4/css/fixedColumns.dataTables.min.css">
@@ -2686,6 +2713,8 @@ body.print-mode .kpi-val,.print-mode .card-title{color:#000!important}
 .rc-sug li b{color:var(--text);font-weight:800}
 .rc-sug li small{font-size:10px;color:var(--text3);font-weight:700;white-space:nowrap}
 .rc-sug li.on,.rc-sug li:hover{background:rgba(41,128,185,.12)}
+/* a11y (WCAG 2.4.7): visible keyboard focus everywhere; zero specificity so any existing focus style still wins */
+:where(a,button,input,select,textarea,summary,[tabindex]):focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .rc-search input{flex:1;min-width:0;font:inherit;font-size:12px;padding:9px 12px;border-radius:10px;border:1.5px solid var(--border-strong);background:var(--surface2);color:var(--text)}
 .rc-search input:focus{outline:2px solid var(--blue);outline-offset:1px;border-color:var(--blue)}
 .rc-search-all{font:inherit;font-size:11px;font-weight:800;padding:8px 12px;border-radius:10px;cursor:pointer;border:1px solid var(--blue);background:rgba(41,128,185,.1);color:var(--blue-lt);white-space:nowrap}
@@ -3403,6 +3432,7 @@ body, #login-screen{
       Continue with Email
     </button>
 
+    <p style="font-size:.71rem;color:var(--text2);margin:1rem 0 0;text-align:center;"><a href="#" onclick="showPrivacyNotice();return false;" style="color:var(--blue-lt);font-weight:700;">Privacy notice · Taarifa ya Faragha</a></p>
     <div class="auth-switch" style="margin-top:1.1rem;">
       <a href="./Report-Cards/Individual-student-portal.html">🎓 Students Portal →</a>
     </div>
@@ -6768,7 +6798,7 @@ function makePhotoAvatar(name, grade, wrapClass, extraStyle='', studentId=''){
   const uid='av_'+Math.random().toString(36).slice(2,8);
   const normName=(name||'').toLowerCase().trim();
   // data-photo-name enables live refresh when DB photos load later
-  const html=`<div class="stu-av-wrap ${wrapClass}" id="${uid}" data-photo-name="${normName}" data-student-id="${studentId||''}" style="${extraStyle}">${initials}</div>`;
+  const html=`<div class="stu-av-wrap ${wrapClass}" id="${uid}" data-photo-name="${_hx(normName)}" data-student-id="${studentId||''}" style="${extraStyle}">${initials}</div>`;
   requestAnimationFrame(()=>{
     loadStudentPhoto(name, grade, studentId).then(src=>{
       if(!src) return;
@@ -7760,10 +7790,10 @@ function _prBuildDocHeader(data, logoDataUrl){
   <table width="100%" cellpadding="0" cellspacing="0" style="background:#eaf2fa;border-bottom:2px solid #2980b9">
     <tr>
       <td style="padding:9px 20px;font-family:Calibri,Arial,sans-serif;font-size:11.5px;color:#0c1e33">
-        <strong>Class:</strong> ${data.grade} &nbsp;·&nbsp; <strong>Subject:</strong> ${data.subject}
+        <strong>Class:</strong> ${_hx(data.grade)} &nbsp;·&nbsp; <strong>Subject:</strong> ${_hx(data.subject)}
       </td>
       <td style="padding:9px 20px;font-family:Calibri,Arial,sans-serif;font-size:11.5px;color:#0c1e33" align="right">
-        <strong>Students:</strong> ${data.rows.length} &nbsp;·&nbsp; <strong>Generated:</strong> ${new Date().toLocaleDateString()}
+        <strong>Students:</strong> ${data.rows.length} &nbsp;·&nbsp; <strong>Generated:</strong> ${new Date().toLocaleDateString('en-KE')}
       </td>
     </tr>
     <tr>
@@ -7793,7 +7823,7 @@ function downloadSubjectProgressExcel(){
     ['KANYADET PRIMARY & JUNIOR SCHOOL'],
     [KANYADET_ADDRESS],
     ['SUBJECT PROGRESS REPORT'],
-    [`Class: ${data.grade}    Subject: ${data.subject}    Students: ${data.rows.length}    Generated: ${new Date().toLocaleDateString()}`],
+    [`Class: ${data.grade}    Subject: ${data.subject}    Students: ${data.rows.length}    Generated: ${new Date().toLocaleDateString('en-KE')}`],
     [`Term(s): ${data.terms.join(', ')}`],
     []
   ];
@@ -7824,7 +7854,7 @@ function downloadSubjectProgressCSV(){
     'KANYADET PRIMARY & JUNIOR SCHOOL',
     KANYADET_ADDRESS,
     'SUBJECT PROGRESS REPORT',
-    `Class: ${data.grade}    Subject: ${data.subject}    Students: ${data.rows.length}    Generated: ${new Date().toLocaleDateString()}`,
+    `Class: ${data.grade}    Subject: ${data.subject}    Students: ${data.rows.length}    Generated: ${new Date().toLocaleDateString('en-KE')}`,
     `Term(s): ${data.terms.join(', ')}`,
     ''
   ].join('\n');
@@ -7842,7 +7872,7 @@ async function downloadSubjectProgressHTML(){
   const data = _prExportGuard(); if(!data) return;
   const filename = _prFilename(data,'html');
   const logoDataUrl = await _prLogoDataUrl();
-  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${data.subject} — ${data.grade} Progress</title></head>
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${_hx(data.subject)} — ${_hx(data.grade)} Progress</title></head>
     <body style="font-family:Calibri,Arial,sans-serif;padding:0;margin:0;background:#eef4fb">
       <div style="max-width:920px;margin:28px auto;background:#ffffff;border-radius:12px;box-shadow:0 8px 28px rgba(26,82,118,.18);overflow:hidden">
         ${_prBuildDocHeader(data, logoDataUrl)}
@@ -7869,7 +7899,7 @@ async function downloadSubjectProgressWord(){
   const filename = _prFilename(data,'doc');
   const logoDataUrl = await _prLogoDataUrl();
   const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
-    <head><meta charset="utf-8"><title>${data.subject} — ${data.grade} Progress</title>
+    <head><meta charset="utf-8"><title>${_hx(data.subject)} — ${_hx(data.grade)} Progress</title>
     <!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->
     </head>
     <body style="font-family:Calibri,Arial,sans-serif;color:#0c1e33;margin:0">
@@ -7909,7 +7939,7 @@ async function downloadSubjectProgressPDF(){
   doc.setFillColor(240,244,248); doc.rect(0,27,W,bannerH-1,'F');
   doc.text(`Class: ${data.grade}   ·   Subject: ${data.subject}`, 10, 32);
   doc.setFont(undefined,'normal');
-  doc.text(`Students: ${data.rows.length}   ·   Generated: ${new Date().toLocaleDateString()}`, W-10, 32, {align:'right'});
+  doc.text(`Students: ${data.rows.length}   ·   Generated: ${new Date().toLocaleDateString('en-KE')}`, W-10, 32, {align:'right'});
   doc.text(termsWrapped, 10, 38);
   doc.setTextColor(0,0,0);
 
@@ -8354,11 +8384,11 @@ function _renderAccountList(activeEmail) {
 // ── UNLOCK A SPECIFIC ACCOUNT ──────────────────────────
 function _pkAgo(ts) {
   if (!ts) return '';
-  const d = new Date(ts), now = new Date(), t = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const d = new Date(ts), now = new Date(), t = d.toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit' });
   const days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
   if (days === 0) return 'today at ' + t;
   if (days === 1) return 'yesterday at ' + t;
-  return d.toLocaleDateString([], { day: 'numeric', month: 'short' }) + ' at ' + t;
+  return d.toLocaleDateString('en-KE', { day: 'numeric', month: 'short' }) + ' at ' + t;
 }
 async function _unlockAccount(email) {
   const entry = PK.get(email);
@@ -8839,7 +8869,7 @@ async function _pkConfirmRemove(name, email) {
 function _pkAuditSend(ev) {
   logActivity(ev.text, ev.icon, undefined, {
     category: 'system', targetName: ev.email || '',
-    extra: (ev.extra ? ev.extra + ' · ' : '') + 'at ' + new Date(ev.t).toLocaleString(),
+    extra: (ev.extra ? ev.extra + ' · ' : '') + 'at ' + new Date(ev.t).toLocaleString('en-KE'),
   });
 }
 function _pkAuditLog(text, icon, email, extra) {
@@ -8943,8 +8973,8 @@ async function _mandatoryPasskeySetup(user, email) {
   while (true) {
     if (firstAttempt) {
       ui.set('intro', forced
-        ? { title: `Hi ${who}! 👋`, sub: 'Secure this device with <b>fingerprint, face or PIN</b> before opening the app. It takes about 5 seconds.', btn: 'Activate biometric login' }
-        : { title: `Hi ${who}! 👋`, sub: 'Want faster, safer sign-in? Turn on <b>fingerprint, face or PIN</b> unlock for this device. It takes about 5 seconds.', btn: 'Activate biometric login', btn2: 'Maybe later', btn3: 'Don\'t ask again' });
+        ? { title: `Hi ${_hx(who)}! 👋`, sub: 'Secure this device with <b>fingerprint, face or PIN</b> before opening the app. It takes about 5 seconds.', btn: 'Activate biometric login' }
+        : { title: `Hi ${_hx(who)}! 👋`, sub: 'Want faster, safer sign-in? Turn on <b>fingerprint, face or PIN</b> unlock for this device. It takes about 5 seconds.', btn: 'Activate biometric login', btn2: 'Maybe later', btn3: 'Don\'t ask again' });
     }
     firstAttempt = false;
     const act = await ui.ask();
@@ -9931,7 +9961,7 @@ function _showGradeScopeBanner(){
       <div style="display:flex;align-items:center;gap:12px;padding:8px 16px">
         ${_avatarHtml}
         <div style="min-width:0;line-height:1.45">
-          <div style="font-size:13px;font-weight:900;letter-spacing:.01em">⚠️ ${_tName}</div>
+          <div style="font-size:13px;font-weight:900;letter-spacing:.01em">⚠️ ${_hx(_tName)}</div>
           <div style="font-size:11px;font-weight:600;opacity:.92">No grade assigned to your account yet. Contact the <strong>ICT DEPT</strong>. You currently see no student data.</div>
         </div>
       </div>`;
@@ -10226,7 +10256,7 @@ window._atLoadTeachers = async function(){
 
     container.innerHTML = cardCSS + '<div class="at-teachers-grid">' + teachers.map(_buildTeacherCard).join('') + '</div>';
   }catch(e){
-    container.innerHTML = `<p style="font-size:12px;color:var(--red)">Error: ${e.message}</p>`;
+    container.innerHTML = `<p style="font-size:12px;color:var(--red)">Error: ${_hx(e.message)}</p>`;
   }
 };
 
@@ -10594,7 +10624,7 @@ window.createTeacherAccount = async function(){
     // ── Success ───────────────────────────────────────────────────────────
     _atShowResult(
       `Teacher account created successfully!<br>
-       <strong>${fullName}</strong> &nbsp;·&nbsp; ${email}<br>
+       <strong>${_hx(fullName)}</strong> &nbsp;·&nbsp; ${_hx(email)}<br>
        ${grades.length ? `🎓 Assigned: ${grades.join(', ')}<br>` : ''}
        ${staffLine}
        <span style="color:var(--text3);font-size:11px">UID: ${uid}</span>`,
@@ -10605,7 +10635,7 @@ window.createTeacherAccount = async function(){
       'act-green', currentAdminName,
       { category:'system', extra:`UID: ${uid}${grades.length ? ' · Grades: '+grades.join(', ') : ''}` }
     );
-    notify(`Teacher <strong>${fullName}</strong> added successfully.`, 'success', 6000);
+    notify(`Teacher <strong>${_hx(fullName)}</strong> added successfully.`, 'success', 6000);
     _atResetForm();
     _atLoadTeachers();
 
@@ -11140,7 +11170,7 @@ window._arpCheckAccess = async function(){
   if(!problems.length) verdict = '<div style="padding:8px 10px;border-radius:8px;background:rgba(39,174,96,.1);border:1px solid rgba(39,174,96,.35);margin-bottom:4px"><b>✅ All good.</b> Your account can read and write, and every teacher account has database access.</div>';
   else verdict = '<div style="padding:8px 10px;border-radius:8px;background:rgba(231,76,60,.08);border:1px solid rgba(231,76,60,.3);margin-bottom:4px"><b>❌ Found ' + problems.length + ' problem' + (problems.length === 1 ? '' : 's') + ':</b><ul style="margin:4px 0 4px 18px;padding:0">' + problems.map(function(p){ return '<li>' + esc(p) + '</li>'; }).join('') + '</ul><b>What to do:</b><ul style="margin:4px 0 0 18px;padding:0">' + fixes.filter(function(f,i,a){ return a.indexOf(f) === i; }).map(function(f){ return '<li>' + esc(f) + '</li>'; }).join('') + '</ul></div>';
 
-  if(out) out.innerHTML = verdict + body.join('') + '<div style="margin-top:8px;color:var(--text3)">Checked ' + new Date().toLocaleTimeString() + '</div>';
+  if(out) out.innerHTML = verdict + body.join('') + '<div style="margin-top:8px;color:var(--text3)">Checked ' + new Date().toLocaleTimeString('en-KE') + '</div>';
   if(btn) btn.disabled = false;
 };
 
@@ -12029,8 +12059,8 @@ window.loadGradeAssignments = async function(){
 
           return `
           <div class="teacher-assign-card" id="row-${u.uid}" data-search="${searchKey.replace(/"/g,'&quot;')}">
-            <div class="tac-name">${u.name||u.displayName||'—'}</div>
-            <div class="tac-email">${u.email||'—'}</div>
+            <div class="tac-name">${_hx(u.name||u.displayName||'—')}</div>
+            <div class="tac-email">${_hx(u.email||'—')}</div>
             <div class="tac-label">Assigned Grades</div>
             <div class="tac-grades" id="grade-tags-view-${u.uid}"></div>
             <button type="button" class="btn btn-outline btn-sm tac-edit-toggle" id="edit-toggle-${u.uid}"
@@ -12067,7 +12097,7 @@ window.loadGradeAssignments = async function(){
     // Summary helper now called via onchange inline attribute
 
   }catch(e){
-    container.innerHTML=`<p style="font-size:12px;color:var(--red)">Error: ${e.message}</p>`;
+    container.innerHTML=`<p style="font-size:12px;color:var(--red)">Error: ${_hx(e.message)}</p>`;
   }
 };
 
@@ -12564,7 +12594,7 @@ window.saveGradeAssignment = async function(uid){
     var fa = document.getElementById('ag-fixall');
     if(fa){ var n = issues.filter(function(i){ return i.fix && i.fix.safe; }).length; fa.style.display = n ? '' : 'none'; fa.textContent = '🛠️ Fix all safe items ('+n+')'; }
     var sc = document.getElementById('ag-scan');
-    if(sc) sc.textContent = S.reg ? 'Learners’ classes checked '+new Date(S.reg.at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : (S.scanning ? 'Checking learners’ classes…' : '');
+    if(sc) sc.textContent = S.reg ? 'Learners’ classes checked '+new Date(S.reg.at).toLocaleTimeString('en-KE', {hour:'2-digit',minute:'2-digit'}) : (S.scanning ? 'Checking learners’ classes…' : '');
     fillTeacherPicker();
     renderPill(bad, warn, lv.length);
   }
@@ -13152,6 +13182,8 @@ function profSetStatus(elId, msg, type){
 }
 
 async function doSignOut(){
+  // privacy: drop cached teacher profile docs from this device on sign-out (shared school computers)
+  try{ Object.keys(localStorage).filter(k=>k.startsWith(TEACHER_PROFILE_CACHE_PREFIX)||k.startsWith(TEACHER_FULLDOC_CACHE_PREFIX)).forEach(k=>localStorage.removeItem(k)); }catch(e){}
   window._trShownUid = null; try{ clearInterval(_trTimer); clearInterval(window._trRefreshTimer); _trItemsLive=[]; const _m=document.getElementById('tr-remind-modal'); if(_m) _m.remove(); const _c=document.getElementById('tr-chip'); if(_c) _c.remove(); }catch(e){}
   if(typeof _qeStopPresence === 'function') _qeStopPresence();
   if(typeof _qeStopWatchingSharedDraft === 'function') _qeStopWatchingSharedDraft();
@@ -14841,7 +14873,7 @@ async function exportMovementPDF(){
   await _pdfBanner(doc,title);
   const y0=_pdfInfoBand(doc,
     `Change of ${movementThreshold}+ points${movementTab==='risk'?` · or 2+ subjects below ${MOVE_WEAK_BELOW}%`:''}`,
-    `Learners: ${rows.length}   ·   Generated: ${new Date().toLocaleDateString()}`);
+    `Learners: ${rows.length}   ·   Generated: ${new Date().toLocaleDateString('en-KE')}`);
   doc.autoTable({
     head:[['#','Learner','Grade','Previous','Latest','Change','Note']],
     body:rows.map((r,i)=>[i+1,r.name,r.grade,r.prev===null?'—':r.prev.toFixed(1),r.cur.toFixed(1),r.d===null?'—':(r.d>=0?'+':'−')+Math.abs(r.d).toFixed(1),r.why]),
@@ -14869,7 +14901,7 @@ async function exportDashboardPDF(){
   const doc=new jsPDF('portrait','mm','a4');
   const W=doc.internal.pageSize.width, H=doc.internal.pageSize.height, M=10;
   await _pdfBanner(doc,'DASHBOARD SUMMARY REPORT');
-  let y=_pdfInfoBand(doc,'Results overview',`Generated: ${new Date().toLocaleDateString()}`);
+  let y=_pdfInfoBand(doc,'Results overview',`Generated: ${new Date().toLocaleDateString('en-KE')}`);
 
   // KPI boxes
   const kpis=[['kpi-students','Total Students'],['kpi-avg','School Average'],['kpi-ee','EE (Exceeding)'],['kpi-grades','Grade Levels']];
@@ -15710,7 +15742,7 @@ window.auditRestoreEdit=async function(i){
   if(rec && isTermLocked(rec)){notify(`🔒 "${_termLockLabel(rec)}" is locked. Cannot restore edits.`,'error',5000);return;}
   const ok=await showConfirm(
     '↩️ Restore Previous Values',
-    `Revert <strong>${a.targetName||'this record'}</strong> back to its values before this edit?<br><br>This will overwrite the current data with the "before" snapshot.`,
+    `Revert <strong>${_hx(a.targetName||'this record')}</strong> back to its values before this edit?<br><br>This will overwrite the current data with the "before" snapshot.`,
     '↩️','Restore','btn-blue'
   );
   if(!ok) return;
@@ -15736,7 +15768,7 @@ window.auditRestoreDeleted=async function(i){
   if(isTermLocked(a.before)){notify('🔒 This record belongs to a locked term. Unlock it in Settings first.','error',6000);return;}
   const ok=await showConfirm(
     '♻️ Restore Deleted Record',
-    `Recreate the record for <strong>${a.targetName||a.targetId}</strong> using its last known data?`,
+    `Recreate the record for <strong>${_hx(a.targetName||a.targetId)}</strong> using its last known data?`,
     '♻️','Restore','btn-blue'
   );
   if(!ok) return;
@@ -15764,7 +15796,7 @@ window.auditUndoAdd=async function(i){
   if(isTermLocked(rec)){notify('🔒 This record belongs to a locked term. Unlock it in Settings first.','error',6000);return;}
   const ok=await showConfirm(
     '↶ Undo Add',
-    `Remove the record created for <strong>${a.targetName||rec['Official Student Name']||a.targetId}</strong>? This cannot be undone.`,
+    `Remove the record created for <strong>${_hx(a.targetName||rec['Official Student Name']||a.targetId)}</strong>? This cannot be undone.`,
     '🗑️','Remove','btn-red'
   );
   if(!ok) return;
@@ -17930,7 +17962,7 @@ async function bulkToggleTermLock(lockThem){
   const entries = boxes.map(cb=>({key:cb.dataset.key, label:cb.dataset.label||decodeURIComponent(cb.dataset.key)}));
   if(!entries.length){notify('⚠️ No terms selected.','warn');return;}
 
-  const names = entries.map(e=>e.label).join(', ');
+  const names = entries.map(e=>_hx(e.label)).join(', ');
   const ok=await showConfirm(
     lockThem?'🔒 Lock Selected Terms':'🔓 Unlock Selected Terms',
     lockThem
@@ -17998,7 +18030,7 @@ function renderTermLockSettings(){
         <div style="flex:1;min-width:0">
           <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:2px">${t}</div>
           ${locked
-            ? `<div style="font-size:10px;color:var(--red)">🔒 Locked by ${byWho||'Admin'} on ${when}</div>`
+            ? `<div style="font-size:10px;color:var(--red)">🔒 Locked by ${_hx(byWho||'Admin')} on ${when}</div>`
             : `<div style="font-size:10px;color:var(--green)">🔓 Unlocked — edits allowed</div>`
           }
         </div>
@@ -18038,7 +18070,7 @@ function renderTermLockSettings(){
           </label>
           <div style="flex:1;min-width:0">
             <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:2px">${label}</div>
-            <div style="font-size:10px;color:var(--red)">🔒 Locked by ${byWho||'Admin'} on ${when} — no matching term in the database</div>
+            <div style="font-size:10px;color:var(--red)">🔒 Locked by ${_hx(byWho||'Admin')} on ${when} — no matching term in the database</div>
           </div>
           <button class="btn btn-sm btn-outline" style="flex-shrink:0;min-width:90px" onclick="toggleTermLock('${key}','${label.replace(/'/g,"\\'")}',true)">🔓 Unlock</button>
         </div>`;
@@ -18126,7 +18158,7 @@ function renderPendingExamsSettings(){
         <div style="flex:1;min-width:220px">
           <input type="text" id="${inputId}" value="${compound.replace(/"/g,'&quot;')}"
             style="width:100%;padding:7px 10px;border-radius:var(--radius-md);border:1.5px solid var(--border);background:var(--surface);color:var(--text);font-size:12px;font-family:'JetBrains Mono',monospace">
-          <div style="font-size:10px;color:var(--text3);margin-top:4px">🕒 Awaiting scores · created by ${who}${when?' on '+when:''}</div>
+          <div style="font-size:10px;color:var(--text3);margin-top:4px">🕒 Awaiting scores · created by ${_hx(who)}${when?' on '+when:''}</div>
           <div style="display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap">
             <input type="text" class="pe-flatpickr" id="${deadlineInputId}" value="${deadlineLocalVal}" placeholder="Set a deadline…"
               style="padding:6px 8px;border-radius:var(--radius-md);border:1.5px solid var(--border);background:var(--surface);color:var(--text);font-size:11px;width:170px">
@@ -19362,7 +19394,7 @@ function renderExtraSubjectsSettings(){
       const hasRealData = allData.some(r => gShort(r['Grade'])===grade && getSubjects(r).includes(subject));
       return `<div style="display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--surface2);border-radius:var(--radius-md);border:1px solid var(--border);flex-wrap:wrap">
         <div style="flex:1;min-width:220px">
-          <div style="font-size:12px;font-weight:700;color:var(--text)">${subject} <span class="bdg blue" style="margin-left:6px">${grade}</span></div>
+          <div style="font-size:12px;font-weight:700;color:var(--text)">${_hx(subject)} <span class="bdg blue" style="margin-left:6px">${_hx(grade)}</span></div>
           <div style="font-size:10px;color:var(--text3);margin-top:4px">
             ${hasRealData ? '.Now has real score records' : '🕒 Awaiting scores'} · added by ${who}${when?' on '+when:''}
           </div>
@@ -19786,7 +19818,7 @@ async function ccBackupNow(kind,scope){
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(a.href); },4000);
     var saved=await _bkSave(kind,out,scope);
     try{ if(navigator.storage&&navigator.storage.persist) navigator.storage.persist(); }catch(e){}
-    try{ localStorage.setItem('kps_last_backup',new Date().toLocaleString()); localStorage.setItem('kps_last_backup_ts',String(Date.now())); }catch(e){}
+    try{ localStorage.setItem('kps_last_backup',new Date().toLocaleString('en-KE')); localStorage.setItem('kps_last_backup_ts',String(Date.now())); }catch(e){}
     _bkPaintLast();
     var ne=Object.keys(out.nodeErrors||{}).length;
     notify((kind==='safety'?'Safety copy':'Backup')+' downloaded ('+out.counts.students+' student records, '+out.counts.registry+' registry entries, '+out.counts.users+' staff accounts, '+out.counts.nodes+' settings nodes'+(saved?'; a copy is also kept on this device':'')+').'+(ne?' ⚠️ '+ne+' settings node(s) could not be read.':''),ne?'warn':'success',7000);
@@ -20616,7 +20648,7 @@ async function exportTeacherPerfPDF(){
   if(!window.jspdf){ notify('⏳ PDF library loading — try again in a moment.','warn'); return; }
   const {jsPDF}=window.jspdf, doc=new jsPDF('landscape','mm','a4'), H=doc.internal.pageSize.height;
   await _pdfBanner(doc,'TEACHER PERFORMANCE REPORT');
-  const y0=_pdfInfoBand(doc,'Latest exam per grade'+(_tpLast.gf?' · '+_tpLast.gf:''),`Teachers: ${_tpLast.list.length}   ·   Generated: ${new Date().toLocaleDateString()}`);
+  const y0=_pdfInfoBand(doc,'Latest exam per grade'+(_tpLast.gf?' · '+_tpLast.gf:''),`Teachers: ${_tpLast.list.length}   ·   Generated: ${new Date().toLocaleDateString('en-KE')}`);
   const sg=v=>v===null||v===undefined?'-':(v>=0?'+':'-')+Math.abs(v).toFixed(1), body=[];
   _tpLast.list.forEach(x=>x.rows.forEach(r=>body.push([_pdfAscii(x.t.name),r.g,_pdfAscii(r.s),r.n||'-',r.n?r.mean.toFixed(1):'-',r.n?sg(r.d):'-',r.n?r.me.toFixed(0)+'%':'-',r.n?sg(r.gap):'-'])));
   doc.autoTable({head:[['Teacher','Class','Subject','Learners','Mean','vs prev','ME+','vs school']],body,startY:y0,margin:{left:10,right:10},..._PDF_TABLE_STYLE,
@@ -20685,7 +20717,7 @@ async function _ivRender(force){
     const weakNow=now?_ivWeakNow(now.r):[];
     const hint=(st==='open'||st==='progress')&&now&&b.ok&&now.ok>b.ok&&((d!==null&&d>=5)||(weakNow.length<(b.weak||[]).length&&d!==null&&d>=0));
     const log=_ivLogList(v), last=log[0];
-    const lastNote=last?`<div class="iv-lastnote"><strong>${E(last.by||'')}</strong> · ${new Date(last.t).toLocaleDateString()} — ${E(last.txt||'')}</div>`:'';
+    const lastNote=last?`<div class="iv-lastnote"><strong>${E(last.by||'')}</strong> · ${new Date(last.t).toLocaleDateString('en-KE')} — ${E(last.txt||'')}</div>`:'';
     _ivLastRows.push({name:v.name,grade:v.grade,status:(_ivStatuses.find(x=>x[0]===st)||[])[1]||st,base:b.avg,cur,d,teacher:v.teacher||'',note:last?last.txt:''});
     return `<div class="iv-row"><div><div class="iv-who">${makePhotoAvatar(v.name,v.grade,'')}<div style="min-width:0"><div class="iv-name">${E(v.name||'—')}</div><div class="iv-meta">${E(v.grade||'')}${v.teacher?' · 👤 '+E(v.teacher):''}</div></div></div></div>`+
       `<div><div style="font-size:12px;font-weight:700">${b.avg!==undefined?b.avg.toFixed(1):'—'}% → <span style="color:${cur===null?'var(--text3)':barColor(cur)}">${cur===null?'—':cur.toFixed(1)+'%'}</span> ${dChip(d)}</div><div>${weakNow.slice(0,4).map(s=>`<span class="iv-chip">${E(s)} ${parseFloat(now.r[s]).toFixed(0)}</span>`).join('')}</div></div>`+
@@ -20748,7 +20780,7 @@ function _ivOpenModal(k){
   document.getElementById('iv-m-title').textContent='📝 '+(v.name||'Learner');
   document.getElementById('iv-m-teacher').value=v.teacher||'';
   document.getElementById('iv-m-note').value='';
-  document.getElementById('iv-m-hist').innerHTML=_ivLogList(v).slice(0,8).map(l=>`<div><strong>${_gavgEsc(l.by||'')}</strong> · ${new Date(l.t).toLocaleDateString()} — ${_gavgEsc(l.txt||'')}</div>`).join('')||'<div style="color:var(--text3)">No notes yet.</div>';
+  document.getElementById('iv-m-hist').innerHTML=_ivLogList(v).slice(0,8).map(l=>`<div><strong>${_gavgEsc(l.by||'')}</strong> · ${new Date(l.t).toLocaleDateString('en-KE')} — ${_gavgEsc(l.txt||'')}</div>`).join('')||'<div style="color:var(--text3)">No notes yet.</div>';
   document.getElementById('iv-modal').classList.add('on');
 }
 function _ivCloseModal(){ document.getElementById('iv-modal').classList.remove('on'); _ivModalKey=null; }
@@ -20770,7 +20802,7 @@ async function exportInterventionsPDF(){
   if(!window.jspdf){ notify('⏳ PDF library loading — try again in a moment.','warn'); return; }
   const {jsPDF}=window.jspdf, doc=new jsPDF('landscape','mm','a4');
   await _pdfBanner(doc,'INTERVENTION TRACKER');
-  const y0=_pdfInfoBand(doc,'Filter: '+(_ivFilter==='all'?'All':(_ivStatuses.find(x=>x[0]===_ivFilter)||[])[1]),`Learners: ${_ivLastRows.length}   ·   Generated: ${new Date().toLocaleDateString()}`);
+  const y0=_pdfInfoBand(doc,'Filter: '+(_ivFilter==='all'?'All':(_ivStatuses.find(x=>x[0]===_ivFilter)||[])[1]),`Learners: ${_ivLastRows.length}   ·   Generated: ${new Date().toLocaleDateString('en-KE')}`);
   const sg=v=>v===null||v===undefined?'-':(v>=0?'+':'-')+Math.abs(v).toFixed(1);
   doc.autoTable({head:[['#','Learner','Grade','Status','When flagged','Latest','Change','Owner','Last note']],
     body:_ivLastRows.map((r,i)=>[i+1,_pdfAscii(r.name),r.grade,r.status,r.base===undefined?'-':r.base.toFixed(1),r.cur===null?'-':r.cur.toFixed(1),sg(r.d),_pdfAscii(r.teacher),_pdfAscii(r.note).slice(0,90)]),
@@ -20852,8 +20884,8 @@ function _msgFmt(ts){
   const d = new Date(ts);
   const now = new Date();
   const isToday = d.toDateString() === now.toDateString();
-  if(isToday) return d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
-  return d.toLocaleDateString([],{month:'short',day:'numeric'}) + ' ' + d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  if(isToday) return d.toLocaleTimeString('en-KE',{hour:'2-digit',minute:'2-digit'});
+  return d.toLocaleDateString('en-KE',{month:'short',day:'numeric'}) + ' ' + d.toLocaleTimeString('en-KE',{hour:'2-digit',minute:'2-digit'});
 }
 
 function _msgDateLabel(ts){
@@ -20863,7 +20895,7 @@ function _msgDateLabel(ts){
   const diff = Math.floor((now - d) / 86400000);
   if(diff === 0) return 'Today';
   if(diff === 1) return 'Yesterday';
-  return d.toLocaleDateString([],{weekday:'long', month:'long', day:'numeric'});
+  return d.toLocaleDateString('en-KE',{weekday:'long', month:'long', day:'numeric'});
 }
 
 function _msgAvatar(user, cls='msg-user-av'){
@@ -20940,8 +20972,8 @@ function _msgRenderUserList(){
     return `<div class="msg-user-item${isActive?' active':''}${unread?' has-unread':''}" onclick="msgOpenChat('${u.uid}')">
       ${_msgAvatar(u)}
       <div class="msg-user-info">
-        <div class="msg-user-name">${u.name || u.email || u.uid}</div>
-        <div class="msg-user-preview">${u.role||'Teacher'}</div>
+        <div class="msg-user-name">${_hx(u.name || u.email || u.uid)}</div>
+        <div class="msg-user-preview">${_hx(u.role||'Teacher')}</div>
       </div>
       <div class="msg-user-meta">
         <div class="msg-user-time"></div>
@@ -21190,13 +21222,13 @@ window.msgClearThread = async function(){
   const peerName = _msgActivePeer.name || _msgActivePeer.email || 'this person';
   const step1 = await showConfirm(
     'Clear Conversation',
-    `Delete all messages between you and <strong>${peerName}</strong>?<br><small style="color:var(--text3)">This clears the entire thread for both of you. This cannot be undone.</small>`,
+    `Delete all messages between you and <strong>${_hx(peerName)}</strong>?<br><small style="color:var(--text3)">This clears the entire thread for both of you. This cannot be undone.</small>`,
     '🗑️', 'Clear All', 'btn-red'
   );
   if(!step1) return;
   const step2 = await showConfirm(
     '🔴 Are you sure?',
-    `All messages with <strong>${peerName}</strong> will be permanently deleted.`,
+    `All messages with <strong>${_hx(peerName)}</strong> will be permanently deleted.`,
     '🗑️', 'Yes, Delete All', 'btn-red'
   );
   if(!step2) return;
@@ -22406,7 +22438,7 @@ function renderRecordTabs(allRecs, activeIdx){
       display:flex;flex-direction:column;align-items:center;gap:2px;
       min-width:100px;text-align:center;
     ">
-      <span>${termLabel}</span>
+      <span>${_hx(termLabel)}</span>
       <span style="font-size:10px;font-weight:900;font-family:'JetBrains Mono',monospace;color:${xcolor}">${xs.avg}%</span>
     </button>`;
   }).join('');
@@ -23234,7 +23266,7 @@ async function generateEOTPDF(){
   // Cover
   const _eotLogoD=await _loadLogoPDF();
   const _eotLogo={ ok:!!(_eotLogoD&&_eotLogoD.ok&&_eotLogoD.dataUrl), img:_eotLogoD&&_eotLogoD.dataUrl };
-  const _eotSub=`${grade} · ${term} · Generated: ${new Date().toLocaleDateString()}`;
+  const _eotSub=`${grade} · ${term} · Generated: ${new Date().toLocaleDateString('en-KE')}`;
   _rcCertHeader(doc,_eotLogo,W,[_eotSub],'END-OF-TERM CLASS PERFORMANCE REPORT');
 
   // Stats
@@ -23329,7 +23361,7 @@ async function handleImportFile(file){
     buildColumnMapping();
     showImportPreview(rows,dupes);
   }catch(err){
-    _setImportStatus(`<div style="font-size:12px;color:var(--red)">❌ Error: ${err.message}</div>`);
+    _setImportStatus(`<div style="font-size:12px;color:var(--red)">❌ Error: ${_hx(err.message)}</div>`);
   }
 }
 window.handleImportFile=handleImportFile;
@@ -24209,7 +24241,7 @@ async function _qeSyncPendingLocalDrafts(){
     notify(`☁️ Synced ${synced} offline Quick Entry draft${synced>1?'s':''} to the database — still awaiting final submission.`,'success',6000);
     if(document.getElementById('view-quickentry')?.classList.contains('active')){
       const statusEl = document.getElementById('qe-save-status');
-      if(statusEl && _qeCompound) statusEl.innerHTML = `☁️ Synced ${new Date().toLocaleTimeString()} — awaiting final submission`;
+      if(statusEl && _qeCompound) statusEl.innerHTML = `☁️ Synced ${new Date().toLocaleTimeString('en-KE')} — awaiting final submission`;
     }
   }
 }
@@ -24952,8 +24984,8 @@ window._esaWatchBroadcast = _esaWatchBroadcast;
 function _esaBuildBroadcastMessage(sess){
   const who      = sess.name || 'A user';
   const student  = sess.studentName || 'a student';
-  const gradeTxt = sess.grade ? ` in <strong>${sess.grade}</strong>` : '';
-  let html = `<strong>${who}</strong> opened Edit Score for <strong>${student}</strong>${gradeTxt}.`;
+  const gradeTxt = sess.grade ? ` in <strong>${_hx(sess.grade)}</strong>` : '';
+  let html = `<strong>${_hx(who)}</strong> opened Edit Score for <strong>${_hx(student)}</strong>${gradeTxt}.`;
   if(sess.currentField){
     const valTxt = sess.currentValue ? ` — entering <strong>${sess.currentValue}</strong>` : '';
     html += `<br><span style="color:var(--orange);font-size:12px">🖊️ Currently editing <strong>${sess.currentField}</strong>${valTxt}</span>`;
@@ -25148,8 +25180,8 @@ function _esaRenderLiveList(){
     return `<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-md)">
       ${_av}
       <div style="flex:1;min-width:0">
-        <div style="font-size:12px;font-weight:700;color:var(--text)">${s.name||'User'}</div>
-        <div style="font-size:11px;color:var(--text3);display:flex;align-items:center;gap:6px">${s.studentName?makePhotoAvatar(s.studentName, s.grade||'', 'stu-av-sm', 'width:20px;height:20px;border-radius:6px;font-size:9px'):''}<span>${s.studentName||'a student'}${s.grade?' · '+s.grade:''} · started ${since}</span></div>
+        <div style="font-size:12px;font-weight:700;color:var(--text)">${_hx(s.name||'User')}</div>
+        <div style="font-size:11px;color:var(--text3);display:flex;align-items:center;gap:6px">${s.studentName?makePhotoAvatar(s.studentName, s.grade||'', 'stu-av-sm', 'width:20px;height:20px;border-radius:6px;font-size:9px'):''}<span>${_hx(s.studentName||'a student')}${s.grade?' · '+_hx(s.grade):''} · started ${since}</span></div>
         <div style="font-size:11px;color:var(--orange);font-weight:600;margin-top:2px">${statusHtml}</div>
       </div>
     </div>`;
@@ -25223,7 +25255,7 @@ function _qeWatchActiveSessions(){
       if(!sess) return;
       const who  = sess.name || 'A teacher';
       const what = sess.compound || sess.grade || 'an exam';
-      _esaQueueHtmlBroadcast(`<strong>${who}</strong> opened Quick Entry for <strong>${what}</strong>.`);
+      _esaQueueHtmlBroadcast(`<strong>${_hx(who)}</strong> opened Quick Entry for <strong>${_hx(what)}</strong>.`);
     });
     _qeKnownFlatKeys = new Set(flatKeys);
   }, ()=>{ /* offline — badge just stops updating, non-critical */ });
@@ -25374,7 +25406,7 @@ window._qeJumpToSession = _qeJumpToSession;
 function _qeSharedBannerHtml(by, time){
   const byWho = by ? ` by <strong>${_qeEsc(by)}</strong>` : '';
   const audit = isAdvancedAdmin ? ` <a href="#" onclick="event.preventDefault();event.stopPropagation();_qeOpenEntryAudit()" style="font-weight:700;text-decoration:underline;white-space:nowrap">🔍 View full audit</a>` : '';
-  return `📝 Restored the shared draft — last edited${byWho} at <strong>${new Date(time).toLocaleString()}</strong>. Keep entering scores below; every teacher on this exam sees the same live sheet.${audit}`;
+  return `📝 Restored the shared draft — last edited${byWho} at <strong>${new Date(time).toLocaleString('en-KE')}</strong>. Keep entering scores below; every teacher on this exam sees the same live sheet.${audit}`;
 }
 
 /** Appends one audit record per score that actually changed (who, when, previous → new). Fire-and-forget and kept
@@ -25431,7 +25463,7 @@ async function _qeOpenEntryAudit(){
 
   const teachers = [...new Set([...held.map(h=>h.by), ...log.map(l=>l.by || 'Unknown')])].sort();
   const subjects = [...new Set([...held.map(h=>h.sj), ...log.map(l=>l.sj)])].sort();
-  const fmt = t => t ? new Date(t).toLocaleString() : '—';
+  const fmt = t => t ? new Date(t).toLocaleString('en-KE') : '—';
   const E = _qeEsc;
 
   const stat = teachers.map(tn=>{
@@ -25515,7 +25547,7 @@ function _qeWatchSharedDraft(examKey){
     const touched = _qePatchScoresIntoTable(merged, {protect:true});
     const statusEl = document.getElementById('qe-save-status');
     if(statusEl && touched && !/Editing/.test(statusEl.textContent)){
-      statusEl.innerHTML = `🔄 ${touched} score${touched>1?'s':''} synced${latestBy?` — ${latestBy}`:''} ${new Date().toLocaleTimeString()}`;
+      statusEl.innerHTML = `🔄 ${touched} score${touched>1?'s':''} synced${latestBy?` — ${latestBy}`:''} ${new Date().toLocaleTimeString('en-KE')}`;
     }
     // Same reasoning as _qeRefreshTableRealtime: another teacher's concurrent
     // keystrokes just landed in this sheet, so the missing-count hint and
@@ -26270,7 +26302,7 @@ async function loadQuickEntry(){
     if(draftTime){
       banner.style.display='block';
       banner.innerHTML = draftFromLocalOnly
-        ? `📴 Restored your <strong>offline</strong> draft from <strong>${new Date(draftTime).toLocaleString()}</strong> (not yet synced) — keep entering scores below.`
+        ? `📴 Restored your <strong>offline</strong> draft from <strong>${new Date(draftTime).toLocaleString('en-KE')}</strong> (not yet synced) — keep entering scores below.`
         : _qeSharedBannerHtml(draftBy, draftTime);
       banner.onclick = isAdvancedAdmin ? _qeOpenEntryAudit : null;      // Advanced Admin: click for the full audit
       banner.style.cursor = isAdvancedAdmin ? 'pointer' : '';
@@ -27471,7 +27503,7 @@ async function _qeRemoveSubjectFromSheet(subject){
   if(!_qeWasPending){ notify('⚠️ Subject columns can only be edited here for a brand-new (pending) exam.','warn'); return; }
   const ok = await showConfirm(
     '🗑️ Remove Subject Column?',
-    `Remove <strong>${subject}</strong> from this sheet?<br><br>
+    `Remove <strong>${_hx(subject)}</strong> from this sheet?<br><br>
      This only removes the column from <strong>this exam's sheet</strong> — it does <u>not</u> delete any "${subject}" scores already saved elsewhere in the database.`,
     '🗑️','Remove','btn-red'
   );
@@ -28911,7 +28943,7 @@ async function _qeSaveDraft(){
     // and clear its pendingSync flag.
     _qeWriteLocalDraft(draftKey, { grade: _qeGrade, compound: _qeCompound, scores, updatedAt, pendingSync: false });
     try{ _qeLogEntries(draftKey, scores, cellsToSave, updatedAt); }catch(e){}   // audit trail — best effort, never blocks or fails the save
-    if(statusEl) statusEl.innerHTML = `☁️ Synced ${new Date().toLocaleTimeString()} — awaiting final submission`;
+    if(statusEl) statusEl.innerHTML = `☁️ Synced ${new Date().toLocaleTimeString('en-KE')} — awaiting final submission`;
     return;
   }catch(e){
     console.warn('[QuickEntry] online draft write failed, falling back to local:', e?.code || e?.message || e);
@@ -30029,7 +30061,7 @@ function _scAge(dob,now){
 function _scDobText(dob){
   const n=_scNormDob(dob); if(!n) return '';
   const a=_scAge(n), p=n.split('-').map(Number);
-  const f=new Date(p[0],p[1]-1,p[2]).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
+  const f=new Date(p[0],p[1]-1,p[2]).toLocaleDateString('en-KE',{day:'numeric',month:'short',year:'numeric'});
   return f+(a?'  ·  '+a.y+' yrs'+(a.m?' '+a.m+' mths':''):'');
 }
 function _rcAgeText(student){
@@ -30649,7 +30681,7 @@ function _hcRowHtml(r){
     const homeCard = '<div class="hc-card hc-editable-contact" role="group" tabindex="0" aria-label="Home contact details. Click or press Enter to edit." onclick="hcEditContactCard(event,\''+dk+'\',\'home\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();hcEditContactCard(event,\''+dk+'\',\'home\')}"><h5>🏠 LEARNER / HOME</h5>'+kv('Birth Cert No',c.bc,true)+'<div class="hc-kv"><span>Date of Birth</span><span>'+(c.dob&&_scDobText(c.dob)?_hcEsc(_scDobText(c.dob)):'<span style="color:var(--text3)">—</span>')+'</span></div>'+kv('Home contact',c.home,false)+
         (c.home?'<div style="display:flex;gap:6px;margin-top:8px"><a class="hc-btn sm call" href="tel:+'+_hcIntl(c.home)+'" onclick="_hcStamp(\''+dk+'\',\'Call\')">📞 Call</a><button class="hc-btn sm wa" onclick="hcWA(\''+dk+'\',\'home\')">💬 WhatsApp</button><button class="hc-btn sm" onclick="hcToggleBad(\''+dk+'\',\'home\')">'+(c.bad&&c.bad.home?'✅ Restore':'🚫 Wrong no.')+'</button></div>':'')+
         '<div style="margin-top:10px"><button class="hc-btn sm" onclick="hcToggleIds(\''+dk+'\')">'+(show?'🙈 Hide IDs':'👁 Show IDs')+'</button> '+_hcVerBtn(dk,c)+'</div>'+
-        (c.updatedAt?'<div style="font-size:10px;color:var(--text3);margin-top:8px">Updated '+new Date(c.updatedAt).toLocaleDateString()+(c.updatedByName?' by '+_hcEsc(c.updatedByName):'')+'</div>':'')+
+        (c.updatedAt?'<div style="font-size:10px;color:var(--text3);margin-top:8px">Updated '+new Date(c.updatedAt).toLocaleDateString('en-KE')+(c.updatedByName?' by '+_hcEsc(c.updatedByName):'')+'</div>':'')+
       '</div>';
     const preferencesCard = '<div class="hc-card hc-editable-contact" role="group" tabindex="0" aria-label="Contact preferences. Click or press Enter to edit." onclick="hcEditContactCard(event,\''+dk+'\',\'preferences\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();hcEditContactCard(event,\''+dk+'\',\'preferences\')}"><h5>⚙️ CONTACT PREFERENCES</h5>'+kv('Primary contact',c.primary,false)+kv('Preferred method',c.preferredMethod,false)+kv('Preferred time',c.preferredTime,false)+kv('Language',c.lang,false)+kv('Messaging',c.optout==='Yes'?'Do not message — calls only':'Allowed',false)+'<div style="margin-top:6px">Notes: '+(c.note?_hcEsc(c.note):'<span style="color:var(--text3)">—</span>')+'</div></div>';
     const safetyCard='<div class="hc-card hc-editable-contact" role="group" tabindex="0" aria-label="Emergency contact and safeguarding. Click or press Enter to edit." onclick="hcEditContactCard(event,\''+dk+'\',\'safety\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();hcEditContactCard(event,\''+dk+'\',\'safety\')}"><h5>🆘 EMERGENCY &amp; SAFEGUARDING</h5>'+kv('Emergency contact',c.ecn,false)+kv('Phone',c.ecp,false)+kv('Relationship',c.ecr,false)+(c.ecp?'<div style="display:flex;gap:6px;margin-top:8px"><a class="hc-btn sm call" href="tel:+'+_hcIntl(c.ecp)+'" onclick="_hcStamp(\''+dk+'\',\'Call\')">📞 Call</a></div>':'')+(c.restrict?'<div style="color:var(--red);font-size:12px;font-weight:700;margin-top:8px">🛡️ '+_hcEsc(c.restrict)+'</div>':'<div style="color:var(--text3);font-size:11px;margin-top:8px">No release restriction recorded</div>')+'</div>';
@@ -30660,7 +30692,7 @@ function _hcRowHtml(r){
         const after=revisions[index-1]?revisions[index-1][1].fields:c;
         const changed=SC_FIELDS.filter(k=>String(v.fields&&v.fields[k]||'')!==String(after&&after[k]||'')).map(k=>_SC_LABEL[k]||k);
         const action={'staff edit':'Edit',import:'Import','parent submission':'Parent submission',restore:'Restore'}[v.action]||v.action||'Edit';
-        return '<div class="hc-kv" style="padding:6px 0;border-bottom:1px solid var(--border)"><span>'+new Date(v.at).toLocaleString()+' · '+_hcEsc(v.byName||'Staff')+' · '+_hcEsc(action)+(changed.length?' · changed: '+_hcEsc(changed.join(', ')):'')+'</span><button class="hc-btn sm" onclick="hcRestoreContactVersion(\''+dk+'\',\''+id+'\')">Restore</button></div>';
+        return '<div class="hc-kv" style="padding:6px 0;border-bottom:1px solid var(--border)"><span>'+new Date(v.at).toLocaleString('en-KE')+' · '+_hcEsc(v.byName||'Staff')+' · '+_hcEsc(action)+(changed.length?' · changed: '+_hcEsc(changed.join(', ')):'')+'</span><button class="hc-btn sm" onclick="hcRestoreContactVersion(\''+dk+'\',\''+id+'\')">Restore</button></div>';
       }).join(''):'<div style="color:var(--text3)">No contact changes recorded yet.</div>')+'</div>';
     more = '<div class="hc-more">'+
       '<div class="hc-card" style="grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>🏠 Home contact details</b><span style="color:var(--text3);font-size:11px">Select a contact card to edit its details</span></div>'+
@@ -30707,7 +30739,7 @@ async function hcRestoreContactVersion(dk,revisionId){
   const row=_hcByDk[dk], revision=row&&row.c.changeHistory&&row.c.changeHistory[revisionId];
   if(!row||!revision||!revision.fields) return;
   if(!_scCan(row.rec)){ notify('🔒 You cannot edit contacts for this learner.','error',5000); return; }
-  if(!confirm('Restore the contact details saved on '+new Date(revision.at).toLocaleString()+' for '+row.name+'?')) return;
+  if(!confirm('Restore the contact details saved on '+new Date(revision.at).toLocaleString('en-KE')+' for '+row.name+'?')) return;
   const fields={}; SC_FIELDS.forEach(k=>fields[k]=String(revision.fields[k]||''));
   const invalid=_scValid(fields);
   if(invalid){ notify('⚠️ This revision contains an invalid '+_SC_LABEL[invalid]+' and cannot be restored.','error',5000); return; }
@@ -30803,7 +30835,7 @@ async function hcDownloadPdf(){
     doc.setFontSize(10); doc.setFont(undefined,'bold'); doc.text('CLASS INFORMATION',20,53);
     doc.setFont(undefined,'normal'); doc.setFontSize(9);
     doc.text('Class: '+g, 20, 61);              doc.text('Learners: '+list.length, pw/2+5, 61);
-    doc.text('Generated: '+new Date().toLocaleDateString(), 20, 68); doc.text('With a phone number: '+withPhone, pw/2+5, 68);
+    doc.text('Generated: '+new Date().toLocaleDateString('en-KE'), 20, 68); doc.text('With a phone number: '+withPhone, pw/2+5, 68);
     doc.setFont(undefined,'bold'); doc.setFontSize(11); doc.text('PARENT / GUARDIAN CONTACTS',20,84);
     const body = list.map((r,i)=>{
       const nums=_hcNums(r.c);
@@ -30979,7 +31011,7 @@ function hcFamily(dk){
 }
 function _hcLastTxt(c){
   const l=c&&c.lastContact; if(!l||!l.at) return '🕘 Not contacted yet';
-  return '🕘 Last contact '+new Date(l.at).toLocaleDateString(undefined,{day:'numeric',month:'short'})+' · '+_hcEsc(l.via||'')+(l.outcome?' · '+_hcEsc(l.outcome):'')+(l.by?' · '+_hcEsc(l.by):'');
+  return '🕘 Last contact '+new Date(l.at).toLocaleDateString('en-KE',{day:'numeric',month:'short'})+' · '+_hcEsc(l.via||'')+(l.outcome?' · '+_hcEsc(l.outcome):'')+(l.by?' · '+_hcEsc(l.by):'');
 }
 function _hcToday(){ return new Date().toLocaleDateString('en-CA'); }
 async function _hcDbPatch(dk, patch){
@@ -31004,7 +31036,7 @@ async function _hcStamp(dk,via){
 function _hcHistCard(c){
   const h=Object.values((c&&c.history)||{}).sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,6);
   if(!h.length) return '';
-  return '<div class="hc-card"><h5>🕘 CONTACT HISTORY</h5>'+h.map(x=>'<div class="hc-kv" style="align-items:flex-start"><span>'+new Date(x.at).toLocaleDateString(undefined,{day:'numeric',month:'short'})+' · '+_hcEsc(x.via||'')+' · <b>'+_hcEsc(x.outcome||'')+'</b>'+(x.note?'<br><span style="color:var(--text3)">'+_hcEsc(x.note)+'</span>':'')+'</span><span style="color:var(--text3);font-size:10px;text-align:right">'+_hcEsc(x.by||'')+'</span></div>').join('')+'</div>';
+  return '<div class="hc-card"><h5>🕘 CONTACT HISTORY</h5>'+h.map(x=>'<div class="hc-kv" style="align-items:flex-start"><span>'+new Date(x.at).toLocaleDateString('en-KE',{day:'numeric',month:'short'})+' · '+_hcEsc(x.via||'')+' · <b>'+_hcEsc(x.outcome||'')+'</b>'+(x.note?'<br><span style="color:var(--text3)">'+_hcEsc(x.note)+'</span>':'')+'</span><span style="color:var(--text3);font-size:10px;text-align:right">'+_hcEsc(x.by||'')+'</span></div>').join('')+'</div>';
 }
 
 /* ── log contact modal ── */
@@ -31212,7 +31244,7 @@ async function hcDownloadPickupPdf(){
       doc.setFontSize(10); doc.setFont(undefined,'bold'); doc.text('CLASS INFORMATION',20,53);
       doc.setFont(undefined,'normal'); doc.setFontSize(9);
       doc.text('Class: '+g,20,61); doc.text('Learners: '+list.length,pw/2+5,61);
-      doc.text('Generated: '+new Date().toLocaleDateString(),20,68); doc.text('With authorised person(s): '+withPick,pw/2+5,68);
+      doc.text('Generated: '+new Date().toLocaleDateString('en-KE'),20,68); doc.text('With authorised person(s): '+withPick,pw/2+5,68);
       doc.setFont(undefined,'bold'); doc.setFontSize(10); doc.text('Check the National ID of every person before releasing a learner.',20,84);
       const body=list.map((r,i)=>{
         const pl=_hcPickupList(r.c);
@@ -31250,7 +31282,7 @@ async function hcCompletenessPdf(){
     doc.setFont(undefined,'normal'); doc.setFontSize(9);
     doc.text('Learners: '+all.n+'  |  Fully complete: '+cell(all.full,all.n),20,61);
     doc.text('Parents verified: '+cell(all.ver,all.n),20,68);
-    doc.text('Generated: '+new Date().toLocaleDateString(),pw/2+5,61); doc.text('Prepared by: '+(currentAdminName||'—'),pw/2+5,68);
+    doc.text('Generated: '+new Date().toLocaleDateString('en-KE'),pw/2+5,61); doc.text('Prepared by: '+(currentAdminName||'—'),pw/2+5,68);
     doc.setFont(undefined,'bold'); doc.setFontSize(11); doc.text('COMPLETENESS BY CLASS',20,84);
     const body=grades.map(g=>{ const s=stat(byGrade[g]); return [g,String(s.n),cell(s.phone,s.n),cell(s.bc,s.n),cell(s.pid,s.n),cell(s.pick,s.n),cell(s.ver,s.n),cell(s.full,s.n)]; });
     body.push(['TOTAL',String(all.n),cell(all.phone,all.n),cell(all.bc,all.n),cell(all.pid,all.n),cell(all.pick,all.n),cell(all.ver,all.n),cell(all.full,all.n)]);
@@ -31361,7 +31393,7 @@ function _hcRenderInbox(){
       if(pk) lines.push('<div class="hc-kv"><span>Pick-up persons</span><span><b>'+pk+' submitted</b> (replaces '+_hcPickupList(r.c).length+' on file)</span></div>');
       if(!lines.length) lines.push('<div style="color:var(--text3);font-size:12px">✔ The parent confirmed the details on file are still correct.</div>');
       return '<div class="hc-card" style="margin-bottom:8px"><div style="display:flex;gap:10px;align-items:center;margin-bottom:6px">'+_hcAv(r,38)+'<div style="flex:1;min-width:0"><div style="font-weight:800;color:var(--text)">'+_hcEsc(r.name)+' <span style="font-weight:500;color:var(--text3)">'+_hcEsc(r.grade)+'</span></div>'+
-        '<div style="font-size:11px;color:var(--text3)">From '+_hcEsc(s.parentName||s.parentEmail||'parent')+' ('+_hcEsc(s.submittedAs||'')+') · '+(s.submittedAt?new Date(s.submittedAt).toLocaleDateString():'')+'</div></div></div>'+
+        '<div style="font-size:11px;color:var(--text3)">From '+_hcEsc(s.parentName||s.parentEmail||'parent')+' ('+_hcEsc(s.submittedAs||'')+') · '+(s.submittedAt?new Date(s.submittedAt).toLocaleDateString('en-KE'):'')+'</div></div></div>'+
         lines.join('')+
         '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="hc-btn sm wa" onclick="hcSubApprove(\''+s.uid+'\',\''+s.k+'\')">✅ Approve &amp; apply</button><button class="hc-btn sm" onclick="hcSubReject(\''+s.uid+'\',\''+s.k+'\')">✖ Reject</button><button class="hc-btn sm" onclick="hcSubToggleIds(\''+s.uid+'\',\''+s.k+'\')">'+(show?'🙈 Hide IDs':'👁 Show IDs')+'</button></div></div>';
     }).join('')+(pend.length>6?'<div style="font-size:11px;color:var(--text3)">+ '+(pend.length-6)+' more — use the "Parent submission waiting" filter</div>':'')+'</div>';
@@ -33018,7 +33050,7 @@ async function drawBottomSection(d, yPos, student, pageWidth, pageHeight) {
     d.text('Class Teacher:', 20, SIG_Y);
     _microLine(d, 20, SIG_Y + 4, 60, _tok);
     d.setFontSize(6.5); d.setFont(undefined,'normal');
-    d.text('Signature & Date: ' + new Date().toLocaleDateString(), 20, SIG_Y + 8);
+    d.text('Signature & Date: ' + new Date().toLocaleDateString('en-KE'), 20, SIG_Y + 8);
 
     d.setFontSize(8.5); d.setFont(undefined,'bold');
     d.text('Head Teacher:', pageWidth / 2 + 20, SIG_Y);
@@ -33038,7 +33070,7 @@ async function drawBottomSection(d, yPos, student, pageWidth, pageHeight) {
 
     // Footer text
     d.setFontSize(6.5); d.setTextColor(128,128,128);
-    d.text(`Generated: ${new Date().toLocaleDateString()}  |  Verify: kanyadet-school-portal.web.app/verify.html`,
+    d.text(`Generated: ${new Date().toLocaleDateString('en-KE')}  |  Verify: kanyadet-school-portal.web.app/verify.html`,
         pageWidth / 2, FOOTER_TEXT_Y, { align: 'center' });
 
     // Graduation button — centred in the footer, between the Class Teacher and Head Teacher signatures (graduates only)
@@ -35322,7 +35354,7 @@ async function updateStudentFieldAdvanced(studentId, fieldName, row) {
         }
         
         NotificationManager.success(
-            `<strong>${studentName}  ${studentGrade} Assessment No ${AssessmentNo} </strong><br/>` +
+            `<strong>${_hx(studentName)}  ${_hx(studentGrade)} Assessment No ${AssessmentNo} </strong><br/>` +
             `<span style="font-size: 12px; opacity: 0.9;">✓ ${fieldName} updated successfully</span>`,
             10000
         );
@@ -35351,7 +35383,7 @@ async function updateStudentFieldAdvanced(studentId, fieldName, row) {
         
         NotificationManager.error(
             `<strong>Update Failed</strong><br/>` +
-            `<span style="font-size: 12px;">${error.message}</span>`,
+            `<span style="font-size: 12px;">${_hx(error.message)}</span>`,
             5000
         );
         
@@ -35729,7 +35761,7 @@ async function exportMissingDataToPdf() {
         _rcCompactHeader(doc, pageWidth, 22, {
             logo: _logoOk ? logoImg : null, logoX: 14, logoY: 2.5, logoS: 15,
             nameX: 34, nameY: 8.5, nameSize: 16, title: title, titleY: 14, sub: _termLineText, subY: 19.3,
-            right: [`Date: ${new Date().toLocaleDateString()}`, gradeInfo, `Total Students: ${totalStudents}`].concat(searchQuery ? [`Search: "${searchQuery}"`] : [])
+            right: [`Date: ${new Date().toLocaleDateString('en-KE')}`, gradeInfo, `Total Students: ${totalStudents}`].concat(searchQuery ? [`Search: "${searchQuery}"`] : [])
         });
     };
 
@@ -35919,7 +35951,7 @@ async function generateLeagueTable() {
     const drawPageHeader = () => {
         const gradeLabel = selectedGrade ? `Grade: ${selectedGrade}` : 'All Grades';
         _rcCompactHeader(doc, pageWidth, 18, { logo: logoRes.ok ? logoRes.img : null, logoX: 5, logoY: 2, logoS: 14,
-            nameY: 7.5, nameSize: 13, title: `CLASS LEAGUE TABLE  —  ${gradeLabel}  |  ${termLabel}  |  ${new Date().toLocaleDateString()}`, titleY: 13.5 });
+            nameY: 7.5, nameSize: 13, title: `CLASS LEAGUE TABLE  —  ${gradeLabel}  |  ${termLabel}  |  ${new Date().toLocaleDateString('en-KE')}`, titleY: 13.5 });
     };
 
     const dynamicSubjects = [...new Set(ranked.flatMap(({s}) => getSubjects_rc(s)))];
@@ -35967,7 +35999,7 @@ async function generateLeagueTable() {
     for (let i = 1; i <= totalPages; i++) {
         doc.setPage(i);
         doc.setFontSize(7); doc.setTextColor(150,150,150);
-        doc.text(`Page ${i} of ${totalPages}  |  Generated: ${new Date().toLocaleString()}`, pageWidth/2, doc.internal.pageSize.height - 4, { align: 'center' });
+        doc.text(`Page ${i} of ${totalPages}  |  Generated: ${new Date().toLocaleString('en-KE')}`, pageWidth/2, doc.internal.pageSize.height - 4, { align: 'center' });
     }
 
     const grade = selectedGrade ? `_${selectedGrade.replace(/\s/g,'')}` : '_AllGrades';
@@ -35999,7 +36031,7 @@ async function generateSubjectAnalysis() {
     const pageWidth = doc.internal.pageSize.width;
 
     const gradeLabel = selectedGrade || 'All Grades';
-    const _saSub = `${gradeLabel}  |  ${termLabel}  |  ${pool.length} students  |  ${new Date().toLocaleDateString()}`;
+    const _saSub = `${gradeLabel}  |  ${termLabel}  |  ${pool.length} students  |  ${new Date().toLocaleDateString('en-KE')}`;
     _rcCertHeader(doc, logoRes, pageWidth, [_saSub], 'SUBJECT ANALYSIS REPORT');
 
     const tableData = allSubjects.map(subj => {
@@ -36044,7 +36076,7 @@ async function generateSubjectAnalysis() {
     });
 
     doc.setFontSize(7); doc.setTextColor(150,150,150);
-    doc.text(`Generated: ${new Date().toLocaleString()}  |  https://kanyadet-school-portal.web.app/`,
+    doc.text(`Generated: ${new Date().toLocaleString('en-KE')}  |  https://kanyadet-school-portal.web.app/`,
         pageWidth/2, doc.internal.pageSize.height - 5, { align:'center' });
 
     const grade = selectedGrade ? `_${selectedGrade.replace(/\s/g,'')}` : '_AllGrades';
