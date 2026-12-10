@@ -571,6 +571,7 @@ body::after{
 
 /* fast-login bar always .on inside step-assessment */
 #step-assessment .fast-login-bar{display:flex!important;margin-bottom:18px;}
+#step-rail .step-item:first-child{display:none}
 
 /* ── GOOGLE SIGN-IN ── */
 .google-btn{
@@ -1391,6 +1392,11 @@ body::after{
   background:rgba(230,126,34,.12);border:1px solid rgba(230,126,34,.3);
   color:#e67e22;border-radius:10px;padding:1px 8px;font-size:9.5px;font-weight:700;
 }
+.legal-foot{font-size:.72rem;color:#667;margin:1rem 0 0;text-align:center;line-height:1.7}
+.legal-foot a{color:#1a5276;font-weight:700;cursor:pointer;text-decoration:none}
+.legal-consent{display:flex;gap:8px;align-items:flex-start;font-size:.76rem;color:#556;line-height:1.4;margin:0 0 .75rem;text-align:left}
+.legal-consent input{margin-top:2px;flex:none}
+.legal-consent a{color:#1a5276;font-weight:700;cursor:pointer}
 </style>
 </head>
 <body>
@@ -1531,12 +1537,35 @@ body::after{
       <h1>Student Portal</h1>
       <p>View your results &amp; download report cards</p>
     </div>
-      <div class="err-msg" id="err-msg-google"></div>
       <div id="offline-login-notice">📵 You're offline. <strong>Previous results</strong> can still be viewed if you were signed in before.</div>
-      <button class="google-btn" id="google-btn" onclick="doGoogleSignIn()">
-        <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#4285F4" d="M44.5 20H24v8.5h11.8C34.7 33.9 30 37 24 37c-7.2 0-13-5.8-13-13s5.8-13 13-13c3.1 0 5.9 1.1 8.1 2.9l6.4-6.4C34.6 4.1 29.6 2 24 2 11.8 2 2 11.8 2 24s9.8 22 22 22c11 0 21-8 21-21 0-1.3-.2-2.7-.5-5z"/><path fill="#34A853" d="M6.3 14.7l7 5.1C15.1 17 19.3 14 24 14c3.1 0 5.9 1.1 8.1 2.9l6.4-6.4C34.6 4.1 29.6 2 24 2 16 2 9.1 7.4 6.3 14.7z"/><path fill="#FBBC05" d="M24 46c5.5 0 10.5-1.9 14.4-5l-6.7-5.5C29.7 37 27 38 24 38c-5.9 0-10.9-4-12.7-9.5l-7 5.4C7.5 41.8 15.2 46 24 46z"/><path fill="#EA4335" d="M44.5 20H24v8.5h11.8c-1.6 4.3-5.6 7.5-10.8 7.5-3 0-5.7-1-7.8-2.6l-7 5.4C13.7 43.6 18.6 46 24 46c11 0 20-9 20-22 0-1.3-.2-2.7-.5-4z"/></svg>
-        Continue with Google
+      <h2>📋 Enter Your Details</h2>
+      <div class="err-msg" id="err-msg"></div>
+      <div class="fg">
+        <label>Assessment Number</label>
+        <div class="iw">
+          <span class="ii">🔢</span>
+          <input type="text" id="inp-asm" placeholder="e.g. B000107226" autocomplete="off" spellcheck="false">
+        </div>
+      </div>
+      <div class="fg">
+        <label>Your Access Code</label>
+        <div class="iw">
+          <span class="ii">🔑</span>
+          <input type="text" id="inp-name" placeholder="e.g. K7M2-9QXA" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="characters" maxlength="9">
+        </div>
+      </div>
+      <button class="login-btn" onclick="doLogin()">
+        <span id="login-btn-txt">🚀 View My Results</span>
       </button>
+      <div style="text-align:center;margin:12px 0 4px"><a style="color:#1a5276;font-weight:700;cursor:pointer;font-size:.9rem" onclick="openCodeHelp();return false">🔑 Forgot your code? Ask the school for help</a></div>
+      <details class="hint-box">
+        <summary style="cursor:pointer;font-weight:700">💡 How to log in</summary>
+        <p style="margin-top:8px">
+          Enter your <strong>Assessment Number</strong> (e.g. <code>B006458470</code>) and the <strong>8-character access code</strong> printed on the slip your school gave you.<br><br>
+          Lost your slip? Ask your class teacher for a new one.<br>
+          🔤 Uppercase or lowercase both work fine. Keep your code private. <a style="color:#1a5276;font-weight:700;cursor:pointer" onclick="showLegal('privacy');return false">Privacy notice</a>
+        </p>
+      </details>
      
     <div class="auth-links-title">Other portals</div>
     <div class="portal-grid">
@@ -1561,47 +1590,11 @@ body::after{
         <svg class="portal-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg>
       </a>
     </div>
+    <div class="legal-foot"><a onclick="showLegal('privacy');return false">Privacy notice</a> · <a onclick="showLegal('terms');return false">Terms of use</a> · <a onclick="showLegal('storage');return false">Device storage</a><br>© <span class="legal-year"></span> Kanyadet Primary &amp; Junior School</div>
     </div>
 
     <!-- ── STEP 2: Assessment details (shown after Google auth) ── -->
-    <div class="login-card" id="step-assessment" style="display:none">
-      <!-- Who's signed in -->
-      <div class="fast-login-bar on" id="fast-login-bar">
-        <div class="fl-av" id="fl-av">G</div>
-        <div class="fl-info">
-          <div class="fl-name" id="fl-name">Google User</div>
-          <div class="fl-email" id="fl-email"></div>
-        </div>
-        <button class="fl-switch" onclick="doGoogleSignOut()" title="Switch account">Switch</button>
-      </div>
-      <h2>📋 Enter Your Details</h2>
-      <div class="err-msg" id="err-msg"></div>
-      <div class="fg">
-        <label>Assessment Number</label>
-        <div class="iw">
-          <span class="ii">🔢</span>
-          <input type="text" id="inp-asm" placeholder="e.g. B000107226" autocomplete="off" spellcheck="false">
-        </div>
-      </div>
-      <div class="fg">
-        <label>Your Surname / Any Name in Your Full Name</label>
-        <div class="iw">
-          <span class="ii">👤</span>
-          <input type="text" id="inp-name" placeholder="e.g. Affline or Awino" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off">
-        </div>
-      </div>
-      <button class="login-btn" onclick="doLogin()">
-        <span id="login-btn-txt">🚀 View My Results</span>
-      </button>
-      <div class="hint-box">
-        <p>
-          💡 Enter your <strong>Assessment Number</strong> (e.g. <code>B006458470</code>)<br>
-          and <strong>any part of your registered name</strong>.<br><br>
-          Example: <em>OLILA ALICE STACY AWINO</em> → type <code>OLILA</code>, <code>ALICE</code> or <code>AWINO</code>.<br>
-          🔤 Uppercase or lowercase both work fine.
-        </p>
-      </div>
-    </div>
+    <div id="step-assessment" style="display:none"></div>
 
   </div>
   </div>
@@ -1626,10 +1619,10 @@ body::after{
           </div>
         </div>
         <div class="fg" style="flex:1;margin-bottom:0">
-          <label>Surname / Any Name</label>
+          <label>Access Code</label>
           <div class="iw">
-            <span class="ii">👤</span>
-            <input type="text" id="sw-name" placeholder="e.g. Awino" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="off">
+            <span class="ii">🔑</span>
+            <input type="text" id="sw-name" placeholder="e.g. K7M2-9QXA" autocomplete="off" spellcheck="false" autocorrect="off" autocapitalize="characters" maxlength="9">
           </div>
         </div>
         <button class="sw-go-btn" onclick="doSwitch()">
@@ -1862,10 +1855,10 @@ body::after{
 <!-- Firebase -->
 <script type="module">
   import { initializeApp, getApps } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
-  import { getDatabase, ref, get, onValue, query, orderByChild, equalTo }  from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
+  import { getDatabase, ref, get, onValue, query, orderByChild, equalTo, update, serverTimestamp }  from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
   import { getStorage, ref as sRef, getDownloadURL } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-storage.js';
   import { getAuth, signInAnonymously, signOut, GoogleAuthProvider, signInWithPopup, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
-  window._fb = { initializeApp, getApps, getDatabase, ref, get, onValue, query, orderByChild, equalTo, getAuth, signInAnonymously, signOut, GoogleAuthProvider, signInWithPopup, onAuthStateChanged };
+  window._fb = { initializeApp, getApps, getDatabase, ref, get, onValue, query, orderByChild, equalTo, update, serverTimestamp, getAuth, signInAnonymously, signOut, GoogleAuthProvider, signInWithPopup, onAuthStateChanged };
 </script>
 
 <script>
@@ -2040,6 +2033,7 @@ window.addEventListener('load', ()=>{
       showErr('Firebase init error: '+e.message); return;
     }
     document.getElementById('loader').style.display='none';
+    _initLogin();
     const saved = verifiedLearnerName ? null : sessionStorage.getItem('kss_recs');
     if(saved){
       try{ allRecs=JSON.parse(saved); activeIdx=allRecs.length-1; renderDash(); }
@@ -2130,16 +2124,40 @@ function showErr(m){
 }
 
 // ═══════════════════════════════════════════════════
+//  PUBLISHED RESULTS (code-based access)
+//  The school publishes each learner's results to studentView/{code}. Only someone holding the
+//  secret 8-character code (printed on the learner's slip) can read that one node; the master
+//  results database is no longer readable from this page.
+// ═══════════════════════════════════════════════════
+const VIEW_PATH = 'studentView';
+function _normCode(raw){ return String(raw||'').toUpperCase().replace(/[^A-Z0-9]/g,''); }
+async function fetchPublishedRecords(aNo, rawCode){
+  const code = _normCode(rawCode);
+  if(code.length !== 8) throw new Error('Enter the 8-character access code from your slip.');
+  const {ref, get} = window._fb;
+  await _ensureAuth();
+  const snap = await Promise.race([
+    get(ref(db, VIEW_PATH + '/' + code)),
+    new Promise((_,reject)=>setTimeout(()=>reject(new Error('Request timed out — check your connection and try again.')),15000))
+  ]);
+  const v = snap.val();
+  if(!v || String(v.asm||'').trim().toUpperCase() !== String(aNo||'').trim().toUpperCase()) return [];
+  const found = [];
+  const recs = v.records || {};
+  for(const key in recs){
+    const r = recs[key];
+    if(isEnrollmentOnlyResultRecord(r)) continue;
+    found.push({id:key, ...r});
+  }
+  return found;
+}
+
+// ═══════════════════════════════════════════════════
 //  LOGIN
 // ═══════════════════════════════════════════════════
 async function doLogin(){
-  // Must be signed in with Google first
-  if(!_googleUser){
-    _showStep1();
-    return;
-  }
   const aNo  = document.getElementById('inp-asm').value.trim();
-  const name = document.getElementById('inp-name').value.trim().toLowerCase();
+  const name = document.getElementById('inp-name').value.trim();
   if(!aNo||!name){ showErr('Please fill in both fields.'); return; }
 
   const btn = document.getElementById('login-btn-txt');
@@ -2168,47 +2186,9 @@ async function doLogin(){
 
   btn.textContent = '🔄 Searching…';
   try{
-    const {ref, query: fbQuery, orderByChild, equalTo, get} = window._fb;
-    const normalize = str => String(str||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
-    const matchName = (dbName, userInput) => {
-      const parts = normalize(dbName).split(/\s+/).filter(Boolean);
-      const words = normalize(userInput).split(/\s+/).filter(Boolean);
-      return words.length > 0 && words.every(w => parts.some(p => p.includes(w) || w.includes(p)));
-    };
-    // Try indexed query first; fall back to full scan if index missing
-    let data = null;
-    try{
-      const q = fbQuery(ref(db, DB_PATH), orderByChild('Assessment No'), equalTo(aNo));
-      const snap = await Promise.race([
-        get(q),
-        new Promise((_,reject)=>setTimeout(()=>reject(new Error('timeout')),12000))
-      ]);
-      data = snap.val();
-    }catch(e){ if(e.message!=='timeout') throw e; }
-    // Full scan fallback
-    if(!data){
-      btn.textContent = '🔄 Scanning…';
-      const snap2 = await Promise.race([
-        get(ref(db, DB_PATH)),
-        new Promise((_,reject)=>setTimeout(()=>reject(new Error('Request timed out — check your connection and try again.')),20000))
-      ]);
-      const all = snap2.val();
-      if(!all){ showErr('No records found. Check your Assessment Number.'); btn.textContent='🚀 View My Results'; return; }
-      data = {};
-      for(const k in all){
-        if(String(all[k]['Assessment No']||'').trim()===aNo) data[k]=all[k];
-      }
-      if(!Object.keys(data).length){ showErr('No records found. Check your Assessment Number.'); btn.textContent='🚀 View My Results'; return; }
-    }
-    const found = [];
-    for(const key in data){
-      const s = data[key];
-      if(isEnrollmentOnlyResultRecord(s)) continue;
-      if(matchName(s['Official Student Name'], name)) found.push({id:key,...s});
-    }
-
+    const found = await fetchPublishedRecords(aNo, name);
     if(found.length===0){
-      showErr('No match found. Check your Assessment Number and surname.');
+      showErr('No match found. Check your Assessment Number and access code.');
       btn.textContent='🚀 View My Results'; return;
     }
 
@@ -2232,7 +2212,7 @@ async function doLogin(){
 window.doLogin = doLogin;
 document.addEventListener('keydown', e=>{ 
   if(e.key==='Enter' && !document.getElementById('dashboard').classList.contains('on') 
-     && document.getElementById('step-assessment').style.display !== 'none') doLogin(); 
+     && document.getElementById('login-screen').style.display !== 'none') doLogin(); 
 });
 
 // ═══════════════════════════════════════════════════
@@ -2241,12 +2221,7 @@ document.addEventListener('keydown', e=>{
 function doSignOut(){
   sessionStorage.removeItem('kss_recs');
   allRecs=[]; activeIdx=0;
-  try{
-    const { getAuth, signOut } = window._fb;
-    signOut(getAuth()).catch(()=>{});
-  }catch(e){}
-  _googleUser = null;
-  _showStep1();
+  _showStep1();   // the anonymous session stays; the code is what protects the results
   closeSwitcher();
 
   document.getElementById('dashboard').classList.remove('on');
@@ -2273,7 +2248,7 @@ let _googleUser = null;
   const p = new URLSearchParams(window.location.search);
   const a = (p.get('a')||'').trim();
   const n = (p.get('n')||'').trim();
-  if(a && n) window._qrParams = {a, n};
+  if(a) window._qrParams = {a};
 })();
 
 // ── Step rail updater ──
@@ -2300,93 +2275,33 @@ function _setLoginStep(n){
   conns.forEach((c,i)=>{ if(c) c.classList.toggle('done', i < n); });
 }
 
-// Switch from Step 1 (Google) → Step 2 (assessment details)
-function _showStep2(user){
-  _googleUser = user;
-  const verifiedName = verifiedLearnerName;
-  verifiedLearnerName = '';
-  document.getElementById('fl-name').textContent  = user.displayName || 'Google User';
-  document.getElementById('fl-email').textContent = user.email || '';
-  const avEl = document.getElementById('fl-av');
-  if(user.photoURL){
-    avEl.innerHTML = `<img src="${user.photoURL}" alt="${user.displayName||'G'}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">`;
-  } else {
-    avEl.textContent = (user.displayName||'G')[0].toUpperCase();
-  }
-  const s1 = document.getElementById('step-google');
-  const s2 = document.getElementById('step-assessment');
-  s1.style.display = 'none';
-  s2.style.display = 'block';
-  s2.classList.remove('back-anim');
-  void s2.offsetWidth;
+// Single-step login: Assessment Number + access code (no Google step)
+function _showStep2(){ /* kept for compatibility: nothing to switch */ }
+function _showStep1(){
+  _googleUser = null;
   _setLoginStep(1);
-  // ── QR auto-login: if URL params present, fill fields and fire doLogin ──
-  if(window._qrParams && window._qrParams.a && window._qrParams.n){
-    document.getElementById('inp-asm').value  = window._qrParams.a;
-    document.getElementById('inp-name').value = window._qrParams.n;
-    notify('🔗 Opening results via QR code…','info',3000);
-    setTimeout(doLogin, 300);
-  } else if(verifiedName){
-    document.getElementById('inp-name').value = verifiedName;
-    notify('✅ Learner name from the verified card filled in. Enter the assessment number to view full insights.','info',6500);
-    setTimeout(()=>document.getElementById('inp-asm').focus(),100);
+  ['inp-asm','inp-name'].forEach(id=>{ const e=document.getElementById(id); if(e) e.value=''; });
+}
+async function _ensureAuth(){
+  const { getAuth, signInAnonymously } = window._fb;
+  const a = getAuth();
+  if(!a.currentUser){ await signInAnonymously(a); }
+  return a.currentUser;
+}
+function _initLogin(){
+  verifiedLearnerName = '';
+  _setLoginStep(1);
+  if(window._qrParams && window._qrParams.a){
+    document.getElementById('inp-asm').value = window._qrParams.a;
+    notify('🔗 Assessment number filled in. Enter your access code to continue.','info',4500);
+    setTimeout(()=>document.getElementById('inp-name').focus(),100);
   } else {
     setTimeout(()=>document.getElementById('inp-asm').focus(), 100);
   }
 }
-
-// Switch back to Step 1
-function _showStep1(){
-  _googleUser = null;
-  const s1 = document.getElementById('step-google');
-  const s2 = document.getElementById('step-assessment');
-  s2.classList.add('back-anim');
-  setTimeout(()=>{ s2.style.display='none'; s2.classList.remove('back-anim'); },380);
-  s1.style.display = 'block';
-  _setLoginStep(0);
-}
-
-async function doGoogleSignIn(){
-  const btn = document.getElementById('google-btn');
-  btn.disabled = true;
-  btn.innerHTML = `<svg width="18" height="18" viewBox="0 0 48 48"><path fill="#4285F4" d="M44.5 20H24v8.5h11.8C34.7 33.9 30 37 24 37c-7.2 0-13-5.8-13-13s5.8-13 13-13c3.1 0 5.9 1.1 8.1 2.9l6.4-6.4C34.6 4.1 29.6 2 24 2 11.8 2 2 11.8 2 24s9.8 22 22 22c11 0 21-8 21-21 0-1.3-.2-2.7-.5-5z"/><path fill="#34A853" d="M6.3 14.7l7 5.1C15.1 17 19.3 14 24 14c3.1 0 5.9 1.1 8.1 2.9l6.4-6.4C34.6 4.1 29.6 2 24 2 16 2 9.1 7.4 6.3 14.7z"/><path fill="#FBBC05" d="M24 46c5.5 0 10.5-1.9 14.4-5l-6.7-5.5C29.7 37 27 38 24 38c-5.9 0-10.9-4-12.7-9.5l-7 5.4C7.5 41.8 15.2 46 24 46z"/><path fill="#EA4335" d="M44.5 20H24v8.5h11.8c-1.6 4.3-5.6 7.5-10.8 7.5-3 0-5.7-1-7.8-2.6l-7 5.4C13.7 43.6 18.6 46 24 46c11 0 20-9 20-22 0-1.3-.2-2.7-.5-4z"/></svg>Signing in…`;
-  try{
-    const { getAuth, GoogleAuthProvider, signInWithPopup } = window._fb;
-    const result = await signInWithPopup(getAuth(), new GoogleAuthProvider());
-    _showStep2(result.user);
-  }catch(e){
-    if(e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request'){
-      const el = document.getElementById('err-msg-google');
-      el.textContent = '❌ Sign-in failed: ' + e.message;
-      el.classList.add('on');
-      setTimeout(()=>el.classList.remove('on'), 7000);
-    }
-  }finally{
-    btn.disabled = false;
-    btn.innerHTML = `<svg width="18" height="18" viewBox="0 0 48 48"><path fill="#4285F4" d="M44.5 20H24v8.5h11.8C34.7 33.9 30 37 24 37c-7.2 0-13-5.8-13-13s5.8-13 13-13c3.1 0 5.9 1.1 8.1 2.9l6.4-6.4C34.6 4.1 29.6 2 24 2 11.8 2 2 11.8 2 24s9.8 22 22 22c11 0 21-8 21-21 0-1.3-.2-2.7-.5-5z"/><path fill="#34A853" d="M6.3 14.7l7 5.1C15.1 17 19.3 14 24 14c3.1 0 5.9 1.1 8.1 2.9l6.4-6.4C34.6 4.1 29.6 2 24 2 16 2 9.1 7.4 6.3 14.7z"/><path fill="#FBBC05" d="M24 46c5.5 0 10.5-1.9 14.4-5l-6.7-5.5C29.7 37 27 38 24 38c-5.9 0-10.9-4-12.7-9.5l-7 5.4C7.5 41.8 15.2 46 24 46z"/><path fill="#EA4335" d="M44.5 20H24v8.5h11.8c-1.6 4.3-5.6 7.5-10.8 7.5-3 0-5.7-1-7.8-2.6l-7 5.4C13.7 43.6 18.6 46 24 46c11 0 20-9 20-22 0-1.3-.2-2.7-.5-4z"/></svg>Continue with Google`;
-  }
-}
-window.doGoogleSignIn = doGoogleSignIn;
-
-async function doGoogleSignOut(){
-  try{
-    const { getAuth, signOut } = window._fb;
-    await signOut(getAuth());
-  }catch(e){}
-  _showStep1();
-  notify('🔄 Signed out — choose a different Google account.','info',4000);
-}
-window.doGoogleSignOut = doGoogleSignOut;
-
-// On load: if already signed into Google, jump straight to Step 2
-function _watchAuthState(app){
-  const { getAuth, onAuthStateChanged } = window._fb;
-  onAuthStateChanged(getAuth(app), user=>{
-    if(user && !user.isAnonymous && user.providerData.some(p=>p.providerId==='google.com')){
-      _showStep2(user);
-    }
-  });
-}
+window.doGoogleSignIn = function(){};
+window.doGoogleSignOut = function(){};
+function _watchAuthState(app){ /* no Google session to watch */ }
 
 // ═══════════════════════════════════════════════════
 //  STUDENT SWITCHER
@@ -2435,14 +2350,14 @@ function _renderSwHistory(){
       : `<div class="sw-chip-av">${(entry.name[0]||'?').toUpperCase()}</div>`;
     chip.innerHTML = `${avHtml}<span>${entry.name.split(' ').slice(0,2).join(' ')}</span>`;
     chip.title = `${entry.name} · ${entry.asm}`;
-    chip.onclick = ()=>{ document.getElementById('sw-asm').value=entry.asm; document.getElementById('sw-name').value=entry.name.split(' ')[0]; doSwitch(); };
+    chip.onclick = ()=>{ document.getElementById('sw-asm').value=entry.asm; document.getElementById('sw-name').value=''; document.getElementById('sw-name').focus(); };
     el.appendChild(chip);
   });
 }
 
 async function doSwitch(){
   const aNo  = document.getElementById('sw-asm').value.trim();
-  const name = document.getElementById('sw-name').value.trim().toLowerCase();
+  const name = document.getElementById('sw-name').value.trim();
   const errEl = document.getElementById('sw-err');
   errEl.classList.remove('on');
   if(!aNo||!name){ errEl.textContent='❌ Fill in both fields.'; errEl.classList.add('on'); return; }
@@ -2451,37 +2366,8 @@ async function doSwitch(){
   btn.textContent = '🔄…';
 
   try{
-    const {ref, query:fbQuery, orderByChild, equalTo, get} = window._fb;
-    const norm=str=>String(str||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
-    const matchName=(dbName,userInput)=>{
-      const parts=norm(dbName).split(/\s+/).filter(Boolean);
-      const words=norm(userInput).split(/\s+/).filter(Boolean);
-      return words.length>0&&words.every(w=>parts.some(p=>p.includes(w)||w.includes(p)));
-    };
-    // Try indexed query first; fall back to full scan if index missing
-    let data=null;
-    try{
-      const q=fbQuery(ref(db,DB_PATH),orderByChild('Assessment No'),equalTo(aNo));
-      const snap=await Promise.race([get(q),new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),12000))]);
-      data=snap.val();
-    }catch(e){ if(e.message!=='timeout') throw e; }
-    // Full scan fallback
-    if(!data){
-      btn.textContent='🔄 Scanning…';
-      const snap2=await Promise.race([get(ref(db,DB_PATH)),new Promise((_,rej)=>setTimeout(()=>rej(new Error('Timed out.')),20000))]);
-      const all=snap2.val();
-      if(!all){ errEl.textContent='❌ No records found.'; errEl.classList.add('on'); btn.textContent='Go →'; return; }
-      data={};
-      for(const k in all){ if(String(all[k]['Assessment No']||'').trim()===aNo) data[k]=all[k]; }
-      if(!Object.keys(data).length){ errEl.textContent='❌ No records found.'; errEl.classList.add('on'); btn.textContent='Go →'; return; }
-    }
-    const found=[];
-    for(const key in data){
-      const s=data[key];
-      if(isEnrollmentOnlyResultRecord(s)) continue;
-      if(matchName(s['Official Student Name'],name)) found.push({id:key,...s});
-    }
-    if(!found.length){ errEl.textContent='❌ Name not matched.'; errEl.classList.add('on'); btn.textContent='Go →'; return; }
+    const found = await fetchPublishedRecords(aNo, name);
+    if(!found.length){ errEl.textContent='❌ No match. Check the assessment number and access code.'; errEl.classList.add('on'); btn.textContent='Go →'; return; }
     found.sort((a,b)=>{ const k=t=>{ const s=String(t['Term']||''); return ((s.match(/\b(20\d\d)\b/)||[])[1]||'0000')+((s.match(/\bterm[-\s]*(\d)/i)||[])[1]||'0'); }; return k(a).localeCompare(k(b)); });
     allRecs=found; activeIdx=found.length-1;
     sessionStorage.setItem('kss_recs', JSON.stringify(found));
@@ -3852,7 +3738,7 @@ function openShareModal(){
   // Generate QR code into the placeholder
   const qrBox = document.getElementById('share-qr-box');
   if(qrBox && window.QRCode){
-    const qrUrl = `https://Kanyadetschool.github.io/results/?a=${encodeURIComponent(rec['Assessment No']||'')}`;
+    const qrUrl = `https://kanyadet-school-admin.web.app/Report-Cards/Individual-student-portal.html?a=${encodeURIComponent(rec['Assessment No']||'')}`;
     new QRCode(qrBox, {
       text: qrUrl,
       width: 50,
@@ -4197,7 +4083,7 @@ const _authTips2 = [
   "See your results the moment they're released — assessments, grades and full report cards, all in one place.",
   "Enter your assessment number and any part of your name to look yourself up.",
   "Download or share your report card as soon as it's ready.",
-  "Sign in with Google once — switch between students anytime from the drawer.",
+  "Enter each learner’s code to switch between students anytime from the drawer.",
 ];
 let _authTipIdx2 = 0;
 function _renderAuthTipDots2(){
@@ -4222,5 +4108,179 @@ setInterval(_rotateAuthTip2, 4500);
 <script src="https://kanyadet-school-admin.web.app/js/nav-buttons.js"></script>
 
 
+<script>
+/* ── Legal notices: Privacy notice, Terms of use, Device storage (English / Kiswahili) ── */
+(function(){
+  var SCHOOL = 'Kanyadet Primary & Junior School', VER = 'Version 1 · December 2026';
+  var D = {
+    privacy:{
+      en:{ t:'Privacy notice', items:[
+        ['What we keep','Learners’ names, admission/assessment numbers, class, scores and report cards; teachers’ names, emails and sign-in records.'],
+        ['Why','To record, calculate and report assessment (CBC) results to the school and learners’ families.'],
+        ['Who can see it','Signed-in, authorised teachers and administrators, for their own classes. Parents see only their own child. Learners see only their own results, using the code on their slip.'],
+        ['How it is protected','Sign-in is required, access depends on role, and admin activity is logged. Cached profile data is removed from the device when you sign out. On a shared computer, always sign out.'],
+        ['Your rights','Under the Kenya Data Protection Act, 2019, you may ask to see, correct or delete data about you or your child. Contact the Head Teacher or the school office.']
+      ]},
+      sw:{ t:'Taarifa ya Faragha', items:[
+        ['Tunachohifadhi','Majina ya wanafunzi, nambari za usajili/tathmini, darasa, alama na kadi za ripoti; majina ya walimu, barua pepe na rekodi za kuingia.'],
+        ['Kwa nini','Kurekodi, kukokotoa na kuripoti matokeo ya tathmini (CBC) kwa shule na familia za wanafunzi.'],
+        ['Nani anaweza kuona','Walimu na wasimamizi walioidhinishwa waliojiunga, kwa madarasa yao pekee. Wazazi huona mtoto wao pekee. Wanafunzi huona matokeo yao pekee, kwa kutumia msimbo ulio kwenye karatasi yao.'],
+        ['Jinsi inavyolindwa','Kuingia kunahitajika, ufikiaji unategemea jukumu, na shughuli za wasimamizi zinarekodiwa. Data ya wasifu iliyohifadhiwa kwenye kifaa huondolewa unapotoka. Kwenye kompyuta ya pamoja, hakikisha umetoka (sign out).'],
+        ['Haki zako','Chini ya Sheria ya Ulinzi wa Data ya Kenya, 2019, unaweza kuomba kuona, kusahihisha au kufuta data yako au ya mtoto wako. Wasiliana na Mwalimu Mkuu au ofisi ya shule.']
+      ]}
+    },
+    terms:{
+      en:{ t:'Terms of use', items:[
+        ['Who may use the portal','Authorised staff of the school, approved parents, and learners using the code issued to them. The school may refuse or remove access at any time.'],
+        ['Your account','Keep your password, PIN or access code private. Do not let anyone else use your account or your signed-in device. Sign out on shared computers. Tell the Head Teacher at once if you think your account or code has been misused.'],
+        ['Acceptable use','Use the portal only for school work: recording, checking and reading assessment results. Do not try to see data you are not allowed to see, change another person’s records, bypass security, or upload harmful or unlawful material.'],
+        ['Learner data is confidential','Names, scores, photos and reports must not be shared outside school duties, posted online or sent to groups. Keep downloads and printouts safe and destroy them when no longer needed.'],
+        ['Monitoring','Sign-ins and changes to records are logged so mistakes can be traced and the portal kept safe.'],
+        ['Misuse and changes','Misuse may lead to loss of access and school disciplinary action. The school may update these terms; continuing to use the portal means you accept the update.']
+      ]},
+      sw:{ t:'Masharti ya Matumizi', items:[
+        ['Nani anaweza kutumia','Wafanyakazi walioidhinishwa wa shule, wazazi walioidhinishwa, na wanafunzi wanaotumia msimbo waliopewa. Shule inaweza kukataa au kuondoa ufikiaji wakati wowote.'],
+        ['Akaunti yako','Weka siri nenosiri, PIN au msimbo wako wa ufikiaji. Usimruhusu mtu mwingine kutumia akaunti yako au kifaa ulichoingia. Toka (sign out) kwenye kompyuta za pamoja. Mjulishe Mwalimu Mkuu mara moja ukidhani akaunti au msimbo wako umetumiwa vibaya.'],
+        ['Matumizi yanayokubalika','Tumia tovuti kwa kazi za shule pekee: kurekodi, kukagua na kusoma matokeo ya tathmini. Usijaribu kuona data usiyoruhusiwa kuona, kubadilisha rekodi za mtu mwingine, kukwepa usalama, wala kupakia vitu hatari au visivyo halali.'],
+        ['Data ya wanafunzi ni siri','Majina, alama, picha na ripoti havipaswi kushirikiwa nje ya kazi za shule, kuwekwa mtandaoni au kutumwa kwenye makundi. Hifadhi nakala zilizopakuliwa au kuchapishwa mahali salama na ziharibu ukiacha kuzihitaji.'],
+        ['Ufuatiliaji','Kuingia na mabadiliko ya rekodi hurekodiwa ili makosa yafuatiliwe na tovuti iwe salama.'],
+        ['Matumizi mabaya na mabadiliko','Matumizi mabaya yanaweza kusababisha kupoteza ufikiaji na hatua za kinidhamu za shule. Shule inaweza kusasisha masharti haya; ukiendelea kutumia tovuti, umekubali masasisho.']
+      ]}
+    },
+    storage:{
+      en:{ t:'Device storage (cookies)', items:[
+        ['No advertising or tracking','This portal does not use advertising or tracking cookies.'],
+        ['What is stored on your device','Your sign-in and security settings (for example device unlock), display preferences such as theme, saved copies of results and profile data so pages load faster on slow internet, and scores you have entered but not yet synced.'],
+        ['Google Firebase','Our sign-in and database provider, Google Firebase, may keep its own sign-in data in your browser so you stay signed in.'],
+        ['Shared computers','Saved teacher profile data is removed when you sign out. Always sign out on a shared computer.'],
+        ['How to clear it','In your browser settings, clear site data for this website. You will be signed out, and any scores not yet synced will be lost.']
+      ]},
+      sw:{ t:'Hifadhi ya Kifaa (cookies)', items:[
+        ['Hakuna matangazo wala ufuatiliaji','Tovuti hii haitumii cookies za matangazo au za kufuatilia watumiaji.'],
+        ['Kinachohifadhiwa kwenye kifaa chako','Mipangilio ya kuingia na usalama (kwa mfano kufungua kwa alama ya kidole), mapendeleo ya mwonekano kama mandhari, nakala za matokeo na data ya wasifu ili kurasa zifunguke haraka mtandao ukiwa polepole, na alama ulizoingiza ambazo bado hazijatumwa.'],
+        ['Google Firebase','Mtoa huduma wetu wa kuingia na hifadhidata, Google Firebase, anaweza kuhifadhi data yake ya kuingia kwenye kivinjari chako ili uendelee kuwa umeingia.'],
+        ['Kompyuta za pamoja','Data ya wasifu wa mwalimu iliyohifadhiwa huondolewa unapotoka. Hakikisha umetoka kwenye kompyuta ya pamoja.'],
+        ['Jinsi ya kufuta','Kwenye mipangilio ya kivinjari chako, futa data ya tovuti hii. Utatolewa, na alama ambazo hazijatumwa zitapotea.']
+      ]}
+    }
+  };
+  var LBL = {
+    en:{ close:'Close', other:'Kiswahili', tabs:{ privacy:'Privacy', terms:'Terms of use', storage:'Device storage' } },
+    sw:{ close:'Funga', other:'English', tabs:{ privacy:'Faragha', terms:'Masharti', storage:'Hifadhi ya kifaa' } }
+  };
+  function esc(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function ensureStyle(){
+    if(document.getElementById('legal-style')) return;
+    var st=document.createElement('style'); st.id='legal-style';
+    st.textContent='#legal-modal,#codehelp-modal{align-items:flex-end!important}@media(min-width:600px){#legal-modal,#codehelp-modal{align-items:center!important}}'
+      +'.legal-sheet{background:var(--surface,#fff);color:var(--text,#1b2733);width:100%;max-width:520px;max-height:86vh;overflow:auto;border-radius:18px 18px 0 0;padding:8px 16px 16px;box-shadow:0 -10px 40px rgba(0,0,0,.35);font-size:14px;line-height:1.5;text-align:left;animation:legalUp .28s ease-out}'
+      +'@media(min-width:600px){.legal-sheet{border-radius:14px;padding:12px 18px 18px;box-shadow:0 20px 60px rgba(0,0,0,.35)}}'
+      +'.legal-grip{width:42px;height:4px;border-radius:2px;background:rgba(120,120,120,.4);margin:2px auto 10px}@media(min-width:600px){.legal-grip{display:none}}'
+      +'@keyframes legalUp{from{transform:translateY(100%)}to{transform:none}}@media(prefers-reduced-motion:reduce){.legal-sheet{animation:none}}'
+      +'.legal-sheet details{border:1px solid rgba(120,120,120,.28);border-radius:10px;margin:0 0 8px}'
+      +'.legal-sheet summary{cursor:pointer;font-weight:700;padding:10px 12px;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px}'
+      +'.legal-sheet summary::-webkit-details-marker{display:none}.legal-sheet summary::after{content:"▾";opacity:.6}.legal-sheet details[open] summary::after{content:"▴"}'
+      +'.legal-sheet details p{margin:0;padding:0 12px 11px}';
+    document.head.appendChild(st);
+  }
+  function closeModal(){ var m=document.getElementById('legal-modal'); if(m){ if(m._esc) document.removeEventListener('keydown',m._esc); m.remove(); } }
+  window.showLegal = function(kind, lang){
+    kind = D[kind] ? kind : 'privacy'; lang = lang === 'sw' ? 'sw' : 'en';
+    ensureStyle(); closeModal();
+    var d = D[kind][lang], L = LBL[lang];
+    var ov = document.createElement('div');
+    ov.id = 'legal-modal'; ov.setAttribute('role','dialog'); ov.setAttribute('aria-modal','true'); ov.setAttribute('aria-label', d.t);
+    ov.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(10,20,35,.55);display:flex;justify-content:center;';
+    var tabs = Object.keys(L.tabs).map(function(k){
+      var on = k === kind;
+      return '<button type="button" data-k="'+k+'" style="border:0;font:inherit;font-size:12px;font-weight:700;padding:5px 11px;border-radius:14px;cursor:pointer;background:'+(on?'#1a5276':'transparent')+';color:'+(on?'#fff':'#1a5276')+'">'+esc(L.tabs[k])+'</button>';
+    }).join('');
+    var body = d.items.map(function(x,i){ return '<details'+(i===0?' open':'')+'><summary>'+esc(x[0])+'</summary><p>'+esc(x[1])+'</p></details>'; }).join('');
+    var btn = 'border:1px solid #1a5276;border-radius:8px;font:inherit;font-size:13px;font-weight:700;padding:7px 14px;cursor:pointer;';
+    ov.innerHTML = '<div class="legal-sheet"><div class="legal-grip"></div>'
+      + '<div style="font-size:17px;font-weight:800">'+esc(d.t)+'</div>'
+      + '<div style="font-size:11px;opacity:.7;margin:2px 0 10px">'+esc(SCHOOL)+' · '+esc(VER)+'</div>'
+      + '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px">'+tabs+'</div>'+body
+      + '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button type="button" id="legal-lang" style="'+btn+'background:transparent;color:#1a5276">'+esc(L.other)+'</button><button type="button" id="legal-close" style="'+btn+'background:#1a5276;color:#fff">'+esc(L.close)+'</button></div></div>';
+    document.body.appendChild(ov);
+    ov.addEventListener('click', function(e){ if(e.target===ov) closeModal(); });
+    ov.querySelectorAll('[data-k]').forEach(function(b){ b.onclick=function(){ showLegal(b.getAttribute('data-k'), lang); }; });
+    document.getElementById('legal-lang').onclick = function(){ showLegal(kind, lang==='en'?'sw':'en'); };
+    document.getElementById('legal-close').onclick = closeModal;
+    ov._esc = function(e){ if(e.key==='Escape') closeModal(); };
+    document.addEventListener('keydown', ov._esc);
+    document.getElementById('legal-close').focus();
+  };
+  window._legalEnsureStyle = ensureStyle;
+  window.showPrivacyNotice = function(lang){ window.showLegal('privacy', lang); };
+
+  /* Consent: remembered on this device only */
+  var KEY = 'kps_legal_ok_v1';
+  window._legalAccepted = function(){ try{ return !!localStorage.getItem(KEY); }catch(e){ return false; } };
+  window._legalGate = function(checkboxId, report){
+    if(window._legalAccepted()) return true;
+    var cb = document.getElementById(checkboxId);
+    if(!cb || cb.offsetParent === null) return true;   // nothing to tick on this screen (e.g. returning-user lock screen), so don't block
+    if(cb.checked){ try{ localStorage.setItem(KEY, JSON.stringify({v:1,t:Date.now()})); }catch(e){} return true; }
+    report('Please tick the box to confirm you have read the Privacy notice and Terms of use.');
+    return false;
+  };
+  document.addEventListener('DOMContentLoaded', function(){
+    var y = String(new Date().getFullYear());
+    document.querySelectorAll('.legal-year').forEach(function(e){ e.textContent = y; });
+    if(window._legalAccepted()){ var w=document.getElementById('legal-consent-google-wrap'); if(w) w.style.display='none'; }
+  });
+})();
+</script>
+
+<script>
+/* ── Lost-code help: a request is queued for staff. Nothing is ever sent online; the school verifies the person and hands over a new slip. ── */
+(function(){
+  function esc(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function close(){ var m=document.getElementById('codehelp-modal'); if(m) m.remove(); }
+  window.openCodeHelp = function(){
+    close();
+    var asm = (document.getElementById('inp-asm')||{}).value || '';
+    var ov=document.createElement('div'); ov.id='codehelp-modal'; ov.setAttribute('role','dialog'); ov.setAttribute('aria-modal','true');
+    if(window._legalEnsureStyle) window._legalEnsureStyle();
+    ov.style.cssText='position:fixed;inset:0;z-index:2147482000;background:rgba(10,20,35,.55);display:flex;justify-content:center;';
+    var inp='width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #c9bfa3;border-radius:8px;font:inherit;font-size:13.5px;margin:2px 0 8px;background:#fff;color:#1b2733';
+    var lb='font-size:11px;font-weight:700;opacity:.85';
+    ov.innerHTML='<div class="legal-sheet" style="max-width:420px"><div class="legal-grip"></div>'
+     +'<div style="font-size:16px;font-weight:800;margin-bottom:2px">Forgot your access code?</div>'
+     +'<p style="margin:0 0 8px;font-size:12px;opacity:.8">Codes are never sent online. The school will contact you and hand over a new slip in person.</p>'
+     +'<label style="'+lb+'">Assessment Number</label><input id="ch-asm" style="'+inp+'" value="'+esc(asm)+'" autocomplete="off">'
+     +'<label style="'+lb+'">Learner’s full name</label><input id="ch-name" style="'+inp+'" autocomplete="off">'
+     +'<div style="display:flex;gap:8px"><div style="flex:1;min-width:0"><label style="'+lb+'">I am the</label><select id="ch-who" style="'+inp+'"><option>Learner</option><option>Parent / guardian</option></select></div>'
+     +'<div style="flex:1;min-width:0"><label style="'+lb+'">Phone</label><input id="ch-phone" type="tel" style="'+inp+'" autocomplete="off"></div></div>'
+     +'<div id="ch-msg" style="font-size:12px;min-height:14px;margin-bottom:6px"></div>'
+     +'<div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" id="ch-cancel" style="border:1px solid #1a5276;border-radius:8px;background:transparent;color:#1a5276;font:inherit;font-size:13px;font-weight:700;padding:6px 12px;cursor:pointer">Cancel</button><button type="button" id="ch-send" style="border:1px solid #1a5276;border-radius:8px;background:#1a5276;color:#fff;font:inherit;font-size:13px;font-weight:700;padding:6px 12px;cursor:pointer">Send request</button></div></div>';
+    document.body.appendChild(ov);
+    ov.addEventListener('click',function(e){ if(e.target===ov) close(); });
+    document.getElementById('ch-cancel').onclick=close;
+    document.getElementById('ch-send').onclick=submit;
+  };
+  async function submit(){
+    var msg=document.getElementById('ch-msg'), btn=document.getElementById('ch-send');
+    function say(t,ok){ msg.textContent=t; msg.style.color=ok?'#1e8449':'#a00'; }
+    var asm=document.getElementById('ch-asm').value.trim(), name=document.getElementById('ch-name').value.trim().replace(/\s+/g,' '), who=document.getElementById('ch-who').value, contact=who, phone=document.getElementById('ch-phone').value.trim();
+    if(asm.length<4){ say('Enter the Assessment Number.'); return; }
+    if(name.length<3){ say('Enter the learner’s full name.'); return; }
+    if(phone.replace(/\D/g,'').length<9){ say('Enter a phone number the school can call.'); return; }
+    btn.disabled=true; say('Sending…',true);
+    try{
+      var u=await _ensureAuth(), F=window._fb, key=asm.toUpperCase().replace(/[.#$\[\]\/]/g,'_'), up={};
+      up['codeRequests/'+key]={asm:asm.toUpperCase(), enteredName:name, who:who, contact:contact, phone:phone, uid:u.uid, createdAt:F.serverTimestamp(), status:'pending'};
+      up['codeRequestLocks/'+u.uid]=F.serverTimestamp();
+      await F.update(F.ref(db),up);
+      document.getElementById('codehelp-modal').firstChild.innerHTML='<div style="font-size:17px;font-weight:800;margin-bottom:8px">Request sent ✅</div><p style="margin:0 0 12px">Thank you. Please see your <b>class teacher or the school office</b> and bring something to show who you are (a parent or guardian with ID can come for you). A new slip is given in person.</p><div style="text-align:right"><button type="button" id="ch-done" style="border:1px solid #1a5276;border-radius:8px;background:#1a5276;color:#fff;font:inherit;font-size:13px;font-weight:700;padding:7px 14px;cursor:pointer">OK</button></div>';
+      document.getElementById('ch-done').onclick=close;
+    }catch(e){
+      btn.disabled=false;
+      say(/permission/i.test(String(e&&e.message))?'A request is already open for this learner, or you already sent one in the last 24 hours. Please see your class teacher.':'Could not send: '+(e&&e.message||e));
+    }
+  }
+})();
+</script>
 </body>
 </html>

@@ -1053,6 +1053,60 @@
         ".write": "auth != null && !data.exists()",
         ".validate": "newData.hasChildren(['uid','op','path','ts']) && newData.child('uid').val() === auth.uid && newData.child('path').isString() && newData.child('path').val().length < 300 && newData.child('ts').isNumber()"
       }
+    },
+    "studentTokens": {
+      ".read": "auth != null && root.child('staff').child(auth.uid).val() === 'admin'",
+      ".write": "auth != null && root.child('staff').child(auth.uid).val() === 'admin'"
+    },
+    "studentView": {
+      ".write": "auth != null && root.child('staff').child(auth.uid).val() === 'admin'",
+      "$code": {
+        ".read": "auth != null && $code.matches(/^[A-Z2-9]{8}$/)",
+        ".validate": "newData.hasChildren(['asm','records'])"
+      }
+    },
+    "codeRequests": {
+      ".read": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')",
+      "$key": {
+        ".write": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff') || (auth != null && !data.exists() && newData.exists() && newData.child('uid').val() === auth.uid && newData.child('status').val() === 'pending' && (!root.child('codeRequestLocks').child(auth.uid).exists() || root.child('codeRequestLocks').child(auth.uid).val() < now - 86400000))",
+        ".validate": "newData.hasChildren(['asm','enteredName','who','contact','phone','uid','createdAt','status'])",
+        "asm": {
+          ".validate": "newData.isString() && newData.val().length > 3 && newData.val().length < 40"
+        },
+        "enteredName": {
+          ".validate": "newData.isString() && newData.val().length > 2 && newData.val().length < 120"
+        },
+        "who": {
+          ".validate": "newData.isString() && newData.val().length < 40"
+        },
+        "uid": {
+          ".validate": "newData.isString()"
+        },
+        "createdAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "status": {
+          ".validate": "newData.isString() && newData.val().length < 20"
+        },
+        "$other": {
+          ".validate": "false"
+        },
+        "contact": {
+          ".validate": "newData.isString() && newData.val().length > 2 && newData.val().length < 80"
+        },
+        "phone": {
+          ".validate": "newData.isString() && newData.val().length > 8 && newData.val().length < 25"
+        }
+      }
+    },
+    "codeRequestLocks": {
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid && (!data.exists() || data.val() < now - 86400000) && newData.val() === now"
+      }
+    },
+    "codeRequestLog": {
+      ".read": "auth != null && root.child('staff').child(auth.uid).val() === 'admin'",
+      ".write": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')"
     }
   }
 }

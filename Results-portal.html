@@ -43,32 +43,128 @@ window._perfTime('⏱ TOTAL: page load → app ready');
 </script>
 <script>
 window._hx = window._hx || function(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); };
-window.showPrivacyNotice = function(lang){
-  lang = lang === 'sw' ? 'sw' : 'en';
-  var T = {
-    en:{ t:'Privacy notice', close:'Close', other:'Kiswahili', items:[
-      ['What we keep','Learners\u2019 names, admission/assessment numbers, class, scores and report cards; teachers\u2019 names, emails and sign-in records.'],
-      ['Why','To record, calculate and report assessment (CBC) results to the school and learners\u2019 families.'],
-      ['Who can see it','Signed-in, authorised teachers and administrators, for their own classes. Parents see only their own child.'],
-      ['How it is protected','Sign-in is required, access depends on role, and admin activity is logged. Cached profile data is removed from the device when you sign out. On a shared computer, always sign out.'],
-      ['Your rights','Under the Kenya Data Protection Act, 2019, you may ask to see, correct or delete data about you or your child. Contact the Head Teacher or the school office.']
-    ]},
-    sw:{ t:'Taarifa ya Faragha', close:'Funga', other:'English', items:[
-      ['Tunachohifadhi','Majina ya wanafunzi, nambari za usajili/tathmini, darasa, alama na kadi za ripoti; majina ya walimu, barua pepe na rekodi za kuingia.'],
-      ['Kwa nini','Kurekodi, kukokotoa na kuripoti matokeo ya tathmini (CBC) kwa shule na familia za wanafunzi.'],
-      ['Nani anaweza kuona','Walimu na wasimamizi walioidhinishwa waliojiunga, kwa madarasa yao pekee. Wazazi huona mtoto wao pekee.'],
-      ['Jinsi inavyolindwa','Kuingia kunahitajika, ufikiaji unategemea jukumu, na shughuli za wasimamizi zinarekodiwa. Data ya wasifu iliyohifadhiwa kwenye kifaa huondolewa unapotoka. Kwenye kompyuta ya pamoja, hakikisha umetoka (sign out).'],
-      ['Haki zako','Chini ya Sheria ya Ulinzi wa Data ya Kenya, 2019, unaweza kuomba kuona, kusahihisha au kufuta data yako au ya mtoto wako. Wasiliana na Mwalimu Mkuu au ofisi ya shule.']
-    ]}
-  }[lang];
-  var html = '<div style="text-align:left;font-size:.85rem;line-height:1.5">' + T.items.map(function(x){
-    return '<p style="margin:0 0 .65rem"><strong>' + x[0] + '</strong><br>' + x[1] + '</p>';
-  }).join('') + '</div>';
-  if (!window.Swal) { alert(T.t + '\n\n' + T.items.map(function(x){ return x[0] + ': ' + x[1]; }).join('\n\n')); return; }
-  Swal.fire({ title:T.t, html:html, confirmButtonText:T.close, showDenyButton:true, denyButtonText:T.other }).then(function(r){
-    if (r.isDenied) window.showPrivacyNotice(lang === 'en' ? 'sw' : 'en');
+/* ── Legal notices: Privacy notice, Terms of use, Device storage (English / Kiswahili) ── */
+(function(){
+  var SCHOOL = 'Kanyadet Primary & Junior School', VER = 'Version 1 · December 2026';
+  var D = {
+    privacy:{
+      en:{ t:'Privacy notice', items:[
+        ['What we keep','Learners’ names, admission/assessment numbers, class, scores and report cards; teachers’ names, emails and sign-in records.'],
+        ['Why','To record, calculate and report assessment (CBC) results to the school and learners’ families.'],
+        ['Who can see it','Signed-in, authorised teachers and administrators, for their own classes. Parents see only their own child. Learners see only their own results, using the code on their slip.'],
+        ['How it is protected','Sign-in is required, access depends on role, and admin activity is logged. Cached profile data is removed from the device when you sign out. On a shared computer, always sign out.'],
+        ['Your rights','Under the Kenya Data Protection Act, 2019, you may ask to see, correct or delete data about you or your child. Contact the Head Teacher or the school office.']
+      ]},
+      sw:{ t:'Taarifa ya Faragha', items:[
+        ['Tunachohifadhi','Majina ya wanafunzi, nambari za usajili/tathmini, darasa, alama na kadi za ripoti; majina ya walimu, barua pepe na rekodi za kuingia.'],
+        ['Kwa nini','Kurekodi, kukokotoa na kuripoti matokeo ya tathmini (CBC) kwa shule na familia za wanafunzi.'],
+        ['Nani anaweza kuona','Walimu na wasimamizi walioidhinishwa waliojiunga, kwa madarasa yao pekee. Wazazi huona mtoto wao pekee. Wanafunzi huona matokeo yao pekee, kwa kutumia msimbo ulio kwenye karatasi yao.'],
+        ['Jinsi inavyolindwa','Kuingia kunahitajika, ufikiaji unategemea jukumu, na shughuli za wasimamizi zinarekodiwa. Data ya wasifu iliyohifadhiwa kwenye kifaa huondolewa unapotoka. Kwenye kompyuta ya pamoja, hakikisha umetoka (sign out).'],
+        ['Haki zako','Chini ya Sheria ya Ulinzi wa Data ya Kenya, 2019, unaweza kuomba kuona, kusahihisha au kufuta data yako au ya mtoto wako. Wasiliana na Mwalimu Mkuu au ofisi ya shule.']
+      ]}
+    },
+    terms:{
+      en:{ t:'Terms of use', items:[
+        ['Who may use the portal','Authorised staff of the school, approved parents, and learners using the code issued to them. The school may refuse or remove access at any time.'],
+        ['Your account','Keep your password, PIN or access code private. Do not let anyone else use your account or your signed-in device. Sign out on shared computers. Tell the Head Teacher at once if you think your account or code has been misused.'],
+        ['Acceptable use','Use the portal only for school work: recording, checking and reading assessment results. Do not try to see data you are not allowed to see, change another person’s records, bypass security, or upload harmful or unlawful material.'],
+        ['Learner data is confidential','Names, scores, photos and reports must not be shared outside school duties, posted online or sent to groups. Keep downloads and printouts safe and destroy them when no longer needed.'],
+        ['Monitoring','Sign-ins and changes to records are logged so mistakes can be traced and the portal kept safe.'],
+        ['Misuse and changes','Misuse may lead to loss of access and school disciplinary action. The school may update these terms; continuing to use the portal means you accept the update.']
+      ]},
+      sw:{ t:'Masharti ya Matumizi', items:[
+        ['Nani anaweza kutumia','Wafanyakazi walioidhinishwa wa shule, wazazi walioidhinishwa, na wanafunzi wanaotumia msimbo waliopewa. Shule inaweza kukataa au kuondoa ufikiaji wakati wowote.'],
+        ['Akaunti yako','Weka siri nenosiri, PIN au msimbo wako wa ufikiaji. Usimruhusu mtu mwingine kutumia akaunti yako au kifaa ulichoingia. Toka (sign out) kwenye kompyuta za pamoja. Mjulishe Mwalimu Mkuu mara moja ukidhani akaunti au msimbo wako umetumiwa vibaya.'],
+        ['Matumizi yanayokubalika','Tumia tovuti kwa kazi za shule pekee: kurekodi, kukagua na kusoma matokeo ya tathmini. Usijaribu kuona data usiyoruhusiwa kuona, kubadilisha rekodi za mtu mwingine, kukwepa usalama, wala kupakia vitu hatari au visivyo halali.'],
+        ['Data ya wanafunzi ni siri','Majina, alama, picha na ripoti havipaswi kushirikiwa nje ya kazi za shule, kuwekwa mtandaoni au kutumwa kwenye makundi. Hifadhi nakala zilizopakuliwa au kuchapishwa mahali salama na ziharibu ukiacha kuzihitaji.'],
+        ['Ufuatiliaji','Kuingia na mabadiliko ya rekodi hurekodiwa ili makosa yafuatiliwe na tovuti iwe salama.'],
+        ['Matumizi mabaya na mabadiliko','Matumizi mabaya yanaweza kusababisha kupoteza ufikiaji na hatua za kinidhamu za shule. Shule inaweza kusasisha masharti haya; ukiendelea kutumia tovuti, umekubali masasisho.']
+      ]}
+    },
+    storage:{
+      en:{ t:'Device storage (cookies)', items:[
+        ['No advertising or tracking','This portal does not use advertising or tracking cookies.'],
+        ['What is stored on your device','Your sign-in and security settings (for example device unlock), display preferences such as theme, saved copies of results and profile data so pages load faster on slow internet, and scores you have entered but not yet synced.'],
+        ['Google Firebase','Our sign-in and database provider, Google Firebase, may keep its own sign-in data in your browser so you stay signed in.'],
+        ['Shared computers','Saved teacher profile data is removed when you sign out. Always sign out on a shared computer.'],
+        ['How to clear it','In your browser settings, clear site data for this website. You will be signed out, and any scores not yet synced will be lost.']
+      ]},
+      sw:{ t:'Hifadhi ya Kifaa (cookies)', items:[
+        ['Hakuna matangazo wala ufuatiliaji','Tovuti hii haitumii cookies za matangazo au za kufuatilia watumiaji.'],
+        ['Kinachohifadhiwa kwenye kifaa chako','Mipangilio ya kuingia na usalama (kwa mfano kufungua kwa alama ya kidole), mapendeleo ya mwonekano kama mandhari, nakala za matokeo na data ya wasifu ili kurasa zifunguke haraka mtandao ukiwa polepole, na alama ulizoingiza ambazo bado hazijatumwa.'],
+        ['Google Firebase','Mtoa huduma wetu wa kuingia na hifadhidata, Google Firebase, anaweza kuhifadhi data yake ya kuingia kwenye kivinjari chako ili uendelee kuwa umeingia.'],
+        ['Kompyuta za pamoja','Data ya wasifu wa mwalimu iliyohifadhiwa huondolewa unapotoka. Hakikisha umetoka kwenye kompyuta ya pamoja.'],
+        ['Jinsi ya kufuta','Kwenye mipangilio ya kivinjari chako, futa data ya tovuti hii. Utatolewa, na alama ambazo hazijatumwa zitapotea.']
+      ]}
+    }
+  };
+  var LBL = {
+    en:{ close:'Close', other:'Kiswahili', tabs:{ privacy:'Privacy', terms:'Terms of use', storage:'Device storage' } },
+    sw:{ close:'Funga', other:'English', tabs:{ privacy:'Faragha', terms:'Masharti', storage:'Hifadhi ya kifaa' } }
+  };
+  function esc(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function ensureStyle(){
+    if(document.getElementById('legal-style')) return;
+    var st=document.createElement('style'); st.id='legal-style';
+    st.textContent='#legal-modal,#codehelp-modal{align-items:flex-end!important}@media(min-width:600px){#legal-modal,#codehelp-modal{align-items:center!important}}'
+      +'.legal-sheet{background:var(--surface,#fff);color:var(--text,#1b2733);width:100%;max-width:520px;max-height:86vh;overflow:auto;border-radius:18px 18px 0 0;padding:8px 16px 16px;box-shadow:0 -10px 40px rgba(0,0,0,.35);font-size:14px;line-height:1.5;text-align:left;animation:legalUp .28s ease-out}'
+      +'@media(min-width:600px){.legal-sheet{border-radius:14px;padding:12px 18px 18px;box-shadow:0 20px 60px rgba(0,0,0,.35)}}'
+      +'.legal-grip{width:42px;height:4px;border-radius:2px;background:rgba(120,120,120,.4);margin:2px auto 10px}@media(min-width:600px){.legal-grip{display:none}}'
+      +'@keyframes legalUp{from{transform:translateY(100%)}to{transform:none}}@media(prefers-reduced-motion:reduce){.legal-sheet{animation:none}}'
+      +'.legal-sheet details{border:1px solid rgba(120,120,120,.28);border-radius:10px;margin:0 0 8px}'
+      +'.legal-sheet summary{cursor:pointer;font-weight:700;padding:10px 12px;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px}'
+      +'.legal-sheet summary::-webkit-details-marker{display:none}.legal-sheet summary::after{content:"▾";opacity:.6}.legal-sheet details[open] summary::after{content:"▴"}'
+      +'.legal-sheet details p{margin:0;padding:0 12px 11px}';
+    document.head.appendChild(st);
+  }
+  function closeModal(){ var m=document.getElementById('legal-modal'); if(m){ if(m._esc) document.removeEventListener('keydown',m._esc); m.remove(); } }
+  window.showLegal = function(kind, lang){
+    kind = D[kind] ? kind : 'privacy'; lang = lang === 'sw' ? 'sw' : 'en';
+    ensureStyle(); closeModal();
+    var d = D[kind][lang], L = LBL[lang];
+    var ov = document.createElement('div');
+    ov.id = 'legal-modal'; ov.setAttribute('role','dialog'); ov.setAttribute('aria-modal','true'); ov.setAttribute('aria-label', d.t);
+    ov.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(10,20,35,.55);display:flex;justify-content:center;';
+    var tabs = Object.keys(L.tabs).map(function(k){
+      var on = k === kind;
+      return '<button type="button" data-k="'+k+'" style="border:0;font:inherit;font-size:12px;font-weight:700;padding:5px 11px;border-radius:14px;cursor:pointer;background:'+(on?'#1a5276':'transparent')+';color:'+(on?'#fff':'#1a5276')+'">'+esc(L.tabs[k])+'</button>';
+    }).join('');
+    var body = d.items.map(function(x,i){ return '<details'+(i===0?' open':'')+'><summary>'+esc(x[0])+'</summary><p>'+esc(x[1])+'</p></details>'; }).join('');
+    var btn = 'border:1px solid #1a5276;border-radius:8px;font:inherit;font-size:13px;font-weight:700;padding:7px 14px;cursor:pointer;';
+    ov.innerHTML = '<div class="legal-sheet"><div class="legal-grip"></div>'
+      + '<div style="font-size:17px;font-weight:800">'+esc(d.t)+'</div>'
+      + '<div style="font-size:11px;opacity:.7;margin:2px 0 10px">'+esc(SCHOOL)+' · '+esc(VER)+'</div>'
+      + '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px">'+tabs+'</div>'+body
+      + '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button type="button" id="legal-lang" style="'+btn+'background:transparent;color:#1a5276">'+esc(L.other)+'</button><button type="button" id="legal-close" style="'+btn+'background:#1a5276;color:#fff">'+esc(L.close)+'</button></div></div>';
+    document.body.appendChild(ov);
+    ov.addEventListener('click', function(e){ if(e.target===ov) closeModal(); });
+    ov.querySelectorAll('[data-k]').forEach(function(b){ b.onclick=function(){ showLegal(b.getAttribute('data-k'), lang); }; });
+    document.getElementById('legal-lang').onclick = function(){ showLegal(kind, lang==='en'?'sw':'en'); };
+    document.getElementById('legal-close').onclick = closeModal;
+    ov._esc = function(e){ if(e.key==='Escape') closeModal(); };
+    document.addEventListener('keydown', ov._esc);
+    document.getElementById('legal-close').focus();
+  };
+  window._legalEnsureStyle = ensureStyle;
+  window.showPrivacyNotice = function(lang){ window.showLegal('privacy', lang); };
+
+  /* Consent: remembered on this device only */
+  var KEY = 'kps_legal_ok_v1';
+  window._legalAccepted = function(){ try{ return !!localStorage.getItem(KEY); }catch(e){ return false; } };
+  window._legalGate = function(checkboxId, report){
+    if(window._legalAccepted()) return true;
+    var cb = document.getElementById(checkboxId);
+    if(!cb || cb.offsetParent === null) return true;   // nothing to tick on this screen (e.g. returning-user lock screen), so don't block
+    if(cb.checked){ try{ localStorage.setItem(KEY, JSON.stringify({v:1,t:Date.now()})); }catch(e){} return true; }
+    report('Please tick the box to confirm you have read the Privacy notice and Terms of use.');
+    return false;
+  };
+  document.addEventListener('DOMContentLoaded', function(){
+    var y = String(new Date().getFullYear());
+    document.querySelectorAll('.legal-year').forEach(function(e){ e.textContent = y; });
+    if(window._legalAccepted()){ var w=document.getElementById('legal-consent-google-wrap'); if(w) w.style.display='none'; }
   });
-};
+})();
 // ── Service Worker registration (offline app-shell caching) ──────────────
 if ('serviceWorker' in navigator) {
   // Update banner: when a new sw.js (bumped CACHE_VERSION) takes over a page that was already
@@ -2919,6 +3015,19 @@ body, #login-screen{
   background-image:var(--pat1),var(--pat2);
   background-size:480px,330px;background-position:0 0,170px 90px;
 }
+.swal2-container{z-index:100002!important}
+.sp-grp{border:1px solid var(--border);border-radius:12px;margin:0 0 8px;background:var(--surface)}
+.sp-grp>summary{cursor:pointer;font-weight:700;font-size:13px;padding:11px 14px;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sp-grp>summary::-webkit-details-marker{display:none}
+.sp-grp>summary::after{content:'▾';opacity:.6}
+.sp-grp[open]>summary::after{content:'▴'}
+.sp-body{padding:0 14px 12px}
+.sp-badge{margin-left:auto;font-size:11px;font-weight:700;color:#b03a2e}
+.legal-foot{font-size:.71rem;color:var(--text2);margin:1rem 0 0;text-align:center;line-height:1.7}
+.legal-foot a{color:var(--blue-lt);font-weight:700;cursor:pointer;text-decoration:none}
+.legal-consent{display:flex;gap:8px;align-items:flex-start;font-size:.74rem;color:var(--text2);line-height:1.4;margin:0 0 .75rem;text-align:left}
+.legal-consent input{margin-top:2px;flex:none}
+.legal-consent a{color:var(--blue-lt);font-weight:700;cursor:pointer}   /* SweetAlert above the sign-in screen and other overlays */
 .swal2-popup{
   background-image:var(--pat1),var(--pat2)!important;
   background-size:480px,330px!important;background-position:0 0,170px 90px!important;
@@ -3369,6 +3478,7 @@ body, #login-screen{
       Add another account
     </button>
     <div class="login-err" id="login-err-lock"></div>
+    <div class="legal-foot"><a onclick="showLegal('privacy');return false">Privacy notice</a> · <a onclick="showLegal('terms');return false">Terms of use</a> · <a onclick="showLegal('storage');return false">Device storage</a><br>© <span class="legal-year"></span> Kanyadet Primary &amp; Junior School</div>
     <div class="auth-switch" style="margin-top:.9rem;">
       <a href="./Report-Cards/Individual-student-portal.html">🎓 Students Portal →</a>
     </div>
@@ -3419,6 +3529,7 @@ body, #login-screen{
     <div class="auth-subtitle">Sign in to access the exam results portal.</div>
     <div class="login-err" id="login-err"></div>
 
+    <label class="legal-consent" id="legal-consent-google-wrap"><input type="checkbox" id="legal-consent-google"><span>I have read the <a onclick="showLegal('privacy');return false">Privacy notice</a> and <a onclick="showLegal('terms');return false">Terms of use</a>.</span></label>
     <button id="sign-in-google-btn" class="auth-submit-btn" style="background:linear-gradient(135deg,var(--blue-dk),#0c1e33);">
       <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.18 1.48-4.97 2.36-8.16 2.36-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
       Continue with Google
@@ -3432,7 +3543,7 @@ body, #login-screen{
       Continue with Email
     </button>
 
-    <p style="font-size:.71rem;color:var(--text2);margin:1rem 0 0;text-align:center;"><a href="#" onclick="showPrivacyNotice();return false;" style="color:var(--blue-lt);font-weight:700;">Privacy notice · Taarifa ya Faragha</a></p>
+    <div class="legal-foot"><a onclick="showLegal('privacy');return false">Privacy notice</a> · <a onclick="showLegal('terms');return false">Terms of use</a> · <a onclick="showLegal('storage');return false">Device storage</a><br>© <span class="legal-year"></span> Kanyadet Primary &amp; Junior School</div>
     <div class="auth-switch" style="margin-top:1.1rem;">
       <a href="./Report-Cards/Individual-student-portal.html">🎓 Students Portal →</a>
     </div>
@@ -3551,11 +3662,13 @@ body, #login-screen{
         </button>
       </div>
 
+      <label class="legal-consent" id="eauth-consent-wrap" style="display:none"><input type="checkbox" id="eauth-consent"><span>I have read the <a onclick="showLegal('privacy');return false">Privacy notice</a> and <a onclick="showLegal('terms');return false">Terms of use</a>.</span></label>
       <button type="button" id="eauth-submit-btn">Sign In</button>
 
       <div class="eauth-links eauth-links-center">
         <a id="eauth-forgot-link">Forgot password?</a>
       </div>
+      <div class="legal-foot"><a onclick="showLegal('privacy');return false">Privacy notice</a> · <a onclick="showLegal('terms');return false">Terms of use</a> · <a onclick="showLegal('storage');return false">Device storage</a><br>© <span class="legal-year"></span> Kanyadet Primary &amp; Junior School</div>
     </div>
   </div>
 
@@ -4578,6 +4691,14 @@ setInterval(function(){ if(!document.hidden) _rotateAuthTip(); }, 5000);
                 </span>
                 <span class="settings-tile-arrow">›</span>
               </button>
+              <button class="settings-tile" data-target="legal-section" data-kw="legal privacy terms of use acceptable use cookies device storage copyright consent data protection" onclick="openSettingsModal('legal-section','⚖️ Legal &amp; Privacy')">
+                <span class="settings-tile-icon">⚖️</span>
+                <span class="settings-tile-body">
+                  <span class="settings-tile-title">Legal &amp; Privacy</span>
+                  <span class="settings-tile-desc">Privacy notice, terms of use, device storage</span>
+                </span>
+                <span class="settings-tile-arrow">›</span>
+              </button>
               <button class="settings-tile" id="tile-backup" style="display:none" data-target="backup-section" data-kw="backup export download save copy json" onclick="openSettingsModal('backup-section','💾 Data Backup')">
                 <span class="settings-tile-icon">💾</span>
                 <span class="settings-tile-body">
@@ -4668,6 +4789,14 @@ setInterval(function(){ if(!document.hidden) _rotateAuthTip(); }, 5000);
                 <span class="settings-tile-body">
                   <span class="settings-tile-title">Term Automations <em class="cc-badge">Advanced</em></span>
                   <span class="settings-tile-desc">Scheduled term locks &amp; deadline reminders</span>
+                </span>
+                <span class="settings-tile-arrow">›</span>
+              </button>
+              <button class="settings-tile" id="tile-student-publish" style="display:none" data-target="student-publish-section" data-kw="student portal publish results access code slip pin learner secret" onclick="openSettingsModal('student-publish-section','🎓 Student Portal Codes')">
+                <span class="settings-tile-icon">🎓</span>
+                <span class="settings-tile-body">
+                  <span class="settings-tile-title">Student Portal Codes <em class="cc-badge">Advanced</em></span>
+                  <span class="settings-tile-desc">Publish results to learners and print access-code slips</span>
                 </span>
                 <span class="settings-tile-arrow">›</span>
               </button>
@@ -4787,6 +4916,34 @@ setInterval(function(){ if(!document.hidden) _rotateAuthTip(); }, 5000);
             <div class="setting-row" style="gap:8px;flex-wrap:wrap"><select class="cc-in" id="bk-mode" style="width:auto" onchange="bkAnalyse()"><option value="merge">Merge — add missing, update changed</option><option value="replace">Replace — also remove records not in the file</option></select><select class="cc-in" id="bk-lock" style="width:auto" onchange="bkAnalyse()"><option value="skip">Skip locked terms</option><option value="include">Include locked terms</option></select></div>
             <div class="setting-row" style="display:block;line-height:2"><label><input type="checkbox" id="bk-nodes" onchange="bkAnalyse()"> Also restore settings &amp; access data (grading scale, term locks, extra subjects, contacts, staff access list…)</label><br><label><input type="checkbox" id="bk-users" onchange="bkAnalyse()"> Also restore staff profile fields (roles, grades, permissions — never passwords, 2-step data or sign-in times)</label></div>
             <div class="setting-row" style="gap:8px;flex-wrap:wrap"><button class="btn btn-blue btn-sm" onclick="bkVerify()">🔍 Verify file (no changes)</button><button class="btn btn-red btn-sm" id="bk-apply" disabled onclick="bkApply()">♻️ Restore now</button><button class="btn btn-sm" id="bk-undo" disabled onclick="bkRollback()">↩️ Undo last restore</button></div>
+          </div>
+          <div class="settings-section" id="legal-section">
+            <h3 class="settings-section-title">Legal &amp; Privacy</h3>
+            <div class="setting-row"><div class="setting-info"><h4>Privacy notice</h4><p>What data the portal keeps, why, and your rights.</p></div><button class="btn btn-outline btn-sm" onclick="showLegal('privacy')">View</button></div>
+            <div class="setting-row"><div class="setting-info"><h4>Terms of use</h4><p>Who may use the portal and what is acceptable.</p></div><button class="btn btn-outline btn-sm" onclick="showLegal('terms')">View</button></div>
+            <div class="setting-row"><div class="setting-info"><h4>Device storage</h4><p>What the portal saves in your browser. No advertising cookies.</p></div><button class="btn btn-outline btn-sm" onclick="showLegal('storage')">View</button></div>
+            <p style="font-size:11px;color:var(--text2);margin-top:8px">© <span class="legal-year"></span> Kanyadet Primary &amp; Junior School</p>
+          </div>
+          <div class="settings-section" id="student-publish-section">
+            <h3 class="settings-section-title">Student Portal Codes</h3>
+            <p style="font-size:12px;color:var(--text2);margin:0 0 10px">Learners log in with their Assessment Number plus a secret 8-character code. Open a group below.</p>
+            <details class="sp-grp" open><summary>🚀 Publish results &amp; code slips</summary><div class="sp-body">
+              <p style="font-size:12px;color:var(--text2);margin:0 0 8px">Publishing copies each learner’s term records to a private page that only their code can open. Press <b>Publish</b> whenever results change; new learners get a code automatically and existing codes never change.</p>
+              <div class="setting-row" style="gap:8px;flex-wrap:wrap;align-items:center"><label for="sp-who" style="font-size:12px;color:var(--text2)">Who</label><select class="cc-in" id="sp-who" style="width:auto" onchange="spCount()"><option value="current">Current learners</option><option value="alumni">Alumni (graduates)</option><option value="left">Left / transferred</option><option value="all">Everyone</option></select><label for="sp-grade" style="font-size:12px;color:var(--text2)">Grade</label><select class="cc-in" id="sp-grade" style="width:auto" onchange="spCount()"></select><span id="sp-count" style="font-size:12px;color:var(--text2)"></span></div>
+              <p id="sp-status" style="font-size:12px;color:var(--text2);margin:8px 0;min-height:18px"></p>
+              <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-blue btn-sm" id="sp-publish-btn" onclick="spPublish()">🚀 Publish results</button><button class="btn btn-blue btn-sm" onclick="spPdf()">📥 Download slips (PDF)</button><button class="btn btn-outline btn-sm" onclick="spSlips()">🖨️ Print code slips</button><button class="btn btn-outline btn-sm" onclick="spCsv()">📄 Download codes (CSV)</button><button class="btn btn-red btn-sm" onclick="spUnpublishAll()">⛔ Take everything down</button></div>
+            </div></details>
+            <details class="sp-grp" id="sp-req-grp"><summary>📨 Lost-code requests <span id="sp-req-count" class="sp-badge"></span></summary><div class="sp-body">
+              <p style="font-size:12px;color:var(--text2);margin:0 0 8px">Learners who forgot their code ask from the student portal. Nothing is sent online: check who they are, then hand over a new slip.</p>
+              <div id="sp-reqs" style="margin:6px 0 8px"></div><button class="btn btn-outline btn-sm" onclick="spRequests()">🔄 Refresh requests</button>
+            </div></details>
+            <details class="sp-grp"><summary>🔁 Re-issue a leaked or lost code</summary><div class="sp-body">
+              <div class="setting-row" style="gap:8px;flex-wrap:wrap;align-items:center"><div class="setting-info"><p>Enter the learner’s Assessment Number. The old code stops working at once and a new slip (PDF) is made.</p></div><input class="cc-in" id="sp-reissue-asm" placeholder="Assessment No" autocomplete="off" style="width:170px"><button class="btn btn-red btn-sm" onclick="spReissue()">🔁 Re-issue code</button></div>
+            </div></details>
+            <details class="sp-grp"><summary>🧹 Retire old access</summary><div class="sp-body">
+              <div class="setting-row" style="gap:8px;flex-wrap:wrap;align-items:center"><div class="setting-info"><p>Removes codes and published pages for learners who left, and for alumni who graduated before the year below. Run it once a year, in January.</p></div><label for="sp-keep-year" style="font-size:12px;color:var(--text2)">Keep alumni from</label><input class="cc-in" id="sp-keep-year" type="number" min="2020" max="2100" style="width:90px"><button class="btn btn-red btn-sm" onclick="spCleanup()">🧹 Retire old access</button></div>
+            </div></details>
+            <p style="font-size:11px;color:var(--text2);margin-top:8px">Treat the slips and the CSV like passwords: hand each slip to its learner only, and delete the CSV afterwards.</p>
           </div>
           <div class="settings-section" id="grade-scale-section">
             <h3 class="settings-section-title">Grading Scale</h3>
@@ -6650,7 +6807,7 @@ function _applyPhotoToAvatar(el, src, name, grade, gender) {
     if (el.dataset.clickManaged !== '1') {
       el.style.cursor = 'pointer';
       el.title = (name ? name+' — ' : '') + 'click to view photo';
-      el.onclick = (e) => { e.stopPropagation(); const _em = _photoMeta(name, el.dataset.studentId||''); openStudentPhotoLightbox(src, name, _em.grade||grade, _em.gender||gender); };
+      el.onclick = (e) => { e.stopPropagation(); openStudentPhotoLightbox(src, name, grade, gender); };
     }
 }
 
@@ -6810,8 +6967,7 @@ function makePhotoAvatar(name, grade, wrapClass, extraStyle='', studentId=''){
       const latest = (typeof getLatestStudentRecord === 'function') ? getLatestStudentRecord(name, studentId) : null;
       const latestGrade  = latest ? gShort(latest['Grade']||latest['Term']||'') : (grade ? gShort(grade) : '');
       const latestGender = latest ? (latest['Gender']||'') : '';
-      const _em = _photoMeta(name, studentId, latest);
-      _applyPhotoToAvatar(el, src, name, _em.grade||latestGrade, _em.gender||latestGender);
+      _applyPhotoToAvatar(el, src, name, latestGrade, latestGender);
     });
   });
   return html;
@@ -6886,8 +7042,7 @@ function injectPhoto(elemId, name, grade, studentId=''){
     const latest = (typeof getLatestStudentRecord === 'function') ? getLatestStudentRecord(name, studentId) : null;
     const latestGrade  = latest ? gShort(latest['Grade']||latest['Term']||'') : (grade ? gShort(grade) : '');
     const latestGender = latest ? (latest['Gender']||'') : '';
-    const _em = _photoMeta(name, studentId, latest);
-    _applyPhotoToAvatar(el2, src, name, _em.grade||latestGrade, _em.gender||latestGender);
+    _applyPhotoToAvatar(el2, src, name, latestGrade, latestGender);
   });
 }
 
@@ -7486,36 +7641,6 @@ function getLatestStudentRecord(name, studentId){
   return candidates.reduce((latest, r) =>
     (!latest || _qeCompoundOrderKey(getRecordTerm(r)).localeCompare(_qeCompoundOrderKey(getRecordTerm(latest))) > 0) ? r : latest
   , null);
-}
-
-/** Grade + gender for the student-photo pop-up, taken from ENROLLMENT (the master learner list).
- *  Matched by Assessment No (spelling-proof match key), falling back to the name. Grade is promotion-aware.
- *  Returns {grade:'', gender:''} when Enrollment is not loaded or has no value, so callers can fall back. */
-let _enrMetaRoot = null, _enrMetaByNo = new Map(), _enrMetaByName = new Map();
-function _photoMeta(name, studentId, rec){
-  const out = { grade:'', gender:'' };
-  try{
-    if(!_enrollCore || !window._enrollmentRoot) return out;
-    if(_enrMetaRoot !== window._enrollmentRoot){
-      const byNo = new Map(), byName = new Map();
-      _enrollCore.enrollmentRows(window._enrollmentRoot).rows.forEach(r=>{
-        const mk = _enrollCore.enrollmentMatchKey(r['Assessment No']);
-        if(mk) byNo.set(mk, r);
-        const nk = String(r['Official Student Name']||'').trim().toLowerCase().replace(/\s+/g,' ');
-        if(nk && !byName.has(nk)) byName.set(nk, r);
-      });
-      _enrMetaByNo = byNo; _enrMetaByName = byName; _enrMetaRoot = window._enrollmentRoot;
-    }
-    const self = rec || (studentId ? allData.find(x=>x.id===studentId) : null);
-    const asm = self && self['Assessment No'];
-    let row = asm ? _enrMetaByNo.get(_enrollCore.enrollmentMatchKey(asm)) : null;
-    if(!row && name) row = _enrMetaByName.get(String(name).trim().toLowerCase().replace(/\s+/g,' '));
-    if(!row) return out;
-    out.grade = gShort(row['Grade']||row['Class']||'') || '';
-    const g = String(row['Gender']||row['gender']||row['Sex']||'').trim();
-    out.gender = /^m/i.test(g) ? 'M' : /^f/i.test(g) ? 'F' : g;
-  }catch(e){}
-  return out;
 }
 
 function barColor(score){
@@ -9056,6 +9181,7 @@ async function _mandatoryPasskeySetup(user, email) {
 async function _googleSignIn() {
   const err = document.getElementById('login-err');
   if (err) { err.classList.remove('on'); }
+  if (!_legalGate('legal-consent-google', m => { if (err) { err.textContent = m; err.classList.add('on'); } })) return;
   const btn = document.getElementById('sign-in-google-btn');
   if (btn) { btn.disabled = true; btn.textContent = '⏳ Opening Google…'; }
   try {
@@ -9102,6 +9228,8 @@ function _setEauthMode(mode){
   if (err) { err.classList.remove('on'); err.textContent = ''; }
   if (tabSignin) { tabSignin.classList.toggle('active', mode === 'signin'); tabSignin.setAttribute('aria-selected', mode === 'signin'); }
   if (tabSignup) { tabSignup.classList.toggle('active', mode === 'signup'); tabSignup.setAttribute('aria-selected', mode === 'signup'); }
+  const consentWrap = document.getElementById('eauth-consent-wrap');
+  if (consentWrap) consentWrap.style.display = (mode === 'signup' && !_legalAccepted()) ? '' : 'none';
   if (mode === 'signup') {
     if (signupExtra)  signupExtra.style.display  = '';
     if (signupExtra2) signupExtra2.style.display = '';
@@ -9211,6 +9339,7 @@ async function _eauthSubmit() {
     if (!subject)                { _eauthShowError('Enter your main subject.'); return; }
     if (password.length < 6)    { _eauthShowError('Password must be at least 6 characters.'); return; }
     if (password !== confirmPw) { _eauthShowError('Passwords do not match.'); return; }
+    if (!_legalGate('eauth-consent', _eauthShowError)) return;
     extraProfile = { firstName: fname, lastName: lname, name: `${fname} ${lname}`, phone, staffId, subject };
   }
 
@@ -16619,7 +16748,7 @@ function viewStudent(id){
         const img=_avEl.querySelector('img');
         if(img && img.src){
           const _latest = getLatestStudentRecord(_name, rec.id) || rec;
-          { const _em=_photoMeta(_name, rec.id, _latest); openStudentPhotoLightbox(img.src, _name, _em.grade||gShort(_latest['Grade']||_latest['Term']||''), _em.gender||_latest['Gender']||''); }
+          openStudentPhotoLightbox(img.src, _name, gShort(_latest['Grade']||_latest['Term']||''), _latest['Gender']||'');
         }
         else _copyHandler();
       };
@@ -19709,6 +19838,7 @@ function openSettingsModal(elId, title){
   if(elId==='firebase-config-section') ccDbStatus();
   if(elId==='restore-section') bkReset();
   if(elId==='grade-scale-section') gsRender();
+  if(elId==='student-publish-section' && typeof spInit==='function') spInit();
   if(elId==='admin-account-section' && typeof maRender==='function') maRender();
   var _st=document.getElementById('settings-content-store');
   if(_st) Array.prototype.slice.call(body.children).forEach(function(c){ if(c!==el) _st.appendChild(c); });
@@ -19796,7 +19926,7 @@ window.ccRefresh=ccRefresh; window.ccSetChip=ccSetChip; window.ccTrackUse=ccTrac
 ══════════════════════════════════════════ */
 function _ccAdv(){ return typeof isAdvancedAdmin!=='undefined' && isAdvancedAdmin===true; }
 function _ccGateTiles(){
-  ['tile-backup','tile-maint','tile-bulk-perms','tile-term-wizard','tile-term-auto','tile-temp-access','tile-sec-status','tile-sessions','tile-access-attempts','tile-grade-scale','tile-restore','nav-teacherperf'].forEach(function(id){
+  ['tile-backup','tile-maint','tile-bulk-perms','tile-term-wizard','tile-term-auto','tile-temp-access','tile-sec-status','tile-sessions','tile-access-attempts','tile-grade-scale','tile-student-publish','tile-restore','nav-teacherperf'].forEach(function(id){
     var t=document.getElementById(id); if(!t) return;
     var want=_ccAdv()?'':'none'; if(t.style.display!==want) t.style.display=want;
   });
@@ -20143,7 +20273,7 @@ async function sessLoad(){
 setInterval(function(){ var p=document.getElementById('se-list'); if(p&&p.offsetParent) sessLoad(); },20000);
 window.sessLoad=sessLoad; window.ccMirrorPasskey=ccMirrorPasskey;
 /* ── Access Attempts: logged to RTDB /access_attempts (write-once, admin-read per database rules) ── */
-var _CC_ADV_SECTIONS=['backup-section','maint-section','bulk-perms-section','term-wizard-section','term-auto-section','temp-access-section','sec-status-section','sessions-section','access-attempts-section','grade-scale-section','restore-section'];
+var _CC_ADV_SECTIONS=['backup-section','maint-section','bulk-perms-section','term-wizard-section','term-auto-section','temp-access-section','sec-status-section','sessions-section','access-attempts-section','grade-scale-section','student-publish-section','restore-section'];
 var _ccAttemptSeen={};
 function _ccLogAttempt(op,path){
   try{
@@ -22435,7 +22565,7 @@ function openRecordsModal(masterId){
         const img=recAvEl.querySelector('img');
         if(img && img.src){
           const _latest = getLatestStudentRecord(name, masterId) || entry;
-          { const _em=_photoMeta(name, masterId, _latest); openStudentPhotoLightbox(img.src, name, _em.grade||gShort(_latest['Grade']||_latest['Term']||''), _em.gender||_latest['Gender']||''); }
+          openStudentPhotoLightbox(img.src, name, gShort(_latest['Grade']||_latest['Term']||''), _latest['Gender']||'');
         }
         else _copyHandler();
       };
@@ -23215,7 +23345,7 @@ function openProgressModal(masterId){
         const img=pmAv.querySelector('img');
         if(img && img.src){
           const _latest = getLatestStudentRecord(name, masterId) || entry;
-          { const _em=_photoMeta(name, masterId, _latest); openStudentPhotoLightbox(img.src, name, _em.grade||gShort(_latest['Grade']||_latest['Term']||''), _em.gender||_latest['Gender']||''); }
+          openStudentPhotoLightbox(img.src, name, gShort(_latest['Grade']||_latest['Term']||''), _latest['Gender']||'');
         }
         else _copyHandler();
       };
@@ -37201,5 +37331,312 @@ return { ENROLLMENT_NODE, enrollmentAssessmentNo, enrollmentKey, enrollmentMatch
 </script>
 <script src="https://kanyadet-school-admin.web.app/js/nav-buttons.js"></script>
 
+
+<script>
+/* ── Student Portal Codes: publish results to studentView/{code} + printable slips ──
+   studentTokens/{assessmentNo} -> { code, name, grade }   (admin-only)
+   studentView/{code}           -> { asm, name, grade, records{...} } (readable only by someone who knows the code) */
+(function(){
+  var ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';           // no 0/O/1/I/L
+  var PORTAL_URL = 'https://kanyadet-school-admin.web.app/Report-Cards/Individual-student-portal.html';
+  var _learners = [];
+  function fb(){ return window._fb; }
+  function key(a){ return String(a).trim().replace(/[.#$\[\]\/]/g,'_'); }
+  function newCode(taken){
+    for(var tries=0; tries<50; tries++){
+      var out='', buf=new Uint8Array(24), i=0; crypto.getRandomValues(buf);
+      while(out.length<8 && i<buf.length){ if(buf[i]<248) out += ALPHA[buf[i]%31]; i++; }
+      if(out.length===8 && !taken[out]) return out;
+    }
+    throw new Error('Could not generate a unique code');
+  }
+  function fmt(c){ return c.slice(0,4)+'-'+c.slice(4); }
+  function termKey(r){ var t=String(r.Term||''); return ((t.match(/\b(20\d\d)\b/)||[])[1]||'0000')+((t.match(/term[-\s]*(\d)/i)||[])[1]||'0'); }
+  function inactiveSet(){ try{ return _enrollCore.inactiveMatchKeys(window._enrollmentRoot); }catch(e){ return new Set(); } }
+  function classify(asm, inact){
+    try{
+      if(_graduateInfo(asm)) return 'alumni';
+      var set=inact||inactiveSet();
+      if(set.has(_enrollCore.enrollmentMatchKey(asm))) return 'left';
+    }catch(e){}
+    return 'current';
+  }
+  function collect(){
+    var by={}, INACT=inactiveSet();
+    (typeof allData!=='undefined'?allData:[]).forEach(function(r){
+      var a=String(r['Assessment No']||'').trim(); if(!a || isEnrollmentOnlyResultRecord(r)) return;
+      (by[a]=by[a]||[]).push(r);
+    });
+    return Object.keys(by).map(function(a){
+      var recs=by[a].slice().sort(function(x,y){return termKey(x).localeCompare(termKey(y));});
+      var last=recs[recs.length-1];
+      var st=classify(a,INACT), gi=st==='alumni'?_graduateInfo(a):null;
+      return {asm:a, name:String(last['Official Student Name']||'').trim(), grade:gShort(last['Grade']), recs:recs, status:st, gradYear:(gi&&gi.year)||0};
+    }).sort(function(x,y){ return x.grade.localeCompare(y.grade,undefined,{numeric:true}) || x.name.localeCompare(y.name); });
+  }
+  function chosen(){ var g=document.getElementById('sp-grade').value, w=document.getElementById('sp-who').value; return _learners.filter(function(l){ return (g==='all' || l.grade===g) && (w==='all' || l.status===w); }); }
+  function status(t){ var e=document.getElementById('sp-status'); if(e) e.textContent=t||''; }
+  window.spCount=function(){ var e=document.getElementById('sp-count'); if(e) e.textContent=chosen().length+' learner'+(chosen().length===1?'':'s'); };
+  window.spInit=function(){
+    _learners=collect();
+    var sel=document.getElementById('sp-grade'), grades=[];
+    _learners.forEach(function(l){ if(grades.indexOf(l.grade)<0) grades.push(l.grade); });
+    sel.innerHTML='<option value="all">All grades</option>'+grades.map(function(g){ return '<option value="'+_hx(g)+'">'+_hx(g)+'</option>'; }).join('');
+    var ky=document.getElementById('sp-keep-year'); if(ky && !ky.value) ky.value=new Date().getFullYear()-1;
+    status(''); spCount(); if(typeof spRequests==='function') spRequests();
+  };
+  window.spPublish=async function(){
+    if(!_ccAdv()){ notify('⛔ Advanced Admin only.','error'); return; }
+    var list=chosen(); if(!list.length){ notify('No learners with results in this selection.','warn'); return; }
+    var ok=await showConfirm('Publish results','Publish <b>'+list.length+'</b> learner'+(list.length===1?'':'s')+' ('+_hx(document.getElementById('sp-grade').selectedOptions[0].textContent)+') to the student portal? Learners with a code will see these results straight away.','🚀','Publish','btn-blue');
+    if(!ok) return;
+    var btn=document.getElementById('sp-publish-btn'); btn.disabled=true;
+    try{
+      var F=fb(), tokSnap=await F.get(F.ref(db,'studentTokens')), tokens=tokSnap.val()||{}, taken={}, made=0;
+      Object.keys(tokens).forEach(function(k){ if(tokens[k]&&tokens[k].code) taken[tokens[k].code]=true; });
+      var CH=25, done=0;
+      for(var i=0;i<list.length;i+=CH){
+        var up={};
+        list.slice(i,i+CH).forEach(function(l){
+          var k=key(l.asm), code=tokens[k]&&tokens[k].code;
+          if(!code){ code=newCode(taken); taken[code]=true; made++; }
+          var recs={};
+          l.recs.forEach(function(r){ var c=Object.assign({},r); var id=c.id; delete c.id; recs[id]=c; });
+          up['studentView/'+code]={asm:l.asm, name:l.name, grade:l.grade, publishedAt:Date.now(), records:recs};
+          up['studentTokens/'+k]={code:code, name:l.name, grade:l.grade, asm:l.asm, createdAt:(tokens[k]&&tokens[k].createdAt)||Date.now(), publishedAt:Date.now()};
+        });
+        await F.update(F.ref(db),up);
+        done=Math.min(list.length,i+CH); status('Publishing… '+done+' / '+list.length);
+      }
+      status('✅ Published '+list.length+' learner'+(list.length===1?'':'s')+' ('+made+' new code'+(made===1?'':'s')+'). Use “Print code slips” to hand out codes.');
+      notify('✅ Results published to the student portal.','success');
+    }catch(e){ status('❌ '+e.message); notify('Publish failed: '+_hx(e.message),'error',8000); }
+    btn.disabled=false;
+  };
+  async function loadTokens(){
+    var F=fb(), snap=await F.get(F.ref(db,'studentTokens')), t=snap.val()||{}, want={};
+    chosen().forEach(function(l){ want[key(l.asm)]=l; });
+    return Object.keys(want).filter(function(k){ return t[k]&&t[k].code; }).map(function(k){ return {asm:want[k].asm, name:want[k].name, grade:want[k].grade, code:t[k].code}; });
+  }
+  window.spCsv=async function(){
+    if(!_ccAdv()){ notify('⛔ Advanced Admin only.','error'); return; }
+    try{
+      var rows=await loadTokens(); if(!rows.length){ notify('No codes yet — press Publish first.','warn'); return; }
+      var q=function(v){ return '"'+String(v).replace(/"/g,'""')+'"'; };
+      var csv='Grade,Name,Assessment No,Access code\n'+rows.map(function(r){ return [r.grade,r.name,r.asm,fmt(r.code)].map(q).join(','); }).join('\n');
+      var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download='student-portal-codes.csv'; a.click();
+    }catch(e){ notify('Could not load codes: '+_hx(e.message),'error',8000); }
+  };
+  var _photoCache={}, _defaultPhoto;
+  function cropToJpeg(img){
+    var W=200,H=250,c=document.createElement('canvas'); c.width=W; c.height=H;
+    var g=c.getContext('2d'), iw=img.naturalWidth, ih=img.naturalHeight, sc=Math.max(W/iw,H/ih), sw=W/sc, sh=H/sc;
+    g.fillStyle='#fff'; g.fillRect(0,0,W,H);
+    g.drawImage(img,(iw-sw)/2,(ih-sh)/3,sw,sh,0,0,W,H);   // centre-crop, biased to the top so faces stay in frame
+    return c.toDataURL('image/jpeg',0.85);
+  }
+  async function tryPath(path){
+    var x=await loadImg(path); if(!x.loaded) return null;
+    try{ return cropToJpeg(x.img); }catch(e){ return null; }
+  }
+  async function slipPhoto(r){
+    if(_photoCache[r.asm]!==undefined) return _photoCache[r.asm];
+    // Only the exact file for this learner ({AssessmentNo}.jpg): a missing photo costs one quick miss, not a dozen.
+    var out=null, files=[]; try{ files=_photoFileNames(r.asm); }catch(e){}
+    for(var i=0;i<files.length && !out;i++) out=await tryPath('./Report-Cards/student_images/'+encodeURIComponent(files[i])+'.jpg');
+    if(!out){
+      if(_defaultPhoto===undefined) _defaultPhoto=await tryPath('./Report-Cards/student_images/default.jpg');   // loaded once, reused
+      out=_defaultPhoto;
+    }
+    return (_photoCache[r.asm]=out);
+  }
+  async function slipData(){
+    var rows=await loadTokens(); if(!rows.length){ notify('No codes yet — press Publish first.','warn'); return null; }
+    var done=0, next=0;
+    async function worker(){ while(next<rows.length){ var r=rows[next++]; r.photo=await slipPhoto(r); status('Loading photos… '+(++done)+' / '+rows.length); } }
+    await Promise.all(Array.from({length:12},worker));
+    status('');
+    return rows;
+  }
+  window.spSlips=async function(){
+    if(!_ccAdv()){ notify('⛔ Advanced Admin only.','error'); return; }
+    try{
+      var rows=await slipData(); if(!rows) return;
+      var cards=rows.map(function(r){
+        var ph=r.photo?'<img class="p" src="'+r.photo+'" alt="">':'<div class="p ph">'+_hx((r.name||'?').charAt(0))+'</div>';
+        return '<div class="s"><div class="h">Kanyadet Primary &amp; Junior School</div><div class="r">'+ph+'<div><div class="n">'+_hx(r.name)+'</div><div class="m">'+_hx(r.grade)+'<br>Assessment No: <b>'+_hx(r.asm)+'</b></div></div></div><div class="c">'+_hx(fmt(r.code))+'</div><div class="m u">View your results at '+_hx(PORTAL_URL.replace(/^https?:\/\//,''))+'</div><div class="w">Keep this code private. Do not share it.</div></div>';
+      }).join('');
+      var html='<!doctype html><html><head><meta charset="utf-8"><title>Access code slips</title><style>@page{size:A4;margin:10mm}body{font-family:Arial,sans-serif;margin:0}.g{display:grid;grid-template-columns:1fr 1fr;gap:5mm 6mm}.s{border:1px dashed #555;border-radius:6px;padding:6px 8px;height:62mm;box-sizing:border-box;page-break-inside:avoid;display:flex;flex-direction:column;justify-content:space-between}.h{font-size:10px;font-weight:700;color:#1a5276}.r{display:flex;gap:8px;align-items:center}.p{width:20mm;height:25mm;object-fit:cover;border-radius:3px;border:1px solid #bbb;flex:none}.ph{display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;color:#1a5276;background:#eef3f7}.n{font-size:13px;font-weight:700;line-height:1.2}.m{font-size:10px;color:#333;line-height:1.4}.u{font-size:8px;word-break:break-all}.c{font-size:22px;font-weight:800;letter-spacing:4px;text-align:center;border:1px solid #999;border-radius:4px;padding:3px;font-family:Courier New,monospace}.w{font-size:9px;color:#a00}</style></head><body><div class="g">'+cards+'</div><script>window.onload=function(){window.print()}<\/script></body></html>';
+      var w=window.open('','_blank'); if(!w){ notify('Allow pop-ups to print the slips.','warn'); return; }
+      w.document.open(); w.document.write(html); w.document.close();
+    }catch(e){ status(''); notify('Could not build slips: '+_hx(e.message),'error',8000); }
+  };
+  function buildPdf(rows, filename){
+    var doc=new window.jspdf.jsPDF({unit:'mm',format:'a4'});
+    var W=92,H=64,GX=6,GY=5,X0=10,Y0=10, url=PORTAL_URL.replace(/^https?:\/\//,'');
+    rows.forEach(function(r,i){
+      var pos=i%8; if(i>0 && pos===0) doc.addPage();
+      var x=X0+(pos%2)*(W+GX), y=Y0+Math.floor(pos/2)*(H+GY);
+      doc.setDrawColor(90); doc.setLineWidth(0.25); doc.setLineDashPattern([1.2,1.2],0); doc.roundedRect(x,y,W,H,2,2); doc.setLineDashPattern([],0);
+      doc.setFont('helvetica','bold'); doc.setFontSize(8.5); doc.setTextColor(26,82,118); doc.text('Kanyadet Primary & Junior School',x+4,y+6);
+      if(r.photo){ doc.addImage(r.photo,'JPEG',x+4,y+9.5,21,26.25); doc.setDrawColor(190); doc.setLineWidth(0.2); doc.rect(x+4,y+9.5,21,26.25); }
+      else { doc.setFillColor(238,243,247); doc.rect(x+4,y+9.5,21,26.25,'F'); doc.setFontSize(18); doc.text(String(r.name||'?').charAt(0),x+14.5,y+25,{align:'center'}); }
+      doc.setTextColor(0); doc.setFont('helvetica','bold'); doc.setFontSize(10.5);
+      doc.text(doc.splitTextToSize(String(r.name||''),W-33).slice(0,2),x+29,y+14.5);
+      doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.setTextColor(50);
+      doc.text(String(r.grade||''),x+29,y+27); doc.text('Assessment No:',x+29,y+31.5);
+      doc.setFont('helvetica','bold'); doc.setTextColor(0); doc.text(String(r.asm),x+29,y+36);
+      doc.setDrawColor(130); doc.setLineWidth(0.3); doc.roundedRect(x+4,y+40,W-8,11,1.5,1.5);
+      doc.setFont('courier','bold'); doc.setFontSize(18); doc.text(fmt(r.code),x+W/2,y+47.8,{align:'center',charSpace:1.2});
+      doc.setFont('helvetica','normal'); doc.setFontSize(6); doc.setTextColor(50);
+      doc.text(doc.splitTextToSize('View your results at '+url,W-8).slice(0,2),x+4,y+55);
+      doc.setFont('helvetica','bold'); doc.setFontSize(7); doc.setTextColor(170,0,0); doc.text('Keep this code private. Do not share it.',x+4,y+61);
+    });
+    doc.save(filename);
+    notify('📥 PDF downloaded. Treat it like a password list.','success');
+  }
+  window.spPdf=async function(){
+    if(!_ccAdv()){ notify('⛔ Advanced Admin only.','error'); return; }
+    if(!window.jspdf){ notify('⏳ PDF library loading — try again in a moment.','warn'); return; }
+    try{
+      var rows=await slipData(); if(!rows) return;
+      buildPdf(rows, 'student-code-slips-'+((document.getElementById('sp-grade').value==='all')?'all-grades':document.getElementById('sp-grade').value.replace(/\s+/g,'-'))+'.pdf');
+    }catch(e){ status(''); notify('Could not build PDF: '+_hx(e.message),'error',8000); }
+  };
+  async function issueNewCode(l, meta){
+    var F=fb(), k=key(l.asm), snap=await F.get(F.ref(db,'studentTokens')), tokens=snap.val()||{}, taken={};
+    Object.keys(tokens).forEach(function(t){ if(tokens[t]&&tokens[t].code) taken[tokens[t].code]=true; });
+    var old=tokens[k]&&tokens[k].code, code=newCode(taken), now=Date.now(), up={}, recs={};
+    l.recs.forEach(function(r){ var c=Object.assign({},r); var id=c.id; delete c.id; recs[id]=c; });
+    if(old) up['studentView/'+old]=null;                       // old code stops working
+    up['studentView/'+code]={asm:l.asm, name:l.name, grade:l.grade, publishedAt:now, records:recs};
+    var tok={code:code, name:l.name, grade:l.grade, asm:l.asm, createdAt:(tokens[k]&&tokens[k].createdAt)||now, publishedAt:now, reissuedAt:now, reissuedBy:String(((typeof auth!=='undefined'&&auth.currentUser)||{}).email||'')};
+    if(meta&&meta.method) tok.reissueMethod=meta.method;
+    up['studentTokens/'+k]=tok;
+    if(meta&&meta.extra) Object.keys(meta.extra).forEach(function(p){ up[p]=meta.extra[p]; });
+    await F.update(F.ref(db),up);
+    var photo=await slipPhoto({asm:l.asm,name:l.name});
+    buildPdf([{asm:l.asm,name:l.name,grade:l.grade,code:code,photo:photo}],'code-slip-'+String(l.asm).replace(/[^A-Za-z0-9]+/g,'')+'.pdf');
+    return code;
+  }
+  window.spReissue=async function(){
+    if(!_ccAdv()){ notify('⛔ Advanced Admin only.','error'); return; }
+    if(!window.jspdf){ notify('⏳ PDF library loading — try again in a moment.','warn'); return; }
+    var a=(document.getElementById('sp-reissue-asm').value||'').trim().toLowerCase();
+    if(!a){ notify('Enter the learner’s Assessment Number.','warn'); return; }
+    if(!_learners.length) _learners=collect();
+    var l=_learners.filter(function(x){ return x.asm.toLowerCase()===a; })[0];
+    if(!l){ notify('No results found for that Assessment Number.','warn'); return; }
+    var ok=await showConfirm('Re-issue code','Create a new code for <b>'+_hx(l.name)+'</b> ('+_hx(l.asm)+')? The old code stops working immediately and the old slip becomes useless. Hand the new slip over in person only.','🔁','Re-issue','btn-red');
+    if(!ok) return;
+    try{
+      await issueNewCode(l,{method:'admin re-issue'});
+      status('✅ New code issued for '+l.name+'. Old code revoked.');
+      document.getElementById('sp-reissue-asm').value='';
+    }catch(e){ status('❌ '+e.message); notify('Re-issue failed: '+_hx(e.message),'error',8000); }
+  };
+
+  /* ── Lost-code requests (queued by learners; staff verify identity, then issue by hand) ── */
+  var _reqs={};
+  function nm(v){ return String(v||'').toLowerCase().replace(/[^a-z\s]/g,' ').split(/\s+/).filter(function(t){ return t.length>1; }); }
+  function nameMatch(entered, registered){ var e=nm(entered), r=nm(registered); return e.length>0 && e.every(function(t){ return r.indexOf(t)>=0; }); }
+  window.spRequests=async function(){
+    var box=document.getElementById('sp-reqs'); if(!box) return;
+    if(!_learners.length) _learners=collect();
+    try{
+      var F=fb(), snaps=await Promise.all([F.get(F.ref(db,'codeRequests')),F.get(F.ref(db,'studentTokens'))]);
+      _reqs=snaps[0].val()||{}; var toks=snaps[1].val()||{}, ks=Object.keys(_reqs);
+      document.getElementById('sp-req-count').textContent=ks.length?ks.length+' pending':'';
+      var rg=document.getElementById('sp-req-grp'); if(rg && ks.length) rg.open=true;
+      if(!ks.length){ box.innerHTML='<p style="font-size:12px;color:var(--text2);margin:6px 0">No pending requests.</p>'; return; }
+      ks.sort(function(a,b){ return (_reqs[a].createdAt||0)-(_reqs[b].createdAt||0); });
+      box.innerHTML=ks.map(function(k){
+        var q=_reqs[k], l=_learners.filter(function(x){ return key(x.asm)===k; })[0], t=toks[k]||{};
+        var match=l?nameMatch(q.enteredName,l.name):false;
+        var recent=t.reissuedAt && (Date.now()-t.reissuedAt)<90*86400000;
+        var flags=(l?'':'<span style="color:#b03a2e">⚠ No results found for this number.</span> ')
+                 +(l?(match?'<span style="color:#1e8449">✓ Name matches records.</span> ':'<span style="color:#b03a2e">⚠ Name does NOT match records.</span> '):'')
+                 +(recent?'<span style="color:#b03a2e">⚠ A new code was issued on '+_hx(new Date(t.reissuedAt).toLocaleDateString('en-KE'))+' — check extra carefully.</span> ':'');
+        return '<div style="border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:12px;line-height:1.5">'
+          +'<b>'+_hx(l?l.name:'(unknown learner)')+'</b>'+(l?' · '+_hx(l.grade):'')+' · '+_hx(q.asm)+'<br>'
+          +'Typed name: <b>'+_hx(q.enteredName)+'</b> · Requested by: <b>'+_hx(q.who)+'</b><br>Contact: <b>'+_hx(q.contact)+'</b> · '+_hx(q.phone)+' <span style="color:var(--text2)">(do not use this number to verify)</span><br>'
+          +'<span style="color:var(--text2)">'+_hx(q.createdAt?new Date(q.createdAt).toLocaleString('en-KE'):'')+'</span><br>'+flags
+          +'<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-blue btn-sm" onclick="spReqVerify(\''+_hx(k)+'\')">✅ Verify &amp; issue new code</button><button class="btn btn-outline btn-sm" onclick="spReqReject(\''+_hx(k)+'\')">✖ Reject</button></div></div>';
+      }).join('');
+    }catch(e){ box.innerHTML='<p style="font-size:12px;color:#b03a2e">Could not load requests: '+_hx(e.message)+'</p>'; }
+  };
+  async function closeRequest(k, outcome, extra){
+    var F=fb(), q=_reqs[k]||{}, who=String(((typeof auth!=='undefined'&&auth.currentUser)||{}).email||''), id=Date.now().toString(36)+Math.random().toString(36).slice(2,6), up={};
+    var log=Object.assign({}, q, {status:outcome, resolvedBy:who, resolvedAt:Date.now()}, extra||{});
+    up['codeRequests/'+k]=null; up['codeRequestLog/'+id]=log;
+    return up;
+  }
+  window.spReqVerify=async function(k){
+    if(!_ccAdv()){ notify('⛔ Advanced Admin only.','error'); return; }
+    if(!window.jspdf){ notify('⏳ PDF library loading — try again in a moment.','warn'); return; }
+    var q=_reqs[k]; if(!q) return;
+    var l=_learners.filter(function(x){ return key(x.asm)===k; })[0];
+    if(!l){ notify('No results found for that Assessment Number — cannot issue a code.','warn'); return; }
+    var r=await Swal.fire({
+      title:'Verify identity', showCancelButton:true, confirmButtonText:'Issue new code', focusConfirm:false,
+      html:'<div style="text-align:left;font-size:13px"><p>Only continue if you are sure this is <b>'+_hx(l.name)+'</b>'+(q.who==='Parent / guardian'?' or their parent/guardian':'')+'. The old code stops working at once. Hand the new slip over in person.</p>'
+        +'<label for="vf-method"><b>How did you verify?</b></label><select id="vf-method" class="swal2-select" style="display:flex;width:100%;margin:6px 0 10px"><option value="">— choose —</option><option value="in person: learner, known to staff">Learner came in person and is known to staff</option><option value="in person: parent/guardian with ID">Parent/guardian came in person with ID</option><option value="phone: guardian number on file">Phoned the guardian on the number already on file</option></select>'
+        +'<p style="font-size:11px;color:#777;margin:0 0 8px">Never use a phone number given by the requester. Use the one already in school records.</p>'
+        +'<textarea id="vf-note" class="swal2-textarea" placeholder="Short note: who confirmed, what ID was seen" style="width:100%;margin:0 0 10px"></textarea>'
+        +'<label><input type="checkbox" id="vf-ok"> I have verified this person’s identity</label></div>',
+      preConfirm:function(){
+        var m=document.getElementById('vf-method').value, n=document.getElementById('vf-note').value.trim(), ok=document.getElementById('vf-ok').checked;
+        if(!m||n.length<3||!ok){ Swal.showValidationMessage('Choose how you verified, add a short note, and tick the box.'); return false; }
+        return {method:m,note:n};
+      }
+    });
+    if(!r.isConfirmed) return;
+    try{
+      var extra=await closeRequest(k,'issued',{method:r.value.method,note:r.value.note});
+      await issueNewCode(l,{method:r.value.method, extra:extra});
+      status('✅ New code issued for '+l.name+'. Hand the slip over in person.'); notify('New code issued and request closed.','success');
+      spRequests();
+    }catch(e){ status('❌ '+e.message); notify('Failed: '+_hx(e.message),'error',8000); }
+  };
+  window.spReqReject=async function(k){
+    if(!_ccAdv()){ notify('⛔ Advanced Admin only.','error'); return; }
+    var q=_reqs[k]; if(!q) return;
+    var r=await Swal.fire({title:'Reject request', input:'text', inputLabel:'Reason (kept in the log)', inputValidator:function(v){ return v&&v.trim().length>=3?null:'Enter a short reason'; }, showCancelButton:true, confirmButtonText:'Reject'});
+    if(!r.isConfirmed) return;
+    try{ var F=fb(), up=await closeRequest(k,'rejected',{note:r.value.trim()}); await F.update(F.ref(db),up); notify('Request rejected.','info'); spRequests(); }
+    catch(e){ notify('Failed: '+_hx(e.message),'error',8000); }
+  };
+  window.spCleanup=async function(){
+    if(!_ccAdv()){ notify('⛔ Advanced Admin only.','error'); return; }
+    if(!window._enrollmentRoot || typeof _enrollCore==='undefined'){ notify('Enrollment data is still loading — try again in a moment.','warn'); return; }
+    var keep=parseInt(document.getElementById('sp-keep-year').value,10);
+    if(!keep){ notify('Enter the year to keep alumni from.','warn'); return; }
+    try{
+      var F=fb(), snap=await F.get(F.ref(db,'studentTokens')), tokens=snap.val()||{}, inact=inactiveSet(), drop=[], nLeft=0, nAlumni=0, nUnknown=0;
+      Object.keys(tokens).forEach(function(k){
+        var t=tokens[k]; if(!t||!t.code) return;
+        var asm=t.asm||k, c=classify(asm,inact);
+        if(c==='left'){ drop.push([k,t.code]); nLeft++; }
+        else if(c==='alumni'){ var gi=_graduateInfo(asm), y=(gi&&gi.year)||0; if(!y){ nUnknown++; } else if(y<keep){ drop.push([k,t.code]); nAlumni++; } }
+      });
+      if(!drop.length){ status('Nothing to retire.'); notify('No old access to retire.','info'); return; }
+      var ok=await showConfirm('Retire old access','This removes codes and published pages for <b>'+nLeft+'</b> learner'+(nLeft===1?'':'s')+' who left and <b>'+nAlumni+'</b> alumni who graduated before '+keep+'.'+(nUnknown?' ('+nUnknown+' alumni with no graduation year are kept.)':'')+' Their old slips stop working. You can issue a new code later by publishing them again.','🧹','Retire','btn-red');
+      if(!ok) return;
+      for(var i=0;i<drop.length;i+=100){
+        var up={}; drop.slice(i,i+100).forEach(function(d){ up['studentView/'+d[1]]=null; up['studentTokens/'+d[0]]=null; });
+        await F.update(F.ref(db),up);
+      }
+      status('✅ Retired access for '+drop.length+' learner'+(drop.length===1?'':'s')+'.'); notify('Old access retired.','success');
+    }catch(e){ status('❌ '+e.message); notify('Failed: '+_hx(e.message),'error',8000); }
+  };
+  window.spUnpublishAll=async function(){
+    if(!_ccAdv()){ notify('⛔ Advanced Admin only.','error'); return; }
+    var ok=await showConfirm('Take everything down','This removes every published learner page. Learners will see “No match” until you publish again. Codes are kept, so printed slips stay valid.','⛔','Take down','btn-red');
+    if(!ok) return;
+    try{ var F=fb(); await F.remove(F.ref(db,'studentView')); status('Everything taken down.'); notify('Published results removed.','success'); }
+    catch(e){ notify('Failed: '+_hx(e.message),'error',8000); }
+  };
+})();
+</script>
 </body>
 </html>
