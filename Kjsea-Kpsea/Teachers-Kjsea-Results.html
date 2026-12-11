@@ -255,9 +255,7 @@ function signInWithGoogle(portal) {
     if (currentUser && auth.currentUser) {
         if (targetPortal === 'kjsea') {
             window.location.hash = '#kjsea-portal';
-            document.getElementById('authSection').style.display = 'none';
-            document.querySelector('.container').style.display = 'block';
-            if (allRecords.length === 0) startRealTimeListeners();
+            openKjseaPortal();
         } else if (targetPortal === 'kpsea') {
            window.open('./Teachers-Kpsea-Results.html', '_blank',);
         } else if (targetPortal === 'Internal') {
@@ -274,9 +272,7 @@ function signInWithGoogle(portal) {
             // After sign-in, navigate to selected portal
             if (targetPortal === 'kjsea') {
                 window.location.hash = '#kjsea-portal';
-                document.getElementById('authSection').style.display = 'none';
-                document.querySelector('.container').style.display = 'block';
-                if (allRecords.length === 0) startRealTimeListeners();
+                openKjseaPortal();
             } else if (targetPortal === 'kpsea') {
              window.open('./Teachers-Kpsea-Results.html', '_blank', );
             } else if (targetPortal === 'Internal') {
@@ -289,8 +285,16 @@ function signInWithGoogle(portal) {
 }
 
 
-// Auth state listener
-// Auth state listener
+// Show the results page only after the staff check passes, so non-staff never see it (not even briefly)
+async function openKjseaPortal() {
+    showLoader(true);
+    const ok = await requireStaff();   // on failure it hides the page, shows the login screen and signs out
+    if (!ok) { showLoader(false); return; }
+    document.getElementById('authSection').style.display = 'none';
+    document.querySelector('.container').style.display = 'block';
+    if (allRecords.length === 0) startRealTimeListeners(); else showLoader(false);
+}
+
 // Auth state listener - ALWAYS show portal selection
 auth.onAuthStateChanged((user) => {
     if (user) {
@@ -302,10 +306,10 @@ auth.onAuthStateChanged((user) => {
         // CRITICAL: Only proceed to main UI if user explicitly clicked kjsea button
         // This ensures users ALWAYS see the portal selection screen
         if (targetPortal === 'kjsea' && window.location.hash === '#kjsea-portal') {
-            // User clicked KJSEA button and should see the portal
+            // User clicked KJSEA button and should see the portal (only after the staff check passes)
             document.getElementById('authSection').style.display = 'none';
-            document.querySelector('.container').style.display = 'block';
-            if (allRecords.length === 0) startRealTimeListeners();
+            document.querySelector('.container').style.display = 'none';
+            openKjseaPortal();
         } else {
             // Show portal selection even when authenticated
             document.getElementById('authSection').style.display = 'grid';
@@ -2997,12 +3001,14 @@ async function generateAdvancedAnalyticsPDF() {
         showStatus('📈 Building advanced analytics report...', 'info');
 
         // ================= PAGE 1 : cover =================
-        await addPDFHeader(doc, 'Advanced Analytics Report');
+        const pdfTitle = `KJSEA${yr ? ' ' + yr : ''} - Complete Performance Analysis`;
+        doc.setProperties({ title: pdfTitle });
+        await addPDFHeader(doc, pdfTitle);
         y = 45;
         const af = addFilterInfoToPDF(doc, y); y = af + (af === y ? 0 : 2);
         doc.setFillColor(245, 247, 250); doc.roundedRect(M, y, CW, 34, 2, 2, 'F');
         txt('REPORT SCOPE', M + 5, y + 7, 8, true, GREY);
-        txt(`KJSEA ${yr || ''} - complete performance analysis`, M + 5, y + 14.5, 13, true, NAVY);
+        txt(pdfTitle, M + 5, y + 14.5, 13, true, NAVY);
         const scopeLines = [`${N} learners analysed (${boys.length} boys, ${girls.length} girls${N - boys.length - girls.length ? `, ${N - boys.length - girls.length} unspecified` : ''}) across ${cenArr.length} centre${cenArr.length === 1 ? '' : 's'}`,
             `${K} learning areas, ${pathArr.length} pathway${pathArr.length === 1 ? '' : 's'}, ${entries} All learning areas Entries - points scale 1 to ${MAXP}`, `Generated ${new Date().toLocaleString()}${prev.length ? ` - compared with ${prev.length} other year${prev.length === 1 ? '' : 's'}` : ''}`];
         scopeLines.forEach((l, i) => txt(l, M + 5, y + 21 + i * 4.6, 8.5, false, [60, 60, 60]));
@@ -3366,11 +3372,11 @@ async function generateAdvancedAnalyticsPDF() {
         const totalPages = doc.internal.getNumberOfPages();
         for (let i = 1; i <= totalPages; i++) {
             doc.setPage(i);
-            if (i > 1) { doc.setFillColor(41, 128, 185); doc.rect(0, 0, PW, 10, 'F'); txt(`KANYADET PRIMARY & JUNIOR SCHOOL  |  KJSEA Advanced Analytics Report${yr ? '  |  ' + yr : ''}`, M, 6.6, 8.5, true, [255, 255, 255]); }
+            if (i > 1) { doc.setFillColor(41, 128, 185); doc.rect(0, 0, PW, 10, 'F'); txt(`KANYADET PRIMARY & JUNIOR SCHOOL  |  ${pdfTitle}`, M, 6.6, 8.5, true, [255, 255, 255]); }
             addPDFFooter(doc, i, totalPages);
         }
 
-        doc.save(`KJSEA_Advanced_Analytics_Report_${new Date().toISOString().split('T')[0]}.pdf`);
+        doc.save(`KJSEA_${yr ? yr + '_' : ''}Complete_Performance_Analysis_${new Date().toISOString().split('T')[0]}.pdf`);
         showStatus(`✅ Advanced analytics report generated (${totalPages} pages)!`, 'success');
     } catch (error) {
         console.error(error);

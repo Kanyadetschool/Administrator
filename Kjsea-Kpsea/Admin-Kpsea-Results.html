@@ -450,6 +450,9 @@
             to { transform: rotate(360deg); }
         }
 
+        /* Hide the whole page until the admin check finishes, so nothing flashes before "Access denied" */
+        body.auth-pending .container { display: none; }
+
         @media (max-width: 768px) {
             .controls { padding: 20px; }
             .control-group { min-width: 100%; }
@@ -458,8 +461,8 @@
         }
     </style>
 </head>
-<body>
-    <div id="loader"><div class="spinner"></div></div>
+<body class="auth-pending">
+    <div id="loader" style="display:flex"><div class="spinner"></div></div>
 
     <div class="container">
         <div class="header">
@@ -1107,8 +1110,38 @@ function updateStats() {
             document.getElementById('status').style.display = 'none';
         }
 
-        // Start real-time listening on page load
-        loadSavedRecords();
+        // Start real-time listening only after the admin check passes
+        // Admin-only gate (mirrors the database rules): only Advanced Admin accounts (staff/<uid> === 'admin') can use this page
+        let _loadedFor = null;
+        function revealPage() {
+            document.body.classList.remove('auth-pending');
+            showLoader(false);
+        }
+        function showAdminBlock(title, msg, withSignIn) {
+            const c = document.querySelector('.container');
+            if (c) c.innerHTML = '<div style="text-align:center;padding:60px 20px"><h2>' + title + '</h2><p>' + msg + '</p>' +
+                (withSignIn ? '<button class="btn-primary" id="adminSignInBtn">Sign in with Google</button>' : '<button class="btn-primary" id="adminSignOutBtn">Sign out</button>') + '</div>';
+            revealPage();
+            const si = document.getElementById('adminSignInBtn');
+            if (si) si.onclick = () => firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()).then(() => location.reload()).catch(e => alert('Sign-in failed: ' + e.message));
+            const so = document.getElementById('adminSignOutBtn');
+            if (so) so.onclick = () => firebase.auth().signOut().then(() => location.reload());
+        }
+        async function requireAdmin(u) {
+            let role = null;
+            try { role = (await db.ref('staff/' + u.uid).once('value')).val(); } catch (e) {}
+            if (role === 'admin') return true;
+            db.ref('Kpsea-adminPortal/assessments').off();
+            allRecords = []; filteredRecords = [];
+            showAdminBlock('Access denied', 'This page is for Advanced Admin accounts only. Sign in with an Advanced Admin account, or ask the administrator to add you.', false);
+            return false;
+        }
+        firebase.auth().onAuthStateChanged(async (u) => {
+            if (!u) { showAdminBlock('Sign in required', 'Sign in with an Advanced Admin account to continue.', true); return; }
+            if (_loadedFor === u.uid) return;
+            _loadedFor = u.uid;
+            if (await requireAdmin(u)) { revealPage(); loadSavedRecords(); }
+        });
 
         // Clean up listeners on unload (optional but good practice)
         window.addEventListener('beforeunload', () => {

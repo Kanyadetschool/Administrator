@@ -24,11 +24,13 @@
     .year-arrow:hover{background:rgba(255,255,255,.22)}
     .year-tag{font-size:12px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;padding:4px 12px;border-radius:999px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.3)}
     .year-tag.current{background:#27ae60;border-color:#27ae60}
+    /* Hide the page (but not the login UI in #main_container) until the admin check finishes */
+    body.auth-pending .container > :not(#main_container){display:none !important}
     .kj-photo{position:relative;overflow:hidden;flex-shrink:0;display:flex;align-items:center;justify-content:center;width:80px;height:80px;border-radius:50%;border:3px solid #3498db;background:linear-gradient(135deg,#2980b9,#2c3e50);color:#fff;font-weight:800;font-size:26px;letter-spacing:1px}
 </style>
 </head>
-<body>
-    <div id="loader"><div class="spinner"></div></div>
+<body class="auth-pending">
+    <div id="loader" style="display:flex"><div class="spinner"></div></div>
 
     <div class="container">
 	 <div id="main_container" style="display:none;"></div> 
@@ -766,23 +768,29 @@ function parseRawData(rawText) {
             document.getElementById('status').style.display = 'none';
         }
 
-// Staff-only gate (mirrors the database rules): load results only for accounts listed as admin/staff
+// Admin-only gate (mirrors the database rules): load results only for Advanced Admin accounts (staff/<uid> === 'admin')
         let _loadedFor = null;
-        async function requireStaff(u) {
+        async function requireAdmin(u) {
             let role = null;
             try { role = (await db.ref('staff/' + u.uid).once('value')).val(); } catch (e) {}
-            if (role === 'admin' || role === 'staff') return true;
+            if (role === 'admin') return true;
             clearCaches();
             if (currentRef) { currentRef.off(); currentRef = null; }
             allRecords = []; filteredRecords = [];
-            document.querySelector('.container').innerHTML = '<div style="text-align:center;padding:60px 20px"><h2>Access denied</h2><p>Results can only be viewed by school staff. Sign in with your staff account, or ask the administrator to add you.</p><button class="btn-primary" onclick="firebase.auth().signOut().then(()=>location.reload())">Sign out</button></div>';
+            document.querySelector('.container').innerHTML = '<div style="text-align:center;padding:60px 20px"><h2>Access denied</h2><p>This page is for Advanced Admin accounts only. Sign in with an Advanced Admin account, or ask the administrator to add you.</p><button class="btn-primary" onclick="firebase.auth().signOut().then(()=>location.reload())">Sign out</button></div>';
+            document.body.classList.remove('auth-pending');
             showLoader(false);
             return false;
         }
         firebase.auth().onAuthStateChanged(async (u) => {
-            if (!u || _loadedFor === u.uid) return;
+            if (!u) { showLoader(false); return; } // signed out: leave the shell hidden so the login UI can show
+            if (_loadedFor === u.uid) return;
             _loadedFor = u.uid;
-            if (await requireStaff(u)) loadSavedRecords();
+            if (await requireAdmin(u)) {
+                document.body.classList.remove('auth-pending');
+                showLoader(false);
+                loadSavedRecords();
+            }
         });
 
         // Clean up listeners on unload (optional but good practice)
