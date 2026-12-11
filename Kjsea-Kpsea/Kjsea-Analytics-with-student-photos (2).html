@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KJSEA Analytics</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--tx:#2c3e50;--mut:#7f8c8d;--pri:#2980b9;--bd:#e3e8ee}
+@media(prefers-color-scheme:dark){:root{--bg:#121820;--card:#1b2430;--tx:#e8edf2;--mut:#98a4b0;--bd:#2a3644}}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--tx)}
+header{background:linear-gradient(135deg,#2980b9,#2c3e50);color:#fff;padding:20px;text-align:center}
+header h1{margin:0;font-size:22px}header p{margin:4px 0 0;opacity:.85;font-size:14px}
+main{max-width:1200px;margin:auto;padding:16px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end;background:var(--card);padding:12px;border-radius:10px;border:1px solid var(--bd);margin-bottom:14px}
+.bar label{font-size:12px;color:var(--mut);display:block;margin-bottom:3px}
+select,button{padding:8px 12px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font-size:14px}
+button{cursor:pointer}button.p{background:var(--pri);color:#fff;border-color:var(--pri)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}.tabs button.on{background:var(--pri);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;text-align:center}
+.kpi b{font-size:24px;display:block}.kpi span{font-size:12px;color:var(--mut)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px;margin-bottom:14px}
+.card h3{margin:0 0 10px;font-size:16px}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px}
+.sc{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--bd);text-align:left;white-space:nowrap}th{color:var(--mut);font-weight:600}
+td.n,th.n{text-align:right}.up{color:#27ae60}.dn{color:#e74c3c}.tag{padding:2px 8px;border-radius:99px;font-size:11px;background:#e74c3c22;color:#e74c3c}
+.tag.g{background:#27ae6022;color:#27ae60}#gate{text-align:center;padding:60px 20px}.hide{display:none}
+.rec{border-left:4px solid var(--pri);padding:8px 12px;margin:8px 0;background:var(--bg);border-radius:0 8px 8px 0}.rec.H{border-color:#e74c3c}.rec.M{border-color:#f1c40f}.rec.G{border-color:#27ae60}.rec b{display:block}.note{font-size:12px;color:var(--mut);margin-top:6px}canvas{max-height:340px}
+.clk{cursor:pointer}.clk:hover td{background:var(--bg)}#clM{position:fixed;inset:0;background:#0008;z-index:50;display:flex;align-items:center;justify-content:center;padding:14px}#clM .bx{background:var(--card);color:var(--tx);border-radius:12px;max-width:900px;width:100%;max-height:85vh;display:flex;flex-direction:column;border:1px solid var(--bd)}#clM .hd{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:1px solid var(--bd)}#clM .hd h3{margin:0;font-size:16px}#clM .bd{overflow:auto;padding:10px 14px}
+@media print{body:not(.print-ok)>*{display:none!important}body:not(.print-ok)::before{content:"Printing is disabled. Request authorization from the administrator.";display:block;font-size:20px;padding:40px}}
+#pbn{display:none}
+@media print{#pbn{display:block;position:fixed;left:0;right:0;bottom:0;text-align:center;font-size:11px;font-weight:700;padding:4px;border-top:1px solid #999;background:#fff;color:#c0392b}}
+
+/* Student portraits in analytics tables and PDF reports */
+.student-thumb{width:38px;height:38px;min-width:38px;border-radius:50%;object-fit:cover;
+  border:2px solid #d9e7f5;background:linear-gradient(135deg,#2980b9,#2c3e50);
+  color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800}
+.student-thumb-wrap{display:flex;align-items:center;gap:9px;min-width:170px}
+.student-thumb-wrap .student-name{white-space:normal;line-height:1.25}
+#clM .student-thumb{width:34px;height:34px;min-width:34px}
+
+</style>
+</head>
+<body>
+<header><h1>KJSEA Results Analytics</h1><p>Per year · per centre · learning areas ranking</p></header>
+<main>
+<div id="gate"><h2>Sign in to load results</h2>
+<button class="p" onclick="signIn()">Sign in with Google</button>
+<div id="msg" class="note"></div></div>
+<div id="app" class="hide">
+<div class="bar">
+<div><label>Year</label><select id="fYear"></select></div>
+<div><label>Centre</label><select id="fCentre"></select></div>
+<div><label>Gender</label><select id="fGender"><option value="">All</option><option>M</option><option>F</option></select></div>
+<div><label>Min. learners per centre</label><select id="fMin"><option>1</option><option>3</option><option selected>5</option><option>10</option></select></div>
+<button onclick="exportCSV()">Export current table</button>
+<button class="p" onclick="pdfReport()">⬇ Download PDF report</button>
+</div>
+<div class="tabs" id="tabs"></div>
+<div id="view"></div>
+</div></main>
+<script>
+/* ===== Firebase (same project and paths as the Teachers/Admin portals) ===== */
+const firebaseConfig={apiKey:"AIzaSyA_41WpdMjHJOU5s3gQ9aieIayZRvUoRLE",authDomain:"kanyadet-school-admin.firebaseapp.com",databaseURL:"https://kanyadet-school-admin-default-rtdb.firebaseio.com",projectId:"kanyadet-school-admin",appId:"1:409708360032:web:a21d63e8cb5fa1ecabee05"};
+if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);
+const db=firebase.database(),auth=firebase.auth(),LEGACY='2025';
+const yearPath=y=>y===LEGACY?'adminPortal/assessments':'adminPortal/assessmentsByYear/'+y;
+function signIn(){auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e=>msg(e.message))}
+function msg(t){document.getElementById('msg').textContent=t}
+function denyAccess(){document.getElementById('gate').innerHTML='<h2>Access denied</h2><p>Results can only be viewed by school staff. Sign in with your staff account, or ask the administrator to add you.</p><button onclick="auth.signOut().then(()=>location.reload())">Sign out</button>'}
+auth.onAuthStateChanged(async u=>{if(!u)return;let role=null;
+  try{role=(await db.ref('staff/'+u.uid).once('value')).val()}catch(e){}
+  if(role==='admin'||role==='staff'){window.ME=u;window.ROLE=role;
+    let pm=null;try{pm=(await db.ref('printPermit/'+u.uid).once('value')).val()}catch(e){}
+    window.CAN_PRINT=role==='admin'||pm===true||(typeof pm==='number'&&pm>Date.now());
+    document.body.classList.toggle('print-ok',CAN_PRINT);watermark();loadAll()}else denyAccess()});
+
+/* ===== ANALYTICS CORE ===== */
+//@core
+const lv8=m=>Number.isFinite(m)?['BE2','BE1','AE2','AE1','ME2','ME1','EE2','EE1'][Math.min(7,Math.max(0,Math.ceil(m/9-1e-9)-1))]:'–';
+const GR10=[['C1','National',61,'61 – 72'],['C2','Extra-County',41,'41 – 60'],['C3','County',21,'21 – 40'],['C4','Sub-County',0,'1 – 20']];
+const gr10=r=>GR10.find(c=>r.total>=c[2])[0];
+function nearCut(R,m=3){const out=[];R.forEach(r=>{const i=GR10.findIndex(c=>r.total>=c[2]);if(i>0){const need=GR10[i-1][2]-r.total;if(need>0&&need<=m)out.push({r,from:GR10[i][0],to:GR10[i-1][0],need})}});return out.sort((a,b)=>a.need-b.need||b.r.total-a.r.total)}
+function placement(R){
+const C=GR10;
+const cl=r=>C.find(c=>r.total>=c[2])[0],count=(a,k)=>a.filter(r=>cl(r)===k).length;
+const all=C.map(c=>{const n=count(R,c[0]);return[c[0],c[1],c[3],n,(R.length?n/R.length*100:0).toFixed(1)+'%']});
+const by=[...new Set(R.map(r=>r.centre))].sort().map(x=>{const a=R.filter(r=>r.centre===x);return[x,...C.map(c=>count(a,c[0])),a.length]});
+window._pl={R,cl,C};const t1=table(['Cluster','Former category','Total points','Learners','% of learners'],all).replace(/<tbody>([\s\S]*)<\/tbody>/,(m,b)=>{let i=0;return'<tbody>'+b.replace(/<tr>/g,()=>`<tr class="clk" data-cl="${C[i++][0]}" title="Click to view learners">`)+'</tbody>'});
+return card('Estimated Grade 10 placement',t1,'Estimate from total points only. Actual placement also depends on school choices, pathway and available places.')+card('Estimated placement by centre',table(['Centre','C1','C2','C3','C4','Learners'],by))}
+const mean=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:NaN;
+const median=a=>{if(!a.length)return NaN;const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2};
+const sd=a=>{if(a.length<2)return NaN;const m=mean(a);return Math.sqrt(mean(a.map(x=>(x-m)**2)))};
+const f=(x,d=2)=>Number.isFinite(x)?x.toFixed(d):'–';
+const BANDS=['EE','ME','AE','BE'];
+function band(s){const m=String(s.performanceLevel||'').trim().toUpperCase().match(/^(EE|ME|AE|BE)/);if(m)return m[1];
+  const p=+s.points||0;return p>=7?'EE':p>=5?'ME':p>=3?'AE':'BE'}
+const subjKey=n=>String(n||'Unknown').trim().replace(/\s+/g,' ').toUpperCase();
+function prep(recs,year){return recs.filter(r=>r&&r.subjects&&r.subjects.length).map(r=>{
+  const pts=r.subjects.map(s=>+s.points||0);
+  return{...r,year:String(r.examYear||year),centre:(r.centreName||'Unknown').trim(),total:pts.reduce((a,b)=>a+b,0),avg:mean(pts)}})}
+
+/* ===== STUDENT PHOTOS: same directories and matching rules as Admin portal ===== */
+const PHOTO_DIRS=[
+  'https://kanyadet-school-admin.web.app/Report-Cards/student_images/',
+  'https://kanyadet-school-admin.web.app/New-Students-Database/student_images/'
+];
+const _studentPhotoCache=new Map(),_studentPhotoDataCache=new Map();
+const photoNameKey=n=>String(n||'').toLowerCase().replace(/\s+/g,' ').trim();
+function photoFileNames(asm){
+  const a=String(asm||'').trim();if(!a)return [];
+  const safe=a.replace(/[\\/:*?"<>|]+/g,'-').replace(/\s+/g,' ').trim();
+  const compact=a.replace(/[^A-Za-z0-9]+/g,'');
+  return [...new Set([safe,compact].filter(Boolean))];
+}
+function studentPhotoUrls(rec){
+  const asm=String(rec.assessmentNumber||'').trim(),name=String(rec.fullName||'').trim();
+  const ambiguous=!!name&&ALL.some(r=>photoNameKey(r.fullName)===photoNameKey(name)&&
+    String(r.assessmentNumber||'').trim()!==asm);
+  const urls=[];
+  for(const file of photoFileNames(asm))for(const dir of PHOTO_DIRS)urls.push(dir+encodeURIComponent(file)+'.jpg');
+  if(name&&!ambiguous)for(const dir of PHOTO_DIRS)urls.push(dir+encodeURIComponent(name)+'.jpg');
+  return urls;
+}
+function studentInitials(name){
+  return String(name||'?').trim().split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase()||'?';
+}
+function loadStudentPhoto(rec){
+  const key=String(rec.assessmentNumber||rec.fullName||'');
+  if(_studentPhotoCache.has(key))return _studentPhotoCache.get(key);
+  const promise=(async()=>{
+    for(const url of studentPhotoUrls(rec)){
+      const result=await new Promise(resolve=>{
+        const img=new Image();img.crossOrigin='anonymous';
+        const timer=setTimeout(()=>resolve(null),3500);
+        img.onload=()=>{clearTimeout(timer);resolve(img)};
+        img.onerror=()=>{clearTimeout(timer);resolve(null)};
+        img.src=url;
+      });
+      if(result)return result;
+    }
+    return null;
+  })();
+  _studentPhotoCache.set(key,promise);return promise;
+}
+function studentPhotoData(rec){
+  const key=String(rec.assessmentNumber||rec.fullName||'');
+  if(_studentPhotoDataCache.has(key))return _studentPhotoDataCache.get(key);
+  const promise=loadStudentPhoto(rec).then(img=>{
+    if(!img)return null;
+    try{
+      const canvas=document.createElement('canvas');canvas.width=img.naturalWidth||img.width;canvas.height=img.naturalHeight||img.height;
+      canvas.getContext('2d').drawImage(img,0,0);
+      return canvas.toDataURL('image/jpeg',.86);
+    }catch(e){return null;}
+  });
+  _studentPhotoDataCache.set(key,promise);return promise;
+}
+function makeStudentThumb(rec){
+  const img=document.createElement('img');img.className='student-thumb';
+  img.alt=rec.fullName||'Student photo';img.loading='lazy';img.src='';
+  img.dataset.initials=studentInitials(rec.fullName);
+  const fallback=document.createElement('span');fallback.className='student-thumb';
+  fallback.textContent=img.dataset.initials;fallback.setAttribute('aria-label',rec.fullName||'Student initials');
+  const wrap=document.createElement('span');wrap.className='student-thumb-wrap';
+  wrap.appendChild(fallback);
+  loadStudentPhoto(rec).then(photo=>{
+    if(photo&&fallback.isConnected){fallback.replaceWith(img);img.src=photo.src;}
+  });
+  return wrap;
+}
+
+function rankBy(rows,key,desc=true){[...rows].sort((a,b)=>desc?b[key]-a[key]:a[key]-b[key]).forEach((r,i)=>r.rank=i+1);return rows}
+function groupBy(a,fn){const m=new Map();a.forEach(x=>{const k=fn(x);(m.get(k)||m.set(k,[]).get(k)).push(x)});return m}
+function yearStats(R){return[...groupBy(R,r=>r.year)].sort((a,b)=>a[0]-b[0]).map(([y,rs])=>{
+  const av=rs.map(r=>r.avg),subs=rs.flatMap(r=>r.subjects),M=rs.filter(r=>r.gender==='M'),F=rs.filter(r=>r.gender==='F');
+  const bd={};BANDS.forEach(b=>bd[b]=subs.filter(s=>band(s)===b).length/subs.length*100);
+  return{year:y,n:rs.length,centres:new Set(rs.map(r=>r.centre)).size,mp:mean(rs.map(r=>r.total)),mean:mean(av),median:median(av),sd:sd(av),
+   boys:mean(M.map(r=>r.avg)),girls:mean(F.map(r=>r.avg)),nM:M.length,nF:F.length,bd,top:Math.max(...av),low:Math.min(...av)}})}
+function centreStats(R,min){return[...groupBy(R,r=>r.centre)].map(([c,rs])=>{
+  const subs=rs.flatMap(r=>r.subjects),prof=subs.filter(s=>['EE','ME'].includes(band(s))).length/subs.length*100;
+  return{centre:c,n:rs.length,mp:mean(rs.map(r=>r.total)),mean:mean(rs.map(r=>r.avg)),median:median(rs.map(r=>r.avg)),sd:sd(rs.map(r=>r.avg)),prof,
+   best:Math.max(...rs.map(r=>r.avg)),boys:mean(rs.filter(r=>r.gender==='M').map(r=>r.avg)),girls:mean(rs.filter(r=>r.gender==='F').map(r=>r.avg))}})
+  .filter(c=>c.n>=min).sort((a,b)=>b.mp-a.mp).map((c,i)=>({...c,rank:i+1}))}
+function subjectStats(R){const m=new Map();R.forEach(r=>r.subjects.forEach(s=>{const k=subjKey(s.name);
+  const o=m.get(k)||m.set(k,{name:k,pts:[],M:[],F:[],bd:{EE:0,ME:0,AE:0,BE:0}}).get(k);const p=+s.points||0;
+  o.pts.push(p);(r.gender==='M'?o.M:o.F).push(p);o.bd[band(s)]++}));
+  return[...m.values()].map(o=>({name:o.name,n:o.pts.length,mean:mean(o.pts),median:median(o.pts),sd:sd(o.pts),
+   prof:(o.bd.EE+o.bd.ME)/o.pts.length*100,ee:o.bd.EE/o.pts.length*100,be:o.bd.BE/o.pts.length*100,
+   boys:mean(o.M),girls:mean(o.F),gap:mean(o.F)-mean(o.M)})).sort((a,b)=>b.mean-a.mean).map((s,i)=>({...s,rank:i+1}))}
+function pathwayStats(R){const m=new Map();R.forEach(r=>Object.entries(r.pathways||{}).forEach(([p,v])=>{(m.get(p)||m.set(p,[]).get(p)).push(+v)}));
+  return[...m].map(([p,a])=>({name:p,n:a.length,mean:mean(a),top:Math.max(...a)})).sort((a,b)=>b.mean-a.mean).map((x,i)=>({...x,rank:i+1}))}
+
+function recommend(R,min){const out=[],add=(p,t,d)=>out.push({p,t,d});
+  const ss=subjectStats(R),cs=centreStats(R,min),ys=yearStats(R),all=mean(R.map(r=>r.avg)),n=ss.length;
+  if(R.length<30)add('M','Small sample','Only '+R.length+' learners are in this view, so rankings can move a lot from one learner. Treat the findings as indicators and confirm them with class-level assessment records.');
+  const low=ss.slice(-3).reverse();
+  if(n>3)add('H','Prioritise the weakest learning areas','The three lowest areas are '+low.map(s=>`${s.name} (mean ${f(s.mean)}, ${f(s.be,1)}% at BE)`).join('; ')+'. Plan remedial and revision sessions, check coverage of the curriculum design, and use hands-on tasks and practicals, which usually lift performance in these areas faster than extra drilling.');
+  const hiBE=ss.filter(s=>s.be>=15);
+  if(hiBE.length)add('H','High share of learners below expectation','In '+hiBE.map(s=>`${s.name} (${f(s.be,1)}% at BE)`).join(', ')+' a large group sits at BE. Identify these learners by name from the learner records and give them small-group support. This group matters more than the area average.');
+  const wide=[...ss].sort((a,b)=>b.sd-a.sd)[0];
+  if(wide&&ss.length>2)add('M','Uneven results within an area',`${wide.name} has the widest spread (std. dev. ${f(wide.sd)}). Mixed-ability grouping, peer tutoring and differentiated tasks help when results range from very high to very low.`);
+  const top=ss.slice(0,2);
+  if(n>3)add('G','Learn from the strongest areas',top.map(s=>`${s.name} (mean ${f(s.mean)})`).join(' and ')+' are doing well. Ask those teachers to share lesson approaches, assessment tasks and practice routines with colleagues in weaker areas.');
+  const gaps=ss.filter(s=>Number.isFinite(s.gap)&&Math.abs(s.gap)>=0.4);
+  if(gaps.length)add('M','Gender gaps',gaps.map(s=>`${s.name}: ${s.gap>0?'boys':'girls'} trail by ${f(Math.abs(s.gap))}`).join('; ')+'. Review participation, role models, seating and task types, and offer encouragement and mentoring to the group that trails.');
+  if(cs.length>1){const b=cs[0],w=cs[cs.length-1];
+   add(b.mean-w.mean>=0.5?'H':'M','Centre gap',`${b.centre} leads (mean ${f(b.mean)}) and ${w.centre} is lowest (${f(w.mean)}), a gap of ${f(b.mean-w.mean)} points. Pair the two for joint teacher meetings, shared assessment tasks and moderation.`);
+   const M={};R.forEach(r=>r.subjects.forEach(s=>{const k=r.centre+'|'+subjKey(s.name);(M[k]=M[k]||[]).push(+s.points||0)}));
+   cs.filter(c=>c.mean<all-0.3).forEach(c=>{const a=ss.map(s=>({n:s.name,v:mean(M[c.centre+'|'+s.name]||[]),g:s.mean})).filter(x=>Number.isFinite(x.v)).map(x=>({...x,d:x.v-x.g})).sort((x,y)=>x.d-y.d)[0];
+    if(a)add('M','Support '+c.centre,`Mean ${f(c.mean)} is below the overall ${f(all)}. Its weakest area against the others is ${a.n} (${f(a.v)} vs ${f(a.g)} overall). Start support there.`)});
+   const per=[...new Set(R.map(r=>r.year))].sort().map(y=>centreStats(R.filter(r=>r.year===y),min));
+   if(per.length>1){const a=per[0],z=per[per.length-1];cs.forEach(c=>{const x=a.find(q=>q.centre===c.centre),y=z.find(q=>q.centre===c.centre);
+    if(x&&y&&y.mean-x.mean<=-0.3)add('H',c.centre+' is declining',`Mean fell ${f(x.mean-y.mean)} points between the first and last year shown. Review staffing, learner attendance and syllabus coverage before the next assessment.`);
+    if(x&&y&&y.mean-x.mean>=0.3)add('G',c.centre+' is improving',`Mean rose ${f(y.mean-x.mean)} points. Document what changed so it can be repeated.`)})}}
+  if(ys.length>1){const per=ys.map(y=>subjectStats(R.filter(r=>r.year===y.year)));const A=per[0],Z=per[per.length-1];
+   const ch=ss.map(s=>({n:s.name,d:((Z.find(q=>q.name===s.name)||{}).mean)-((A.find(q=>q.name===s.name)||{}).mean)})).filter(x=>Number.isFinite(x.d));
+   const dn=ch.filter(x=>x.d<=-0.3).map(x=>`${x.n} (${f(x.d)})`),up=ch.filter(x=>x.d>=0.3).map(x=>`${x.n} (+${f(x.d)})`);
+   if(dn.length)add('H','Areas that have slipped',dn.join(', ')+' fell between the first and last year shown. Find out whether the cause is teaching, the assessment tasks or the cohort.');
+   if(up.length)add('G','Areas that have improved',up.join(', ')+'. Keep the practices that are working.')}
+  const ps=pathwayStats(R);
+  if(ps.length>1)add('M','Use pathway scores as guidance, not a verdict',`${ps[0].name} has the highest mean (${f(ps[0].mean)}) and ${ps[ps.length-1].name} the lowest (${f(ps[ps.length-1].mean)}). Use these for career guidance with learners and parents, together with interests and teacher judgement. Selection is not made on one score.`);
+  const an=anovaCentres(R,min);if(an&&an.p<.05&&an.icc>=.05)add(an.icc>=.15?'H':'M','The centre itself matters',`About ${f(an.icc*100,0)}% of the variation between learners is linked to the centre (ICC ${f(an.icc,2)}, p ${pf(an.p)}). Plan school-level support, such as teacher training, resources and moderation, and not only support for individual learners.`);
+  const sg=ss.map(s=>({n:s.name,t:genderTest(R,s.name)})).filter(x=>x.t&&x.t.p<.05&&Math.abs(x.t.d)>=.2).map(x=>`${x.n} (${x.t.d>0?'girls':'boys'} ahead, d=${f(Math.abs(x.t.d))}, ${dWord(x.t.d)})`);
+  if(sg.length)add('M','Statistically significant gender differences',sg.join('; ')+'. These are unlikely to be chance, so plan targeted action.');
+  const rel=reliability(R);if(rel&&rel.alpha<.6)add('M','Low consistency across learning areas',`Cronbach alpha is ${f(rel.alpha)} (${alphaWord(rel.alpha)}). Learner results differ a lot from one area to another, so check marking and score entry before reading too much into the total.`);
+  add('M','Keep the data clean','Use one spelling for each centre and check that every learner has all learning areas entered. Missing or duplicated records change the means and the centre rankings.');
+  {const nc=nearCut(R),c4=R.filter(r=>gr10(r)==='C4').sort((a,b)=>a.total-b.total),yrs=[...new Set(R.map(r=>r.year))].sort();
+   if(nc.length)add('M','Learners close to a higher cluster',`${nc.length} learner${nc.length===1?' is':'s are'} within 3 points of the next Grade 10 cluster (${['C2','C3','C4'].map(k=>{const q=nc.filter(x=>x.from===k).length;return q?q+' in '+k:''}).filter(Boolean).join(', ')}). A small gain can move them up, so give them targeted revision in their weakest learning areas. Their names are listed in the PDF report.`);
+   if(c4.length)add('H','Learners in the lowest cluster (C4)',`${c4.length} learner${c4.length===1?'':'s'} (${f(c4.length/R.length*100,1)}%) fall in C4 (1 – 20 points). Lowest: ${c4.slice(0,10).map(r=>r.fullName+' ('+r.total+')').join(', ')}${c4.length>10?' and others':''}. Give them small-group remedial support and talk to parents early about placement options.`);
+   if(yrs.length>1){const sh=y=>{const a=R.filter(r=>r.year===y);return a.filter(r=>['C1','C2'].includes(gr10(r))).length/a.length*100},y0=yrs[0],y1=yrs[yrs.length-1],dd=sh(y1)-sh(y0);
+    if(Math.abs(dd)>=3)add(dd<0?'H':'G','Cluster shift between years',`The share of learners in C1 and C2 ${dd<0?'fell':'rose'} from ${f(sh(y0),1)}% in ${y0} to ${f(sh(y1),1)}% in ${y1}. ${dd<0?'Find out whether the cause is teaching, the assessment tasks or the cohort before the next assessment.':'Keep the practices that are working and share them across centres.'}`)}}
+  return out.sort((a,b)=>'HMG'.indexOf(a.p)-'HMG'.indexOf(b.p))}
+
+/* ---- International-standard statistics ---- */
+const q=(a,p)=>{if(!a.length)return NaN;const s=[...a].sort((x,y)=>x-y),i=(s.length-1)*p,l=Math.floor(i);return s[l]+(s[Math.min(l+1,s.length-1)]-s[l])*(i-l)};
+function lgam(x){const c=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,0.1208650973866179e-2,-0.5395239384953e-5];let y=x,t=x+5.5;t-=(x+.5)*Math.log(t);let s=1.000000000190015;for(const k of c)s+=k/++y;return -t+Math.log(2.5066282746310005*s/x)}
+function betacf(a,b,x){const T=1e-30,qab=a+b,qap=a+1,qam=a-1;let c=1,d=1-qab*x/qap;if(Math.abs(d)<T)d=T;d=1/d;let h=d;for(let m=1;m<=200;m++){const m2=2*m;let aa=m*(b-m)*x/((qam+m2)*(a+m2));d=1+aa*d;if(Math.abs(d)<T)d=T;c=1+aa/c;if(Math.abs(c)<T)c=T;d=1/d;h*=d*c;aa=-(a+m)*(qab+m)*x/((a+m2)*(qap+m2));d=1+aa*d;if(Math.abs(d)<T)d=T;c=1+aa/c;if(Math.abs(c)<T)c=T;d=1/d;const del=d*c;h*=del;if(Math.abs(del-1)<3e-7)break}return h}
+function betai(a,b,x){if(x<=0)return 0;if(x>=1)return 1;const bt=Math.exp(lgam(a+b)-lgam(a)-lgam(b)+a*Math.log(x)+b*Math.log(1-x));return x<(a+1)/(a+b+2)?bt*betacf(a,b,x)/a:1-bt*betacf(b,a,1-x)/b}
+const pT=(t,df)=>betai(df/2,.5,df/(df+t*t));
+const pF=(F,d1,d2)=>1-betai(d1/2,d2/2,d1*F/(d1*F+d2));
+const pf=p=>!Number.isFinite(p)?'–':p<.001?'<0.001':p.toFixed(3);
+function tCrit(df){let lo=0,hi=50;for(let i=0;i<40;i++){const m=(lo+hi)/2;pT(m,df)>.05?lo=m:hi=m}return(lo+hi)/2}
+function ciOf(a){const n=a.length,m=mean(a);if(n<2)return[NaN,NaN];const e=tCrit(n-1)*sd(a)/Math.sqrt(n);return[m-e,m+e]}
+const skew=a=>{const m=mean(a),s=sd(a),n=a.length;return n<3?NaN:a.reduce((t,x)=>t+((x-m)/s)**3,0)*n/((n-1)*(n-2))};
+const kurt=a=>{const m=mean(a),s=sd(a);return a.length<4?NaN:mean(a.map(x=>((x-m)/s)**4))-3};
+function gini(a){const s=[...a].sort((x,y)=>x-y),n=s.length,t=s.reduce((u,v)=>u+v,0);return t?s.reduce((u,v,i)=>u+(2*(i+1)-n-1)*v,0)/(n*t):NaN}
+function corr(x,y){const mx=mean(x),my=mean(y);let a=0,b=0,c=0;x.forEach((v,i)=>{a+=(v-mx)*(y[i]-my);b+=(v-mx)**2;c+=(y[i]-my)**2});return a/Math.sqrt(b*c)}
+function welch(a,b){if(a.length<2||b.length<2)return null;const va=sd(a)**2,vb=sd(b)**2,na=a.length,nb=b.length,se=Math.sqrt(va/na+vb/nb),t=(mean(a)-mean(b))/se,
+  df=(va/na+vb/nb)**2/((va/na)**2/(na-1)+(vb/nb)**2/(nb-1)),sp=Math.sqrt(((na-1)*va+(nb-1)*vb)/(na+nb-2));return{t,df,p:pT(t,df),d:(mean(a)-mean(b))/sp}}
+const dWord=d=>{d=Math.abs(d);return d<.2?'negligible':d<.5?'small':d<.8?'medium':'large'};
+function anova(g){g=g.filter(a=>a.length>0);const k=g.length,N=g.reduce((s,a)=>s+a.length,0);if(k<2||N-k<1)return null;const gm=mean(g.flat());
+  let sb=0,sw=0;g.forEach(a=>{const m=mean(a);sb+=a.length*(m-gm)**2;a.forEach(x=>sw+=(x-m)**2)});const mb=sb/(k-1),mw=sw/(N-k),n0=(N-g.reduce((s,a)=>s+a.length**2,0)/N)/(k-1);
+  return{k,N,F:mb/mw,p:pF(mb/mw,k-1,N-k),eta2:sb/(sb+sw),icc:Math.max(0,(mb-mw)/(mb+(n0-1)*mw))}}
+const anovaCentres=(R,min)=>anova([...groupBy(R,r=>r.centre)].map(([,rs])=>rs.map(r=>r.avg)).filter(a=>a.length>=min));
+function itemMatrix(R){const cnt={};R.forEach(r=>r.subjects.forEach(s=>{const k=subjKey(s.name);cnt[k]=(cnt[k]||0)+1}));
+  const names=Object.keys(cnt).filter(k=>cnt[k]>=.8*R.length).sort(),rows=[];
+  R.forEach(r=>{const m={};r.subjects.forEach(s=>m[subjKey(s.name)]=+s.points||0);if(names.every(n=>n in m))rows.push(names.map(n=>m[n]))});return{names,rows}}
+function reliability(R){const{names,rows}=itemMatrix(R);if(names.length<2||rows.length<10)return null;const k=names.length,
+  vs=names.map((_,j)=>sd(rows.map(r=>r[j]))**2),vt=sd(rows.map(r=>r.reduce((a,b)=>a+b,0)))**2,alpha=k/(k-1)*(1-vs.reduce((a,b)=>a+b,0)/vt);
+  const C=names.map((_,i)=>names.map((_,j)=>i===j?1:corr(rows.map(r=>r[i]),rows.map(r=>r[j]))));return{names,alpha,n:rows.length,C}}
+const alphaWord=a=>a>=.9?'excellent':a>=.8?'good':a>=.7?'acceptable':a>=.6?'questionable':'weak';
+const prank=(a,v)=>a.length?(a.filter(x=>x<v).length+.5*a.filter(x=>x===v).length)/a.length*100:NaN;
+const stanine=p=>[4,11,23,40,60,77,89,96].filter(c=>p>=c).length+1;
+const lvl=v=>v>=7?'EE':v>=5?'ME':v>=3?'AE':'BE';
+function genderTest(R,name){const g=s=>R.filter(r=>r.gender===s).flatMap(r=>r.subjects.filter(x=>subjKey(x.name)===name).map(x=>+x.points||0));return welch(g('F'),g('M'))}
+function centreRows(R,min){const av=R.map(r=>r.avg),m=mean(av),s=sd(av);return[...groupBy(R,r=>r.centre)].map(([c,rs])=>{const a=rs.map(r=>r.avg),[lo,hi]=ciOf(a);
+  return{centre:c,n:a.length,mean:mean(a),lo,hi,q1:q(a,.25),med:median(a),q3:q(a,.75),min:Math.min(...a),max:Math.max(...a),z:(mean(a)-m)/s,
+   flag:lo>m?'Above':hi<m?'Below':'Not distinguishable',low:a.filter(x=>lvl(x)==='BE').length/a.length*100,top:a.filter(x=>lvl(x)==='EE').length/a.length*100,gini:gini(a),gap:q(a,.9)-q(a,.1)}}).filter(c=>c.n>=min).sort((a,b)=>b.mean-a.mean)}
+//@endcore
+window.CAN_PRINT=false;
+function logPrint(kind){try{if(window.ME)db.ref('printLog').push({uid:ME.uid,email:ME.email||'',kind,allowed:!!CAN_PRINT,t:firebase.database.ServerValue.TIMESTAMP})}catch(e){}}
+function watermark(){if(!window.ME)return;
+  const t="TEACHERS' USE ONLY · NOT FOR STUDENTS · CONFIDENTIAL · "+(ME.displayName||ME.email||ME.uid)+' · '+new Date().toLocaleDateString()+'   ';
+  document.getElementById('pbn')?.remove();document.body.insertAdjacentHTML('beforeend','<div id="pbn">FOR TEACHERS\' USE ONLY - NOT FOR STUDENTS OR PARENTS - CONFIDENTIAL · Printed by '+(ME.displayName||ME.email||'').replace(/[<&]/g,'')+' on '+new Date().toLocaleString()+'</div>');
+  }
+window.addEventListener('beforeprint',()=>logPrint('print'));
+function needPermit(kind){logPrint(kind);if(CAN_PRINT)return false;alert('Printing/exporting is not authorized for your account. Ask the administrator for permission.');return true}
+document.addEventListener('click',e=>{const tr=e.target.closest('tr.clk');if(tr&&window._pl)showCluster(tr.dataset.cl);
+  if(e.target.id==='clM'||e.target.dataset.x)document.getElementById('clM')?.remove()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.getElementById('clM')?.remove()});
+function showCluster(k){const{R,cl,C}=window._pl,c=C.find(x=>x[0]===k),L=R.filter(r=>cl(r)===k).sort((a,b)=>b.total-a.total);
+  const esc=v=>String(v==null?'':v).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+  document.getElementById('clM')?.remove();
+  const body=L.length?`<div class="sc"><table><thead><tr><th>Photo</th><th>#</th><th>Name</th><th>Assessment No.</th><th>Centre</th><th>Year</th><th>Gender</th><th class="n">Total</th></tr></thead><tbody>${L.map((r,i)=>`<tr><td><span class="student-thumb" data-cluster-photo="${i}">${studentInitials(r.fullName)}</span></td><td>${i+1}</td><td>${esc(r.fullName)}</td><td>${esc(r.assessmentNumber)}</td><td>${esc(r.centre)}</td><td>${esc(r.year)}</td><td>${esc(r.gender)}</td><td class="n">${r.total}</td></tr>`).join('')}</tbody></table></div>`:'<p class="note">No learners in this cluster.</p>';
+  document.body.insertAdjacentHTML('beforeend',`<div id="clM"><div class="bx"><div class="hd"><h3>${k} · ${c[1]} (${c[3]} pts) · ${L.length} learner${L.length===1?'':'s'}</h3><button data-x="1">Close</button></div><div class="bd">${body}</div></div></div>`);
+  L.forEach((r,i)=>loadStudentPhoto(r).then(img=>{const el=document.querySelector(`#clM [data-cluster-photo="${i}"]`);if(img&&el){const im=document.createElement('img');im.className='student-thumb';im.src=img.src;im.alt=r.fullName||'';el.replaceWith(im)}}));
+}
+
+/* ===== STATE ===== */
+let ALL=[],TAB='overview',CH=[],CUR=[];
+const TABS=[['overview','Overview'],['years','Per Year'],['centres','Per Centre'],['areas','Learning Areas'],['trend','Area Trends'],['heat','Centre × Area'],['gender','Gender'],['pathways','Pathways'],['students','Top Learners'],['stats','Statistics'],['equity','Equity & Reliability'],['effect','Effect Sizes'],['recs','Recommendations']];
+async function loadAll(){document.getElementById('gate').innerHTML='<h3>Loading all years…</h3>';
+  const years=[];for(let y=Math.max(new Date().getFullYear(),2026);y>=+LEGACY;y--)years.push(String(y));let denied=0;
+  const res=await Promise.all(years.map(y=>db.ref(yearPath(y)).once('value').then(s=>prep(Object.values(s.val()||{}),y)).catch(e=>{if(/permission|denied/i.test((e.code||'')+(e.message||'')))denied++;return[]})));
+  if(denied===years.length){denyAccess();return}
+  ALL=res.flat();if(!ALL.length){document.getElementById('gate').innerHTML='<h3>No results found for any year.</h3>';return}ready()}
+function ready(){document.getElementById('gate').classList.add('hide');document.getElementById('app').classList.remove('hide');
+  const ys=[...new Set(ALL.map(r=>r.year))].sort().reverse(),cs=[...new Set(ALL.map(r=>r.centre))].sort();
+  fYear.innerHTML='<option value="">All years</option>'+ys.map(y=>`<option>${y}</option>`).join('');
+  fCentre.innerHTML='<option value="">All centres</option>'+cs.map(c=>`<option>${c}</option>`).join('');
+  ['fYear','fCentre','fGender','fMin'].forEach(i=>document.getElementById(i).onchange=render);
+  tabs.innerHTML=TABS.map(([k,l])=>`<button data-k="${k}">${l}</button>`).join('');
+  tabs.onclick=e=>{if(e.target.dataset.k){TAB=e.target.dataset.k;render()}};render()}
+function sel(){const y=fYear.value,c=fCentre.value,g=fGender.value;return ALL.filter(r=>(!y||r.year===y)&&(!c||r.centre===c)&&(!g||r.gender===g))}
+function noYear(){const c=fCentre.value,g=fGender.value;return ALL.filter(r=>(!c||r.centre===c)&&(!g||r.gender===g))}
+
+/* ===== RENDER HELPERS ===== */
+const col=v=>v>=6?'#27ae60':v>=5?'#2980b9':v>=4?'#f1c40f':v>=3?'#e67e22':'#e74c3c';
+const arrow=d=>!Number.isFinite(d)?'':d>0?`<span class="up">▲ ${f(d)}</span>`:d<0?`<span class="dn">▼ ${f(-d)}</span>`:'–';
+function table(head,rows,id){CUR=[head.map(h=>h.replace(/<[^>]+>/g,'')),...rows.map(r=>r.map(c=>String(c).replace(/<[^>]+>/g,'')))];
+  return`<div class="sc"><table><thead><tr>${head.map((h,i)=>`<th class="${i?'n':''}">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td class="${i?'n':''}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}
+function chart(id,cfg){CH.push(new Chart(document.getElementById(id),cfg))}
+const card=(t,b,n)=>`<div class="card"><h3>${t}</h3>${b}${n?`<div class="note">${n}</div>`:''}</div>`;
+const kpi=(v,l)=>`<div class="kpi"><b>${v}</b><span>${l}</span></div>`;
+const bar=(id,labels,data,h)=>chart(id,{type:'bar',data:{labels,datasets:[{data,backgroundColor:data.map(col)}]},options:{indexAxis:h?'y':'x',plugins:{legend:{display:false}},scales:{[h?'x':'y']:{min:0,max:8}}}});
+
+function render(){CH.forEach(c=>c.destroy());CH=[];[...tabs.children].forEach(b=>b.classList.toggle('on',b.dataset.k===TAB));
+  const R=sel(),min=+fMin.value,V=document.getElementById('view');
+  if(!R.length){V.innerHTML=card('No records','Nothing matches the current filters.');return}
+  V.innerHTML=({overview,years,centres,areas,trend,heat,gender,pathways,students,recs,stats:statsV,equity,effect})[TAB](R,min);
+  setTimeout(()=>window._after&&window._after(),0)}
+
+function overview(R,min){const ys=yearStats(R),cs=centreStats(R,min),ss=subjectStats(R);
+  const best=cs[0],worst=cs[cs.length-1];
+  window._after=()=>{bar('c1',ss.map(s=>s.name),ss.map(s=>+f(s.mean)),1);
+   chart('c2',{type:'line',data:{labels:ys.map(y=>y.year),datasets:[{label:'Mean points out of 72',data:ys.map(y=>+f(y.mp)),borderColor:'#2980b9',tension:.3}]}})};
+  return`<div class="grid">${kpi(R.length,'Learners')}${kpi(ys.length,'Years')}${kpi(new Set(R.map(r=>r.centre)).size,'Centres')}${kpi(f(mean(R.map(r=>r.total)))+' '+lv8(mean(R.map(r=>r.total))),'Mean points out of 72')}${kpi(f(median(R.map(r=>r.total))),'Median total points')}${kpi(f(sd(R.map(r=>r.total))),'Std. deviation of totals')}</div>${placement(R)}
+  <div class="two">${card('Learning areas ranked (mean points)','<canvas id="c1"></canvas>')}${card('Year trend','<canvas id="c2"></canvas>')}</div>
+  <div class="two">${card('Insights',`<ul>
+  ${best?`<li><b>${best.centre}</b> leads centres (mean ${f(best.mean)}); <b>${worst.centre}</b> is lowest (${f(worst.mean)}). Gap: ${f(best.mean-worst.mean)} points.</li>`:''}
+  <li>Strongest learning area: <b>${ss[0].name}</b> (${f(ss[0].mean)}). Weakest: <b>${ss[ss.length-1].name}</b> (${f(ss[ss.length-1].mean)}).</li>
+  ${ys.length>1?`<li>Change ${ys[ys.length-2].year} → ${ys[ys.length-1].year}: ${arrow(ys[ys.length-1].mean-ys[ys.length-2].mean)} points.</li>`:''}
+  <li>Most inconsistent area (highest spread): <b>${[...ss].sort((a,b)=>b.sd-a.sd)[0].name}</b>.</li>
+  <li>Biggest gender gap: <b>${[...ss].sort((a,b)=>Math.abs(b.gap)-Math.abs(a.gap))[0].name}</b> (${f([...ss].sort((a,b)=>Math.abs(b.gap)-Math.abs(a.gap))[0].gap)} girls − boys).</li></ul>`)}
+  ${card('Overall performance bands',table(['Year','EE %','ME %','AE %','BE %'],ys.map(y=>[y.year,...BANDS.map(b=>f(y.bd[b],1))])))}</div>`}
+
+function years(R){const ys=yearStats(R);
+  window._after=()=>{chart('y1',{type:'bar',data:{labels:ys.map(y=>y.year),datasets:BANDS.map((b,i)=>({label:b,data:ys.map(y=>+f(y.bd[b],1)),backgroundColor:['#27ae60','#2980b9','#f1c40f','#e74c3c'][i]}))},options:{scales:{x:{stacked:true},y:{stacked:true,max:100}}}});
+   chart('y2',{type:'line',data:{labels:ys.map(y=>y.year),datasets:[{label:'Boys',data:ys.map(y=>+f(y.boys)),borderColor:'#2980b9'},{label:'Girls',data:ys.map(y=>+f(y.girls)),borderColor:'#e84393'},{label:'All',data:ys.map(y=>+f(y.mean)),borderColor:'#7f8c8d',borderDash:[5,5]}]}})};
+  return`<div class="two">${card('Performance bands by year (% of learning-area entries)','<canvas id="y1"></canvas>')}${card('Mean points by gender','<canvas id="y2"></canvas>')}</div>`+
+  card('Year-by-year summary',table(['Year','Learners','Centres','Mean points /72','Level','Median / area','Std dev / area','Change in mean points','Boys','Girls','Highest','Lowest'],ys.map((y,i)=>[y.year,y.n,y.centres,f(y.mp),lv8(y.mp),f(y.median),f(y.sd),i?arrow(y.mp-ys[i-1].mp):'–',f(y.boys),f(y.girls),f(y.top),f(y.low)])),'Mean points = sum of all learners’ total points ÷ number of learners. Columns marked / area, and the gender, highest and lowest figures, are per learning area.')}
+
+function centres(R,min){const years=[...new Set(R.map(r=>r.year))].sort(),cs=centreStats(R,min);
+  const per=years.map(y=>({y,s:centreStats(R.filter(r=>r.year===y),min)}));
+  window._after=()=>bar('k1',cs.map(c=>c.centre),cs.map(c=>+f(c.mp)),1);
+  const rows=cs.map(c=>{const cells=per.map(p=>{const x=p.s.find(z=>z.centre===c.centre);return x?`#${x.rank} (${f(x.mp)})`:'–'});
+   const l=per.map(p=>p.s.find(z=>z.centre===c.centre)).filter(Boolean),mv=l.length>1?l[l.length-1].rank-l[0].rank:NaN;
+   return[c.rank,c.centre,c.n,f(c.mp),lv8(c.mp),f(c.median),f(c.sd),f(c.prof,1)+'%',f(c.best),...cells,Number.isFinite(mv)?(mv<0?`<span class="up">▲ ${-mv}</span>`:mv>0?`<span class="dn">▼ ${mv}</span>`:'–'):'–']});
+  return card('Centre ranking (mean points out of 72)','<canvas id="k1"></canvas>')+card('Centre league table',table(['Rank','Centre','Learners','Mean points /72','Level','Median / area','Std dev / area','EE+ME %','Best learner',...years.map(y=>'Rank '+y),'Rank move'],rows),`Centres with fewer than ${min} learners are hidden. Rank move compares the first and last year shown.`)}
+
+function areas(R){const ss=subjectStats(R);
+  return card('Learning areas ranking',table(['Rank','Learning area','Entries','Mean','Median','Std dev','EE+ME %','EE %','BE %','Status'],ss.map(s=>[s.rank,s.name,s.n,f(s.mean),f(s.median),f(s.sd),f(s.prof,1)+'%',f(s.ee,1)+'%',f(s.be,1)+'%',s.rank<=3?'<span class="tag g">Top</span>':s.rank>ss.length-3?'<span class="tag">Needs support</span>':''])),
+  'Filter by year, centre or gender above to re-rank. “Needs support” marks the three lowest areas.')}
+
+function trend(R){const ys=[...new Set(R.map(r=>r.year))].sort(),per=ys.map(y=>subjectStats(R.filter(r=>r.year===y))),names=subjectStats(R).map(s=>s.name);
+  const rows=names.map(n=>{const c=per.map(p=>p.find(s=>s.name===n)),l=c.filter(Boolean);
+   const d=l.length>1?l[l.length-1].mean-l[0].mean:NaN;return[n,...c.map(x=>x?`#${x.rank} · ${f(x.mean)}`:'–'),arrow(d)]});
+  window._after=()=>chart('t1',{type:'line',data:{labels:ys,datasets:names.map((n,i)=>({label:n,data:per.map(p=>{const x=p.find(s=>s.name===n);return x?+f(x.mean):null}),borderColor:`hsl(${i*360/names.length},65%,50%)`,tension:.25}))}});
+  return card('Learning-area mean by year','<canvas id="t1"></canvas>')+card('Rank and mean per year',table(['Learning area',...ys,'Change'],rows))}
+
+function heat(R){const cs=[...new Set(R.map(r=>r.centre))].sort(),ns=subjectStats(R).map(s=>s.name);
+  const M={};R.forEach(r=>r.subjects.forEach(s=>{const k=r.centre+'|'+subjKey(s.name);(M[k]=M[k]||[]).push(+s.points||0)}));
+  const body=cs.map(c=>`<tr><td><b>${c}</b></td>${ns.map(n=>{const a=M[c+'|'+n];const v=a?mean(a):NaN;return`<td class="n" style="background:${Number.isFinite(v)?col(v)+'55':'transparent'}">${f(v)}</td>`}).join('')}</tr>`).join('');
+  CUR=[['Centre',...ns],...cs.map(c=>[c,...ns.map(n=>f(M[c+'|'+n]?mean(M[c+'|'+n]):NaN))])];
+  return card('Centre × learning area (mean points)',`<div class="sc"><table><thead><tr><th>Centre</th>${ns.map(n=>`<th class="n" title="${n}">${n.slice(0,14)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`,'Green = strong, red = weak. Use it to spot which centre needs support in which area.')}
+
+function gender(R){const ss=subjectStats(R).sort((a,b)=>b.gap-a.gap);
+  window._after=()=>chart('g1',{type:'bar',data:{labels:ss.map(s=>s.name),datasets:[{label:'Boys',data:ss.map(s=>+f(s.boys)),backgroundColor:'#2980b9'},{label:'Girls',data:ss.map(s=>+f(s.girls)),backgroundColor:'#e84393'}]},options:{indexAxis:'y'}});
+  return card('Boys vs girls by learning area','<canvas id="g1"></canvas>')+card('Gender gap',table(['Learning area','Boys','Girls','Gap (girls − boys)'],ss.map(s=>[s.name,f(s.boys),f(s.girls),arrow(s.gap)])))}
+
+function pathways(R){const ys=[...new Set(R.map(r=>r.year))].sort(),ps=pathwayStats(R),per=ys.map(y=>pathwayStats(R.filter(r=>r.year===y)));
+  return card('Pathway ranking',table(['Rank','Pathway','Learners','Mean score','Highest',...ys],ps.map(p=>[p.rank,p.name,p.n,f(p.mean),f(p.top),...per.map(x=>{const z=x.find(q=>q.name===p.name);return z?f(z.mean):'–'})])),'Pathway scores are taken from the “Pathways” section of each record.')}
+
+function students(R){const av=R.map(r=>r.avg),m=mean(av),s=sd(av),top=rankBy([...R],'total').sort((a,b)=>a.rank-b.rank).slice(0,25);
+  const rows=top.map(r=>{const z=(r.avg-m)/s,pr=prank(av,r.avg),name=String(r.fullName||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    return[r.rank,`<span class="student-thumb-wrap" data-student-photo="${String(r.assessmentNumber||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;')}"><span class="student-thumb">${studentInitials(name)}</span><span class="student-name">${name}</span></span>`,r.assessmentNumber,r.centre,r.year,r.gender,r.total,f(r.avg),f(500+100*z,0),f(pr,0),f(z),stanine(pr)]});
+  window._after=()=>{document.querySelectorAll('[data-student-photo]').forEach(el=>{const key=el.dataset.studentPhoto,rec=top.find(x=>String(x.assessmentNumber||'')===key);if(!rec)return;
+    loadStudentPhoto(rec).then(img=>{if(img&&el.isConnected){const im=document.createElement('img');im.className='student-thumb';im.src=img.src;im.alt=rec.fullName||'';el.querySelector('.student-thumb')?.replaceWith(im)}})});
+  };
+  return card('Top 25 learners',table(['Rank','Student','Assessment No.','Centre','Year','Gender','Total','Mean','Scale score','Percentile','Z','Stanine'],rows),
+  'Student portraits load from the school photo directories using assessment number first, then a unique full name. Scale score is PISA-style (mean 500, SD 100) and stanine is on the usual 1-9 scale. Both are relative to the learners in the current view, not to international data.')}
+
+
+function statsV(R,min){const av=R.map(r=>r.avg),m=mean(av),s=sd(av),[lo,hi]=ciOf(av),cr=centreRows(R,min),ss=subjectStats(R),mx=Math.ceil(Math.max(...av)*2)/2,bins=[];
+  for(let x=0;x<mx;x+=.5)bins.push(x);const cnt=bins.map(x=>av.filter(v=>v>=x&&v<x+.5||(x+.5>=mx&&v===mx)).length);
+  const nd=bins.map(x=>{const c=x+.25;return +(av.length*.5*Math.exp(-((c-m)**2)/(2*s*s))/(s*Math.sqrt(2*Math.PI))).toFixed(2)});
+  window._after=()=>{chart('h1',{data:{labels:bins.map(x=>x.toFixed(1)),datasets:[{type:'bar',label:'Learners',data:cnt,backgroundColor:'#2980b9aa'},{type:'line',label:'Normal curve',data:nd,borderColor:'#e74c3c',pointRadius:0,tension:.4}]}});
+   chart('h2',{type:'bar',data:{labels:cr.map(c=>c.centre),datasets:[{label:'95% CI of mean',data:cr.map(c=>[+f(c.lo),+f(c.hi)]),backgroundColor:cr.map(c=>c.flag==='Above'?'#27ae60':c.flag==='Below'?'#e74c3c':'#95a5a6')}]},options:{indexAxis:'y',plugins:{legend:{display:false}}}})};
+  const sk=skew(av);
+  return`<div class="grid">${kpi(f(m),'Mean')}${kpi(f(lo)+' – '+f(hi),'95% CI of mean')}${kpi(f(median(av)),'Median')}${kpi(f(q(av,.25))+' – '+f(q(av,.75)),'Interquartile range')}${kpi(f(q(av,.1))+' – '+f(q(av,.9)),'P10 – P90')}${kpi(f(sk),'Skewness')}${kpi(f(kurt(av)),'Excess kurtosis')}</div>
+  <div class="two">${card('Distribution of learner mean points','<canvas id="h1"></canvas>',Number.isFinite(sk)?(Math.abs(sk)<.5?'Roughly symmetric.':sk>0?'Skewed to the right: most learners are lower, with a tail of high scorers.':'Skewed to the left: most learners are higher, with a tail of low scorers.'):'')}
+  ${card('Centre means with 95% confidence intervals','<canvas id="h2"></canvas>','Green: centre is significantly above the overall mean. Red: significantly below. Grey: cannot be told apart from the overall mean.')}</div>`+
+  card('Centre statistics (box-plot figures)',table(['Centre','Learners','Mean','95% CI','Z vs all','Min','Q1','Median','Q3','Max','Verdict'],cr.map(c=>[c.centre,c.n,f(c.mean),f(c.lo)+' – '+f(c.hi),f(c.z),f(c.min),f(c.q1),f(c.med),f(c.q3),f(c.max),`<span class="tag ${c.flag==='Above'?'g':''}">${c.flag}</span>`])))+
+  card('Learning area statistics',table(['Learning area','Entries','Mean','95% CI','Median','Std dev','Skew'],ss.map(x=>{const a=R.flatMap(r=>r.subjects.filter(t=>subjKey(t.name)===x.name).map(t=>+t.points||0)),[l,u]=ciOf(a);return[x.name,x.n,f(x.mean),f(l)+' – '+f(u),f(x.median),f(x.sd),f(skew(a))]})))}
+
+function equity(R,min){const an=anovaCentres(R,min),rl=reliability(R),cr=centreRows(R,min),av=R.map(r=>r.avg);
+  const aT=an?`<div class="grid">${kpi(f(an.F),'F statistic')}${kpi(pf(an.p),'p-value')}${kpi(f(an.eta2*100,1)+'%','Variance between centres (η²)')}${kpi(f(an.icc,2),'ICC')}</div><div class="note">${an.p<.05?`Centres differ significantly. About ${f(an.icc*100,0)}% of learner variation is linked to which centre they attend (ICC).`:'The differences between centres are not statistically significant. They could be due to chance.'}</div>`:'<div class="note">Not enough centres or learners for ANOVA.</div>';
+  const rT=rl?`<div class="grid">${kpi(f(rl.alpha),'Cronbach α')}${kpi(alphaWord(rl.alpha),'Consistency')}${kpi(rl.n,'Learners with all areas')}${kpi(rl.names.length,'Learning areas used')}</div>
+  <div class="sc"><table><thead><tr><th></th>${rl.names.map(n=>`<th class="n" title="${n}">${n.slice(0,10)}</th>`).join('')}</tr></thead><tbody>${rl.C.map((r,i)=>`<tr><td><b>${rl.names[i].slice(0,18)}</b></td>${r.map(v=>`<td class="n" style="background:${v>=0?'rgba(41,128,185,':'rgba(231,76,60,'}${Math.abs(v)*.6})">${f(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><div class="note">Correlation between learning areas. Higher values mean learners who do well in one area tend to do well in the other.</div>`:'<div class="note">Not enough learners with complete results for reliability.</div>';
+  CUR=[['Centre','Learners','Low performers %','Top performers %','Gini','P90-P10'],...cr.map(c=>[c.centre,c.n,f(c.low,1),f(c.top,1),f(c.gini,3),f(c.gap)])];
+  return card('Do centres differ? (one-way ANOVA)',aT)+card('Reliability across learning areas',rT)+
+  card('Equity by centre',table(['Centre','Learners','Low performers % (BE)','Top performers % (EE)','Gini','P90 − P10'],cr.map(c=>[c.centre,c.n,f(c.low,1)+'%',f(c.top,1)+'%',f(c.gini,3),f(c.gap)])),
+  `Overall Gini ${f(gini(av),3)}; low performer = learner mean below 3, top performer = 7 or above. A lower Gini and a smaller P90-P10 gap mean more equal results.`)}
+
+function effect(R,min){const ss=subjectStats(R),ys=[...new Set(R.map(r=>r.year))].sort(),Y=ys.length>1?[ys[0],ys[ys.length-1]]:null;
+  const gt=ss.map(s=>({n:s.name,t:genderTest(R,s.name)})).filter(x=>x.t),
+  gR=gt.map(x=>[x.n,f(x.t.d),dWord(x.t.d),f(x.t.t),pf(x.t.p),x.t.p<.05?'<span class="tag">Significant</span>':'No']);
+  let yT='<div class="note">Select “All years” with at least two years of data to see year-on-year effect sizes.</div>';
+  if(Y){const A=R.filter(r=>r.year===Y[0]),Z=R.filter(r=>r.year===Y[1]),row=(n,a,b)=>{const w=welch(b,a);return w?[n,f(mean(a)),f(mean(b)),arrow(mean(b)-mean(a)),f(w.d),dWord(w.d),pf(w.p)]:null};
+   const pts=(rs,k)=>rs.flatMap(r=>r.subjects.filter(t=>subjKey(t.name)===k).map(t=>+t.points||0));
+   const rows=[row('ALL AREAS',A.map(r=>r.avg),Z.map(r=>r.avg)),...ss.map(s=>row(s.name,pts(A,s.name),pts(Z,s.name)))].filter(Boolean);
+   yT=table(['Learning area',Y[0]+' mean',Y[1]+' mean','Change','Cohen’s d','Size','p'],rows)}
+  return card('Gender differences by learning area (girls − boys)',table(['Learning area','Cohen’s d','Size','t','p','Significant at 5%?'],gR),'Cohen’s d: below 0.2 negligible, 0.2 small, 0.5 medium, 0.8 large. Positive means girls are ahead. Statistical significance and practical size are separate.')+
+  card(Y?`Change between ${Y[0]} and ${Y[1]}`:'Change between years',yT,'Cohen’s d here compares the later cohort with the earlier one. They are different learners, so it is a cohort comparison, not individual growth.')}
+const PL={H:'High priority',M:'Worth acting on',G:'Strength'};
+function recs(R,min){const L=recommend(R,min);CUR=[['Priority','Recommendation','Detail'],...L.map(r=>[PL[r.p],r.t,r.d])];
+  return card('Recommendations for the current view','<div class="note">Generated from the figures with the filters above. These are rule-based suggestions to guide discussion. Confirm them against class records before acting.</div>'+L.map(r=>`<div class="rec ${r.p}"><b>${PL[r.p]}: ${r.t}</b>${r.d}</div>`).join(''))}
+
+async function pdfReport(){if(needPermit('pdf'))return;const R=sel(),min=+fMin.value;if(!R.length)return alert('No records for the current filters.');
+  /* Prints exactly what the current tab shows (same filters, same tab) by reading the rendered view */
+  const V=document.getElementById('view'),tabName=(TABS.find(t=>t[0]===TAB)||[0,TAB])[1];
+  const d=new window.jspdf.jsPDF({orientation:'landscape'}),W=d.internal.pageSize.getWidth(),PHt=d.internal.pageSize.getHeight();let Y=16;
+  const clean=t=>String(t==null?'':t).replace(/▲/g,'+').replace(/▼/g,'-').replace(/η²/g,'eta2').replace(/α/g,'alpha').replace(/−/g,'-').replace(/×/g,'x').replace(/≥/g,'>=').replace(/≤/g,'<=').replace(/[^\x20-\x7E\u00A0-\u00FF\u2013\u2014\u2018\u2019\u201C\u201D\u2022\u2026]/g,'').replace(/\s+/g,' ').trim();
+  const room=h=>{if(Y+h>PHt-14){d.addPage();Y=16}};
+  const text=(t,size,rgb,bold)=>{t=clean(t);if(!t)return;d.setFontSize(size);d.setTextColor(...rgb);d.setFont('helvetica',bold?'bold':'normal');d.splitTextToSize(t,W-28).forEach(l=>{room(size*.45);d.text(l,14,Y);Y+=size*.45});Y+=1.5};
+  const tbl=tb=>{const head=[...(tb.tHead?tb.tHead.rows[0].cells:tb.rows[0].cells)].map(c=>clean(c.textContent));
+    const body=[...(tb.tBodies[0]?tb.tBodies[0].rows:[])].map(r=>[...r.cells].map(c=>{const o={content:clean(c.textContent)},m=(c.style.backgroundColor||'').match(/rgba?\(([^)]+)\)/);
+      if(m){const[r_,g,b,al=1]=m[1].split(',').map(Number);o.styles={fillColor:[r_,g,b].map(v=>Math.round(v*al+255*(1-al)))}}return o}));
+    room(24);d.autoTable({startY:Y,head:[head],body,theme:'striped',styles:{fontSize:8,cellPadding:1.6},headStyles:{fillColor:[41,128,185]},margin:{left:14,right:14,bottom:14}});Y=d.lastAutoTable.finalY+6};
+  const img=cv=>{try{let w=Math.min(W-28,200),h=w*cv.height/cv.width;if(h>85){w=w*85/h;h=85}room(h+4);d.addImage(cv.toDataURL('image/png'),'PNG',14,Y,w,h);Y+=h+6}catch(e){}};
+  const node=n=>{const c=n.classList;
+    if(c.contains('grid'))text([...n.children].map(k=>clean(k.querySelector('b')?.textContent)+' '+clean(k.querySelector('span')?.textContent)).join('   |   '),9,[44,62,80],true);
+    else if(n.tagName==='H3'){room(30);text(n.textContent,13,[41,128,185],true)}
+    else if(n.tagName==='TABLE')tbl(n);
+    else if(n.tagName==='CANVAS')img(n);
+    else if(c.contains('note'))text(n.textContent,8,[110,110,110]);
+    else if(n.tagName==='UL'||n.tagName==='OL')[...n.children].forEach(li=>text('- '+li.textContent,9,[44,62,80]));
+    else if(c.contains('rec')){const b=n.querySelector('b'),bt=b?b.textContent:'',col=c.contains('H')?[192,57,43]:c.contains('M')?[183,149,11]:[39,174,96];text(bt,10,col,true);text(n.textContent.slice(bt.length),9,[70,70,70])}
+    else if(n.children.length&&n.querySelector('table,canvas,ul,ol,.rec,h3,.card,.grid'))[...n.children].forEach(node);
+    else text(n.textContent,9,[44,62,80])};
+  d.setFont('helvetica','bold');d.setFontSize(18);d.setTextColor(44,62,80);d.text('KJSEA Results Analytics Report: '+clean(tabName),14,Y);Y+=7;
+  d.setFont('helvetica','normal');d.setFontSize(9);d.setTextColor(110);d.text(`Year: ${fYear.value||'All'} | Centre: ${fCentre.value||'All'} | Gender: ${fGender.value||'All'} | Min learners/centre: ${min} | Generated ${new Date().toLocaleDateString()} | ${R.length} learners`,14,Y);Y+=8;
+  [...V.children].forEach(node);
+  /* Grade 10 cluster section: printed on every tab */
+  {const C=GR10,CC={C1:[39,174,96],C2:[41,128,185],C3:[183,149,11],C4:[192,57,43]},dup=!!V.querySelector('tr.clk'),ys=[...new Set(R.map(r=>r.year))].sort(),YP=[[221,235,247],[252,228,214],[226,240,217],[237,225,245],[255,242,204],[220,220,220]],YF={};ys.forEach((y,i)=>YF[y]=YP[i%YP.length]);
+    const at=(head,body,fill,cf,yc)=>{room(24);d.autoTable({startY:Y,head:[head],body,theme:'striped',styles:{fontSize:8,cellPadding:1.6},headStyles:{fillColor:fill},margin:{left:14,right:14,bottom:14},didParseCell:h=>{if(yc!=null&&ys.length>1&&h.section==='body'){const yy=YF[String(h.row.raw[yc])];if(yy)h.cell.styles.fillColor=yy}const k=cf&&cf[h.column.index];if(!k)return;h.cell.styles.fillColor=h.section==='head'?k:k.map(v=>Math.round(v*.2+255*.8))}});Y=d.lastAutoTable.finalY+6},
+    pc=(n,t)=>n+' ('+f(t?n/t*100:0,1)+'%)';
+    room(40);text('Learners who qualified for each Grade 10 cluster',13,[41,128,185],true);
+    text('Estimate from total points only (C1 61 – 72, C2 41 – 60, C3 21 – 40, C4 1 – 20). Actual placement also depends on school choices, pathway and available places. Based on the '+R.length+' learners in the current filters.',8,[110,110,110]);
+    if(ys.length>1){room(8);let x=14;d.setFont('helvetica','normal');d.setFontSize(8);d.setTextColor(44,62,80);d.text('Row colour by year:',x,Y);x+=30;ys.forEach(y=>{d.setFillColor(...YF[y]);d.rect(x,Y-3,6,3.6,'F');d.setTextColor(44,62,80);d.text(String(y),x+8,Y);x+=24});Y+=6}
+    if(!dup){at(['Cluster','Former category','Total points','Learners','% of learners'],C.map(c=>{const n=R.filter(r=>gr10(r)===c[0]).length;return[c[0],c[1],clean(c[3]),n,f(n/R.length*100,1)+'%']}),[41,128,185]);
+      const cs=[...new Set(R.map(r=>r.centre))].sort();
+      if(cs.length>1){text('Qualified learners by centre',10,[44,62,80],true);at(['Centre',...C.map(c=>c[0]),'Learners'],cs.map(x=>{const a=R.filter(r=>r.centre===x);return[clean(x),...C.map(c=>a.filter(r=>gr10(r)===c[0]).length),a.length]}),[41,128,185])}}
+    if(ys.length>1){text('Qualified learners by year',10,[44,62,80],true);at(['Year',...C.map(c=>c[0]),'Learners'],ys.map(y=>{const a=R.filter(r=>r.year===y);return[y,...C.map(c=>pc(a.filter(r=>gr10(r)===c[0]).length,a.length)),a.length]}),[41,128,185],[null,...C.map(c=>CC[c[0]]),null])}
+    const nc=nearCut(R);
+    if(nc.length){room(30);text(`Learners close to the next cluster (within 3 points): ${nc.length}`,11,[183,149,11],true);
+      at(['#','Name','Assessment No.','Centre','Year','Total','Now','Next','Points needed'],nc.map((x,i)=>[i+1,clean(x.r.fullName),clean(x.r.assessmentNumber),clean(x.r.centre),x.r.year,x.r.total,x.from,x.to,x.need]),[183,149,11],null,4)}
+    C.forEach(c=>{const L=R.filter(r=>gr10(r)===c[0]).sort((x,y)=>y.total-x.total);
+      room(30);text(`${c[0]} - ${c[1]} (${c[3]} pts) - ${L.length} learner${L.length===1?'':'s'} qualified`,11,CC[c[0]],true);
+      if(!L.length){text('No learners qualified for this cluster.',9,[110,110,110]);return}
+      at(['#','Name','Assessment No.','Centre','Year','Gender','Total'],L.map((r,i)=>[i+1,clean(r.fullName),clean(r.assessmentNumber),clean(r.centre),r.year,r.gender||'',r.total]),CC[c[0]],null,4)})}
+  /* Photo register: a compact portrait directory for all learners in the current filters. */
+  room(32);text('Student photo register',13,[41,128,185],true);
+  text('Portraits are matched by assessment number first and by unique full name second. If a photo is unavailable or blocked by the image host, initials are shown instead.',8,[110,110,110]);
+  const photoRows=await Promise.all(R.map(async r=>({r,data:await studentPhotoData(r)})));
+  const cols=4,cellW=(W-28)/cols,cellH=35;
+  for(let start=0;start<photoRows.length;start+=cols){
+    room(cellH+4);
+    const row=photoRows.slice(start,start+cols);
+    row.forEach(({r,data},j)=>{
+      const x=14+j*cellW,cy=Y;
+      d.setDrawColor(220,228,236);d.roundedRect(x,cy,cellW-3,cellH,2,2);
+      if(data){try{d.addImage(data,'JPEG',x+2,cy+2,22,22,undefined,'FAST')}catch(e){pdfInitials(d,r,x+2,cy+2)}}
+      else pdfInitials(d,r,x+2,cy+2);
+      d.setFont('helvetica','bold');d.setFontSize(7);d.setTextColor(44,62,80);
+      d.text(d.splitTextToSize(clean(r.fullName||'Unknown'),cellW-28).slice(0,2),x+26,cy+7);
+      d.setFont('helvetica','normal');d.setFontSize(6);d.setTextColor(90,100,110);
+      const details=`${clean(r.assessmentNumber)} | ${clean(r.centre)} | ${r.year} | ${r.total} pts`;
+      d.text(d.splitTextToSize(details,cellW-28).slice(0,3),x+26,cy+14);
+    });
+    Y+=cellH+3;
+  }
+  function pdfInitials(doc,r,x,y){
+    const initials=studentInitials(r.fullName);
+    doc.setFillColor(41,128,185);doc.circle(x+11,y+11,10,'F');
+    doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setTextColor(255,255,255);
+    doc.text(initials,x+11,y+13,{align:'center'});
+  }
+  const n=d.getNumberOfPages();for(let i=1;i<=n;i++){d.setPage(i);const PH=d.internal.pageSize.getHeight(),who=(window.ME&&(ME.displayName||ME.email))||'';
+    d.setFontSize(8);d.setTextColor(192,57,43);d.text("CONFIDENTIAL - For teachers' use only.Downloaded by "+who+' on '+new Date().toLocaleString(),14,PH-6);d.setTextColor(140);d.text(`Page ${i} of ${n}`,W-14,d.internal.pageSize.getHeight()-6,{align:'right'})}
+  d.save(['kjsea-analytics',TAB,fYear.value||'all-years',fCentre.value,fGender.value].filter(Boolean).join('-').replace(/[^\w.-]+/g,'_')+'.pdf')}
+
+function exportCSV(){if(needPermit('csv'))return;if(!CUR.length)return;const csv=[["FOR TEACHERS' USE ONLY - NOT FOR STUDENTS - exported by "+((window.ME&&(ME.displayName||ME.email))||'')+' on '+new Date().toLocaleString()],...CUR].map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='kjsea-analytics-'+TAB+'.csv';a.click()}
+</script>
+</body>
+</html>

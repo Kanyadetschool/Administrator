@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kjsea -Admin</title>
+   
+
+	<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <link rel="stylesheet" href="https://kanyadet-school-admin.web.app/css/swalOnly.css"> 
+ <link rel="stylesheet" href="./css/admin.css">
+
+
+
+
+<style>
+    .year-switcher{display:flex;align-items:center;justify-content:center;gap:14px;margin:22px auto 4px;flex-wrap:wrap}
+    .year-switcher-label{font-size:13px;text-transform:uppercase;letter-spacing:1px;font-weight:600;opacity:.9}
+    .year-nav{display:inline-flex;align-items:center;padding:4px;border-radius:999px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28)}
+    .year-nav select{width:auto;min-width:96px;padding:8px 14px;border:none;border-radius:999px;background:#fff;color:#2c3e50;font-size:16px;font-weight:700;text-align:center;text-align-last:center;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.2)}
+    .year-nav select:focus{box-shadow:0 0 0 3px rgba(255,255,255,.4)}
+    .year-arrow{border:none;background:transparent;color:#fff;width:36px;height:36px;border-radius:50%;font-size:24px;line-height:1;font-family:inherit;cursor:pointer;transition:background .2s}
+    .year-arrow:hover{background:rgba(255,255,255,.22)}
+    .year-tag{font-size:12px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;padding:4px 12px;border-radius:999px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.3)}
+    .year-tag.current{background:#27ae60;border-color:#27ae60}
+    .kj-photo{position:relative;overflow:hidden;flex-shrink:0;display:flex;align-items:center;justify-content:center;width:80px;height:80px;border-radius:50%;border:3px solid #3498db;background:linear-gradient(135deg,#2980b9,#2c3e50);color:#fff;font-weight:800;font-size:26px;letter-spacing:1px}
+</style>
+</head>
+<body>
+    <div id="loader"><div class="spinner"></div></div>
+
+    <div class="container">
+	 <div id="main_container" style="display:none;"></div> 
+
+
+        <div class="header">
+            <img src="../images/logo.png" alt="Logo" class="logo">
+            <div class="report-header">
+                <h1>Kenya Junior School Education Assessment Results <br>Administrator Portal</h1>
+                <div style="width: 60px;"></div>
+                ADMIN
+            </div>
+            <p>Parse, Store & Analyze Student Assessment Records</p>
+            <div id="yearSwitcher" class="year-switcher">
+                <span class="year-switcher-label">📅 Results Year</span>
+                <div class="year-nav">
+                    <button type="button" class="year-arrow" onclick="shiftYear(-1)" title="Earlier year">‹</button>
+                    <select id="yearSelect" onchange="switchYear(this.value)"></select>
+                    <button type="button" class="year-arrow" onclick="shiftYear(1)" title="Later year">›</button>
+                </div>
+                <span id="yearTag" class="year-tag"></span>
+            </div>
+            <div class="stats-bar">
+                <div class="stat-item">
+                    <div class="stat-number" id="totalRecords">0</div>
+                    <div class="stat-label">Total Records</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-number" id="totalStudents">0</div>
+                    <div class="stat-label">Students</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-number" id="maleCount">0</div>
+                    <div class="stat-label">👦 Male</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-number" id="femaleCount">0</div>
+                    <div class="stat-label">👧 Female</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-number" id="avgScore">0</div>
+                    <div class="stat-label">Avg Score</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="upload-section">
+            <h2>📄 Upload Assessment Data</h2>
+
+            <div class="input-group">
+                <label for="examYear">Examination Year</label>
+                <input type="text" id="examYear" placeholder="e.g. 2025" value="2025">
+            </div>
+
+            <textarea id="rawData" placeholder="Paste the raw assessment data here...
+
+Example format:
+Assessment Number: A001150876
+Full Name: JOHN DOE
+Gender: M
+Centre Code: 12345
+Centre Name: Test Centre
+..."></textarea>
+            
+            <div class="button-group">
+                <button class="btn-primary" onclick="parseAndSave()">💾 Parse & Save</button>
+                <button class="btn-secondary" onclick="clearAll()">🗑️ Clear</button>
+            </div>
+
+            <div id="status" class="status"></div>
+        </div>
+
+        <div class="controls">
+            <div class="control-group">
+                <label>🔍 Search</label>
+                <input type="text" id="searchInput" placeholder="Search by name, ID, centre, year..." oninput="performSearch()">
+            </div>
+            <div class="control-group">
+                <label>Gender</label>
+                <select id="filterGender" onchange="applyFilters()">
+                    <option value="">All</option>
+                    <option value="M">Male</option>
+                    <option value="F">Female</option>
+                </select>
+            </div>
+            <div class="control-group">
+                <label>Centre</label>
+                <select id="filterCentre" onchange="applyFilters()"></select>
+            </div>
+            <div class="control-group">
+                <label>Sort By</label>
+                <select id="sortBy" onchange="sortRecords()">
+                    <option value="newest">Newest First</option>
+                    <option value="oldest">Oldest First</option>
+                    <option value="name-asc">Name (A-Z)</option>
+                    <option value="name-desc">Name (Z-A)</option>
+                    <option value="score-high">Highest Score</option>
+                    <option value="score-low">Lowest Score</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="export-section">
+            <div class="report-summary" id="reportSummary">Showing all records</div>
+            <button class="export-btn" onclick="exportToCSV()">📥 Export to CSV</button>
+        </div>
+
+        <div class="table-container">
+            <div id="recordsContent"></div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK -->
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.0/firebase-app-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.0/firebase-auth-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.0/firebase-database-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.0/firebase-firestore-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.22.0/firebase-firestore-compat.js"></script>
+<script src="https://cdn.firebase.com/libs/firebaseui/2.5.1/firebaseui.js"></script>
+
+<!-- FirebaseUI -->
+<link type="text/css" rel="stylesheet" href="https://www.gstatic.com/firebasejs/ui/6.1.0/firebase-ui-auth.css" />
+<script src="https://www.gstatic.com/firebasejs/ui/6.1.0/firebase-ui-auth.js"></script>
+
+	<script src="https://kanyadet-school-admin.web.app/js/GoogleAuthfireBase.js"></script>
+    <script src="https://kanyadet-school-admin.web.app/js/GoogleAuthmain.js"></script>  
+
+
+
+    <script>
+        // Firebase Configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyA_41WpdMjHJOU5s3gQ9aieIayZRvUoRLE",
+            authDomain: "kanyadet-school-admin.firebaseapp.com",
+            databaseURL: "https://kanyadet-school-admin-default-rtdb.firebaseio.com",
+            projectId: "kanyadet-school-admin",
+            storageBucket: "kanyadet-school-admin.firebasestorage.app",
+            messagingSenderId: "409708360032",
+            appId: "1:409708360032:web:a21d63e8cb5fa1ecabee05",
+            measurementId: "G-Y4C0ZRRL52"
+        };
+
+        if (!firebase.apps.length) {
+            firebase.initializeApp(firebaseConfig);
+        }
+        const db = firebase.database();
+
+
+
+
+
+
+
+
+// ✅ Store login session time on page load (without access code)
+firebase.auth().onAuthStateChanged(async (user) => {
+  if (user && !sessionStorage.getItem('loginTime_' + user.email)) {
+    console.log('⚠️ Login time missing on page load, storing now...');
+    sessionStorage.setItem('loginTime_' + user.email, new Date().toISOString());
+  }
+});
+
+
+
+
+
+
+
+
+
+        let allRecords = [];
+        let filteredRecords = [];
+
+// ==================== YEAR SWITCHER ====================
+const LEGACY_YEAR = '2025'; // year whose data still lives at adminPortal/assessments
+let knownYears = []; // years found in the database (adminPortal/assessmentYears)
+function getYears() {
+    const last = Math.max(new Date().getFullYear(), 2026), set = new Set(knownYears.map(String));
+    for (let y = last; y >= +LEGACY_YEAR; y--) set.add(String(y));
+    return [...set].sort((a, b) => b - a); // newest first
+}
+function loadKnownYears() {
+    db.ref('adminPortal/assessmentYears').once('value').then(snap => {
+        const v = snap.val();
+        if (v) { knownYears = Object.keys(v); renderYearSelect(); }
+    }).catch(() => {});
+}
+let activeYear = (() => {
+    try { const s = localStorage.getItem('kjseaYear'); if (s && /^\d{4}$/.test(s)) return s; } catch (e) {}
+    return LEGACY_YEAR;
+})();
+let currentRef = null, listenToken = 0;
+function yearPath(y) {
+    y = String(y || activeYear);
+    return y === LEGACY_YEAR ? 'adminPortal/assessments' : 'adminPortal/assessmentsByYear/' + y;
+}
+function renderYearSelect() {
+    const sel = document.getElementById('yearSelect');
+    if (sel) sel.innerHTML = getYears().map(y => `<option value="${y}" ${y === activeYear ? 'selected' : ''}>${y}</option>`).join('');
+    const tag = document.getElementById('yearTag');
+    if (tag) {
+        const cur = String(new Date().getFullYear());
+        tag.textContent = activeYear === cur ? 'Current' : (activeYear > cur ? 'Upcoming' : 'Archive');
+        tag.className = 'year-tag' + (activeYear === cur ? ' current' : '');
+    }
+    const ey = document.getElementById('examYear');
+    if (ey) ey.value = activeYear;
+}
+function shiftYear(step) {
+    const ys = getYears().reverse(); // oldest first, so +1 = next year
+    const i = ys.indexOf(activeYear) + step;
+    if (i >= 0 && i < ys.length) switchYear(ys[i]);
+}
+function switchYear(y) {
+    if (String(y) === activeYear) return;
+    activeYear = String(y);
+    try { localStorage.setItem('kjseaYear', activeYear); } catch (e) {}
+    renderYearSelect();
+    allRecords = [];
+    filteredRecords = [];
+    loadSavedRecords();
+}
+renderYearSelect();
+
+// ==================== STUDENT PHOTOS (same lookup order as the school portal) ====================
+// 1) {AssessmentNo}.jpg  2) {Full Name}.jpg (only when that name is unique)  3) initials circle
+const PHOTO_DIRS = [
+    'https://kanyadet-school-admin.web.app/Report-Cards/student_images/',
+    'https://kanyadet-school-admin.web.app/New-Students-Database/student_images/'
+];
+const DEFAULT_PHOTO = PHOTO_DIRS[1] + 'default.jpg';
+const _imgCache = {}, _photoResolved = {};
+function _loadImg(src) {
+    return new Promise(resolve => {
+        if (_imgCache[src] !== undefined) { resolve(_imgCache[src]); return; }
+        const img = new Image();
+        const timer = setTimeout(() => { _imgCache[src] = null; resolve(null); }, 2500);
+        img.onload = () => { clearTimeout(timer); _imgCache[src] = img.src; resolve(img.src); };
+        img.onerror = () => { clearTimeout(timer); _imgCache[src] = null; resolve(null); };
+        img.src = src;
+    });
+}
+const _photoNameKey = n => String(n || '').toLowerCase().replace(/\s+/g, ' ').trim();
+function _photoFileNames(asm) {
+    const a = String(asm || '').trim();
+    if (!a) return [];
+    const safe = a.replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim(); // 2025/001 -> 2025-001
+    const compact = a.replace(/[^A-Za-z0-9]+/g, '');                              // 2025001
+    return [...new Set([safe, compact].filter(Boolean))];
+}
+function _photoPaths(name, asm) {
+    const a = String(asm || '').trim(), n = String(name || '').trim(), nk = _photoNameKey(n);
+    const ambiguous = !!nk && allRecords.some(r => _photoNameKey(r.fullName) === nk && String(r.assessmentNumber || '').trim() !== a);
+    const out = [];
+    for (const f of _photoFileNames(a)) for (const d of PHOTO_DIRS) out.push(d + encodeURIComponent(f) + '.jpg');
+    if (n && !ambiguous) for (const d of PHOTO_DIRS) out.push(d + encodeURIComponent(n) + '.jpg');
+    return out;
+}
+async function loadStudentPhoto(name, asm) {
+    const key = asm || name;
+    if (_photoResolved[key] !== undefined) return _photoResolved[key];
+    for (const p of _photoPaths(name, asm)) {
+        const src = await _loadImg(p);
+        if (src) return (_photoResolved[key] = src);
+    }
+    return (_photoResolved[key] = null);
+}
+function photoFromCache(name, asm) { return _photoResolved[asm || name] || null; }
+function photoInitials(name) {
+    return String(name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+}
+function applyPhoto(el, src, rec) {
+    if (!el || !src) return;
+    const img = document.createElement('img');
+    img.src = src;
+    img.alt = rec.fullName || '';
+    img.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;';
+    el.appendChild(img);
+    el.style.cursor = 'pointer';
+    el.title = 'Click to view photo';
+    el.onclick = () => (typeof showImageModal === 'function')
+        ? showImageModal(src, rec.fullName || 'Unknown', rec.examYear || 'N/A', rec.assessmentNumber || 'N/A', rec.centreName || 'N/A')
+        : window.open(src, '_blank');
+}
+// Load each photo only when its card is near the screen
+const _photoObserver = ('IntersectionObserver' in window) ? new IntersectionObserver(entries => {
+    entries.forEach(e => { if (e.isIntersecting) { _photoObserver.unobserve(e.target); e.target._load && e.target._load(); } });
+}, { rootMargin: '300px' }) : null;
+function lazyPhoto(el, rec) {
+    if (!el) return;
+    el._load = () => loadStudentPhoto(rec.fullName, rec.assessmentNumber).then(src => applyPhoto(el, src, rec));
+    _photoObserver ? _photoObserver.observe(el) : el._load();
+}
+
+// ==================== DATA CACHE (instant load, refreshed from server) ====================
+const CACHE_MAX_AGE = 7 * 24 * 60 * 60 * 1000; // 7 days
+const yearCache = {}; // in-memory copy per year, makes switching years instant
+function readCache(y) {
+    if (yearCache[y]) return yearCache[y];
+    try {
+        const c = JSON.parse(localStorage.getItem('kjseaCache_' + y));
+        if (c && Array.isArray(c.records) && Date.now() - c.t < CACHE_MAX_AGE) return (yearCache[y] = c.records);
+    } catch (e) {}
+    return null;
+}
+function writeCache(y, records) {
+    yearCache[y] = records.slice();
+    try { localStorage.setItem('kjseaCache_' + y, JSON.stringify({ t: Date.now(), records })); } catch (e) {}
+}
+let _cacheTimer;
+function cacheSoon(y) { // debounced; skips if the user already switched year
+    clearTimeout(_cacheTimer);
+    _cacheTimer = setTimeout(() => { if (y === activeYear) writeCache(y, allRecords); }, 800);
+}
+function clearCaches() {
+    Object.keys(yearCache).forEach(k => delete yearCache[k]);
+    try { Object.keys(localStorage).filter(k => k.startsWith('kjseaCache_')).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+}
+
+        // ==================== PHOTO MODAL POP-UP ====================
+        function showImageModal(imageSrc, studentName, examYear, assessmentNo, centreName) {
+            const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+            const old = document.getElementById('photoModal');
+            if (old) old.remove();
+
+            const modal = document.createElement('div');
+            modal.id = 'photoModal';
+            modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;z-index:10000;padding:20px;animation:kjFade .25s ease-out;';
+            modal.innerHTML = `
+                <div style="position:relative;background:#fff;border-radius:20px;padding:28px 24px 22px;max-width:420px;width:100%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.35);animation:kjPop .3s cubic-bezier(.68,-.55,.265,1.55);">
+                    <button type="button" id="photoModalX" aria-label="Close" style="position:absolute;top:12px;right:12px;width:34px;height:34px;border-radius:50%;border:none;background:#ecf0f1;color:#2c3e50;font-size:22px;line-height:1;cursor:pointer;">×</button>
+                    <div style="width:220px;height:220px;margin:0 auto 18px;border-radius:50%;overflow:hidden;border:6px solid #3498db;box-shadow:0 8px 24px rgba(52,152,219,.35);background:#ecf0f1;">
+                        <img src="${esc(imageSrc)}" alt="${esc(studentName)}" style="width:100%;height:100%;object-fit:cover;">
+                    </div>
+                    <h2 style="margin:0 0 12px;font-size:22px;font-weight:700;color:#2c3e50;">${esc(studentName)}</h2>
+                    <div style="display:inline-block;background:linear-gradient(135deg,#3498db,#2980b9);color:#fff;padding:8px 18px;border-radius:50px;font-size:14px;font-weight:600;margin-bottom:14px;">Exam Year ${esc(examYear)}</div>
+                    <div style="background:rgba(52,152,219,.1);border-radius:12px;padding:12px 16px;font-size:14px;color:#34495e;text-align:left;">
+                        <div><span style="color:#7f8c8d;">Assessment No:</span> <strong>${esc(assessmentNo)}</strong></div>
+                        <div style="margin-top:6px;"><span style="color:#7f8c8d;">Centre:</span> <strong>${esc(centreName)}</strong></div>
+                    </div>
+                    <button type="button" id="photoModalClose" style="margin-top:16px;width:100%;padding:11px;border:none;border-radius:12px;background:#2c3e50;color:#fff;font-size:14px;font-weight:600;cursor:pointer;">Close</button>
+                </div>`;
+
+            const close = () => { modal.remove(); document.removeEventListener('keydown', onKey); };
+            const onKey = e => { if (e.key === 'Escape') close(); };
+            modal.addEventListener('click', e => { if (e.target === modal) close(); });
+            modal.querySelector('#photoModalX').onclick = close;
+            modal.querySelector('#photoModalClose').onclick = close;
+            document.addEventListener('keydown', onKey);
+            document.body.appendChild(modal);
+        }
+        if (!document.getElementById('kj-modal-anim')) {
+            const st = document.createElement('style');
+            st.id = 'kj-modal-anim';
+            st.textContent = '@keyframes kjFade{from{opacity:0}to{opacity:1}}@keyframes kjPop{from{transform:translateY(40px) scale(.95);opacity:0}to{transform:none;opacity:1}}';
+            document.head.appendChild(st);
+        }
+
+        function showLoader(show) {
+            document.getElementById('loader').style.display = show ? 'flex' : 'none';
+        }
+
+        function showStatus(message, type) {
+            const statusEl = document.getElementById('status');
+            statusEl.textContent = message;
+            statusEl.className = `status ${type}`;
+            statusEl.style.display = 'block';
+            setTimeout(() => statusEl.style.display = 'none', 5000);
+        }
+
+        function formatDate(isoString) {
+            if (!isoString) return 'N/A';
+            const date = new Date(isoString);
+            return date.toLocaleDateString() + ' ' + date.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+        }
+function parseRawData(rawText) {
+    const lines = rawText.split('\n').map(l => l.trim()).filter(l => l);
+    const data = {
+        assessmentNumber: '',
+        fullName: '',
+        gender: '',
+        centreCode: '',
+        centreName: '',
+        examYear: document.getElementById('examYear').value.trim() || new Date().getFullYear().toString(),
+        subjects: [],
+        pathways: {}
+    };
+
+    let isSubjectSection = false;
+    let isPathwaySection = false;
+
+    for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+
+        // 2026 format: label on one line, value on the next (no colon)
+        const LABELS = { 'Assessment Number': 'assessmentNumber', 'Full Name': 'fullName', 'Gender': 'gender', 'Centre Code': 'centreCode', 'Centre Name': 'centreName' };
+        if (!isSubjectSection && !isPathwaySection && LABELS[line] && lines[i + 1] !== undefined) {
+            data[LABELS[line]] = lines[i + 1].trim();
+            i++;
+            continue;
+        }
+
+        if (line.startsWith('Assessment Number:')) data.assessmentNumber = line.split(':')[1].trim();
+        else if (line.startsWith('Full Name:')) data.fullName = line.split(':')[1].trim();
+        else if (line.startsWith('Gender:')) data.gender = line.split(':')[1].trim();
+        else if (line.startsWith('Centre Code:')) data.centreCode = line.split(':')[1].trim();
+        else if (line.startsWith('Centre Name:')) data.centreName = line.split(':')[1].trim();
+        else if (line.includes('Subject Code') && line.includes('Subject Name')) { 
+            isSubjectSection = true; 
+            continue; 
+        }
+        else if (line === 'Pathways') { 
+            isSubjectSection = false; 
+            isPathwaySection = true; 
+            continue; 
+        }
+        else if (line.includes('©')) break;
+
+        if (isSubjectSection && !isPathwaySection) {
+            let parts = line.split('\t').filter(p => p.trim());
+            if (parts.length < 4) parts = line.split(/\s{2,}/).filter(p => p.trim());
+            if (parts.length < 4 && /\d/.test(line)) parts = line.split(/\s+/).filter(p => p.trim());
+
+            if (parts.length >= 4) {
+                let pointsIndex = -1;
+                for (let j = 0; j < parts.length; j++) {
+                    const val = parseInt(parts[j]);
+                    if (!isNaN(val) && val >= 0 && val <= 12) { pointsIndex = j; break; }
+                }
+                if (pointsIndex > 0) {
+                    const code = parts[0];
+                    const name = parts.slice(1, pointsIndex - 1).join(' ');
+                    const performanceLevel = parts[pointsIndex - 1] || '';
+                    const points = parseInt(parts[pointsIndex]);
+                    const description = parts.slice(pointsIndex + 1).join(' ');
+                    data.subjects.push({ code, name, performanceLevel, points, description });
+                }
+            }
+        }
+
+        if (isPathwaySection) {
+            // Check if this line contains multiple pathways (all on one line)
+            const tabParts = line.split('\t').filter(p => p.trim());
+            const pathwaysOnLine = tabParts.filter(p => p.includes('Pathway'));
+            
+            if (pathwaysOnLine.length > 1) {
+                // Format 2: All pathways on one line, all scores on next line
+                const scoresLine = lines[i + 1];
+                if (scoresLine) {
+                    const scores = scoresLine.split('\t')
+                        .map(s => s.trim())
+                        .filter(s => s && !isNaN(parseFloat(s)))
+                        .map(s => parseFloat(s));
+                    
+                    // Match pathways with scores
+                    pathwaysOnLine.forEach((pathway, idx) => {
+                        if (scores[idx] !== undefined) {
+                            data.pathways[pathway.trim()] = scores[idx];
+                        }
+                    });
+                    i++; // Skip the scores line since we processed it
+                }
+                break; // Exit pathway section after processing
+            } 
+            else if (line.includes('Pathway')) {
+                // Format 1: One pathway per line, score on next line
+                const pathwayName = line.trim();
+                const scoreLine = lines[i + 1];
+                
+                if (scoreLine && !isNaN(parseFloat(scoreLine.trim()))) {
+                    data.pathways[pathwayName] = parseFloat(scoreLine.trim());
+                    i++; // Skip the score line
+                }
+            }
+        }
+    }
+
+    data.timestamp = new Date().toISOString();
+    data.totalPoints = data.subjects.reduce((sum, s) => sum + (s.points || 0), 0);
+    data.avgPoints = data.subjects.length > 0 ? (data.totalPoints / data.subjects.length).toFixed(2) : 0;
+
+    return data;
+}
+        async function parseAndSave() {
+            const rawData = document.getElementById('rawData').value.trim();
+            if (!rawData) {
+                showStatus('❌ Please paste assessment data first!', 'error');
+                return;
+            }
+
+            try {
+                showLoader(true);
+                showStatus('🔄 Parsing data...', 'info');
+                const parsedData = parseRawData(rawData);
+
+                if (!parsedData.assessmentNumber) {
+                    showStatus('❌ Invalid data format.', 'error');
+                    showLoader(false);
+                    return;
+                }
+
+                showStatus('💾 Saving to database...', 'info');
+                await db.ref(yearPath(parsedData.examYear) + '/' + parsedData.assessmentNumber).set(parsedData);
+        const _y = String(parsedData.examYear);
+        db.ref('adminPortal/assessmentYears/' + _y).set(true).catch(() => {});
+        if (!knownYears.includes(_y)) { knownYears.push(_y); renderYearSelect(); }
+
+                showStatus('✅ Record saved successfully!', 'success');
+                document.getElementById('rawData').value = '';
+                showLoader(false);
+            } catch (error) {
+                console.error(error);
+                showStatus('❌ Error: ' + error.message, 'error');
+                showLoader(false);
+            }
+        }
+
+        async function deleteRecord(assessmentNumber) {
+            if (!confirm(`Delete record ${assessmentNumber}? This cannot be undone.`)) return;
+
+            try {
+                showLoader(true);
+                await db.ref(yearPath() + '/' + assessmentNumber).remove();
+                showStatus('🗑️ Record deleted!', 'success');
+                showLoader(false);
+            } catch (error) {
+                showStatus('❌ Delete failed: ' + error.message, 'error');
+                showLoader(false);
+            }
+        }
+
+        function createRecordCard(data) {
+            const card = document.createElement('div');
+            card.className = 'record-card';
+            card.innerHTML = `
+                <div class="record-header">
+                    <div style="display:flex;align-items:center;gap:14px"><div class="kj-photo">${photoInitials(data.fullName)}</div><div class="record-title">${data.fullName || 'N/A'}</div></div>
+                    <div class="record-badge">${data.gender || 'N/A'}</div>
+                <button class="btn-delete" onclick="deleteRecord('${data.assessmentNumber}')">🗑️ Delete Record</button>
+
+                </div>
+
+                <div class="info-grid">
+                    <div class="info-item"><div class="info-label">Assessment Number</div><div class="info-value">${data.assessmentNumber || 'N/A'}</div></div>
+                    <div class="info-item"><div class="info-label">Examination Year</div><div class="info-value">${data.examYear || 'N/A'}</div></div>
+                    <div class="info-item"><div class="info-label">Centre Code</div><div class="info-value">${data.centreCode || 'N/A'}</div></div>
+                    <div class="info-item"><div class="info-label">Centre Name</div><div class="info-value">${data.centreName || 'N/A'}</div></div>
+                    <div class="info-item"><div class="info-label">Saved On</div><div class="info-value">${formatDate(data.timestamp)}</div></div>
+                    <div class="info-item"><div class="info-label">Total Points</div><div class="info-value">${data.totalPoints || 0}</div></div>
+                    <div class="info-item"><div class="info-label">Average Points</div><div class="info-value">${data.avgPoints || 0}</div></div>
+                </div>
+
+
+                <h3 style="margin: 25px 0 15px; color: #2c3e50; font-size: 18px;">📚 Subjects</h3>
+                <table class="subjects-table">
+                    <thead><tr><th>Code</th><th>Subject</th><th>Performance</th><th>Points</th><th>Description</th></tr></thead>
+                    <tbody>
+                        ${data.subjects?.map(s => `<tr><td>${s.code}</td><td><strong>${s.name}</strong></td><td>${s.performanceLevel}</td><td><strong>${s.points}</strong></td><td>${s.description}</td></tr>`).join('') || 
+                        '<tr><td colspan="5" style="text-align:center; color:#95a5a6;">No subjects</td></tr>'}
+                    </tbody>
+                </table>
+
+                <h3 style="margin: 25px 0 15px; color: #2c3e50; font-size: 18px;">🎯 Pathways</h3>
+                <div class="pathways-grid">
+                    ${Object.entries(data.pathways || {}).sort((a,b) => b[1]-a[1]).map(([p,s]) => 
+                        `<div class="pathway-card"><div class="pathway-name">${p}</div><div class="pathway-score">${s}</div></div>`
+                    ).join('') || '<div style="grid-column:1/-1; text-align:center; color:#95a5a6;">No pathway data</div>'}
+                </div>
+            `;
+            lazyPhoto(card.querySelector('.kj-photo'), data);
+            return card;
+        }
+
+        function displayRecords(records) {
+            const container = document.getElementById('recordsContent');
+            container.innerHTML = records.length === 0 
+                ? '<div class="no-data">🔍 No matching records found.</div>'
+                : '';
+            records.forEach(r => container.appendChild(createRecordCard(r)));
+        }
+
+        function refreshDisplay() {
+            filteredRecords = [...allRecords];
+            populateCentreFilter();
+            performSearch(); // applies current search + filters + sort
+            updateStats();
+            updateSummary();
+        }
+
+        function loadSavedRecords() {
+            const container = document.getElementById('recordsContent');
+            container.innerHTML = '<div class="loading">⏳ Loading records...</div>';
+
+            if (currentRef) currentRef.off();
+            allRecords = [];
+            const ref = db.ref(yearPath());
+            currentRef = ref;
+            loadKnownYears();
+            const year = activeYear, token = ++listenToken;
+            let ready = false;
+
+            // Show cached data instantly; the server snapshot below replaces it
+            const cached = readCache(year);
+            if (cached) { allRecords = cached.slice(); refreshDisplay(); }
+
+            ref.once('value').then(snap => {
+                if (token !== listenToken) return; // year was switched meanwhile
+                const v = snap.val();
+                allRecords = v ? Object.values(v) : [];
+                ready = true;
+                writeCache(year, allRecords);
+                refreshDisplay();
+            });
+
+            ref.on('child_added', snap => {
+                const data = snap.val();
+                if (!data) return;
+                const i = allRecords.findIndex(r => r.assessmentNumber === data.assessmentNumber);
+                if (i === -1) allRecords.push(data); else allRecords[i] = data;
+                if (ready) { refreshDisplay(); cacheSoon(year); } // before ready, the snapshot above renders everything once
+            });
+
+            ref.on('child_changed', snap => {
+                const data = snap.val();
+                if (data) {
+                    const i = allRecords.findIndex(r => r.assessmentNumber === data.assessmentNumber);
+                    if (i !== -1) allRecords[i] = data;
+                    else allRecords.push(data);
+                    refreshDisplay();
+                    cacheSoon(year);
+                }
+            });
+
+            ref.on('child_removed', snap => {
+                const data = snap.val();
+                if (data) {
+                    allRecords = allRecords.filter(r => r.assessmentNumber !== data.assessmentNumber);
+                    refreshDisplay();
+                    cacheSoon(year);
+                }
+            });
+        }
+
+        function populateCentreFilter() {
+            const centres = [...new Set(allRecords.map(r => r.centreName).filter(Boolean))].sort();
+            const select = document.getElementById('filterCentre');
+            select.innerHTML = '<option value="">All Centres</option>';
+            centres.forEach(c => select.innerHTML += `<option value="${c}">${c}</option>`);
+        }
+
+        function performSearch() {
+            const query = document.getElementById('searchInput').value.toLowerCase();
+            filteredRecords = allRecords.filter(r => 
+                !query || 
+                (r.fullName?.toLowerCase().includes(query)) ||
+                (r.assessmentNumber?.toLowerCase().includes(query)) ||
+                (r.centreName?.toLowerCase().includes(query)) ||
+                (r.centreCode?.toLowerCase().includes(query)) ||
+                (r.examYear?.toString().includes(query))
+            );
+            applyFilters();
+        }
+
+        function applyFilters() {
+            const gender = document.getElementById('filterGender').value;
+            const centre = document.getElementById('filterCentre').value;
+
+            filteredRecords = filteredRecords.filter(r => 
+                (!gender || r.gender === gender) &&
+                (!centre || r.centreName === centre)
+            );
+
+            sortRecords();
+        }
+
+        function sortRecords() {
+            const by = document.getElementById('sortBy').value;
+            filteredRecords.sort((a, b) => {
+                switch(by) {
+                    case 'newest': return new Date(b.timestamp) - new Date(a.timestamp);
+                    case 'oldest': return new Date(a.timestamp) - new Date(b.timestamp);
+                    case 'name-asc': return (a.fullName || '').localeCompare(b.fullName || '');
+                    case 'name-desc': return (b.fullName || '').localeCompare(a.fullName || '');
+                    case 'score-high': return (b.avgPoints || 0) - (a.avgPoints || 0);
+                    case 'score-low': return (a.avgPoints || 0) - (b.avgPoints || 0);
+                    default: return 0;
+                }
+            });
+            displayRecords(filteredRecords);
+        }
+
+        function updateStats() {
+            document.getElementById('totalRecords').textContent = allRecords.length;
+            document.getElementById('totalStudents').textContent = allRecords.length;
+            const _g = r => String(r.gender || '').trim().toLowerCase().charAt(0);
+            document.getElementById('maleCount').textContent = allRecords.filter(r => _g(r) === 'm').length;
+            document.getElementById('femaleCount').textContent = allRecords.filter(r => _g(r) === 'f').length;
+            if (allRecords.length > 0) {
+                const avg = (allRecords.reduce((s, r) => s + (parseFloat(r.totalPoints) || 0), 0) / allRecords.length).toFixed(1);
+                const level = ['BE2','BE1','AE2','AE1','ME2','ME1','EE2','EE1'][Math.min(7, Math.max(0, Math.ceil(avg / 9 - 1e-9) - 1))];
+                document.getElementById('avgScore').textContent = avg + ' ' + level;
+            } else {
+                document.getElementById('avgScore').textContent = '0';
+            }
+        }
+
+        function updateSummary() {
+            const el = document.getElementById('reportSummary');
+            el.textContent = filteredRecords.length === allRecords.length
+                ? `Showing all ${allRecords.length} records`
+                : `Showing ${filteredRecords.length} of ${allRecords.length} records`;
+        }
+
+        function exportToCSV() {
+            if (filteredRecords.length === 0) return alert('No records to export!');
+            let csv = 'Assessment Number,Full Name,Gender,Centre Code,Centre Name,Examination Year,Total Points,Average Points,Saved On\n';
+            filteredRecords.forEach(r => {
+                csv += `"${r.assessmentNumber || ''}","${r.fullName || ''}","${r.gender || ''}","${r.centreCode || ''}","${r.centreName || ''}","${r.examYear || ''}",${r.totalPoints || 0},${r.avgPoints || 0},"${formatDate(r.timestamp)}"\n`;
+            });
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `assessment-records-${new Date().toISOString().split('T')[0]}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function clearAll() {
+            document.getElementById('rawData').value = '';
+            document.getElementById('status').style.display = 'none';
+        }
+
+// Staff-only gate (mirrors the database rules): load results only for accounts listed as admin/staff
+        let _loadedFor = null;
+        async function requireStaff(u) {
+            let role = null;
+            try { role = (await db.ref('staff/' + u.uid).once('value')).val(); } catch (e) {}
+            if (role === 'admin' || role === 'staff') return true;
+            clearCaches();
+            if (currentRef) { currentRef.off(); currentRef = null; }
+            allRecords = []; filteredRecords = [];
+            document.querySelector('.container').innerHTML = '<div style="text-align:center;padding:60px 20px"><h2>Access denied</h2><p>Results can only be viewed by school staff. Sign in with your staff account, or ask the administrator to add you.</p><button class="btn-primary" onclick="firebase.auth().signOut().then(()=>location.reload())">Sign out</button></div>';
+            showLoader(false);
+            return false;
+        }
+        firebase.auth().onAuthStateChanged(async (u) => {
+            if (!u || _loadedFor === u.uid) return;
+            _loadedFor = u.uid;
+            if (await requireStaff(u)) loadSavedRecords();
+        });
+
+        // Clean up listeners on unload (optional but good practice)
+        window.addEventListener('beforeunload', () => {
+            if (currentRef) currentRef.off();
+        });
+    </script>
+
+<script src="https://kanyadet-school-admin.web.app/js/intergratedAuthLoginTracker copy.js"></script>
+
+</body>
+</html>

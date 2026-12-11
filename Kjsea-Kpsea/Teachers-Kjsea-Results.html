@@ -1,0 +1,3385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kjsea-Teachers</title>
+ <link rel="stylesheet" href="./css/kjseaResultsTeachers.css">
+ <link rel="stylesheet" href="./css/toggle.css">
+ 
+ <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+
+<style>
+    .year-switcher{display:flex;align-items:center;justify-content:center;gap:14px;margin:22px auto 4px;flex-wrap:wrap}
+    .year-switcher-label{font-size:13px;text-transform:uppercase;letter-spacing:1px;font-weight:600;opacity:.9}
+    .year-nav{display:inline-flex;align-items:center;padding:4px;border-radius:999px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28)}
+    .year-nav select{width:auto;min-width:96px;padding:8px 14px;border:none;border-radius:999px;background:#fff;color:#2c3e50;font-size:16px;font-weight:700;text-align:center;text-align-last:center;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.2)}
+    .year-nav select:focus{box-shadow:0 0 0 3px rgba(255,255,255,.4)}
+    .year-arrow{border:none;background:transparent;color:#fff;width:36px;height:36px;border-radius:50%;font-size:24px;line-height:1;font-family:inherit;cursor:pointer;transition:background .2s}
+    .year-arrow:hover{background:rgba(255,255,255,.22)}
+    .year-tag{font-size:12px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;padding:4px 12px;border-radius:999px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.3)}
+    .year-tag.current{background:#27ae60;border-color:#27ae60}
+    .kj-photo{position:relative;overflow:hidden;flex-shrink:0;display:flex;align-items:center;justify-content:center;width:80px;height:80px;border-radius:50%;border:3px solid #3498db;background:linear-gradient(135deg,#2980b9,#2c3e50);color:#fff;font-weight:800;font-size:26px;letter-spacing:1px}
+</style>
+</head>
+<body>
+ 	<!-- CONTENT -->
+<!-- Toggle Button -->
+    <button id="toggleBtn" class="toggle-btn">
+        <svg xmlns="http://www.w3.org/2000/svg" class="menu-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+        </svg>
+    </button>
+
+    <!-- Modal wrapper -->
+    <div id="linkModal" class="modal-overlay hidden">
+        <div id="modalContent" class="modal-content">
+            <!-- JS will inject modal content here -->
+        </div>
+        </div>
+
+
+
+<div id="authSection">
+    <div><img src="../images/logo.png" alt="Logo" class="logo" style="width: 100px;"></div>
+    <div>
+       <h1>Welcome to the Fastest Online Teachers Portal<h1>
+       <h4></h4> Delivering National Assessment Outcomes Instantly</h4>
+
+        <p>Please sign in with your Google account to access results.</p>
+        
+        <button onclick="signInWithGoogle('kjsea')" style="padding: 12px 24px; font-size: 18px;border: 2px solid transparent;  background: #e62323; color: white;  transform: scale(0.8); border-radius: 8px; cursor: pointer;" onmouseup="this.style.transform='scale(0.7)'"onmouseleave="this.style.transform='scale(0.8)'"onmousedown="this.style.transform='scale(0.8)'; this.style.borderColor='white';" >
+            🔑 Kjsea Results
+        </button>
+        
+        <button onclick="signInWithGoogle('kpsea')" style="padding: 12px 24px; font-size: 18px;border: 2px solid transparent; background: #ed4a04; color: white;  transform: scale(0.8); border-radius: 8px; cursor: pointer;" onmouseup="this.style.transform='scale(0.7)'"onmouseleave="this.style.transform='scale(0.8)'"onmousedown="this.style.transform='scale(0.8)'; this.style.borderColor='white';" >
+            🔑 Kpsea Results 
+        </button>
+        <!-- <button onclick="signInWithGoogle('Internal')" style="padding: 12px 24px; font-size: 18px;border: 2px solid transparent; background: #ed4a04; color: white;  transform: scale(0.8); border-radius: 8px; cursor: pointer;" onmouseup="this.style.transform='scale(0.7)'"onmouseleave="this.style.transform='scale(0.8)'"onmousedown="this.style.transform='scale(0.8)'; this.style.borderColor='white';" >
+            🔑 Internal Results
+        </button> -->
+    </div>
+</div>
+
+<div id="signedInInfo" style="position: fixed; top: 10px; right: 10px; width: min-content; background: white; padding: 10px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); display: none; z-index: 1000;">
+    <span id="userDisplay"></span>
+    <button onclick="signOut()" style="margin-left: 10px; background: #e74c3c; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer;">Sign Out</button>
+</div>
+
+
+
+
+    <div id="loader"><div class="spinner"></div></div>
+
+    <div class="container" style="display:none;">
+        <div class="header">
+            <img src="../images/logo.png" alt="Logo" class="logo">
+                <h1>Kenya Junior School Education Assessment Results <br> Teachers Portal <br>KJSEA </h1>
+            <div class="report-header">
+                <div style="width: 60px;"></div>
+            </div>
+         <p>Track, Store, and Analyze Student Assessment Records with ease <br><code>ICT DEPARTMENT DRIVING DIGITAL EDUCATION</code> </p>
+
+            <div id="yearSwitcher" class="year-switcher">
+                <span class="year-switcher-label">📅 Results Year</span>
+                <div class="year-nav">
+                    <button type="button" class="year-arrow" onclick="shiftYear(-1)" title="Earlier year">‹</button>
+                    <select id="yearSelect" onchange="switchYear(this.value)"></select>
+                    <button type="button" class="year-arrow" onclick="shiftYear(1)" title="Later year">›</button>
+                </div>
+                <span id="yearTag" class="year-tag"></span>
+            </div>
+            <div class="stats-bar">
+                <div class="stat-item">
+                    <div class="stat-number" id="totalRecords">0</div>
+                    <div class="stat-label">Total Records</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-number" id="totalStudents">0</div>
+                    <div class="stat-label">Students</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-number" id="maleCount">0</div>
+                    <div class="stat-label">👦 Male</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-number" id="femaleCount">0</div>
+                    <div class="stat-label">👧 Female</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-number" id="avgScore">0</div>
+                    <div class="stat-label">School Avg Score index</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="upload-section" style="display: none;" >
+            <h2>📄 Upload Assessment Data</h2>
+             <div class="input-group">
+                <label for="examYear">Examination Year</label>
+                <input type="text" id="examYear" placeholder="e.g. 2025" value="2025">
+            </div>
+
+            <textarea id="rawData" placeholder="Paste the raw assessment data here...
+
+Example format:
+Assessment Number: A001150876
+Full Name: JOHN DOE
+Gender: M
+Centre Code: 12345
+Centre Name: Test Centre
+..."></textarea>
+            
+            <div class="button-group">
+                <button class="btn-primary" onclick="parseAndSave()">💾 Parse & Save</button>
+                <button class="btn-secondary" onclick="clearAll()">🗑️ Clear</button>
+            </div>
+
+            <div id="status" class="status"></div>
+        </div>
+
+        <div class="controls">
+            <div class="control-group">
+                <label>🔍 Search</label>
+                <input type="text" id="searchInput" placeholder="Search by name, ID, centre..." oninput="performSearch()">
+            </div>
+            <div class="control-group">
+                <label>Gender</label>
+                <select id="filterGender" onchange="applyFilters()">
+                    <option value="">All</option>
+                    <option value="M">Male</option>
+                    <option value="F">Female</option>
+                </select>
+            </div>
+            <div class="control-group">
+                <label>Centre</label>
+                <select id="filterCentre" onchange="applyFilters()"></select>
+            </div>
+            <div class="control-group">
+                <label>Sort By</label>
+                <select id="sortBy" onchange="sortRecords()">
+                    <option value="newest">Newest First</option>
+                    <option value="oldest">Oldest First</option>
+                    <option value="name-asc">Name (A-Z)</option>
+                    <option value="name-desc">Name (Z-A)</option>
+                    <option value="score-high">Highest Score</option>
+                    <option value="score-low">Lowest Score</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="export-section">
+            <div class="report-summary" id="reportSummary">Showing all records</div>
+        <div id="printTab" class="tab-content">
+            <div class="print-options">
+            
+                <div class="print-buttons">
+                    <button onclick="printAllRecords()" class="btn-primary" >
+                        📄 Print All Records
+                    </button>
+                    <button onclick="printByYear()" class="btn-primary" >
+                        📅 Print by Year
+                    </button>
+      <button onclick="generateLearningAreasReport()" class="btn-primary" style="background: #e67e22;" >
+        📊 Learning Areas Performance Report
+    </button>
+    
+    <button onclick="generateAdvancedAnalyticsPDF()" class="btn-primary" style="background: #2980b9;" >
+        📈 Advanced Analytics PDF
+    </button>
+   <button class="btn-primary" style="background: #3498db;" > <a href="https://kanyadet-school-admin.web.app/Kjsea-Kpsea/Kjsea-Analytics.html" target="_blank" class="btn-primary" style="background: #3498db;" >  Analytics Dashboard ↗</a> </button>    
+                </div>
+                
+            </div>
+            
+        </div>
+            <button class="export-btn" onclick="exportToCSV()" disabled>📥 Export to CSV</button>
+
+    </div>
+
+
+
+        <div class="table-container">
+            <div id="recordsContent"><div class="loading">⏳ Connecting to database...</div></div>
+        </div>
+    </div>
+
+<div id="customNotification" style="position: fixed; top: 20px; right: 20px; background: rgb(209, 3, 3); padding: 15px 20px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); display: none; z-index: 10000; align-items: center; gap: 10px; animation: slideUp 0.5s ease;">
+    <span class="icon" style="font-size: 24px;">⚠️</span>
+    <span id="notificationMessage" style="color: #fcfcfc;"></span>
+</div>
+
+
+
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <script src="./js/toggle.js"></script>
+
+    <script>
+    const firebaseConfig = {
+    apiKey: "AIzaSyA_41WpdMjHJOU5s3gQ9aieIayZRvUoRLE",
+    authDomain: "kanyadet-school-admin.firebaseapp.com",
+    databaseURL: "https://kanyadet-school-admin-default-rtdb.firebaseio.com",
+    projectId: "kanyadet-school-admin",
+    storageBucket: "kanyadet-school-admin.firebasestorage.app",
+    messagingSenderId: "409708360032",
+    appId: "1:409708360032:web:a21d63e8cb5fa1ecabee05",
+    measurementId: "G-Y4C0ZRRL52"
+};
+
+if (!firebase.apps.length) {
+    firebase.initializeApp(firebaseConfig);
+}
+const db = firebase.database();
+const auth = firebase.auth();
+
+let currentUser = null;
+
+
+
+// Store which portal the user wants to access
+let targetPortal = 'kjsea';
+
+// Sign in function with portal selection (KEEP THIS ONE)
+// Sign in function with portal selection
+function signInWithGoogle(portal) {
+    targetPortal = portal;
+
+  // Create provider here when needed
+    const googleProvider = new firebase.auth.GoogleAuthProvider();
+    
+    // If already authenticated, just navigate to portal
+    if (currentUser && auth.currentUser) {
+        if (targetPortal === 'kjsea') {
+            window.location.hash = '#kjsea-portal';
+            document.getElementById('authSection').style.display = 'none';
+            document.querySelector('.container').style.display = 'block';
+            if (allRecords.length === 0) startRealTimeListeners();
+        } else if (targetPortal === 'kpsea') {
+           window.open('./Teachers-Kpsea-Results.html', '_blank',);
+        } else if (targetPortal === 'Internal') {
+            window.location.href = './Report-Cards/All-Report-cards.html';
+        }
+        return;
+    }
+    
+    // Not authenticated - sign in first
+    auth.signInWithPopup(googleProvider)
+        .then((result) => {
+            console.log('Signed in:', result.user);
+            
+            // After sign-in, navigate to selected portal
+            if (targetPortal === 'kjsea') {
+                window.location.hash = '#kjsea-portal';
+                document.getElementById('authSection').style.display = 'none';
+                document.querySelector('.container').style.display = 'block';
+                if (allRecords.length === 0) startRealTimeListeners();
+            } else if (targetPortal === 'kpsea') {
+             window.open('./Teachers-Kpsea-Results.html', '_blank', );
+            } else if (targetPortal === 'Internal') {
+                window.location.href = './Report-Cards/All-Report-cards.html';
+            }
+        })
+        .catch((error) => {
+            showNotification('Sign-in failed: ' + error.message, 'error');
+        });
+}
+
+
+// Auth state listener
+// Auth state listener
+// Auth state listener - ALWAYS show portal selection
+auth.onAuthStateChanged((user) => {
+    if (user) {
+        // Signed in - show sign-out button
+        currentUser = user;
+        document.getElementById('userDisplay').textContent = `Signed in as: ${user.displayName} (${user.email})`;
+        document.getElementById('signedInInfo').style.display = 'block';
+        
+        // CRITICAL: Only proceed to main UI if user explicitly clicked kjsea button
+        // This ensures users ALWAYS see the portal selection screen
+        if (targetPortal === 'kjsea' && window.location.hash === '#kjsea-portal') {
+            // User clicked KJSEA button and should see the portal
+            document.getElementById('authSection').style.display = 'none';
+            document.querySelector('.container').style.display = 'block';
+            if (allRecords.length === 0) startRealTimeListeners();
+        } else {
+            // Show portal selection even when authenticated
+            document.getElementById('authSection').style.display = 'grid';
+            document.querySelector('.container').style.display = 'none';
+        }
+    } else {
+        // Signed out
+        currentUser = null;
+        clearCaches(); // don't leave student data on the device after sign-out
+        targetPortal = '';
+        window.location.hash = '';
+        document.getElementById('authSection').style.display = 'grid';
+        document.querySelector('.container').style.display = 'none';
+        document.getElementById('signedInInfo').style.display = 'none';
+    }
+});
+// Sign out function
+function signOut() {
+    auth.signOut().then(() => {
+        window.location.hash = '';
+        targetPortal = '';
+        showNotification('Signed out successfully', 'success');
+    });
+}
+
+// Toast Notification
+function showNotification(message, type = 'error') {
+    const notif = document.getElementById('customNotification');
+    const msgEl = document.getElementById('notificationMessage');
+    const icon = notif.querySelector('.icon');
+
+    msgEl.textContent = message;
+    notif.className = type === 'success' ? 'success' : '';
+    icon.textContent = type === 'success' ? '✓' : '⚠️';
+
+    notif.style.display = 'flex';
+
+    setTimeout(() => {
+        notif.style.animation = 'fadeOut 0.5s ease forwards';
+        setTimeout(() => {
+            notif.style.display = 'none';
+            notif.style.animation = 'slideUp 0.5s ease';
+        }, 500);
+    }, 4000);
+}
+
+
+
+
+
+let allRecords = [];
+let filteredRecords = [];
+
+// ==================== YEAR SWITCHER ====================
+const LEGACY_YEAR = '2025'; // year whose data still lives at adminPortal/assessments
+let knownYears = []; // years found in the database (adminPortal/assessmentYears)
+function getYears() {
+    const last = Math.max(new Date().getFullYear(), 2026), set = new Set(knownYears.map(String));
+    for (let y = last; y >= +LEGACY_YEAR; y--) set.add(String(y));
+    return [...set].sort((a, b) => b - a); // newest first
+}
+function loadKnownYears() {
+    db.ref('adminPortal/assessmentYears').once('value').then(snap => {
+        const v = snap.val();
+        if (v) { knownYears = Object.keys(v); renderYearSelect(); }
+    }).catch(() => {});
+}
+let activeYear = (() => {
+    try { const s = localStorage.getItem('kjseaYear'); if (s && /^\d{4}$/.test(s)) return s; } catch (e) {}
+    return LEGACY_YEAR;
+})();
+let currentRef = null, listenToken = 0;
+function yearPath(y) {
+    y = String(y || activeYear);
+    return y === LEGACY_YEAR ? 'adminPortal/assessments' : 'adminPortal/assessmentsByYear/' + y;
+}
+function renderYearSelect() {
+    const sel = document.getElementById('yearSelect');
+    if (sel) sel.innerHTML = getYears().map(y => `<option value="${y}" ${y === activeYear ? 'selected' : ''}>${y}</option>`).join('');
+    const tag = document.getElementById('yearTag');
+    if (tag) {
+        const cur = String(new Date().getFullYear());
+        tag.textContent = activeYear === cur ? 'Current' : (activeYear > cur ? 'Upcoming' : 'Archive');
+        tag.className = 'year-tag' + (activeYear === cur ? ' current' : '');
+    }
+    const ey = document.getElementById('examYear');
+    if (ey) ey.value = activeYear;
+}
+function shiftYear(step) {
+    const ys = getYears().reverse(); // oldest first, so +1 = next year
+    const i = ys.indexOf(activeYear) + step;
+    if (i >= 0 && i < ys.length) switchYear(ys[i]);
+}
+function switchYear(y) {
+    if (String(y) === activeYear) return;
+    activeYear = String(y);
+    try { localStorage.setItem('kjseaYear', activeYear); } catch (e) {}
+    renderYearSelect();
+    allRecords = [];
+    filteredRecords = [];
+    startRealTimeListeners();
+}
+renderYearSelect();
+
+// ==================== STUDENT PHOTOS (same lookup order as the school portal) ====================
+// 1) {AssessmentNo}.jpg  2) {Full Name}.jpg (only when that name is unique)  3) initials circle
+const PHOTO_DIRS = [
+    'https://kanyadet-school-admin.web.app/Report-Cards/student_images/',
+    'https://kanyadet-school-admin.web.app/New-Students-Database/student_images/'
+];
+const DEFAULT_PHOTO = PHOTO_DIRS[1] + 'default.jpg';
+const _imgCache = {}, _photoResolved = {};
+function _loadImg(src) {
+    return new Promise(resolve => {
+        if (_imgCache[src] !== undefined) { resolve(_imgCache[src]); return; }
+        const img = new Image();
+        const timer = setTimeout(() => { _imgCache[src] = null; resolve(null); }, 2500);
+        img.onload = () => { clearTimeout(timer); _imgCache[src] = img.src; resolve(img.src); };
+        img.onerror = () => { clearTimeout(timer); _imgCache[src] = null; resolve(null); };
+        img.src = src;
+    });
+}
+const _photoNameKey = n => String(n || '').toLowerCase().replace(/\s+/g, ' ').trim();
+function _photoFileNames(asm) {
+    const a = String(asm || '').trim();
+    if (!a) return [];
+    const safe = a.replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim(); // 2025/001 -> 2025-001
+    const compact = a.replace(/[^A-Za-z0-9]+/g, '');                              // 2025001
+    return [...new Set([safe, compact].filter(Boolean))];
+}
+function _photoPaths(name, asm) {
+    const a = String(asm || '').trim(), n = String(name || '').trim(), nk = _photoNameKey(n);
+    const ambiguous = !!nk && allRecords.some(r => _photoNameKey(r.fullName) === nk && String(r.assessmentNumber || '').trim() !== a);
+    const out = [];
+    for (const f of _photoFileNames(a)) for (const d of PHOTO_DIRS) out.push(d + encodeURIComponent(f) + '.jpg');
+    if (n && !ambiguous) for (const d of PHOTO_DIRS) out.push(d + encodeURIComponent(n) + '.jpg');
+    return out;
+}
+async function loadStudentPhoto(name, asm) {
+    const key = asm || name;
+    if (_photoResolved[key] !== undefined) return _photoResolved[key];
+    for (const p of _photoPaths(name, asm)) {
+        const src = await _loadImg(p);
+        if (src) return (_photoResolved[key] = src);
+    }
+    return (_photoResolved[key] = null);
+}
+function photoFromCache(name, asm) { return _photoResolved[asm || name] || null; }
+function photoInitials(name) {
+    return String(name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+}
+function applyPhoto(el, src, rec) {
+    if (!el || !src) return;
+    const img = document.createElement('img');
+    img.src = src;
+    img.alt = rec.fullName || '';
+    img.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;';
+    el.appendChild(img);
+    el.style.cursor = 'pointer';
+    el.title = 'Click to view photo';
+    el.onclick = () => (typeof showImageModal === 'function')
+        ? showImageModal(src, rec.fullName || 'Unknown', rec.examYear || 'N/A', rec.assessmentNumber || 'N/A', rec.centreName || 'N/A')
+        : window.open(src, '_blank');
+}
+// Load each photo only when its card is near the screen
+const _photoObserver = ('IntersectionObserver' in window) ? new IntersectionObserver(entries => {
+    entries.forEach(e => { if (e.isIntersecting) { _photoObserver.unobserve(e.target); e.target._load && e.target._load(); } });
+}, { rootMargin: '300px' }) : null;
+function lazyPhoto(el, rec) {
+    if (!el) return;
+    el._load = () => loadStudentPhoto(rec.fullName, rec.assessmentNumber).then(src => applyPhoto(el, src, rec));
+    _photoObserver ? _photoObserver.observe(el) : el._load();
+}
+
+// ==================== DATA CACHE (instant load, refreshed from server) ====================
+const CACHE_MAX_AGE = 7 * 24 * 60 * 60 * 1000; // 7 days
+const yearCache = {}; // in-memory copy per year, makes switching years instant
+function readCache(y) {
+    if (yearCache[y]) return yearCache[y];
+    try {
+        const c = JSON.parse(localStorage.getItem('kjseaCache_' + y));
+        if (c && Array.isArray(c.records) && Date.now() - c.t < CACHE_MAX_AGE) return (yearCache[y] = c.records);
+    } catch (e) {}
+    return null;
+}
+function writeCache(y, records) {
+    yearCache[y] = records.slice();
+    try { localStorage.setItem('kjseaCache_' + y, JSON.stringify({ t: Date.now(), records })); } catch (e) {}
+}
+let _cacheTimer;
+function cacheSoon(y) { // debounced; skips if the user already switched year
+    clearTimeout(_cacheTimer);
+    _cacheTimer = setTimeout(() => { if (y === activeYear) writeCache(y, allRecords); }, 800);
+}
+function clearCaches() {
+    Object.keys(yearCache).forEach(k => delete yearCache[k]);
+    try { Object.keys(localStorage).filter(k => k.startsWith('kjseaCache_')).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+}
+function showLoader(show = true) {
+    const loader = document.getElementById('loader');
+    if (show) {
+        loader.style.display = 'flex';  // flex to center content
+    } else {
+        loader.style.display = 'none';
+    }
+}
+
+function showStatus(message, type) {
+    const statusEl = document.getElementById('status');
+    statusEl.textContent = message;
+    statusEl.className = `status ${type}`;
+    statusEl.style.display = 'block';
+    setTimeout(() => statusEl.style.display = 'none', 5000);
+}
+function parseRawData(rawText) {
+    const lines = rawText.split('\n').map(l => l.trim()).filter(l => l);
+    const data = {
+        assessmentNumber: '',
+        fullName: '',
+        gender: '',
+        centreCode: '',
+        centreName: '',
+        examYear: document.getElementById('examYear').value.trim() || new Date().getFullYear().toString(),
+        subjects: [],
+        pathways: {}
+    };
+
+    let isSubjectSection = false;
+    let isPathwaySection = false;
+
+    for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+
+        // 2026 format: label on one line, value on the next (no colon)
+        const LABELS = { 'Assessment Number': 'assessmentNumber', 'Full Name': 'fullName', 'Gender': 'gender', 'Centre Code': 'centreCode', 'Centre Name': 'centreName' };
+        if (!isSubjectSection && !isPathwaySection && LABELS[line] && lines[i + 1] !== undefined) {
+            data[LABELS[line]] = lines[i + 1].trim();
+            i++;
+            continue;
+        }
+
+        if (line.startsWith('Assessment Number:')) data.assessmentNumber = line.split(':')[1].trim();
+        else if (line.startsWith('Full Name:')) data.fullName = line.split(':')[1].trim();
+        else if (line.startsWith('Gender:')) data.gender = line.split(':')[1].trim();
+        else if (line.startsWith('Centre Code:')) data.centreCode = line.split(':')[1].trim();
+        else if (line.startsWith('Centre Name:')) data.centreName = line.split(':')[1].trim();
+        else if (line.includes('Subject Code') && line.includes('Subject Name')) { 
+            isSubjectSection = true; 
+            continue; 
+        }
+        else if (line === 'Pathways') { 
+            isSubjectSection = false; 
+            isPathwaySection = true; 
+            continue; 
+        }
+        else if (line.includes('©')) break;
+
+        if (isSubjectSection && !isPathwaySection) {
+            let parts = line.split('\t').filter(p => p.trim());
+            if (parts.length < 4) parts = line.split(/\s{2,}/).filter(p => p.trim());
+            if (parts.length < 4 && /\d/.test(line)) parts = line.split(/\s+/).filter(p => p.trim());
+
+            if (parts.length >= 4) {
+                let pointsIndex = -1;
+                for (let j = 0; j < parts.length; j++) {
+                    const val = parseInt(parts[j]);
+                    if (!isNaN(val) && val >= 0 && val <= 12) { pointsIndex = j; break; }
+                }
+                if (pointsIndex > 0) {
+                    const code = parts[0];
+                    const name = parts.slice(1, pointsIndex - 1).join(' ');
+                    const performanceLevel = parts[pointsIndex - 1] || '';
+                    const points = parseInt(parts[pointsIndex]);
+                    const description = parts.slice(pointsIndex + 1).join(' ');
+                    data.subjects.push({ code, name, performanceLevel, points, description });
+                }
+            }
+        }
+
+        if (isPathwaySection) {
+            // Check if this line contains multiple pathways (all on one line)
+            const tabParts = line.split('\t').filter(p => p.trim());
+            const pathwaysOnLine = tabParts.filter(p => p.includes('Pathway'));
+            
+            if (pathwaysOnLine.length > 1) {
+                // Format 2: All pathways on one line, all scores on next line
+                const scoresLine = lines[i + 1];
+                if (scoresLine) {
+                    const scores = scoresLine.split('\t')
+                        .map(s => s.trim())
+                        .filter(s => s && !isNaN(parseFloat(s)))
+                        .map(s => parseFloat(s));
+                    
+                    // Match pathways with scores
+                    pathwaysOnLine.forEach((pathway, idx) => {
+                        if (scores[idx] !== undefined) {
+                            data.pathways[pathway.trim()] = scores[idx];
+                        }
+                    });
+                    i++; // Skip the scores line since we processed it
+                }
+                break; // Exit pathway section after processing
+            } 
+            else if (line.includes('Pathway')) {
+                // Format 1: One pathway per line, score on next line
+                const pathwayName = line.trim();
+                const scoreLine = lines[i + 1];
+                
+                if (scoreLine && !isNaN(parseFloat(scoreLine.trim()))) {
+                    data.pathways[pathwayName] = parseFloat(scoreLine.trim());
+                    i++; // Skip the score line
+                }
+            }
+        }
+    }
+
+    data.timestamp = new Date().toISOString();
+    data.totalPoints = data.subjects.reduce((sum, s) => sum + (s.points || 0), 0);
+    data.avgPoints = data.subjects.length > 0 ? (data.totalPoints / data.subjects.length).toFixed(2) : 0;
+
+    return data;
+}
+async function parseAndSave() {
+    const rawData = document.getElementById('rawData').value.trim();
+    if (!rawData) {
+        showStatus('❌ Please paste assessment data first!', 'error');
+        return;
+    }
+
+    try {
+        showLoader(true);
+        showStatus('🔄 Parsing data...', 'info');
+        const parsedData = parseRawData(rawData);
+
+        if (!parsedData.assessmentNumber) {
+            showStatus('❌ Invalid data format.', 'error');
+            showLoader(false);
+            return;
+        }
+
+        showStatus('💾 Saving to database...', 'info');
+        await db.ref(yearPath(parsedData.examYear) + '/' + parsedData.assessmentNumber).set(parsedData);
+        const _y = String(parsedData.examYear);
+        db.ref('adminPortal/assessmentYears/' + _y).set(true).catch(() => {});
+        if (!knownYears.includes(_y)) { knownYears.push(_y); renderYearSelect(); }
+
+        showStatus('✅ Record saved successfully!', 'success');
+        document.getElementById('rawData').value = '';
+        showLoader(false);
+    } catch (error) {
+        console.error(error);
+        showStatus('❌ Error: ' + error.message, 'error');
+        showLoader(false);
+    }
+}
+
+function createRecordCard(data) {
+    let savedOn = 'N/A';
+    if (data.timestamp) {
+        const date = new Date(data.timestamp);
+        savedOn = date.toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' }) + 
+                  ' ' + 
+                  date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+    }
+
+const card = document.createElement('div');
+card.className = 'record-card';
+
+// Calculate image path
+
+
+card.innerHTML = `
+  <div class="record-header" style="display: flex; gap: 15px; align-items: flex-start;">
+  <!-- Student Image -->
+  <div class="kj-photo">${photoInitials(data.fullName)}</div>
+  
+  <div style="flex: 1; display: flex; justify-content: space-between; align-items: flex-start; gap: 15px;">
+    <div>
+      <div class="record-title">${data.fullName || 'N/A'}</div>
+      <div class="record-badge">${data.gender || 'N/A'}</div>
+    </div>
+    
+    <button onclick="printIndividualRecord('${data.assessmentNumber}')" 
+            style="padding: 10px 20px; background: red; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; transition: all 0.3s; white-space: nowrap; flex-shrink: 0;">
+      🖨️ Print Individual Report
+    </button>
+  </div>
+</div>
+        <div class="info-grid">
+            <div class="info-item"><div class="info-label">Assessment Number</div><div class="info-value">${data.assessmentNumber || 'N/A'}</div></div>
+            <div class="info-item"><div class="info-label">Centre Code</div><div class="info-value">${data.centreCode || 'N/A'}</div></div>
+            <div class="info-item"><div class="info-label">Centre Name</div><div class="info-value">${data.centreName || 'N/A'}</div></div>
+            <div class="info-item"><div class="info-label">Examination Year</div><div class="info-value">${data.examYear || 'N/A'}</div></div>
+            <div class="info-item"><div class="info-label">Uploaded On</div><div class="info-value">${savedOn}</div></div>
+            <div class="info-item"><div class="info-label">Total Points</div><div class="info-value">${data.totalPoints || 0}</div></div>
+            <div class="info-item"><div class="info-label">Average Points</div><div class="info-value">${data.avgPoints || 0}</div></div>
+        </div>
+        <h3 style="margin: 25px 0 15px; color: #2c3e50; font-size: 18px;">📚 Learning Areas</h3>
+        <table class="subjects-table">
+            <thead><tr><th>Code</th><th>Learning Areas</th><th>Performance</th><th>Points</th><th>Description</th></tr></thead>
+            <tbody>
+                ${data.subjects?.map(s => `<tr><td>${s.code}</td><td><strong>${s.name}</strong></td><td>${s.performanceLevel}</td><td><strong>${s.points}</strong></td><td>${s.description}</td></tr>`).join('') ||
+                '<tr><td colspan="5" style="text-align:center; color:#95a5a6;">No Learning Areas available</td></tr>'}
+            </tbody>
+        </table>
+        <h3 style="margin: 25px 0 15px; color: #2c3e50; font-size: 18px;">🎯 Pathways</h3>
+        <div class="pathways-grid">
+            ${Object.entries(data.pathways || {}).sort((a,b) => b[1]-a[1]).map(([p,s]) =>
+                `<div class="pathway-card"><div class="pathway-name">${p}</div><div class="pathway-score">${s}</div></div>`
+            ).join('') || '<div style="grid-column:1/-1; text-align:center; color:#95a5a6;">No pathway data</div>'}
+        </div>
+       
+    `;
+    lazyPhoto(card.querySelector('.kj-photo'), data);
+    return card;
+}
+
+function displayRecords(records) {
+    const container = document.getElementById('recordsContent');
+    container.innerHTML = '';
+    if (records.length === 0) {
+        container.innerHTML = '<div class="no-data">🔍 No records match your search criteria.</div>';
+        return;
+    }
+    records.forEach(record => container.appendChild(createRecordCard(record)));
+}
+
+function refreshDisplay() {
+    filteredRecords = [...allRecords];
+    populateCentreFilter();
+    performSearch();
+    updateStats();
+    updateSummary();
+}
+// ==================== STAFF-ONLY GATE (mirrors the database rules) ====================
+let _staffOk = null;
+async function requireStaff() {
+    const u = auth.currentUser;
+    if (!u) return false;
+    if (_staffOk === u.uid) return true;
+    let role = null;
+    try { role = (await db.ref('staff/' + u.uid).once('value')).val(); } catch (e) {}
+    if (role === 'admin' || role === 'staff') { _staffOk = u.uid; return true; }
+    _staffOk = null;
+    clearCaches();
+    if (currentRef) { currentRef.off(); currentRef = null; }
+    allRecords = []; filteredRecords = [];
+    document.querySelector('.container').style.display = 'none';
+    document.getElementById('authSection').style.display = 'grid';
+    showNotification('Access denied: only school staff can view results.', 'error');
+    auth.signOut();
+    return false;
+}
+async function startRealTimeListeners() {
+    if (!(await requireStaff())) return;
+    _startRealTimeListeners();
+}
+function _startRealTimeListeners() {
+    // Show full-screen loader immediately
+    showLoader(true);
+
+    const container = document.getElementById('recordsContent');
+    container.innerHTML = '';  // Clear any old content
+
+    allRecords = [];
+    if (currentRef) currentRef.off();
+    const token = ++listenToken;
+    const assessmentsRef = db.ref(yearPath());
+    currentRef = assessmentsRef;
+    loadKnownYears();
+    const year = activeYear;
+
+    // Show cached data instantly; the server snapshot below replaces it
+    const cached = readCache(year);
+    if (cached) {
+        allRecords = cached.slice();
+        refreshDisplay();
+        showLoader(false);
+    }
+
+    let initialLoadComplete = false;
+
+    // When all initial data is loaded (first snapshot)
+    assessmentsRef.once('value').then((snapshot) => {
+        if (token !== listenToken) return; // year was switched meanwhile
+        // This runs once when all current data is fetched
+        const data = snapshot.val();
+        allRecords = data ? Object.values(data) : [];
+        writeCache(year, allRecords);
+        // Now refresh display and hide loader
+        refreshDisplay();
+        showLoader(false);  // Hide loader only after initial data is loaded
+    });
+
+    // Then continue listening for real-time updates
+    assessmentsRef.on('child_added', (snapshot) => {
+        const data = snapshot.val();
+        if (data && !allRecords.find(r => r.assessmentNumber === data.assessmentNumber)) {
+            allRecords.push(data);
+            if (initialLoadComplete) {
+                refreshDisplay();
+                cacheSoon(year);
+            }
+        }
+    });
+
+    assessmentsRef.on('child_changed', (snapshot) => {
+        const data = snapshot.val();
+        if (data) {
+            const index = allRecords.findIndex(r => r.assessmentNumber === data.assessmentNumber);
+            if (index !== -1) allRecords[index] = data;
+            else allRecords.push(data);
+            refreshDisplay();
+            cacheSoon(year);
+        }
+    });
+
+    assessmentsRef.on('child_removed', (snapshot) => {
+        const data = snapshot.val();
+        if (data) {
+            allRecords = allRecords.filter(r => r.assessmentNumber !== data.assessmentNumber);
+            refreshDisplay();
+            cacheSoon(year);
+        }
+    });
+
+    // Mark initial load as complete after first full snapshot
+    assessmentsRef.once('value').then(() => {
+        initialLoadComplete = true;
+    });
+}
+function populateCentreFilter() {
+    const centres = [...new Set(allRecords.map(r => r.centreName).filter(Boolean))].sort();
+    const select = document.getElementById('filterCentre');
+    select.innerHTML = '<option value="">All Centres</option>';
+    centres.forEach(c => select.innerHTML += `<option value="${c}">${c}</option>`);
+}
+
+function performSearch() {
+    const query = document.getElementById('searchInput').value.toLowerCase();
+    filteredRecords = allRecords.filter(r =>
+        !query ||
+        (r.fullName?.toLowerCase().includes(query)) ||
+        (r.assessmentNumber?.toLowerCase().includes(query)) ||
+        (r.centreName?.toLowerCase().includes(query)) ||
+        (r.centreCode?.toLowerCase().includes(query))
+    );
+    applyFilters();
+}
+
+function applyFilters() {
+    const gender = document.getElementById('filterGender').value;
+    const centre = document.getElementById('filterCentre').value;
+
+    filteredRecords = filteredRecords.filter(r =>
+        (!gender || r.gender === gender) &&
+        (!centre || r.centreName === centre)
+    );
+    sortRecords();
+}
+
+function sortRecords() {
+    const sortBy = document.getElementById('sortBy').value;
+    filteredRecords.sort((a, b) => {
+        switch(sortBy) {
+            case 'newest': return new Date(b.timestamp) - new Date(a.timestamp);
+            case 'oldest': return new Date(a.timestamp) - new Date(b.timestamp);
+            case 'name-asc': return (a.fullName || '').localeCompare(b.fullName || '');
+            case 'name-desc': return (b.fullName || '').localeCompare(a.fullName || '');
+            case 'score-high': return (b.avgPoints || 0) - (a.avgPoints || 0);
+            case 'score-low': return (a.avgPoints || 0) - (b.avgPoints || 0);
+            default: return 0;
+        }
+    });
+    displayRecords(filteredRecords);
+}
+
+function updateStats() {
+    document.getElementById('totalRecords').textContent = allRecords.length;
+    document.getElementById('totalStudents').textContent = allRecords.length;
+    const _g = r => String(r.gender || '').trim().toLowerCase().charAt(0);
+    document.getElementById('maleCount').textContent = allRecords.filter(r => _g(r) === 'm').length;
+    document.getElementById('femaleCount').textContent = allRecords.filter(r => _g(r) === 'f').length;
+    if (allRecords.length > 0) {
+        const avg = (allRecords.reduce((s, r) => s + (parseFloat(r.totalPoints) || 0), 0) / allRecords.length).toFixed(1);
+        document.getElementById('avgScore').textContent = avg;
+    } else {
+        document.getElementById('avgScore').textContent = '0';
+    }
+}
+
+function updateSummary() {
+    const el = document.getElementById('reportSummary');
+    el.textContent = filteredRecords.length === allRecords.length
+        ? `Showing all ${allRecords.length} records`
+        : `Showing ${filteredRecords.length} of ${allRecords.length} records`;
+}
+
+
+
+
+// ==================== LEARNING AREAS ANALYTICS FUNCTIONS ====================
+
+// ==================== LEARNING AREAS ANALYTICS FUNCTIONS ====================
+
+function calculateLearningAreasAnalytics(records) {
+    const analytics = {
+        bySubject: {},
+        byPerformanceLevel: {},  // Changed to empty object - will populate dynamically
+        totalStudents: records.length,
+        totalSubjectEntries: 0
+    };
+
+    // Collect all subject data
+    records.forEach(record => {
+        if (!record.subjects) return;
+        
+        record.subjects.forEach(subject => {
+            const subjectName = subject.name || 'Unknown';
+            const points = subject.points || 0;
+            const performanceLevel = subject.performanceLevel || 'Unknown';
+
+            // Initialize subject analytics if not exists
+            if (!analytics.bySubject[subjectName]) {
+                analytics.bySubject[subjectName] = {
+                    name: subjectName,
+                    code: subject.code,
+                    totalPoints: 0,
+                    count: 0,
+                    avgPoints: 0,
+                    highestScore: 0,
+                    lowestScore: 12,
+                    students: [],
+                    performanceLevels: {}  // Changed to empty object
+                };
+            }
+
+            // Update subject statistics
+            const subjectAnalytics = analytics.bySubject[subjectName];
+            subjectAnalytics.totalPoints += points;
+            subjectAnalytics.count++;
+            subjectAnalytics.highestScore = Math.max(subjectAnalytics.highestScore, points);
+            subjectAnalytics.lowestScore = Math.min(subjectAnalytics.lowestScore, points);
+            
+            // Store student performance
+            subjectAnalytics.students.push({
+                name: record.fullName,
+                points: points,
+                performanceLevel: performanceLevel,
+                gender: record.gender,
+                centre: record.centreName
+            });
+
+            // Count performance levels dynamically
+            if (!subjectAnalytics.performanceLevels[performanceLevel]) {
+                subjectAnalytics.performanceLevels[performanceLevel] = 0;
+            }
+            subjectAnalytics.performanceLevels[performanceLevel]++;
+
+            // Count overall performance levels dynamically
+            if (!analytics.byPerformanceLevel[performanceLevel]) {
+                analytics.byPerformanceLevel[performanceLevel] = 0;
+            }
+            analytics.byPerformanceLevel[performanceLevel]++;
+
+            analytics.totalSubjectEntries++;
+        });
+    });
+
+    // Calculate averages and rankings
+    Object.values(analytics.bySubject).forEach(subject => {
+        subject.avgPoints = (subject.totalPoints / subject.count).toFixed(2);
+        // Sort students by points (highest first)
+        subject.students.sort((a, b) => b.points - a.points);
+    });
+
+    // Create ranked list of subjects by average performance
+    analytics.rankedSubjects = Object.values(analytics.bySubject)
+        .sort((a, b) => b.avgPoints - a.avgPoints);
+
+    return analytics;
+}
+
+function getSubjectPerformanceColor(avgPoints) {
+    if (avgPoints >= 10) return [46, 204, 113]; // Green - Excellent
+    if (avgPoints >= 8) return [52, 152, 219]; // Blue - Good
+    if (avgPoints >= 6) return [241, 196, 15]; // Yellow - Satisfactory
+    if (avgPoints >= 4) return [230, 126, 34]; // Orange - Needs Improvement
+    return [231, 76, 60]; // Red - Poor
+}
+
+function getPerformanceLevelColor(level) {
+    // Normalize the level string
+    const normalizedLevel = (level || '').toLowerCase();
+    
+    // Check for common performance level patterns
+    if (normalizedLevel.includes('exceed') || normalizedLevel.includes('excellent') || normalizedLevel.includes('outstanding')) {
+        return [46, 204, 113]; // Green
+    }
+    if (normalizedLevel.includes('meet') || normalizedLevel.includes('proficient') || normalizedLevel.includes('good')) {
+        return [52, 152, 219]; // Blue
+    }
+    if (normalizedLevel.includes('approach') || normalizedLevel.includes('developing') || normalizedLevel.includes('satisfactory')) {
+        return [241, 196, 15]; // Yellow
+    }
+    if (normalizedLevel.includes('below') || normalizedLevel.includes('emerging') || normalizedLevel.includes('needs')) {
+        return [231, 76, 60]; // Red
+    }
+    
+    // Default for unknown levels
+    return [149, 165, 166]; // Gray
+}
+
+
+// Add this function to debug and see actual performance levels
+function debugPerformanceLevels() {
+    const levels = new Set();
+    allRecords.forEach(record => {
+        if (record.subjects) {
+            record.subjects.forEach(subject => {
+                if (subject.performanceLevel) {
+                    levels.add(subject.performanceLevel);
+                }
+            });
+        }
+    });
+    console.log('Performance Levels Found:', Array.from(levels));
+    return Array.from(levels);
+}
+
+async function generateLearningAreasReport() {
+    if (filteredRecords.length === 0) {
+        alert('No records available to analyze!');
+        return;
+    }
+
+    const confirmed = confirm(`Generate detailed Learning Areas Performance Report for ${filteredRecords.length} students?`);
+    if (!confirmed) return;
+
+    showLoader(true);
+    showStatus('📊 Analyzing learning areas performance...', 'info');
+
+    try {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF('portrait');
+
+        // Calculate analytics
+        const analytics = calculateLearningAreasAnalytics(filteredRecords);
+
+        // ========== PAGE 1: OVERVIEW ==========
+        await addPDFHeader(doc, 'Learning Areas Performance Analytics Report');
+        let yPos = 45;
+
+        // Add filter info
+        yPos = addFilterInfoToPDF(doc, yPos);
+        yPos += 5;
+
+        // Executive Summary
+        doc.setFontSize(16);
+        doc.setFont(undefined, 'bold');
+        doc.setTextColor(41, 128, 185);
+        doc.text('Executive Summary', 14, yPos);
+        
+        yPos += 10;
+        doc.setFontSize(10);
+        doc.setFont(undefined, 'normal');
+        doc.setTextColor(0, 0, 0);
+
+        // Summary box
+        doc.setFillColor(245, 247, 250);
+        doc.roundedRect(14, yPos, 182, 55, 3, 3, 'F');
+        
+        yPos += 10;
+        const summaryData = [
+            ['Total Students Analyzed:', String(analytics.totalStudents)],
+            ['Total Learning Areas:', String(Object.keys(analytics.bySubject).length)],
+            ['Total Subject Entries:', String(analytics.totalSubjectEntries)],
+            ['Avg Entries per Student:', (analytics.totalSubjectEntries / analytics.totalStudents).toFixed(1)],
+            ['Report Generated:', new Date().toLocaleString()]
+        ];
+
+        summaryData.forEach(([label, value]) => {
+            doc.setFont(undefined, 'bold');
+            doc.text(label, 20, yPos);
+            doc.setFont(undefined, 'normal');
+            doc.text(value, 90, yPos);
+            yPos += 8;
+        });
+
+        yPos += 10;
+// In the generateLearningAreasReport function, replace the performance distribution section with:
+
+// Overall Performance Distribution
+doc.setFontSize(14);
+doc.setFont(undefined, 'bold');
+doc.setTextColor(41, 128, 185);
+doc.text('Overall Performance Distribution', 14, yPos);
+
+yPos += 10;
+doc.setFontSize(10);
+doc.setTextColor(0, 0, 0);
+
+// Check if we have any performance level data
+if (Object.keys(analytics.byPerformanceLevel).length === 0) {
+    doc.setFont(undefined, 'italic');
+    doc.setTextColor(100, 100, 100);
+    doc.text('No performance level data available in the records.', 20, yPos);
+    yPos += 10;
+} else {
+    // Sort performance levels by count (descending)
+    const sortedLevels = Object.entries(analytics.byPerformanceLevel)
+        .sort((a, b) => b[1] - a[1]);
+    
+    sortedLevels.forEach(([level, count]) => {
+        const percentage = ((count / analytics.totalSubjectEntries) * 100).toFixed(1);
+        const color = getPerformanceLevelColor(level);
+        
+        doc.setFont(undefined, 'bold');
+        doc.setTextColor(color[0], color[1], color[2]);
+        doc.text('●', 20, yPos);
+        doc.setTextColor(0, 0, 0);
+        doc.text(`${level}:`, 25, yPos);
+        doc.setFont(undefined, 'normal');
+        doc.text(`${count} entries (${percentage}%)`, 90, yPos);
+        yPos += 7;
+    });
+}
+
+        // ========== PAGE 2: SUBJECT RANKINGS ==========
+        doc.addPage();
+        await addPDFHeader(doc, 'Learning Areas Performance Analytics Report');
+        yPos = 45;
+
+        doc.setFontSize(16);
+        doc.setFont(undefined, 'bold');
+        doc.setTextColor(41, 128, 185);
+        doc.text('Learning Areas Ranked by Performance', 14, yPos);
+        
+        yPos += 12;
+
+        // Create ranking table data
+        const rankingTableData = analytics.rankedSubjects.map((subject, index) => {
+            const rank = index + 1;
+            const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : String(rank);
+            
+            return [
+                medal,
+                subject.name,
+                subject.code || '-',
+                String(subject.count),
+                String(subject.avgPoints),
+                String(subject.highestScore),
+                String(subject.lowestScore)
+            ];
+        });
+
+        doc.autoTable({
+            head: [['Rank', 'Learning Area', 'Code', 'Students', 'Avg', 'Highest', 'Lowest']],
+            body: rankingTableData,
+            startY: yPos,
+            styles: {
+                fontSize: 8,
+                cellPadding: 3
+            },
+            headStyles: {
+                fillColor: [41, 128, 185],
+                textColor: [255, 255, 255],
+                fontStyle: 'bold'
+            },
+            columnStyles: {
+                0: { cellWidth: 15, halign: 'center' },
+                1: { cellWidth: 70 },
+                2: { cellWidth: 20, halign: 'center' },
+                3: { cellWidth: 22, halign: 'center' },
+                4: { cellWidth: 20, halign: 'center' },
+                5: { cellWidth: 22, halign: 'center' },
+                6: { cellWidth: 22, halign: 'center' }
+            },
+            didDrawCell: function(data) {
+                // Color code average scores
+                if (data.column.index === 4 && data.row.index > 0) {
+                    const avgPoints = parseFloat(data.cell.text[0]);
+                    const color = getSubjectPerformanceColor(avgPoints);
+                    doc.setFillColor(color[0], color[1], color[2]);
+                    doc.setTextColor(255, 255, 255);
+                }
+            }
+        });
+
+        yPos = doc.lastAutoTable.finalY + 15;
+
+        // Top 3 and Bottom 3 Highlights
+        if (yPos > 220) {
+            doc.addPage();
+            await addPDFHeader(doc, 'Learning Areas Performance Analytics Report');
+            yPos = 45;
+        }
+
+        doc.setFontSize(14);
+        doc.setFont(undefined, 'bold');
+        doc.setTextColor(46, 204, 113);
+        doc.text(' Top 3 Performing Learning Areas', 14, yPos);
+        
+        yPos += 10;
+        doc.setFontSize(9);
+        doc.setFont(undefined, 'normal');
+        doc.setTextColor(0, 0, 0);
+
+        analytics.rankedSubjects.slice(0, 3).forEach((subject, index) => {
+            doc.setFont(undefined, 'bold');
+            doc.text(`${index + 1}. ${subject.name}`, 20, yPos);
+            doc.setFont(undefined, 'normal');
+            yPos += 5;
+            doc.text(`   Average: ${subject.avgPoints} points | Students: ${subject.count} | Highest: ${subject.highestScore}`, 20, yPos);
+            yPos += 8;
+        });
+
+        yPos += 5;
+        doc.setFontSize(14);
+        doc.setFont(undefined, 'bold');
+        doc.setTextColor(231, 76, 60);
+        doc.text(' Bottom 3 Performing Learning Areas', 14, yPos);
+        
+        yPos += 10;
+        doc.setFontSize(9);
+        doc.setFont(undefined, 'normal');
+        doc.setTextColor(0, 0, 0);
+
+        analytics.rankedSubjects.slice(-3).reverse().forEach((subject, index) => {
+            doc.setFont(undefined, 'bold');
+            doc.text(`${index + 1}. ${subject.name}`, 20, yPos);
+            doc.setFont(undefined, 'normal');
+            yPos += 5;
+            doc.text(`   Average: ${subject.avgPoints} points | Students: ${subject.count} | Lowest: ${subject.lowestScore}`, 20, yPos);
+            yPos += 8;
+        });
+
+        // ========== PAGES 3+: DETAILED SUBJECT ANALYSIS ==========
+        for (const subject of analytics.rankedSubjects) {
+            doc.addPage();
+            await addPDFHeader(doc, 'Learning Areas Performance Analytics Report');
+            yPos = 45;
+
+            // Subject header
+            doc.setFillColor(41, 128, 185);
+            doc.rect(14, yPos, 182, 10, 'F');
+            doc.setTextColor(255, 255, 255);
+            doc.setFontSize(14);
+            doc.setFont(undefined, 'bold');
+            doc.text(subject.name.toUpperCase(), 16, yPos + 7);
+            
+            yPos += 15;
+
+            // Subject statistics
+            doc.setTextColor(0, 0, 0);
+            doc.setFontSize(11);
+            doc.setFont(undefined, 'bold');
+            doc.text('Performance Statistics', 14, yPos);
+            
+            yPos += 8;
+            doc.setFontSize(9);
+            doc.setFont(undefined, 'normal');
+
+            doc.setFillColor(245, 247, 250);
+            doc.roundedRect(14, yPos, 182, 40, 3, 3, 'F');
+            
+            yPos += 8;
+            const subjectStats = [
+                ['Subject Code:', subject.code || 'N/A'],
+                ['Total Students:', String(subject.count)],
+                ['Average Points:', `${subject.avgPoints} / 12`],
+                ['Highest Score:', String(subject.highestScore)],
+                ['Lowest Score:', String(subject.lowestScore)],
+                ['Point Range:', String(subject.highestScore - subject.lowestScore)]
+            ];
+
+            subjectStats.forEach(([label, value]) => {
+                doc.setFont(undefined, 'bold');
+                doc.text(label, 20, yPos);
+                doc.setFont(undefined, 'normal');
+                doc.text(value, 80, yPos);
+                yPos += 6;
+            });
+
+            yPos += 5;
+// In the detailed subject analysis section, replace the performance level breakdown with:
+
+// Performance level breakdown
+doc.setFontSize(11);
+doc.setFont(undefined, 'bold');
+doc.text('Performance Level Breakdown', 14, yPos);
+
+yPos += 8;
+doc.setFontSize(9);
+
+if (Object.keys(subject.performanceLevels).length === 0) {
+    doc.setFont(undefined, 'italic');
+    doc.setTextColor(100, 100, 100);
+    doc.text('No performance level data available for this subject.', 20, yPos);
+    yPos += 10;
+} else {
+    // Sort by count descending
+    const sortedSubjectLevels = Object.entries(subject.performanceLevels)
+        .sort((a, b) => b[1] - a[1]);
+    
+    sortedSubjectLevels.forEach(([level, count]) => {
+        const percentage = ((count / subject.count) * 100).toFixed(1);
+        const color = getPerformanceLevelColor(level);
+        
+        doc.setFont(undefined, 'bold');
+        doc.setTextColor(color[0], color[1], color[2]);
+        doc.text('●', 20, yPos);
+        doc.setTextColor(0, 0, 0);
+        doc.text(`${level}:`, 25, yPos);
+        doc.setFont(undefined, 'normal');
+        doc.text(`${count} students (${percentage}%)`, 90, yPos);
+        yPos += 7;
+    });
+}
+
+            yPos += 5;
+
+            // Top performers in this subject
+            doc.setFontSize(11);
+            doc.setFont(undefined, 'bold');
+            doc.setTextColor(46, 204, 113);
+            doc.text(`Top 10 Students in ${subject.name}`, 14, yPos);
+            
+            yPos += 8;
+
+            const topStudentsData = subject.students.slice(0, 10).map((student, index) => [
+                String(index + 1),
+                student.name,
+                String(student.points),
+                student.performanceLevel,
+                student.centre || 'N/A'
+            ]);
+
+            doc.autoTable({
+                head: [['Rank', 'Student Name', 'Points', 'Performance', 'Centre']],
+                body: topStudentsData,
+                startY: yPos,
+                styles: {
+                    fontSize: 8,
+                    cellPadding: 2
+                },
+                headStyles: {
+                    fillColor: [46, 204, 113],
+                    textColor: [255, 255, 255],
+                    fontStyle: 'bold'
+                },
+                columnStyles: {
+                    0: { cellWidth: 15, halign: 'center' },
+                    1: { cellWidth: 60 },
+                    2: { cellWidth: 20, halign: 'center' },
+                    3: { cellWidth: 45 },
+                    4: { cellWidth: 42 }
+                }
+            });
+
+            yPos = doc.lastAutoTable.finalY + 10;
+
+            // Students needing improvement
+            if (yPos > 220) {
+                doc.addPage();
+                await addPDFHeader(doc, 'Learning Areas Performance Analytics Report');
+                yPos = 45;
+            }
+
+            doc.setFontSize(11);
+            doc.setFont(undefined, 'bold');
+            doc.setTextColor(231, 76, 60);
+            doc.text(`Students Needing Support in ${subject.name}`, 14, yPos);
+            
+            yPos += 8;
+
+            const needingSupportData = subject.students
+                .filter(s => s.points < 6)
+                .slice(0, 10)
+                .map((student, index) => [
+                    String(index + 1),
+                    student.name,
+                    String(student.points),
+                    student.performanceLevel,
+                    student.centre || 'N/A'
+                ]);
+
+            if (needingSupportData.length > 0) {
+                doc.autoTable({
+                    head: [['#', 'Student Name', 'Points', 'Performance', 'Centre']],
+                    body: needingSupportData,
+                    startY: yPos,
+                    styles: {
+                        fontSize: 8,
+                        cellPadding: 2
+                    },
+                    headStyles: {
+                        fillColor: [231, 76, 60],
+                        textColor: [255, 255, 255],
+                        fontStyle: 'bold'
+                    },
+                    columnStyles: {
+                        0: { cellWidth: 15, halign: 'center' },
+                        1: { cellWidth: 60 },
+                        2: { cellWidth: 20, halign: 'center' },
+                        3: { cellWidth: 45 },
+                        4: { cellWidth: 42 }
+                    }
+                });
+            } else {
+                doc.setFont(undefined, 'normal');
+                doc.setFontSize(9);
+                doc.setTextColor(100, 100, 100);
+                doc.text('✓ All students are performing satisfactorily (6+ points)', 20, yPos);
+            }
+        }
+
+        // Add page numbers
+        const totalPages = doc.internal.getNumberOfPages();
+        for (let i = 1; i <= totalPages; i++) {
+            doc.setPage(i);
+            addPDFFooter(doc, i, totalPages);
+        }
+
+        doc.save(`Learning_Areas_Analytics_Report_${new Date().toISOString().split('T')[0]}.pdf`);
+        
+        showStatus('✅ Learning Areas report generated successfully!', 'success');
+    } catch (error) {
+        console.error(error);
+        showStatus('❌ Error generating report: ' + error.message, 'error');
+    } finally {
+        showLoader(false);
+    }
+}
+
+
+function exportToCSV() {
+    if (filteredRecords.length === 0) return alert('No records to export!');
+    let csv = 'Assessment Number,Full Name,Gender,Centre Code,Centre Name,Total Points,Average Points\n';
+    filteredRecords.forEach(r => {
+        csv += `${r.assessmentNumber || ''},${r.fullName || ''},${r.gender || ''},${r.centreCode || ''},${r.centreName || ''},${r.totalPoints || 0},${r.avgPoints || 0}\n`;
+    });
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `assessment-records-${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+}
+
+function clearAll() {
+    document.getElementById('rawData').value = '';
+    document.getElementById('status').style.display = 'none';
+}
+
+// ==================== MODERN PDF PRINTING SYSTEM ====================
+
+async function printIndividualRecord(assessmentNumber) {
+    const record = allRecords.find(r => r.assessmentNumber === assessmentNumber);
+    if (!record) {
+        alert('Record not found!');
+        return;
+    }
+
+    // Calculate image path
+    const imagePath = (await loadStudentPhoto(record.fullName, record.assessmentNumber)) || DEFAULT_PHOTO;
+
+    showLoader(true);
+    showStatus('🖨️ Generating PDF...', 'info');
+
+    try {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF('portrait');
+
+        await addPDFHeader(doc);
+        let yPos = 45;
+
+        // Add student photo to PDF
+        try {
+            const img = new Image();
+            img.src = imagePath;
+            await new Promise((resolve) => {
+                img.onload = () => {
+                    doc.addImage(imagePath, 'JPEG', 170, 45, 25, 25);
+                    resolve();
+                };
+                img.onerror = () => resolve();
+            });
+        } catch (e) {
+            console.log('Could not add image to PDF');
+        }
+
+        yPos = addStudentInfoSection(doc, record, yPos);
+        yPos = addSubjectsTable(doc, record, yPos);
+        yPos = addPathwaysSection(doc, record, yPos);
+        yPos = addSummaryStats(doc, record, yPos);
+
+        addPDFFooter(doc, 1, 1);
+
+        doc.save(`Assessment_Report_${record.fullName.replace(/\s+/g, '_')}_${new Date().toISOString().split('T')[0]}.pdf`);
+        
+        showStatus('✅ PDF generated successfully!', 'success');
+    } catch (error) {
+        console.error(error);
+        showStatus('❌ Error generating PDF: ' + error.message, 'error');
+    } finally {
+        showLoader(false);
+    }
+}
+
+async function printByYear() {
+    const yearInput = prompt('Enter the examination year (e.g., 2024, 2025):');
+    if (!yearInput) return;
+
+    const year = yearInput.trim();
+    const recordsByYear = filteredRecords.filter(r => r.examYear === year);
+
+    if (recordsByYear.length === 0) {
+        alert(`No records found for year ${year} with current filters`);
+        return;
+    }
+
+    showLoader(true);
+    showStatus(`🖨️ Generating PDF for ${recordsByYear.length} records...`, 'info');
+
+    try {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF('portrait');
+
+        // ========== PAGE 1: SUMMARY PAGE ==========
+        await addPDFHeader(doc, `Assessment Reports - Year ${year}`);
+        
+        let yPos = 50;
+        
+        // Add filter info
+        yPos = addFilterInfoToPDF(doc, yPos);
+        
+        yPos += 5;
+        
+        // Year Summary Statistics
+        doc.setFontSize(16);
+        doc.setFont(undefined, 'bold');
+        doc.setTextColor(41, 128, 185);
+        doc.text(`Year ${year} - Summary Statistics`, 14, yPos);
+        
+        yPos += 12;
+        doc.setFontSize(11);
+        doc.setFont(undefined, 'normal');
+        doc.setTextColor(0, 0, 0);
+        
+        const totalStudents = recordsByYear.length;
+        const avgScore = (recordsByYear.reduce((s, r) => s + parseFloat(r.avgPoints || 0), 0) / totalStudents).toFixed(2);
+        const totalPoints = recordsByYear.reduce((s, r) => s + (r.totalPoints || 0), 0);
+        
+        // Stats box
+        doc.setFillColor(245, 247, 250);
+        doc.roundedRect(14, yPos, 182, 50, 3, 3, 'F');
+        
+        yPos += 12;
+        doc.setFontSize(12);
+        doc.setFont(undefined, 'bold');
+        doc.text('Total Students:', 20, yPos);
+        doc.setFont(undefined, 'normal');
+        doc.text(String(totalStudents), 80, yPos);
+        
+        yPos += 12;
+        doc.setFont(undefined, 'bold');
+        doc.text('Average Score:', 20, yPos);
+        doc.setFont(undefined, 'normal');
+        doc.text(`${avgScore} points`, 80, yPos);
+        
+        yPos += 12;
+        doc.setFont(undefined, 'bold');
+        doc.text('Total Points:', 20, yPos);
+        doc.setFont(undefined, 'normal');
+        doc.text(String(totalPoints), 80, yPos);
+        
+        yPos += 20;
+        
+        // Gender distribution - FIXED
+        const maleCount = recordsByYear.filter(r => {
+            const gender = (r.gender || '').toLowerCase();
+            return gender === 'male' || gender === 'm';
+        }).length;
+        
+        const femaleCount = recordsByYear.filter(r => {
+            const gender = (r.gender || '').toLowerCase();
+            return gender === 'female' || gender === 'f';
+        }).length;
+        
+        doc.setFontSize(14);
+        doc.setFont(undefined, 'bold');
+        doc.setTextColor(41, 128, 185);
+        doc.text('Distribution Summary', 14, yPos);
+        
+        yPos += 10;
+        doc.setFontSize(10);
+        doc.setFont(undefined, 'normal');
+        doc.setTextColor(0, 0, 0);
+        
+        doc.text(`Male Students: ${maleCount}`, 20, yPos);
+        yPos += 6;
+        doc.text(`Female Students: ${femaleCount}`, 20, yPos);
+        yPos += 10;
+        
+        // Top 5 performers for this year
+        doc.setFontSize(14);
+        doc.setFont(undefined, 'bold');
+        doc.setTextColor(41, 128, 185);
+        doc.text(`Top 5 Performers - Year ${year}`, 14, yPos);
+        
+        yPos += 10;
+        doc.setFontSize(10);
+        doc.setFont(undefined, 'normal');
+        doc.setTextColor(0, 0, 0);
+        
+        const topPerformers = [...recordsByYear]
+            .sort((a, b) => (b.avgPoints || 0) - (a.avgPoints || 0))
+            .slice(0, 5);
+        
+        topPerformers.forEach((record, index) => {
+            doc.setFont(undefined, 'bold');
+            doc.text(`${index + 1}.`, 20, yPos);
+            doc.setFont(undefined, 'normal');
+            doc.text(`${record.fullName} - ${record.avgPoints} points (${record.centreName})`, 28, yPos);
+            yPos += 6;
+        });
+
+        // ========== PAGE 2 onwards: INDIVIDUAL RECORDS ==========
+        for (let i = 0; i < recordsByYear.length; i++) {
+            const record = recordsByYear[i];
+            
+            // Add new page for each record
+            doc.addPage();
+            await addPDFHeader(doc, `Assessment Reports - Year ${year}`);
+            yPos = 45;
+
+            yPos = addStudentInfoSection(doc, record, yPos);
+            yPos = addSubjectsTable(doc, record, yPos);
+            yPos = addPathwaysSection(doc, record, yPos);
+            yPos = addSummaryStats(doc, record, yPos);
+        }
+
+        // Add page numbers
+        const totalPages = doc.internal.getNumberOfPages();
+        for (let i = 1; i <= totalPages; i++) {
+            doc.setPage(i);
+            addPDFFooter(doc, i, totalPages);
+        }
+
+        doc.save(`Assessment_Reports_Year_${year}_${new Date().toISOString().split('T')[0]}.pdf`);
+        
+        showStatus('✅ PDF generated successfully!', 'success');
+    } catch (error) {
+        console.error(error);
+        showStatus('❌ Error generating PDF: ' + error.message, 'error');
+    } finally {
+        showLoader(false);
+    }
+}
+
+function addFilterInfoToPDF(doc, yPos) {
+    const activeFilters = [];
+    
+    const gender = document.getElementById('filterGender').value;
+    const centre = document.getElementById('filterCentre').value;
+    const sortBy = document.getElementById('sortBy').value;
+    const searchQuery = document.getElementById('searchInput').value;
+    
+    if (gender) activeFilters.push(`Gender: ${gender}`);
+    if (centre) activeFilters.push(`Centre: ${centre}`);
+    if (searchQuery) activeFilters.push(`Search: "${searchQuery}"`);
+    
+    const sortLabels = {
+        'newest': 'Newest First',
+        'oldest': 'Oldest First',
+        'name-asc': 'Name (A-Z)',
+        'name-desc': 'Name (Z-A)',
+        'score-high': 'Highest Score First',
+        'score-low': 'Lowest Score First'
+    };
+    
+    if (sortBy) activeFilters.push(`Sort: ${sortLabels[sortBy] || sortBy}`);
+    
+    if (activeFilters.length > 0) {
+        doc.setFontSize(9);
+        doc.setTextColor(100, 100, 100);
+        doc.setFont(undefined, 'italic');
+        doc.text('Active Filters: ' + activeFilters.join(' | '), 14, yPos);
+        return yPos + 8;
+    }
+    
+    return yPos;
+}
+
+async function printAllRecords() {
+    if (filteredRecords.length === 0) {
+        alert('No records available to print!');
+        return;
+    }
+
+    const confirmed = confirm(`Generate PDF for ${filteredRecords.length} filtered/sorted records? This may take a while.`);
+    if (!confirmed) return;
+
+    showLoader(true);
+    showStatus(`🖨️ Generating PDF for ${filteredRecords.length} records...`, 'info');
+
+    try {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF('portrait');
+
+        // ========== PAGE 1: SUMMARY PAGE ==========
+        await addPDFHeader(doc, 'Complete Assessment Reports');
+        
+        let yPos = 50;
+        
+        // Add filter info
+        yPos = addFilterInfoToPDF(doc, yPos);
+        
+        yPos += 5; // Add some spacing
+        
+        // Overall Statistics Section
+        doc.setFontSize(16);
+        doc.setFont(undefined, 'bold');
+        doc.setTextColor(41, 128, 185);
+        doc.text('Overall Statistics', 14, yPos);
+        
+        yPos += 12;
+        doc.setFontSize(11);
+        doc.setFont(undefined, 'normal');
+        doc.setTextColor(0, 0, 0);
+        
+        const avgScore = (filteredRecords.reduce((s, r) => s + parseFloat(r.avgPoints || 0), 0) / filteredRecords.length).toFixed(2);
+        const totalPoints = filteredRecords.reduce((s, r) => s + (r.totalPoints || 0), 0);
+        
+        // Create a nice stats box
+        doc.setFillColor(245, 247, 250);
+        doc.roundedRect(14, yPos, 182, 50, 3, 3, 'F');
+        
+        yPos += 12;
+        doc.setFontSize(12);
+        doc.setFont(undefined, 'bold');
+        doc.text('Total Students:', 20, yPos);
+        doc.setFont(undefined, 'normal');
+        doc.text(String(filteredRecords.length), 80, yPos);
+        
+        yPos += 12;
+        doc.setFont(undefined, 'bold');
+        doc.text('Average Score:', 20, yPos);
+        doc.setFont(undefined, 'normal');
+        doc.text(`${avgScore} points`, 80, yPos);
+        
+        yPos += 12;
+        doc.setFont(undefined, 'bold');
+        doc.text('Total Points:', 20, yPos);
+        doc.setFont(undefined, 'normal');
+        doc.text(String(totalPoints), 80, yPos);
+        
+        yPos += 20;
+        
+        // Additional summary statistics
+        doc.setFontSize(14);
+        doc.setFont(undefined, 'bold');
+        doc.setTextColor(41, 128, 185);
+        doc.text('Distribution Summary', 14, yPos);
+        
+        yPos += 10;
+        doc.setFontSize(10);
+        doc.setFont(undefined, 'normal');
+        doc.setTextColor(0, 0, 0);
+        
+        // Calculate gender distribution - FIXED
+        const maleCount = filteredRecords.filter(r => {
+            const gender = (r.gender || '').toLowerCase();
+            return gender === 'male' || gender === 'm';
+        }).length;
+        
+        const femaleCount = filteredRecords.filter(r => {
+            const gender = (r.gender || '').toLowerCase();
+            return gender === 'female' || gender === 'f';
+        }).length;
+        
+        doc.text(`Male Students: ${maleCount}`, 20, yPos);
+        yPos += 6;
+        doc.text(`Female Students: ${femaleCount}`, 20, yPos);
+        yPos += 10;
+        
+        // Calculate score ranges
+        const scores = filteredRecords.map(r => parseFloat(r.avgPoints || 0));
+        const highestScore = Math.max(...scores).toFixed(2);
+        const lowestScore = Math.min(...scores).toFixed(2);
+        
+        doc.text(`Highest Average Score: ${highestScore} points`, 20, yPos);
+        yPos += 6;
+        doc.text(`Lowest Average Score: ${lowestScore} points`, 20, yPos);
+        yPos += 10;
+        
+        // Centre distribution
+        const centres = {};
+        filteredRecords.forEach(r => {
+            const centre = r.centreName || 'Unknown';
+            centres[centre] = (centres[centre] || 0) + 1;
+        });
+        
+        doc.setFontSize(14);
+        doc.setFont(undefined, 'bold');
+        doc.setTextColor(41, 128, 185);
+        doc.text('Students by Centre', 14, yPos);
+        
+        yPos += 10;
+        doc.setFontSize(10);
+        doc.setFont(undefined, 'normal');
+        doc.setTextColor(0, 0, 0);
+        
+        Object.entries(centres)
+            .sort((a, b) => b[1] - a[1])
+            .forEach(([centre, count]) => {
+                doc.text(`${centre}: ${count} student${count > 1 ? 's' : ''}`, 20, yPos);
+                yPos += 6;
+            });
+        
+        yPos += 5;
+        
+        // Top 5 performers
+        doc.setFontSize(14);
+        doc.setFont(undefined, 'bold');
+        doc.setTextColor(41, 128, 185);
+        doc.text('Top 5 Performers', 14, yPos);
+        
+        yPos += 10;
+        doc.setFontSize(10);
+        doc.setFont(undefined, 'normal');
+        doc.setTextColor(0, 0, 0);
+        
+        const topPerformers = [...filteredRecords]
+            .sort((a, b) => (b.avgPoints || 0) - (a.avgPoints || 0))
+            .slice(0, 5);
+        
+        topPerformers.forEach((record, index) => {
+            doc.setFont(undefined, 'bold');
+            doc.text(`${index + 1}.`, 20, yPos);
+            doc.setFont(undefined, 'normal');
+            doc.text(`${record.fullName} - ${record.avgPoints} points (${record.centreName})`, 28, yPos);
+            yPos += 6;
+        });
+
+        // ========== PAGE 2 onwards: INDIVIDUAL RECORDS ==========
+        for (let i = 0; i < filteredRecords.length; i++) {
+            const record = filteredRecords[i];
+            
+            // Add new page for each record
+            doc.addPage();
+            await addPDFHeader(doc, 'Complete Assessment Reports');
+            yPos = 45;
+
+            yPos = addStudentInfoSection(doc, record, yPos);
+            yPos = addSubjectsTable(doc, record, yPos);
+            yPos = addPathwaysSection(doc, record, yPos);
+            yPos = addSummaryStats(doc, record, yPos);
+        }
+
+        // Add page numbers to all pages
+        const totalPages = doc.internal.getNumberOfPages();
+        for (let i = 1; i <= totalPages; i++) {
+            doc.setPage(i);
+            addPDFFooter(doc, i, totalPages);
+        }
+
+        doc.save(`Filtered_Assessment_Reports_${new Date().toISOString().split('T')[0]}.pdf`);
+        
+        showStatus('✅ PDF generated successfully!', 'success');
+    } catch (error) {
+        console.error(error);
+        showStatus('❌ Error generating PDF: ' + error.message, 'error');
+    } finally {
+        showLoader(false);
+    }
+}
+
+
+// Helper Functions for PDF Generation
+
+async function addPDFHeader(doc, subtitle = 'Student Assessment Report') {
+    const pageWidth = doc.internal.pageSize.width;
+    
+    doc.setFillColor(41, 128, 185);
+    doc.rect(0, 0, pageWidth, 35, 'F');
+    
+    try {
+        const logoImg = new Image();
+        logoImg.src = '../images/logo.png';
+        logoImg.crossOrigin = 'anonymous';
+        
+        await new Promise((resolve) => {
+            logoImg.onload = () => {
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                canvas.width = logoImg.width;
+                canvas.height = logoImg.height;
+                ctx.drawImage(logoImg, 0, 0);
+                
+                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                const data = imageData.data;
+                
+                for (let i = 0; i < data.length; i += 4) {
+                    if (data[i + 3] > 0) {
+                        data[i] = 255;
+                        data[i + 1] = 255;
+                        data[i + 2] = 255;
+                    }
+                }
+                
+                ctx.putImageData(imageData, 0, 0);
+                doc.addImage(canvas.toDataURL(), 'PNG', 14, 7.5, 20, 20);
+                resolve();
+            };
+            logoImg.onerror = () => resolve();
+        });
+    } catch (e) {
+        console.log('Logo not available');
+    }
+    
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(18);
+    doc.setFont(undefined, 'bold');
+    doc.text('KANYADET PRIMARY & JUNIOR SCHOOL', pageWidth / 2, 15, { align: 'center' });
+    
+    doc.setFontSize(14);
+    doc.text(subtitle, pageWidth / 2, 22, { align: 'center' });
+    
+    doc.setFontSize(10);
+    doc.setFont(undefined, 'normal');
+    doc.text('P.O. Box 45 - 40139 AKALA, Siaya, Kenya', pageWidth / 2, 29, { align: 'center' });
+    
+    doc.setDrawColor(41, 128, 185);
+    doc.setLineWidth(0.5);
+    doc.line(0, 35, pageWidth, 35);
+}
+
+function addPDFFooter(doc, pageNum, totalPages) {
+    const pageWidth = doc.internal.pageSize.width;
+    const pageHeight = doc.internal.pageSize.height;
+    const footerY = pageHeight - 15;
+    
+    doc.setFillColor(245, 245, 245);
+    doc.rect(0, footerY - 5, pageWidth, 20, 'F');
+    
+    doc.setDrawColor(41, 128, 185);
+    doc.setLineWidth(0.3);
+    doc.line(0, footerY - 5, pageWidth, footerY - 5);
+    
+    doc.setTextColor(60, 60, 60);
+    doc.setFontSize(8);
+    doc.setFont(undefined, 'bold');
+    doc.text('Generated by:', 14, footerY);
+    doc.setFont(undefined, 'normal');
+    doc.text('Automated School System', 14, footerY + 4);
+    
+    doc.setFontSize(9);
+    const pageText = `Page ${pageNum} of ${totalPages}`;
+    doc.text(pageText, pageWidth / 2, footerY + 2, { align: 'center' });
+    
+    doc.setFontSize(7);
+    doc.text(`Generated: ${new Date().toLocaleDateString()}`, pageWidth - 14, footerY + 2, { align: 'right' });
+}
+
+function addStudentInfoSection(doc, record, yPos) {
+    const pageWidth = doc.internal.pageSize.width;
+    
+    doc.setFillColor(41, 128, 185);
+    doc.rect(14, yPos, pageWidth - 28, 8, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(12);
+    doc.setFont(undefined, 'bold');
+    doc.text('STUDENT INFORMATION', 16, yPos + 5.5);
+    
+    yPos += 12;
+    doc.setTextColor(0, 0, 0);
+    doc.setFontSize(10);
+    
+    const infoData = [
+        ['Full Name:', record.fullName || 'N/A', 'Gender:', record.gender || 'N/A'],
+        ['Assessment No:', record.assessmentNumber || 'N/A', 'Exam Year:', record.examYear || 'N/A'],
+        ['Centre Code:', record.centreCode || 'N/A', 'Centre Name:', record.centreName || 'N/A'],
+        ['Total Points:', String(record.totalPoints || 0), 'Average Points:', String(record.avgPoints || 0)]
+    ];
+    
+    infoData.forEach(row => {
+        doc.setFont(undefined, 'bold');
+        doc.text(row[0], 16, yPos);
+        doc.setFont(undefined, 'normal');
+        doc.text(row[1], 50, yPos);
+        
+        doc.setFont(undefined, 'bold');
+        doc.text(row[2], 110, yPos);
+        doc.setFont(undefined, 'normal');
+        doc.text(row[3], 145, yPos);
+        
+        yPos += 6;
+    });
+
+    return yPos + 5;
+}
+
+function addSubjectsTable(doc, record, yPos) {
+    const pageWidth = doc.internal.pageSize.width;
+    
+    doc.setFillColor(41, 128, 185);
+    doc.rect(14, yPos, pageWidth - 28, 8, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(12);
+    doc.setFont(undefined, 'bold');
+    doc.text('LEARNING AREAS PERFORMANCE', 16, yPos + 5.5);
+    
+    yPos += 12;
+
+    const subjectsData = (record.subjects || []).map(s => [
+        s.code || '-',
+        s.name || '-',
+        s.performanceLevel || '-',
+        String(s.points || 0),
+        s.description || '-'
+    ]);
+
+    doc.autoTable({
+        head: [['Code', 'Learning Areas', 'Performance', 'Points', 'Description']],
+        body: subjectsData.length > 0 ? subjectsData : [['No Learning Areas data available', '', '', '', '']],
+        startY: yPos,
+        styles: { 
+            fontSize: 9,
+            cellPadding: 3
+        },
+        headStyles: { 
+            fillColor: [41, 128, 185],
+            textColor: [255, 255, 255],
+            fontStyle: 'bold'
+        },
+        alternateRowStyles: { fillColor: [245, 245, 245] },
+        margin: { left: 14, right: 14 }
+    });
+
+    return doc.lastAutoTable.finalY + 10;
+}
+
+function addPathwaysSection(doc, record, yPos) {
+    const pageWidth = doc.internal.pageSize.width;
+    
+    doc.setFillColor(41, 128, 185);
+    doc.rect(14, yPos, pageWidth - 28, 8, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(12);
+    doc.setFont(undefined, 'bold');
+    doc.text('CAREER PATHWAYS', 16, yPos + 5.5);
+    yPos += 12;
+    doc.setTextColor(0, 0, 0);
+    doc.setFontSize(10);
+
+    const pathwaysData = Object.entries(record.pathways || {})
+        .sort((a, b) => b[1] - a[1])
+        .map(([pathway, score]) => [pathway, String(score)]);
+
+    if (pathwaysData.length > 0) {
+        doc.autoTable({
+            head: [['Pathway', 'Score']],
+            body: pathwaysData,
+            startY: yPos,
+            styles: { 
+                fontSize: 9,
+                cellPadding: 3
+            },
+            headStyles: { 
+                fillColor: [41, 128, 185],
+                textColor: [255, 255, 255],
+                fontStyle: 'bold'
+            },
+            alternateRowStyles: { fillColor: [245, 245, 245] },
+            margin: { left: 14, right: 14 },
+            columnStyles: {
+                0: { cellWidth: 140 },
+                1: { cellWidth: 40, halign: 'center' }
+            }
+        });
+        return doc.lastAutoTable.finalY + 10;
+    } else {
+        doc.setFont(undefined, 'normal');
+        doc.text('No pathway data available', 16, yPos);
+        return yPos + 10;
+    }
+}
+
+function addSummaryStats(doc, record, yPos) {
+    const pageWidth = doc.internal.pageSize.width;
+    
+    if (yPos > 240) {
+        doc.addPage();
+        yPos = 20;
+    }
+    
+    doc.setFillColor(41, 128, 185);
+    doc.rect(14, yPos, pageWidth - 28, 8, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(12);
+    doc.setFont(undefined, 'bold');
+    doc.text('PERFORMANCE SUMMARY', 16, yPos + 5.5);
+    
+    yPos += 12;
+    doc.setTextColor(0, 0, 0);
+    doc.setFontSize(10);
+    
+    const subjectCount = (record.subjects || []).length;
+    const topSubjects = (record.subjects || [])
+        .sort((a, b) => b.points - a.points)
+        .slice(0, 3);
+    
+    doc.setFont(undefined, 'bold');
+    doc.text('Total Learning Areas Taken:', 16, yPos);
+    doc.setFont(undefined, 'normal');
+    doc.text(String(subjectCount), 65, yPos);
+    
+    yPos += 8;
+    doc.setFont(undefined, 'bold');
+    doc.text('Top 3 Learning Areas:', 16, yPos);
+    yPos += 6;
+    
+    doc.setFont(undefined, 'normal');
+    if (topSubjects.length > 0) {
+        topSubjects.forEach((subject, index) => {
+            doc.text(`${index + 1}. ${subject.name} - ${subject.points} points (${subject.performanceLevel})`, 20, yPos);
+            yPos += 5;
+        });
+    } else {
+        doc.text('No Learning Areas available', 20, yPos);
+        yPos += 5;
+    }
+    
+    yPos += 5;
+    const timestamp = record.timestamp ? new Date(record.timestamp).toLocaleString() : 'N/A';
+    doc.setFontSize(8);
+    doc.setTextColor(100, 100, 100);
+    doc.text(`Report generated on: ${timestamp}`, 16, yPos);
+    
+    return yPos + 10;
+}
+
+// Initialize when DOM is ready
+document.addEventListener('DOMContentLoaded', () => {
+    // startRealTimeListeners();
+    
+    document.getElementById('searchInput').addEventListener('input', performSearch);
+    document.getElementById('filterGender').addEventListener('change', performSearch);
+    document.getElementById('filterCentre').addEventListener('change', performSearch);
+    document.getElementById('sortBy').addEventListener('change', sortRecords);
+});
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+function showImageModal(imageSrc, studentName, studentGrade, assessmentNo, centreName) {
+    const modal = document.createElement('div');
+    modal.style.cssText = `
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        backdrop-filter: blur(50px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 10000;
+        animation: fadeIn 0.3s ease-out;
+    `;
+    
+    modal.innerHTML = `
+        <div style="
+            position: relative;
+            background: linear-gradient(135deg, #e9ebecff 0%, #8b9197ff 100%);
+            border-radius: 24px;
+            padding: 15px;
+            max-width: 500px;
+            width: 90%;
+            animation: slideUp 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+        ">
+            <!-- Close Button -->
+            <button onclick="this.closest('[style*=fixed]').remove()" style="
+                position: absolute;
+                top: 16px;
+                right: 16px;
+                width: 36px;
+                height: 36px;
+                border-radius: 50%;
+                background: rgba(255, 255, 255, 0.2);
+                border: 2px solid rgba(255, 255, 255, 0.3);
+                color: white;
+                font-size: 20px;
+                cursor: pointer;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                transition: all 0.3s ease;
+                backdrop-filter: blur(10px);
+            " onmouseover="this.style.background='rgba(255,255,255,0.3)'; this.style.transform='rotate(90deg)'" 
+               onmouseout="this.style.background='rgba(255,255,255,0.2)'; this.style.transform='rotate(0deg)'">
+                ×
+            </button>
+            
+            <!-- Student Image -->
+            <div style="
+                width: 200px;
+                height: 200px;
+                margin: 0 auto 24px;
+                border-radius: 50%;
+                overflow: hidden;
+                border: 6px solid rgba(255, 255, 255, 0.3);
+                box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+                background: rgba(255, 255, 255, 0.1);
+                cursor: pointer;
+                transition: all 0.3s ease;
+            " onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
+                <img src="${imageSrc}" 
+                     alt="${studentName}" 
+                     style="
+                        width: 100%;
+                        height: 100%;
+                        object-fit: cover;
+                     "
+                     onerror="this.src='./student_images/default.jpg'">
+            </div>
+            
+            <!-- Student Info Card -->
+            <div style="
+                background: rgba(255, 255, 255, 0.95);
+                border-radius: 16px;
+                padding: 24px;
+                text-align: center;
+                box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+            ">
+                <!-- Student Name -->
+                <h2 style="
+                    margin: 0 0 16px 0;
+                    font-size: 24px;
+                    font-weight: 700;
+                    color: #2c3e50;
+                    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                    -webkit-background-clip: text;
+                    -webkit-text-fill-color: transparent;
+                    background-clip: text;
+                ">${studentName}</h2>
+                
+                <!-- Grade Badge -->
+                <div style="
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 8px;
+                    background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
+                    color: white;
+                    padding: 10px 20px;
+                    border-radius: 50px;
+                    font-size: 16px;
+                    font-weight: 600;
+                    margin-bottom: 16px;
+                    box-shadow: 0 4px 12px rgba(52, 152, 219, 0.3);
+                ">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
+                        <path d="M6 12v5c3 3 9 3 12 0v-5"></path>
+                    </svg>
+                    <span>Grade ${studentGrade}</span>
+                </div>
+                
+                <!-- Assessment Details -->
+                <div style="
+                    display: flex;
+                    flex-direction: column;
+                    gap: 8px;
+                    padding: 12px 20px;
+                    background: rgba(52, 152, 219, 0.1);
+                    border-radius: 12px;
+                    font-size: 14px;
+                    color: #34495e;
+                    font-weight: 500;
+                ">
+                    <div>
+                        <span style="color: #7f8c8d;">Assessment No:</span>
+                        <span style="font-weight: 700; color: #2c3e50;">${assessmentNo}</span>
+                    </div>
+                    <div>
+                        <span style="color: #7f8c8d;">Centre:</span>
+                        <span style="font-weight: 700; color: #2c3e50;">${centreName}</span>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Action Buttons -->
+            <div style="
+                display: flex;
+                gap: 12px;
+                margin-top: 20px;
+            ">
+                <button onclick="showFullStudentInfo('${assessmentNo}')" style="
+                    flex: 1;
+                    padding: 12px 24px;
+                    background: rgba(255, 255, 255, 0.2);
+                    border: 2px solid rgba(255, 255, 255, 0.3);
+                    color: white;
+                    border-radius: 12px;
+                    font-size: 14px;
+                    font-weight: 600;
+                    cursor: pointer;
+                    transition: all 0.3s ease;
+                    backdrop-filter: blur(10px);
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 6px;
+                " onmouseover="this.style.background='rgba(255,255,255,0.3)'" 
+                   onmouseout="this.style.background='rgba(255,255,255,0.2)'">
+                    ℹ️ More Info
+                </button>
+                <button onclick="this.closest('[style*=fixed]').remove()" style="
+                    flex: 1;
+                    padding: 12px 24px;
+                    background: rgba(255, 255, 255, 0.95);
+                    border: 2px solid transparent;
+                    color: #667eea;
+                    border-radius: 12px;
+                    font-size: 14px;
+                    font-weight: 600;
+                    cursor: pointer;
+                    transition: all 0.3s ease;
+                " onmouseover="this.style.background='white'; this.style.transform='translateY(-2px)'; this.style.boxShadow='0 4px 12px rgba(0,0,0,0.2)'" 
+                   onmouseout="this.style.background='rgba(255,255,255,0.95)'; this.style.transform='translateY(0)'; this.style.boxShadow='none'">
+                    Close
+                </button>
+            </div>
+        </div>
+    `;
+    
+    // Close modal when clicking outside
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) {
+            modal.remove();
+        }
+    });
+    
+    // Close modal with Escape key
+    const handleEscape = (e) => {
+        if (e.key === 'Escape') {
+            modal.remove();
+            document.removeEventListener('keydown', handleEscape);
+        }
+    };
+    document.addEventListener('keydown', handleEscape);
+    
+    document.body.appendChild(modal);
+}
+
+// ===== DETAILED STUDENT INFO MODAL - Fixed for allRecords =====
+function showFullStudentInfo(assessmentNo) {
+    // Find the student in allRecords array (KJSEA database structure)
+    const student = allRecords.find(s => s.assessmentNumber === assessmentNo);
+    
+    if (!student) {
+        showNotification('Student record not found', 'error');
+        return;
+    }
+    
+    // Close the image modal first
+    const imageModal = document.querySelector('[style*="backdrop-filter: blur"]');
+    if (imageModal) {
+        imageModal.remove();
+    }
+    
+    // Calculate image path
+    const imagePath = photoFromCache(student.fullName, student.assessmentNumber) || DEFAULT_PHOTO;
+    
+    // Create detailed info modal
+    const detailModal = document.createElement('div');
+    detailModal.style.cssText = `
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        backdrop-filter: blur(50px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 10000;
+        animation: fadeIn 0.3s ease-out;
+        overflow-y: auto;
+        padding: 20px;
+    `;
+    
+    // Build content based on KJSEA data structure
+    let contentHTML = `
+        <div style="
+            position: relative;
+            background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
+            border-radius: 24px;
+            padding: 40px;
+            max-width: 900px;
+            width: 100%;
+            max-height: 90vh;
+            overflow-y: auto;
+            animation: slideUp 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        ">
+            <!-- Close Button -->
+            <button onclick="this.closest('[style*=fixed]').remove()" style="
+                position: absolute;
+                top: 20px;
+                right: 20px;
+                width: 40px;
+                height: 40px;
+                border-radius: 50%;
+                background: rgba(231, 76, 60, 0.2);
+                border: 2px solid rgba(231, 76, 60, 0.3);
+                color: #e74c3c;
+                font-size: 24px;
+                cursor: pointer;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                transition: all 0.3s ease;
+            " onmouseover="this.style.background='rgba(231,76,60,0.3)'; this.style.transform='rotate(90deg)'" 
+               onmouseout="this.style.background='rgba(231,76,60,0.2)'; this.style.transform='rotate(0deg)'">
+                ×
+            </button>
+            
+            <!-- Student Image Section -->
+            <div style="
+                text-align: center;
+                margin-bottom: 30px;
+            ">
+                <div style="
+                    width: 150px;
+                    height: 150px;
+                    margin: 0 auto 15px;
+                    border-radius: 50%;
+                    overflow: hidden;
+                    border: 6px solid #3498db;
+                    box-shadow: 0 8px 24px rgba(52, 152, 219, 0.3);
+                    background: rgba(52, 152, 219, 0.1);
+                ">
+                    <img src="${imagePath}" 
+                         alt="${student.fullName}" 
+                         style="
+                            width: 100%;
+                            height: 100%;
+                            object-fit: cover;
+                         "
+                         onerror="this.src='https://kanyadet-school-admin.web.app/New-Students-Database/student_images/default.jpg'">
+                </div>
+            </div>
+            
+            <!-- Header -->
+            <div style="margin-bottom: 30px; border-bottom: 3px solid #3498db; padding-bottom: 20px; text-align: center;">
+                <h1 style="
+                    margin: 0 0 8px 0;
+                    font-size: 28px;
+                    font-weight: 800;
+                    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                    -webkit-background-clip: text;
+                    -webkit-text-fill-color: transparent;
+                    background-clip: text;
+                ">
+                    ${student.fullName || 'Student Profile'}
+                </h1>
+                <p style="margin: 0; color: #7f8c8d; font-size: 14px;">
+                    Complete Assessment Record & Performance Details
+                </p>
+            </div>
+            
+            <!-- Personal & Basic Information -->
+            <div style="margin-bottom: 20px;">
+                <h3 style="
+                    display: flex;
+                    align-items: center;
+                    gap: 8px;
+                    margin: 0 0 12px 0;
+                    padding: 10px 0;
+                    border-bottom: 2px solid #3498db;
+                    color: #2c3e50;
+                    font-size: 16px;
+                    font-weight: 700;
+                ">
+                    👤 Student Information
+                </h3>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <div style="padding: 8px 12px; background: rgba(52, 152, 219, 0.05); border-radius: 8px; border-left: 3px solid #3498db;">
+                        <span style="color: #7f8c8d; font-size: 13px;">Full Name</span>
+                        <div style="font-weight: 700; color: #2c3e50;">${student.fullName || '[Not Provided]'}</div>
+                    </div>
+                    <div style="padding: 8px 12px; background: rgba(52, 152, 219, 0.05); border-radius: 8px; border-left: 3px solid #3498db;">
+                        <span style="color: #7f8c8d; font-size: 13px;">Gender</span>
+                        <div style="font-weight: 700; color: #2c3e50;">${student.gender || '[Not Provided]'}</div>
+                    </div>
+                    <div style="padding: 8px 12px; background: rgba(52, 152, 219, 0.05); border-radius: 8px; border-left: 3px solid #3498db;">
+                        <span style="color: #7f8c8d; font-size: 13px;">Assessment Number</span>
+                        <div style="font-weight: 700; color: #2c3e50;">${student.assessmentNumber || '[Not Provided]'}</div>
+                    </div>
+                    <div style="padding: 8px 12px; background: rgba(52, 152, 219, 0.05); border-radius: 8px; border-left: 3px solid #3498db;">
+                        <span style="color: #7f8c8d; font-size: 13px;">Exam Year</span>
+                        <div style="font-weight: 700; color: #2c3e50;">${student.examYear || '[Not Provided]'}</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Centre Information -->
+            <div style="margin-bottom: 20px;">
+                <h3 style="
+                    display: flex;
+                    align-items: center;
+                    gap: 8px;
+                    margin: 0 0 12px 0;
+                    padding: 10px 0;
+                    border-bottom: 2px solid #3498db;
+                    color: #2c3e50;
+                    font-size: 16px;
+                    font-weight: 700;
+                ">
+                    🏫 Centre Information
+                </h3>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <div style="padding: 8px 12px; background: rgba(52, 152, 219, 0.05); border-radius: 8px; border-left: 3px solid #3498db;">
+                        <span style="color: #7f8c8d; font-size: 13px;">Centre Code</span>
+                        <div style="font-weight: 700; color: #2c3e50;">${student.centreCode || '[Not Provided]'}</div>
+                    </div>
+                    <div style="padding: 8px 12px; background: rgba(52, 152, 219, 0.05); border-radius: 8px; border-left: 3px solid #3498db;">
+                        <span style="color: #7f8c8d; font-size: 13px;">Centre Name</span>
+                        <div style="font-weight: 700; color: #2c3e50;">${student.centreName || '[Not Provided]'}</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Performance Overview -->
+            <div style="margin-bottom: 20px;">
+                <h3 style="
+                    display: flex;
+                    align-items: center;
+                    gap: 8px;
+                    margin: 0 0 12px 0;
+                    padding: 10px 0;
+                    border-bottom: 2px solid #3498db;
+                    color: #2c3e50;
+                    font-size: 16px;
+                    font-weight: 700;
+                ">
+                    📊 Performance Summary
+                </h3>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <div style="padding: 8px 12px; background: rgba(52, 152, 219, 0.05); border-radius: 8px; border-left: 3px solid #3498db;">
+                        <span style="color: #7f8c8d; font-size: 13px;">Total Points</span>
+                        <div style="font-weight: 700; color: #2c3e50; font-size: 18px;">${student.totalPoints || 0}</div>
+                    </div>
+                    <div style="padding: 8px 12px; background: rgba(52, 152, 219, 0.05); border-radius: 8px; border-left: 3px solid #3498db;">
+                        <span style="color: #7f8c8d; font-size: 13px;">Average Points</span>
+                        <div style="font-weight: 700; color: #2c3e50; font-size: 18px;">${student.avgPoints || 0}</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Learning Areas Table -->
+            ${student.subjects && student.subjects.length > 0 ? `
+            <div style="margin-bottom: 20px;">
+                <h3 style="
+                    display: flex;
+                    align-items: center;
+                    gap: 8px;
+                    margin: 0 0 12px 0;
+                    padding: 10px 0;
+                    border-bottom: 2px solid #3498db;
+                    color: #2c3e50;
+                    font-size: 16px;
+                    font-weight: 700;
+                ">
+                    📚 Learning Areas Performance
+                </h3>
+                <div style="overflow-x: auto;">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+                        <thead>
+                            <tr style="background: #3498db; color: white;">
+                                <th style="padding: 10px; text-align: left; border: 1px solid #ddd;">Code</th>
+                                <th style="padding: 10px; text-align: left; border: 1px solid #ddd;">Subject</th>
+                                <th style="padding: 10px; text-align: center; border: 1px solid #ddd;">Performance</th>
+                                <th style="padding: 10px; text-align: center; border: 1px solid #ddd;">Points</th>
+                                <th style="padding: 10px; text-align: left; border: 1px solid #ddd;">Description</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${student.subjects.map((subject, idx) => `
+                            <tr style="background: ${idx % 2 === 0 ? '#f8f9fa' : 'white'}; border-bottom: 1px solid #ddd;">
+                                <td style="padding: 10px; border: 1px solid #ddd;">${subject.code || '-'}</td>
+                                <td style="padding: 10px; border: 1px solid #ddd; font-weight: 600;">${subject.name || '-'}</td>
+                                <td style="padding: 10px; border: 1px solid #ddd; text-align: center;">${subject.performanceLevel || '-'}</td>
+                                <td style="padding: 10px; border: 1px solid #ddd; text-align: center; font-weight: 700;">${subject.points || 0}</td>
+                                <td style="padding: 10px; border: 1px solid #ddd; color: #7f8c8d; font-size: 12px;">${subject.description || '-'}</td>
+                            </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            ` : ''}
+            
+            <!-- Pathways -->
+            ${student.pathways && Object.keys(student.pathways).length > 0 ? `
+            <div style="margin-bottom: 20px;">
+                <h3 style="
+                    display: flex;
+                    align-items: center;
+                    gap: 8px;
+                    margin: 0 0 12px 0;
+                    padding: 10px 0;
+                    border-bottom: 2px solid #3498db;
+                    color: #2c3e50;
+                    font-size: 16px;
+                    font-weight: 700;
+                ">
+                    🎯 Career Pathways
+                </h3>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px;">
+                    ${Object.entries(student.pathways || {})
+                        .sort((a, b) => b[1] - a[1])
+                        .map(([pathway, score]) => `
+                        <div style="padding: 15px; background: linear-gradient(135deg, #3498db 0%, #2980b9 100%); border-radius: 8px; color: white; text-align: center;">
+                            <div style="font-size: 12px; opacity: 0.9; margin-bottom: 5px;">${pathway}</div>
+                            <div style="font-size: 24px; font-weight: bold;">${score}</div>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+            ` : ''}
+            
+            <!-- Timestamp -->
+            <div style="margin-top: 20px; padding-top: 15px; border-top: 2px solid #ecf0f1; font-size: 12px; color: #7f8c8d; text-align: center;">
+                <div>Last Updated: ${student.timestamp ? new Date(student.timestamp).toLocaleString() : 'Unknown'}</div>
+            </div>
+            
+            <!-- Action Buttons -->
+            <div style="
+                display: flex;
+                gap: 12px;
+                margin-top: 30px;
+                padding-top: 20px;
+                border-top: 2px solid #ecf0f1;
+            ">
+                <button onclick="printIndividualRecord('${student.assessmentNumber}')" style="
+                    flex: 1;
+                    padding: 12px 24px;
+                    background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
+                    border: none;
+                    color: white;
+                    border-radius: 12px;
+                    font-size: 14px;
+                    font-weight: 600;
+                    cursor: pointer;
+                    transition: all 0.3s ease;
+                " onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 8px 20px rgba(52,152,219,0.3)'" 
+                   onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='none'">
+                    🖨️ Print Record
+                </button>
+                <button onclick="this.closest('[style*=fixed]').remove()" style="
+                    flex: 1;
+                    padding: 12px 24px;
+                    background: #ecf0f1;
+                    border: 2px solid #bdc3c7;
+                    color: #2c3e50;
+                    border-radius: 12px;
+                    font-size: 14px;
+                    font-weight: 600;
+                    cursor: pointer;
+                    transition: all 0.3s ease;
+                " onmouseover="this.style.background='#ffffff'; this.style.transform='translateY(-2px)'" 
+                   onmouseout="this.style.background='#ecf0f1'; this.style.transform='translateY(0)'">
+                    Close
+                </button>
+            </div>
+        </div>
+    `;
+    
+    detailModal.innerHTML = contentHTML;
+    
+    // Close modal when clicking outside
+    detailModal.addEventListener('click', (e) => {
+        if (e.target === detailModal) {
+            detailModal.remove();
+        }
+    });
+    
+    // Close modal with Escape key
+    const handleEscape = (e) => {
+        if (e.key === 'Escape') {
+            detailModal.remove();
+            document.removeEventListener('keydown', handleEscape);
+        }
+    };
+    document.addEventListener('keydown', handleEscape);
+    
+    document.body.appendChild(detailModal);
+}
+
+// Make function globally available
+window.showFullStudentInfo = showFullStudentInfo;
+
+// Add animations if not already present
+if (!document.getElementById('modal-animations')) {
+    const animStyle = document.createElement('style');
+    animStyle.id = 'modal-animations';
+    animStyle.textContent = `
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes slideUp {
+            from {
+                transform: translateY(50px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+    `;
+    document.head.appendChild(animStyle);
+}
+   
+   
+   
+// ==================== ADVANCED ANALYTICS PDF (FULL) ====================
+// Export-section report. Scope = learners in the current filter. Sections: summary, data quality, distribution,
+// points matrix, learning-area overview + deep-dive, reliability & correlations, pathways, gender, centres,
+// learner profile types, intervention planning, year-on-year, full ranking, complete marks sheet, appendix.
+async function generateAdvancedAnalyticsPDF() {
+    if (filteredRecords.length === 0) {
+        alert('No records available to analyze!');
+        return;
+    }
+    const confirmed = confirm(`Generate the FULL Advanced Analytics PDF for ${filteredRecords.length} students? (It can run to many pages.)`);
+    if (!confirmed) return;
+
+    showLoader(true);
+    showStatus('📈 Building advanced analytics report...', 'info');
+
+    try {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF('portrait');
+        const PW = doc.internal.pageSize.width, PH = doc.internal.pageSize.height;
+        const M = 14, CW = PW - 2 * M, TOP = 18, BOT = PH - 24;
+        const COL = { EE: [30, 158, 90], ME: [46, 107, 181], AE: [224, 168, 0], BE: [214, 69, 69], '?': [149, 165, 166] };
+        const NAVY = [41, 128, 185], GREY = [110, 120, 135];
+        const LV = ['EE', 'ME', 'AE', 'BE'];
+        const LVN = { EE: 'Exceeding', ME: 'Meeting', AE: 'Approaching', BE: 'Below' };
+        const LEVEL = { 8: 'EE1', 7: 'EE2', 6: 'ME1', 5: 'ME2', 4: 'AE1', 3: 'AE2', 2: 'BE1', 1: 'BE2' };
+        const PLACE = [
+            { c: 'C1', cat: 'National Schools', lo: 61, hi: 72, band: 'EE1 - EE2', col: COL.EE },
+            { c: 'C2', cat: 'Extra-County Schools', lo: 41, hi: 60, band: 'ME1 - ME2', col: COL.ME },
+            { c: 'C3', cat: 'County Schools', lo: 21, hi: 40, band: 'AE1 - AE2', col: COL.AE },
+            { c: 'C4', cat: 'Sub-County Schools', lo: 1, hi: 20, band: 'BE1 - BE2', col: COL.BE }];
+        const PL = {}; PLACE.forEach(p => PL[p.c] = p);
+        const clusterOf = t => t >= 61 ? 'C1' : t >= 41 ? 'C2' : t >= 21 ? 'C3' : 'C4';
+
+        // ---------- maths helpers ----------
+        const mean = a => a.length ? a.reduce((p, c) => p + c, 0) / a.length : NaN;
+        const sdv = (a, m) => a.length ? Math.sqrt(a.reduce((p, c) => p + (c - m) * (c - m), 0) / a.length) : NaN;
+        const sdS = a => { if (a.length < 2) return NaN; const m = mean(a); return Math.sqrt(a.reduce((p, c) => p + (c - m) * (c - m), 0) / (a.length - 1)); };
+        const pctl = (s, p) => { if (!s.length) return NaN; const i = (s.length - 1) * p, lo = Math.floor(i), hi = Math.ceil(i); return s[lo] + (s[hi] - s[lo]) * (i - lo); };
+        const sorted = a => a.slice().sort((x, y) => x - y);
+        const skew = a => { const n = a.length; if (n < 3) return NaN; const m = mean(a), s = sdv(a, m); return s ? a.reduce((p, c) => p + Math.pow((c - m) / s, 3), 0) / n : 0; };
+        const kurt = a => { const n = a.length; if (n < 4) return NaN; const m = mean(a), s = sdv(a, m); return s ? a.reduce((p, c) => p + Math.pow((c - m) / s, 4), 0) / n - 3 : 0; };
+        const pearson = (xs, ys) => { if (xs.length < 5) return NaN; const mx = mean(xs), my = mean(ys); let sxy = 0, sxx = 0, syy = 0; xs.forEach((v, i) => { sxy += (v - mx) * (ys[i] - my); sxx += (v - mx) * (v - mx); syy += (ys[i] - my) * (ys[i] - my); }); return sxx && syy ? sxy / Math.sqrt(sxx * syy) : NaN; };
+        const erf = x => { const t = 1 / (1 + .3275911 * Math.abs(x)), y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - .284496736) * t + .254829592) * t * Math.exp(-x * x); return x >= 0 ? y : -y; };
+        const pTwo = z => 2 * (1 - .5 * (1 + erf(Math.abs(z) / Math.SQRT2)));
+        const welch = (a, b) => { if (a.length < 3 || b.length < 3) return null; const ma = mean(a), mb = mean(b), va = Math.pow(sdS(a), 2), vb = Math.pow(sdS(b), 2), se = Math.sqrt(va / a.length + vb / b.length); if (!se) return null; const t = (ma - mb) / se, sp = Math.sqrt(((a.length - 1) * va + (b.length - 1) * vb) / (a.length + b.length - 2)); return { t, p: pTwo(t), d: sp ? (ma - mb) / sp : NaN }; };
+        const dLab = d => !isFinite(d) ? '-' : Math.abs(d) < .2 ? 'negligible' : Math.abs(d) < .5 ? 'small' : Math.abs(d) < .8 ? 'medium' : 'large';
+        const f = (v, d = 1) => isFinite(v) ? Number(v).toFixed(d) : '-';
+        const sg = (v, d = 2) => isFinite(v) ? (v > 0 ? '+' : '') + Number(v).toFixed(d) : '-';
+        const trunc = (s, n) => { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n - 1) + '.' : s; };
+        const num = v => { const n = parseFloat(v); return isNaN(n) ? null : n; };
+        const pc = (a, b) => b ? f(a / b * 100, 0) + '%' : '-';
+        const lerp = (c1, c2, t) => c1.map((v, i) => Math.round(v + (c2[i] - v) * Math.max(0, Math.min(1, t))));
+        const lum = c => .299 * c[0] + .587 * c[1] + .114 * c[2];
+
+        // ---------- drawing helpers ----------
+        let y = 0, secNo = 0; const toc = [];
+        const ensure = h => { if (y + h > BOT) { doc.addPage(); y = TOP; } };
+        const txt = (s, x, yy, size, bold, color, opt) => { doc.setFontSize(size); doc.setFont(undefined, bold ? 'bold' : 'normal'); doc.setTextColor(...(color || [30, 30, 30])); doc.text(String(s), x, yy, opt); };
+        const para = (s, size = 8.5, color = [50, 50, 50], italic = false, indent = 0) => {
+            doc.setFontSize(size); doc.setFont(undefined, italic ? 'italic' : 'normal');
+            const lines = doc.splitTextToSize(String(s), CW - indent); ensure(lines.length * (size * .5) + 3);
+            doc.setTextColor(...color); doc.text(lines, M + indent, y); y += lines.length * (size * .5) + 2.5;
+        };
+        const sub = s => { ensure(36); txt(s, M, y, 9.5, true, NAVY); y += 4.5; };
+        const section = (title, subtitle, forcePage) => {
+            if (forcePage && y > TOP + 70) { doc.addPage(); y = TOP; } else ensure(40);
+            secNo++; const label = `${secNo}. ${title}`;
+            toc.push({ t: label, p: doc.internal.getCurrentPageInfo().pageNumber });
+            doc.setFillColor(...NAVY); doc.rect(M, y, 2.2, 8, 'F');
+            txt(label, M + 5, y + 6, 13, true, NAVY);
+            if (subtitle) txt(subtitle, M + 5, y + 11.5, 8, false, GREY);
+            y += subtitle ? 17 : 12;
+        };
+        const bullets = items => items.forEach(it => {
+            doc.setFontSize(8.5); doc.setFont(undefined, 'normal');
+            const lines = doc.splitTextToSize(it[1], CW - 8); ensure(lines.length * 4.2 + 3);
+            doc.setFillColor(...it[0]); doc.circle(M + 1.6, y - 1, 1.3, 'F');
+            doc.setTextColor(40, 40, 40); doc.text(lines, M + 6, y); y += lines.length * 4.2 + 2.2;
+        });
+        const table = (head, body, opts = {}) => {
+            ensure(30);
+            doc.autoTable(Object.assign({
+                head: [head], body, startY: y, margin: { left: M, right: M, top: TOP, bottom: 26 },
+                styles: { fontSize: 8, cellPadding: 1.8 }, headStyles: { fillColor: NAVY, textColor: [255, 255, 255], fontStyle: 'bold' },
+                alternateRowStyles: { fillColor: [245, 247, 250] }
+            }, opts));
+            y = doc.lastAutoTable.finalY + 8;
+        };
+        const tiles = (arr, perRow = 4) => {
+            const tw = (CW - (perRow - 1) * 4) / perRow, rows = Math.ceil(arr.length / perRow); ensure(rows * 20 + 4);
+            arr.forEach((t, i) => {
+                const tx = M + (i % perRow) * (tw + 4), ty = y + Math.floor(i / perRow) * 20;
+                doc.setFillColor(245, 247, 250); doc.roundedRect(tx, ty, tw, 17, 2, 2, 'F'); doc.setFillColor(...(t[2] || NAVY)); doc.rect(tx, ty + 2, 1.4, 13, 'F');
+                txt(t[0], tx + 4, ty + 8.5, 13, true, NAVY); txt(t[1], tx + 4, ty + 13.8, 6.5, false, GREY);
+            });
+            y += rows * 20 + 3;
+        };
+        const hbars = (rows, labelW) => {
+            const bw = CW - labelW - 22, rh = 6.4;
+            rows.forEach(r => {
+                ensure(rh + 1);
+                txt(trunc(r.label, 32), M, y + 4.3, 8, false, [40, 40, 40]);
+                doc.setFillColor(232, 237, 244); doc.roundedRect(M + labelW, y + 1, bw, rh - 2.6, 1, 1, 'F');
+                doc.setFillColor(...r.color); doc.roundedRect(M + labelW, y + 1, Math.max(.9, bw * Math.max(0, Math.min(1, r.frac))), rh - 2.6, 1, 1, 'F');
+                txt(r.text, M + labelW + bw + 2, y + 4.3, 8, true, [40, 40, 40]);
+                y += rh;
+            });
+            y += 4;
+        };
+        const stackRow = (label, lv, total, labelW) => {
+            const bw = CW - labelW - 26, rh = 7; ensure(rh + 1);
+            const eight = lv.EE1 !== undefined, keys = eight ? LV8 : LV, cf = k => eight ? COL8[k] : COL[k];
+            txt(trunc(label, 32), M, y + 4.6, 8, false, [40, 40, 40]);
+            let x = M + labelW;
+            keys.forEach(k => { const w = total ? bw * lv[k] / total : 0; if (w > 0) { doc.setFillColor(...cf(k)); doc.rect(x, y + 1, w, rh - 2.6, 'F'); if (eight && w > 7) txt(lv[k], x + w / 2, y + 4.3, 6, true, [255, 255, 255], { align: 'center' }); x += w; } });
+            const meUp = eight ? lv.EE1 + lv.EE2 + lv.ME1 + lv.ME2 : lv.EE + lv.ME;
+            txt(`${pc(meUp, total)} ME+EE`, M + labelW + bw + 2, y + 4.6, 7.5, true, [60, 60, 60]);
+            y += rh;
+        };
+        const legend = () => { ensure(8); let x = M; LV8.forEach(k => { doc.setFillColor(...COL8[k]); doc.rect(x, y, 3.4, 3.4, 'F'); txt(k, x + 4.8, y + 3, 7.5, false, [70, 70, 70]); x += 15; }); txt('(white numbers = learners / results at that level)', x + 2, y + 3, 6.5, false, GREY); y += 7; };
+        const boxRows = (rows, lo, hi, labelW, colorFn) => {
+            const bw = CW - labelW - 6, rh = 7.2; ensure(rows.length * rh + 14);
+            const X = v => M + labelW + (v - lo) / (hi - lo || 1) * bw, step = Math.max(1, Math.round((hi - lo) / 8));
+            doc.setDrawColor(225, 230, 238); doc.setLineWidth(.2);
+            for (let t = Math.ceil(lo); t <= hi; t += step) { doc.line(X(t), y, X(t), y + rows.length * rh); txt(t, X(t), y + rows.length * rh + 3.5, 6.5, false, GREY, { align: 'center' }); }
+            rows.forEach((r, i) => {
+                const cy = y + i * rh + rh / 2, c = colorFn(r);
+                txt(trunc(r.label, 32), M, cy + 1.2, 7.5, false, [40, 40, 40]);
+                doc.setDrawColor(...c); doc.setLineWidth(.35); doc.line(X(r.min), cy, X(r.max), cy); doc.line(X(r.min), cy - 1.3, X(r.min), cy + 1.3); doc.line(X(r.max), cy - 1.3, X(r.max), cy + 1.3);
+                doc.setFillColor(...lerp(c, [255, 255, 255], .35)); doc.rect(X(r.q1), cy - 2.3, Math.max(.6, X(r.q3) - X(r.q1)), 4.6, 'F');
+                doc.setDrawColor(...c); doc.setLineWidth(.2); doc.rect(X(r.q1), cy - 2.3, Math.max(.6, X(r.q3) - X(r.q1)), 4.6, 'S');
+                doc.setDrawColor(20, 20, 20); doc.setLineWidth(.7); doc.line(X(r.med), cy - 2.3, X(r.med), cy + 2.3);
+            });
+            y += rows.length * rh + 8;
+            para('Box = middle 50% of learners (Q1-Q3), black bar = median, whiskers = lowest and highest.', 7, GREY, true);
+        };
+        const miniHist = (x, yy, w, h, counts, labels, colors) => {
+            const mx = Math.max.apply(null, counts) || 1, sl = w / counts.length;
+            doc.setDrawColor(200, 205, 215); doc.setLineWidth(.2); doc.line(x, yy + h, x + w, yy + h);
+            counts.forEach((n, i) => { const bh = n / mx * (h - 5); doc.setFillColor(...colors[i]); doc.rect(x + i * sl + 1, yy + h - bh, sl - 2, bh, 'F'); txt(n, x + i * sl + sl / 2, yy + h - bh - 1, 6.5, true, [60, 60, 60], { align: 'center' }); txt(labels[i], x + i * sl + sl / 2, yy + h + 3.5, 6.5, false, GREY, { align: 'center' }); });
+        };
+        const ptsColor = v => { const t = (v - 1) / (MAXPv() - 1); return t < .5 ? lerp([226, 110, 110], [245, 205, 90], t * 2) : lerp([245, 205, 90], [95, 190, 135], (t - .5) * 2); };
+        const corrColor = r => r >= 0 ? lerp([255, 255, 255], COL.ME, Math.abs(r)) : lerp([255, 255, 255], COL.BE, Math.abs(r));
+        const heat = (head, labels, Mx, colorFn, o = {}) => {
+            const body = Mx.map((row, i) => [labels[i], ...row.map(v => isFinite(v) ? (o.fmt ? o.fmt(v) : f(v, 2)) : '-')]);
+            table(head, body, { styles: { fontSize: o.fs || 7, cellPadding: 1.4, halign: 'center' }, headStyles: { fillColor: NAVY, textColor: [255, 255, 255], fontStyle: 'bold', halign: 'center', fontSize: o.hfs || 6.5 },
+                columnStyles: { 0: { halign: 'left', cellWidth: o.lw || 44 } },
+                didParseCell: d => { if (d.section === 'body' && d.column.index > 0) { const v = Mx[d.row.index][d.column.index - 1]; if (isFinite(v)) { const c = colorFn(v); d.cell.styles.fillColor = c; d.cell.styles.textColor = lum(c) < 140 ? [255, 255, 255] : [30, 30, 30]; } } } });
+        };
+
+        // ---------- data ----------
+        let MAXP = 8;
+        const MAXPv = () => MAXP;
+        const scan = recs => recs.forEach(r => (r.subjects || []).forEach(s => { const p = num(s.points); if (p !== null && p > MAXP) MAXP = p; }));
+        scan(filteredRecords);
+        const bandOfPts = p => { const q = p / MAXP; return q >= .875 ? 'EE' : q >= .625 ? 'ME' : q >= .375 ? 'AE' : 'BE'; };
+        const lvKey = (l, p) => { const m = String(l || '').toUpperCase().match(/^(EE|ME|AE|BE)/); return m ? m[1] : bandOfPts(p); };
+        const bandColor = p => COL[bandOfPts(Math.round(p))];
+        const LV8 = ['EE1', 'EE2', 'ME1', 'ME2', 'AE1', 'AE2', 'BE1', 'BE2'];
+        const COL8 = { EE1: [20, 130, 70], EE2: [72, 187, 122], ME1: [30, 84, 160], ME2: [104, 160, 222], AE1: [196, 140, 0], AE2: [240, 200, 80], BE1: [214, 69, 69], BE2: [146, 32, 32] };
+        const lvl8Pts = p => LEVEL[Math.max(1, Math.min(8, Math.round(p)))];
+        const lvl8Of = (l, p) => { const m = String(l || '').toUpperCase().match(/^(EE|ME|AE|BE)([12])/); return m ? m[1] + m[2] : lvl8Pts(p); };
+        const zero8 = () => { const o = {}; LV8.forEach(k => o[k] = 0); return o; };
+        const bandOfAvg = a => bandOfPts(Math.max(1, Math.round(a)));
+        const ME_CUT = 4.5, EE_CUT = 6.5;
+        const mkStudents = recs => recs.filter(r => r.subjects && r.subjects.length).map(r => {
+            const subs = r.subjects.map(s => ({ name: s.name || 'Unknown', pts: num(s.points) || 0, lv: lvKey(s.performanceLevel, num(s.points) || 0), lv8: lvl8Of(s.performanceLevel, num(s.points) || 0), lvRaw: String(s.performanceLevel || '') }));
+            const sum = subs.reduce((p, c) => p + c.pts, 0), tp = num(r.totalPoints), g = String(r.gender || '').trim().toLowerCase().charAt(0);
+            const so = subs.slice().sort((a, b) => b.pts - a.pts);
+            const pw = Object.keys(r.pathways || {}).map(k => [k, num(r.pathways[k])]).filter(p => p[1] !== null).sort((a, b) => b[1] - a[1]);
+            const av = mean(subs.map(x => x.pts));
+            return { lvl8: lvl8Pts(av), rec: r, asm: r.assessmentNumber || '', name: r.fullName || r.assessmentNumber || 'Learner', centre: r.centreName || 'Unknown', gender: g === 'm' ? 'M' : g === 'f' ? 'F' : '?', subs, sum, tot: tp !== null ? tp : sum, avg: av,
+                best: so[0], worst: so[so.length - 1], range: so[0].pts - so[so.length - 1].pts, sdw: sdv(subs.map(x => x.pts), av), pw, pwMap: Object.fromEntries(pw), topPath: pw[0],
+                be: subs.filter(x => x.lv === 'BE').length, ae: subs.filter(x => x.lv === 'AE').length, me: subs.filter(x => x.lv === 'ME').length, ee: subs.filter(x => x.lv === 'EE').length };
+        });
+        const S = mkStudents(filteredRecords);
+        if (!S.length) throw new Error('No records with learning area data');
+        S.sort((a, b) => b.tot - a.tot || b.avg - a.avg);
+        S.forEach((s, i) => { s.rank = i > 0 && s.tot === S[i - 1].tot ? S[i - 1].rank : i + 1; s.pct = S.length > 1 ? Math.round((1 - (s.rank - 1) / (S.length - 1)) * 100) : 100; s.band = bandOfAvg(s.avg); });
+        S.forEach(s => s.cluster = clusterOf(s.tot));
+        const BNDQ = [{ b: 61, from: 'C2' }, { b: 41, from: 'C3' }, { b: 21, from: 'C4' }];
+        const clCount = { C1: 0, C2: 0, C3: 0, C4: 0 }; S.forEach(s => clCount[s.cluster]++);
+        const N = S.length, tots = S.map(s => s.tot), avgs = S.map(s => s.avg), tSorted = sorted(tots);
+        const tMean = mean(tots), tSd = sdv(tots, tMean), aMean = mean(avgs), aSd = sdv(avgs, aMean), tMed = pctl(tSorted, .5);
+        const nSub = Math.max.apply(null, S.map(s => s.subs.length)), maxTotal = nSub * MAXP;
+        const bandCount = { EE: 0, ME: 0, AE: 0, BE: 0 }; S.forEach(s => bandCount[s.band]++);
+        const entryLv = { EE: 0, ME: 0, AE: 0, BE: 0, '?': 0 }; S.forEach(s => s.subs.forEach(x => entryLv[x.lv]++));
+        const lvl8Count = zero8(); S.forEach(s => lvl8Count[s.lvl8]++); const entryLv8 = zero8(); S.forEach(s => s.subs.forEach(x => entryLv8[x.lv8]++));
+        const entries = Object.values(entryLv).reduce((a, b) => a + b, 0) || 1;
+        const boys = S.filter(s => s.gender === 'M'), girls = S.filter(s => s.gender === 'F');
+        const yr = (typeof activeYear !== 'undefined') ? String(activeYear) : '';
+
+        const subj = {};
+        S.forEach(s => s.subs.forEach(x => {
+            const o = subj[x.name] || (subj[x.name] = { name: x.name, pts: [], ents: [], lv: { EE: 0, ME: 0, AE: 0, BE: 0, '?': 0 }, lv8: zero8(), M: [], F: [], top: [], bot: [], cen: {}, freq: new Array(MAXP + 1).fill(0) });
+            o.pts.push(x.pts); o.ents.push({ s, pts: x.pts }); o.lv[x.lv]++; o.lv8[x.lv8]++; o.freq[Math.max(0, Math.min(MAXP, Math.round(x.pts)))]++;
+            if (s.gender === 'M') o.M.push(x.pts); else if (s.gender === 'F') o.F.push(x.pts);
+            (o.cen[s.centre] = o.cen[s.centre] || []).push(x.pts);
+        }));
+        const grp = Math.max(1, Math.ceil(N * .27));
+        S.slice(0, grp).forEach(s => s.subs.forEach(x => subj[x.name].top.push(x.pts)));
+        S.slice(-grp).forEach(s => s.subs.forEach(x => subj[x.name].bot.push(x.pts)));
+        const names0 = Object.keys(subj), K = names0.length;
+        const complete = S.filter(s => s.subs.length === K && new Set(s.subs.map(x => x.name)).size === K);
+        const ptsOf = (s, n) => { const x = s.subs.find(q => q.name === n); return x ? x.pts : null; };
+        const subjArr = names0.map(nm => {
+            const o = subj[nm], so = sorted(o.pts), m = mean(o.pts), sd = sdv(o.pts, m), n = o.pts.length;
+            const items = complete.map(s => ptsOf(s, nm)), rest = complete.map(s => s.sum - ptsOf(s, nm));
+            return { o, n, mean: m, med: pctl(so, .5), q1: pctl(so, .25), q3: pctl(so, .75), sd, cv: m ? sd / m * 100 : NaN, ci: 1.96 * sdS(o.pts) / Math.sqrt(n), min: so[0], max: so[n - 1], skew: skew(o.pts),
+                meUp: (o.lv.EE + o.lv.ME) / n, gm: mean(o.M), gf: mean(o.F), disc: mean(o.top) - mean(o.bot), itemR: pearson(items, rest), gt: welch(o.M, o.F), diff: 1 - m / MAXP };
+        }).sort((a, b) => b.mean - a.mean);
+        const alpha = (() => { if (K < 2 || complete.length < 10) return NaN; const mat = complete.map(s => names0.map(n => ptsOf(s, n))), tt = mat.map(r => r.reduce((a, b) => a + b, 0)); const vt = Math.pow(sdS(tt), 2); if (!vt) return NaN; const vs = names0.reduce((p, n, j) => p + Math.pow(sdS(mat.map(r => r[j])), 2), 0); return K / (K - 1) * (1 - vs / vt); })();
+
+        const path = {};
+        S.forEach(s => { s.pw.forEach(p => { const o = path[p[0]] || (path[p[0]] = { name: p[0], v: [], top: 0, M: [], F: [], topM: 0, topF: 0, cenTop: {}, ents: [] }); o.v.push(p[1]); o.ents.push({ s, v: p[1] }); if (s.gender === 'M') o.M.push(p[1]); else if (s.gender === 'F') o.F.push(p[1]); }); if (s.topPath) { const o = path[s.topPath[0]]; o.top++; if (s.gender === 'M') o.topM++; if (s.gender === 'F') o.topF++; o.cenTop[s.centre] = (o.cenTop[s.centre] || 0) + 1; } });
+        const pathArr = Object.values(path).map(o => { const so = sorted(o.v); return { o, mean: mean(o.v), med: pctl(so, .5), q1: pctl(so, .25), q3: pctl(so, .75), min: so[0], max: so[so.length - 1], sd: sdv(o.v, mean(o.v)), gm: mean(o.M), gf: mean(o.F), gt: welch(o.M, o.F) }; }).sort((a, b) => b.mean - a.mean);
+
+        const groupOf = arr => { const t = arr.map(s => s.tot), m = mean(t), l = { EE: 0, ME: 0, AE: 0, BE: 0, '?': 0 }; arr.forEach(s => s.subs.forEach(x => l[x.lv]++)); const b = { EE: 0, ME: 0, AE: 0, BE: 0 }; arr.forEach(s => b[s.band]++); const b8 = zero8(); arr.forEach(s => b8[s.lvl8]++);
+            const so = sorted(t); return { b8, n: arr.length, tMean: m, aMean: mean(arr.map(s => s.avg)), med: pctl(so, .5), q1: pctl(so, .25), q3: pctl(so, .75), sd: sdv(t, m), hi: arr.length ? so[so.length - 1] : NaN, lo: arr.length ? so[0] : NaN, lv: l, b, arr }; };
+        const cenMap = {}; S.forEach(s => (cenMap[s.centre] = cenMap[s.centre] || []).push(s));
+        const cenArr = Object.keys(cenMap).map(k => ({ name: k, g: groupOf(cenMap[k]) })).sort((a, b) => b.g.aMean - a.g.aMean);
+        const eta2 = (() => { const ss = tots.reduce((p, c) => p + (c - tMean) * (c - tMean), 0); if (!ss || cenArr.length < 2) return NaN; return cenArr.reduce((p, c) => p + c.g.n * Math.pow(c.g.tMean - tMean, 2), 0) / ss; })();
+
+        // learner types
+        const typeOf = s => { const hasHigh = s.ee > 0, hasLow = (s.ae + s.be) > 0; if (s.ae + s.be === s.subs.length) return 'Consistently low'; if (s.ae + s.be === 0 && s.ee === s.subs.length) return 'Top-tier all-rounder'; if (!hasLow) return 'Solid all-rounder'; if (hasHigh && s.be + s.ae >= 1 && s.range >= 4) return 'Specialist (peaks and dips)'; return 'Balanced mid-range'; };
+        S.forEach(s => s.type = typeOf(s));
+        const TYPES = ['Top-tier all-rounder', 'Solid all-rounder', 'Balanced mid-range', 'Specialist (peaks and dips)', 'Consistently low'];
+
+        // ---------- previous years ----------
+        const prev = [];
+        try {
+            const cur = yr, ys = (typeof getYears === 'function' ? getYears() : []).filter(q => String(q) !== cur).slice(0, 5);
+            for (const q of ys) {
+                showStatus(`📈 Looking up ${q} results for comparison...`, 'info');
+                let recs = (typeof readCache === 'function') ? readCache(q) : null;
+                if (!recs) {
+                    try { const snap = await Promise.race([db.ref(yearPath(q)).once('value'), new Promise((_, rj) => setTimeout(() => rj(new Error('timeout')), 8000))]); const v = snap.val(); recs = v ? Object.values(v) : null; } catch (e) { recs = null; }
+                }
+                if (recs && recs.length) { scan(recs); prev.push({ year: String(q), recs }); }
+            }
+        } catch (e) { /* year comparison is optional */ }
+        showStatus('📈 Building advanced analytics report...', 'info');
+
+        // ================= PAGE 1 : cover =================
+        await addPDFHeader(doc, 'Advanced Analytics Report');
+        y = 45;
+        const af = addFilterInfoToPDF(doc, y); y = af + (af === y ? 0 : 2);
+        doc.setFillColor(245, 247, 250); doc.roundedRect(M, y, CW, 34, 2, 2, 'F');
+        txt('REPORT SCOPE', M + 5, y + 7, 8, true, GREY);
+        txt(`KJSEA ${yr || ''} - complete performance analysis`, M + 5, y + 14.5, 13, true, NAVY);
+        const scopeLines = [`${N} learners analysed (${boys.length} boys, ${girls.length} girls${N - boys.length - girls.length ? `, ${N - boys.length - girls.length} unspecified` : ''}) across ${cenArr.length} centre${cenArr.length === 1 ? '' : 's'}`,
+            `${K} learning areas, ${pathArr.length} pathway${pathArr.length === 1 ? '' : 's'}, ${entries} All learning areas Entries - points scale 1 to ${MAXP}`, `Generated ${new Date().toLocaleString()}${prev.length ? ` - compared with ${prev.length} other year${prev.length === 1 ? '' : 's'}` : ''}`];
+        scopeLines.forEach((l, i) => txt(l, M + 5, y + 21 + i * 4.6, 8.5, false, [60, 60, 60]));
+        y += 42;
+        txt('Contents', M, y, 12, true, NAVY); const tocY = y + 6; y = tocY;
+        doc.addPage(); y = TOP;
+
+        // ================= 1. EXECUTIVE SUMMARY =================
+        section('Executive Summary', `${N} learners - rubric: EE1 8, EE2 7, ME1 6, ME2 5, AE1 4, AE2 3, BE1 2, BE2 1 points per learning area`, false);
+        tiles([
+            [N, 'Learners analysed'], [f(tMean), `Mean total (of ${maxTotal})`], [f(aMean, 2), `Mean points / area (of ${MAXP})`], [f(tMed), 'Median total points'],
+            [f(tSd), 'Std deviation (total)'], [pc(bandCount.EE + bandCount.ME, N), 'Learners at ME or EE', COL.ME], [f(Math.max.apply(null, tots), 0), 'Highest total', COL.EE], [f(Math.min.apply(null, tots), 0), 'Lowest total', COL.BE],
+            [pc(entryLv.EE + entryLv.ME, entries), 'Learning area results at ME or EE', COL.ME], [pc(entryLv.BE, entries), 'Learning area results at BE', COL.BE], [isFinite(alpha) ? f(alpha, 2) : '-', 'Reliability (Cronbach alpha)'], [pc(S.filter(s => s.be === 0 && s.ae === 0).length, N), 'Learners with no AE/BE area', COL.EE]
+        ]);
+        tiles(PLACE.map(p => [clCount[p.c], `${p.c} ${p.cat.replace(' Schools', '')} (${p.lo}-${p.hi})`, p.col]));
+        const best = subjArr[0], weak = subjArr[subjArr.length - 1], wide = subjArr.slice().sort((a, b) => b.sd - a.sd)[0], disc = subjArr.slice().sort((a, b) => b.disc - a.disc)[0];
+        const ins = [];
+        ins.push([COL.EE, `Strongest learning area: ${best.o.name} (mean ${f(best.mean, 2)}/${MAXP}, ${f(best.meUp * 100, 0)}% at ME or EE). Weakest: ${weak.o.name} (mean ${f(weak.mean, 2)}, ${f(weak.meUp * 100, 0)}% at ME or EE) - a gap of ${f(best.mean - weak.mean, 2)} points.`]);
+        ins.push([COL.ME, `Widest spread of ability: ${wide.o.name} (SD ${f(wide.sd, 2)}). Best at separating strong from weak learners: ${disc.o.name} (discrimination ${f(disc.disc, 2)} between top and bottom 27%).`]);
+        const gl = subjArr.filter(a => a.gt && a.gt.p < .05);
+        if (boys.length && girls.length) { const d = mean(boys.map(s => s.avg)) - mean(girls.map(s => s.avg)), gw = welch(boys.map(s => s.avg), girls.map(s => s.avg)); ins.push([COL.AE, `${Math.abs(d) < .15 ? 'Boys and girls perform almost identically' : (d > 0 ? 'Boys' : 'Girls') + ' lead by ' + f(Math.abs(d), 2) + ' mean points per area'} (boys ${f(mean(boys.map(s => s.avg)), 2)}, girls ${f(mean(girls.map(s => s.avg)), 2)}; effect size ${gw ? f(gw.d, 2) + ' = ' + dLab(gw.d) : '-'}, ${gw && gw.p < .05 ? 'statistically significant' : 'not statistically significant'}). ${gl.length ? gl.length + ' individual area(s) show a significant gender difference.' : 'No individual area shows a significant gender difference.'}`]); }
+        const meCut = ME_CUT, border = S.filter(s => s.avg >= meCut - .5 && s.avg < meCut).length, nearEE = S.filter(s => s.avg >= EE_CUT - .5 && s.avg < EE_CUT).length;
+        ins.push([COL.AE, `${border} learner(s) average within half a point of the Meeting-expectation boundary and ${nearEE} are within half a point of Exceeding - the quickest wins for targeted support or stretch.`]);
+        const atRisk = S.filter(s => s.be >= 2).length;
+        ins.push([atRisk ? COL.BE : COL.EE, atRisk ? `${atRisk} learner(s) (${pc(atRisk, N)}) are Below Expectation in two or more learning areas - see Intervention Planning.` : 'No learner is Below Expectation in two or more learning areas.']);
+        ins.push([COL.ME, `Scores ${aSd < .8 ? 'are tightly clustered' : aSd < 1.4 ? 'show a moderate spread' : 'are widely spread'} (SD of learner averages ${f(aSd, 2)}). The median total (${f(tMed)}) is ${Math.abs(tMean - tMed) < 1 ? 'right at' : tMed > tMean ? 'above' : 'below'} the mean (${f(tMean)}), indicating ${Math.abs(tMean - tMed) < 1 ? 'a roughly symmetric cohort' : tMed > tMean ? 'a tail of low performers pulling the mean down' : 'a few high performers lifting the mean'} (skewness ${f(skew(tots), 2)}).`]);
+        if (cenArr.length > 1) ins.push([COL.ME, `Centres: ${cenArr[0].name} has the highest mean (${f(cenArr[0].g.aMean, 2)}); ${cenArr[cenArr.length - 1].name} the lowest (${f(cenArr[cenArr.length - 1].g.aMean, 2)}). Differences between centres explain ${isFinite(eta2) ? f(eta2 * 100, 1) : '-'}% of the variation in total points.`]);
+        if (pathArr.length) ins.push([COL.EE, `Highest-scoring pathway: ${pathArr[0].o.name} (mean ${f(pathArr[0].mean)}), the best fit for ${pc(pathArr[0].o.top, N)} of learners. Most common best-fit pathway: ${pathArr.slice().sort((a, b) => b.o.top - a.o.top)[0].o.name}.`]);
+        if (isFinite(alpha)) ins.push([COL.ME, `The learning areas hang together ${alpha >= .9 ? 'very strongly' : alpha >= .8 ? 'strongly' : alpha >= .7 ? 'acceptably' : 'only weakly'} (Cronbach alpha ${f(alpha, 2)}), meaning total points are ${alpha >= .7 ? 'a dependable' : 'a less dependable'} summary of overall ability.`]);
+        const tc = TYPES.map(t => [t, S.filter(s => s.type === t).length]).sort((a, b) => b[1] - a[1])[0];
+        ins.push([COL.AE, `Most common learner profile: ${tc[0]} (${pc(tc[1], N)} of learners).`]);
+        if (prev.length) { const p0 = prev[0], ps = mkStudents(p0.recs); if (ps.length) { const pm = mean(ps.map(s => s.avg)), dm = mean(allRecords.length ? mkStudents(allRecords).map(s => s.avg) : avgs) - pm; ins.push([dm >= 0 ? COL.EE : COL.BE, `Compared with ${p0.year}, the mean points per area ${Math.abs(dm) < .05 ? 'is unchanged' : (dm > 0 ? 'rose' : 'fell') + ' by ' + f(Math.abs(dm), 2)} (${f(pm, 2)} to ${f(pm + dm, 2)}).`]); } }
+        { const nr = S.filter(s => BNDQ.some(q => s.tot < q.b && q.b - s.tot <= 3 && clusterOf(s.tot) === q.from)).length; ins.unshift([COL.ME, `Projected Grade 10 placement: C1 ${clCount.C1} (${pc(clCount.C1, N)}), C2 ${clCount.C2} (${pc(clCount.C2, N)}), C3 ${clCount.C3} (${pc(clCount.C3, N)}), C4 ${clCount.C4} (${pc(clCount.C4, N)}). ${nr} learner(s) are within 3 points of a higher cluster.`]); }
+        sub('Key insights'); bullets(ins);
+
+        // ================= 2. DATA QUALITY =================
+        section('Cohort Profile and Data Quality', 'Who is in the analysis and how trustworthy the records are', true);
+        table(['Measure', 'Value', 'Detail'], [
+            ['Learners analysed', N, `${boys.length} boys (${pc(boys.length, N)}), ${girls.length} girls (${pc(girls.length, N)})`],
+            ['Centres', cenArr.length, cenArr.map(c => `${c.name} (${c.g.n})`).join(', ')],
+            ['Learning areas recorded', K, names0.join(', ')],
+            ['Pathways recorded', pathArr.length, pathArr.map(p => p.o.name).join(', ') || 'none'],
+            ['Complete records (all areas)', `${complete.length} of ${N}`, pc(complete.length, N)],
+            ['Learners with pathway scores', `${S.filter(s => s.pw.length).length} of ${N}`, pc(S.filter(s => s.pw.length).length, N)]
+        ], { columnStyles: { 0: { cellWidth: 48 }, 1: { cellWidth: 26 } } });
+        const dupMap = {}; S.forEach(s => { if (s.asm) (dupMap[s.asm] = dupMap[s.asm] || []).push(s); }); const dups = Object.keys(dupMap).filter(k => dupMap[k].length > 1);
+        const sumMis = S.filter(s => num(s.rec.totalPoints) !== null && Math.abs(num(s.rec.totalPoints) - s.sum) > .01);
+        const avgMis = S.filter(s => num(s.rec.avgPoints) !== null && Math.abs(num(s.rec.avgPoints) - s.avg) > .05);
+        const lvMis = []; S.forEach(s => s.subs.forEach(x => { const m = x.lvRaw.toUpperCase().match(/^(EE|ME|AE|BE)([12])?/); if (m && ((m[2] && m[1] + m[2] !== lvl8Pts(x.pts)) || (!m[2] && m[1] !== bandOfPts(x.pts)))) lvMis.push({ s, x }); }));
+        const zOut = S.filter(s => tSd && Math.abs((s.tot - tMean) / tSd) > 2.5);
+        const lone = []; S.forEach(s => s.subs.forEach(x => { if (Math.abs(x.pts - s.avg) >= 3.5) lone.push({ s, x }); }));
+        sub('Data-quality checks');
+        table(['Check', 'Result', 'Status'], [
+            ['Duplicate assessment numbers', dups.length, dups.length ? 'Review' : 'OK'], ['Learners with missing gender', S.filter(s => s.gender === '?').length, S.filter(s => s.gender === '?').length ? 'Review' : 'OK'],
+            ['Learners with fewer areas than the maximum', N - complete.length, N - complete.length ? 'Review' : 'OK'], ['Learners without pathway scores', S.filter(s => !s.pw.length).length, S.filter(s => !s.pw.length).length ? 'Review' : 'OK'],
+            ['Total points differ from the sum of areas', sumMis.length, sumMis.length ? 'Review' : 'OK'], ['Average points differ from computed average', avgMis.length, avgMis.length ? 'Review' : 'OK'],
+            ['Level label disagrees with points band', lvMis.length, lvMis.length ? 'Review' : 'OK'], ['Statistical outliers (|z| > 2.5 on total)', zOut.length, zOut.length ? 'Note' : 'OK'],
+            ['Single results 3.5+ points away from the learner\'s own average', lone.length, lone.length ? 'Note' : 'OK']
+        ], { didParseCell: d => { if (d.section === 'body' && d.column.index === 2) { const v = d.cell.raw; d.cell.styles.textColor = v === 'OK' ? COL.EE : v === 'Review' ? COL.BE : COL.AE; d.cell.styles.fontStyle = 'bold'; } }, columnStyles: { 1: { halign: 'center', cellWidth: 24 }, 2: { halign: 'center', cellWidth: 24 } } });
+        if (zOut.length) { sub('Statistical outliers (total points)'); table(['Rank', 'Name', 'Centre', 'Total', 'z-score'], zOut.slice(0, 15).map(s => [s.rank, trunc(s.name, 30), trunc(s.centre, 22), f(s.tot, 0), sg((s.tot - tMean) / tSd)]), { styles: { fontSize: 7.5, cellPadding: 1.5 } }); }
+        if (lone.length) { sub('Unusual single results (far from the learner\'s own average)'); table(['Name', 'Learning area', 'Points', 'Learner avg'], lone.sort((a, b) => Math.abs(b.x.pts - b.s.avg) - Math.abs(a.x.pts - a.s.avg)).slice(0, 15).map(q => [trunc(q.s.name, 30), trunc(q.x.name, 28), q.x.pts, f(q.s.avg, 2)]), { styles: { fontSize: 7.5, cellPadding: 1.5 } }); }
+        if (dups.length) { sub('Duplicate assessment numbers'); table(['Assessment no.', 'Records', 'Names'], dups.slice(0, 15).map(k => [k, dupMap[k].length, dupMap[k].map(s => trunc(s.name, 24)).join(' | ')]), { styles: { fontSize: 7.5, cellPadding: 1.5 } }); }
+        if (lvMis.length) { sub('Level labels that disagree with points (first 12)'); table(['Name', 'Learning area', 'Points', 'Stored level', 'Points imply'], lvMis.slice(0, 12).map(q => [trunc(q.s.name, 28), trunc(q.x.name, 24), q.x.pts, q.x.lvRaw, lvl8Pts(q.x.pts)]), { styles: { fontSize: 7.5, cellPadding: 1.5 } }); }
+
+        // ================= 3. DISTRIBUTION =================
+        section('Overall Performance Distribution', 'How total points and bands are spread across the cohort', true);
+        sub('Performance levels - learners (overall) vs all learning area results'); stackRow('All learners', lvl8Count, N, 36); stackRow('All learning area results', entryLv8, entries, 36); y += 2; legend();
+        table(['Level', 'Meaning', 'Learners (overall level)', '% of cohort', 'Learning area results', '% of results'], LV8.map(k => [k, { EE1: 'Exceeding (highest)', EE2: 'Exceeding', ME1: 'Meeting (upper)', ME2: 'Meeting (lower)', AE1: 'Approaching', AE2: 'Approaching', BE1: 'Below', BE2: 'Below' }[k], lvl8Count[k], pc(lvl8Count[k], N), entryLv8[k], pc(entryLv8[k], entries)]), { styles: { fontSize: 8, cellPadding: 1.7 }, didParseCell: d => { if (d.section === 'body' && d.column.index === 0) { d.cell.styles.textColor = COL8[LV8[d.row.index]]; d.cell.styles.fontStyle = 'bold'; } } });
+        para('A learner\'s overall level is the level of their average points rounded to the nearest whole point (for example an average of 5.6 is ME1 and 5.4 is ME2).', 7.5, GREY, true);
+        const lo = Math.floor(tSorted[0]), hi = Math.ceil(tSorted[N - 1]) + 1, B = 12, bw = Math.max(1, (hi - lo) / B), bins = new Array(B).fill(0);
+        tots.forEach(v => bins[Math.min(B - 1, Math.floor((v - lo) / bw))]++);
+        ensure(68); sub('Total points distribution');
+        const hx = M + 8, hw = CW - 10, hh = 40, hy = y + 6, bmax = Math.max.apply(null, bins) || 1, slot = hw / B;
+        doc.setDrawColor(200, 205, 215); doc.setLineWidth(.2); doc.line(hx, hy + hh, hx + hw, hy + hh); doc.line(hx, hy, hx, hy + hh);
+        bins.forEach((n, i) => { const bh = n / bmax * (hh - 6), bx = hx + i * slot + 1.2, cen = lo + (i + .5) * bw; doc.setFillColor(...COL[bandOfPts(Math.max(1, Math.round(cen / nSub)))]); doc.rect(bx, hy + hh - bh, slot - 2.4, bh, 'F'); txt(n, bx + (slot - 2.4) / 2, hy + hh - bh - 1.2, 7, true, [60, 60, 60], { align: 'center' }); txt(`${Math.round(lo + i * bw)}-${Math.round(lo + (i + 1) * bw) - 1}`, bx + (slot - 2.4) / 2, hy + hh + 4, 6, false, GREY, { align: 'center' }); });
+        [[21, 'C3'], [41, 'C2'], [61, 'C1']].forEach(L => { if (L[0] > lo && L[0] < hi) { const lx = hx + (L[0] - lo) / bw * slot; doc.setDrawColor(120, 130, 145); doc.setLineWidth(.3); doc.setLineDashPattern([.8, .8], 0); doc.line(lx, hy, lx, hy + hh); doc.setLineDashPattern([], 0); txt(`${L[1]} from ${L[0]}`, lx + 1, hy + 3, 6, true, [100, 110, 125]); } });
+        [[tMean, NAVY, 'Mean'], [tMed, [224, 168, 0], 'Median']].forEach((L, i) => { const lx = hx + (Math.max(lo, Math.min(hi, L[0])) - lo) / bw * slot; doc.setDrawColor(...L[1]); doc.setLineWidth(.5); doc.setLineDashPattern([1.2, 1], 0); doc.line(lx, hy - 2, lx, hy + hh); doc.setLineDashPattern([], 0); txt(`${L[2]} ${f(L[0])}`, lx + (i ? 1.5 : -1.5), hy - 3.2, 7, true, L[1], { align: i ? 'left' : 'right' }); });
+        y = hy + hh + 10;
+        const pcs = [.05, .1, .25, .5, .75, .9, .95].map(p => pctl(tSorted, p));
+        sub('Percentiles and shape of total points');
+        table(['P5', 'P10', 'P25', 'P50', 'P75', 'P90', 'P95', 'IQR'], [[...pcs.map(v => f(v)), f(pcs[4] - pcs[2])]], { styles: { fontSize: 8.5, cellPadding: 2, halign: 'center' } });
+        const ci = 1.96 * sdS(tots) / Math.sqrt(N);
+        table(['Mean', '95% CI of mean', 'Median', 'Std dev', 'Variance', 'Skewness', 'Excess kurtosis', 'CV'], [[f(tMean), `${f(tMean - ci)} - ${f(tMean + ci)}`, f(tMed), f(tSd, 2), f(tSd * tSd, 1), f(skew(tots), 2), f(kurt(tots), 2), f(tSd / tMean * 100, 0) + '%']], { styles: { fontSize: 8, cellPadding: 2, halign: 'center' } });
+        para(`Reading the shape: skewness ${f(skew(tots), 2)} ${Math.abs(skew(tots)) < .3 ? 'means the distribution is close to symmetric' : skew(tots) > 0 ? 'means more learners sit at the lower end with a long tail of high scorers' : 'means more learners sit at the higher end with a tail of low scorers'}; kurtosis ${f(kurt(tots), 2)} ${kurt(tots) > .5 ? 'shows a sharper peak (learners bunched near the middle)' : kurt(tots) < -.5 ? 'shows a flatter spread (learners spread evenly across the range)' : 'is close to a normal bell shape'}.`, 8, GREY, true);
+        sub('Deciles - ten equal groups of learners from best to worst');
+        const dec = []; for (let d = 0; d < 10; d++) { const a = Math.floor(N * d / 10), b = Math.max(a + 1, Math.floor(N * (d + 1) / 10)), g = S.slice(a, b); if (g.length) dec.push([`D${d + 1}${d === 0 ? ' (top)' : d === 9 ? ' (bottom)' : ''}`, g.length, `${f(Math.max.apply(null, g.map(s => s.tot)), 0)} - ${f(Math.min.apply(null, g.map(s => s.tot)), 0)}`, f(mean(g.map(s => s.avg)), 2), pc(g.filter(s => s.band === 'EE' || s.band === 'ME').length, g.length), pc(g.filter(s => s.be > 0).length, g.length)]); }
+        table(['Decile', 'Learners', 'Total points range', 'Mean avg', 'At ME/EE', 'With a BE area'], dec, { styles: { fontSize: 8, cellPadding: 1.6 } });
+        sub('Cumulative - learners at or above an average-points level');
+        const cum = []; for (let t = 1; t <= MAXP; t++) { const n = S.filter(s => s.avg >= t).length; cum.push([`${t}.0 or more`, n, pc(n, N), LEVEL[t] || '-']); }
+        table(['Average points', 'Learners', '% of cohort', 'Level at this point'], cum, { styles: { fontSize: 8, cellPadding: 1.5 }, didParseCell: d => { if (d.section === 'body' && d.column.index === 3) { d.cell.styles.textColor = COL[d.cell.raw]; d.cell.styles.fontStyle = 'bold'; } } });
+
+        // ================= GRADE 10 PLACEMENT =================
+        section('Grade 10 Placement Projection', 'Learners projected into school clusters C1 to C4 from their total points (placement guide)', true);
+        if (maxTotal !== 72) para(`Note: the placement guide assumes 9 learning areas (72 points). This data has ${nSub} learning area(s), maximum ${maxTotal} points, so projections should be read with care.`, 8, COL.AE, true);
+        const outside = S.filter(s => s.tot > 72 || s.tot < 1).length; if (outside) para(`${outside} learner(s) have totals outside 1 to 72 and were placed in the nearest cluster.`, 8, COL.AE, true);
+        sub('Placement guide and projected result');
+        table(['Cluster', 'Former school category', 'Typical points range', 'Dominant achievement band', 'Learners', '% of cohort'], PLACE.map(p => [p.c, p.cat, `${p.lo} - ${p.hi} points`, p.band, clCount[p.c], pc(clCount[p.c], N)]),
+            { styles: { fontSize: 8.5, cellPadding: 2.2 }, didParseCell: d => { if (d.section === 'body' && d.column.index === 0) { d.cell.styles.fillColor = PLACE[d.row.index].col; d.cell.styles.textColor = [255, 255, 255]; d.cell.styles.fontStyle = 'bold'; d.cell.styles.halign = 'center'; } } });
+        tiles(PLACE.map(p => [clCount[p.c], `${p.c} - ${p.cat.replace(' Schools', '')}`, p.col]));
+        sub('Share of learners per cluster');
+        hbars(PLACE.map(p => ({ label: `${p.c} - ${p.cat}`, frac: N ? clCount[p.c] / N : 0, color: p.col, text: `${clCount[p.c]} (${pc(clCount[p.c], N)})` })), 56);
+        sub('Cluster by gender');
+        table(['Cluster', 'Boys', '% of boys', 'Girls', '% of girls', 'All learners', 'Mean total', 'Mean / area'], PLACE.map(p => { const g = S.filter(s => s.cluster === p.c); return [`${p.c} - ${p.cat}`, g.filter(s => s.gender === 'M').length, pc(g.filter(s => s.gender === 'M').length, boys.length), g.filter(s => s.gender === 'F').length, pc(g.filter(s => s.gender === 'F').length, girls.length), g.length, f(mean(g.map(s => s.tot))), f(mean(g.map(s => s.avg)), 2)]; }), { styles: { fontSize: 7.5, cellPadding: 1.6 }, columnStyles: { 0: { cellWidth: 52 } } });
+        if (cenArr.length) {
+            sub('Cluster by centre (learners and share of the centre)');
+            table(['Centre', 'n', ...PLACE.map(p => p.c), 'Mean total', 'In C1 + C2'], [...cenArr.map(c => [c.name, c.g.n, ...PLACE.map(p => { const k = c.g.arr.filter(s => s.cluster === p.c).length; return `${k} (${pc(k, c.g.n)})`; }), f(c.g.tMean), pc(c.g.arr.filter(s => s.cluster === 'C1' || s.cluster === 'C2').length, c.g.n)]), ['ALL', N, ...PLACE.map(p => `${clCount[p.c]} (${pc(clCount[p.c], N)})`), f(tMean), pc(clCount.C1 + clCount.C2, N)]],
+                { styles: { fontSize: 7.3, cellPadding: 1.6, halign: 'center' }, headStyles: { fillColor: NAVY, textColor: [255, 255, 255], fontStyle: 'bold', halign: 'center' }, columnStyles: { 0: { halign: 'left', cellWidth: 36 } }, didParseCell: d => { if (d.section === 'body' && d.row.index === cenArr.length) d.cell.styles.fontStyle = 'bold'; } });
+        }
+        sub('What separates the clusters - mean points per learning area in each cluster');
+        const CLM = PLACE.map(p => subjArr.map(a => mean(S.filter(s => s.cluster === p.c).map(s => ptsOf(s, a.o.name)).filter(v => v !== null))));
+        heat(['Cluster', ...subjArr.map((a, i) => String(i + 1))], PLACE.map(p => `${p.c} - ${p.cat.replace(' Schools', '')}`), CLM, ptsColor, { fs: 7.5, lw: 50 });
+        para('Columns follow the learning-area ranking: ' + subjArr.map((a, i) => `${i + 1} = ${a.o.name}`).join(', ') + '.', 7, GREY, true);
+        const gapArea = subjArr.map((a, j) => ({ n: a.o.name, d: CLM[0][j] - CLM[3][j] })).filter(q => isFinite(q.d)).sort((a, b) => b.d - a.d);
+        if (gapArea.length > 1 && clCount.C1 && clCount.C4) para(`The learning area that most separates C1 from C4 learners is ${gapArea[0].n} (${f(gapArea[0].d, 2)} points apart); the least is ${gapArea[gapArea.length - 1].n} (${f(gapArea[gapArea.length - 1].d, 2)}).`, 8.5);
+
+        sub('Boundary sensitivity - how close learners are to the next cluster');
+        const BND = [{ b: 61, to: 'C1', from: 'C2' }, { b: 41, to: 'C2', from: 'C3' }, { b: 21, to: 'C3', from: 'C4' }];
+        table(['Boundary', 'Short by 1 pt or less', 'Short by 2 or less', 'Short by 3 or less', 'Short by 5 or less'], BND.map(q => [`${q.from} to ${q.to} (${q.b} points)`, ...[1, 2, 3, 5].map(g => S.filter(s => s.tot < q.b && q.b - s.tot <= g).length)]), { styles: { fontSize: 8, cellPadding: 1.8, halign: 'center' }, columnStyles: { 0: { halign: 'left', cellWidth: 56 } } });
+        table(['Cluster floor', 'Exactly on the floor', 'Within 1 pt above', 'Within 2 above', 'Within 3 above'], BND.map(q => [`${q.to} floor (${q.b} points)`, ...[0, 1, 2, 3].map(g => S.filter(s => s.tot >= q.b && s.tot - q.b <= g).length)]), { styles: { fontSize: 8, cellPadding: 1.8, halign: 'center' }, headStyles: { fillColor: COL.AE, textColor: [255, 255, 255], fontStyle: 'bold', halign: 'center' }, columnStyles: { 0: { halign: 'left', cellWidth: 56 } } });
+        const upNext = s => { const bd = BND.find(q => s.tot < q.b && q.b - s.tot <= 3 && clusterOf(s.tot) === q.from); return bd ? { bd, gap: bd.b - s.tot } : null; };
+        const near = S.map(s => ({ s, u: upNext(s) })).filter(q => q.u).sort((a, b) => a.u.gap - b.u.gap || a.s.rank - b.s.rank);
+        sub(`Within 3 points of a higher cluster (${near.length} learner${near.length === 1 ? '' : 's'}${near.length > 60 ? ', showing 60' : ''})`);
+        if (near.length) table(['Rank', 'Name', 'Centre', 'Total', 'Now', 'Target', 'Points short', 'Learning areas with most room to gain'], near.slice(0, 60).map(q => [q.s.rank, trunc(q.s.name, 24), trunc(q.s.centre, 16), f(q.s.tot, 0), q.s.cluster, q.u.bd.to, q.u.gap, q.s.subs.slice().sort((a, b) => a.pts - b.pts).slice(0, 3).map(x => `${trunc(x.name, 13)} ${x.pts}`).join(', ')]),
+            { styles: { fontSize: 7, cellPadding: 1.4 }, headStyles: { fillColor: COL.EE, textColor: [255, 255, 255], fontStyle: 'bold' }, columnStyles: { 0: { cellWidth: 11 }, 3: { cellWidth: 11 }, 4: { cellWidth: 10 }, 5: { cellWidth: 12 }, 6: { cellWidth: 14 } } });
+        else para('No learners are within 3 points of a higher cluster.', 9);
+        const edge = S.filter(s => BND.some(q => s.tot >= q.b && s.tot - q.b <= 1) || (s.tot >= 1 && s.tot - 1 <= 1 && clusterOf(s.tot) === 'C4')).filter(s => BND.some(q => s.tot >= q.b && s.tot - q.b <= 1)).sort((a, b) => a.tot - b.tot);
+        sub(`Narrowly placed - 0 to 1 point above a cluster floor (${edge.length} learner${edge.length === 1 ? '' : 's'}${edge.length > 60 ? ', showing 60' : ''})`);
+        if (edge.length) table(['Rank', 'Name', 'Centre', 'Total', 'Cluster', 'Above floor', 'Weakest learning areas (watch for slips)'], edge.slice(0, 60).map(s => [s.rank, trunc(s.name, 24), trunc(s.centre, 16), f(s.tot, 0), s.cluster, s.tot - PL[s.cluster].lo, s.subs.slice().sort((a, b) => a.pts - b.pts).slice(0, 3).map(x => `${trunc(x.name, 13)} ${x.pts}`).join(', ')]),
+            { styles: { fontSize: 7, cellPadding: 1.4 }, headStyles: { fillColor: COL.AE, textColor: [255, 255, 255], fontStyle: 'bold' }, columnStyles: { 0: { cellWidth: 11 }, 3: { cellWidth: 11 }, 4: { cellWidth: 13 }, 5: { cellWidth: 15 } } });
+        else para('No learners sit right on a cluster floor.', 9);
+
+        sub('Placement rosters - every learner by projected cluster');
+        PLACE.forEach(p => {
+            const g = S.filter(s => s.cluster === p.c);
+            ensure(36); txt(`${p.c} - ${p.cat} - ${p.lo} to ${p.hi} points (${g.length} learner${g.length === 1 ? '' : 's'})`, M, y, 9, true, p.col); y += 3;
+            if (!g.length) { para(`No learners projected into ${p.c}.`, 8.5, [100, 100, 100]); return; }
+            table(['Rank', 'Assessment no.', 'Name', 'Sex', 'Centre', 'Total', 'Avg', 'Above floor', 'To next cluster'], g.map(s => [s.rank, s.asm, trunc(s.name, 26), s.gender, trunc(s.centre, 18), f(s.tot, 0), f(s.avg, 2), s.tot - p.lo, p.c === 'C1' ? 'Top cluster' : `${(BND.find(q => q.from === p.c).b) - s.tot} pts`]),
+                { styles: { fontSize: 7, cellPadding: 1.3 }, headStyles: { fillColor: p.col, textColor: [255, 255, 255], fontStyle: 'bold' }, columnStyles: { 0: { cellWidth: 11 }, 1: { cellWidth: 22 }, 3: { cellWidth: 8 }, 5: { cellWidth: 11 }, 6: { cellWidth: 11 }, 7: { cellWidth: 17 } } });
+        });
+
+        // ================= POINTS MATRIX =================
+        section('Points Frequency Matrix', 'How many learners earned each level and point value in every learning area (colour = point value)', true);
+        const pv = []; for (let p = 1; p <= MAXP; p++) pv.push(p);
+        const fm = subjArr.map(a => pv.map(p => a.o.freq[p] || 0));
+        table(['Learning area', ...pv.map(p => `${LEVEL[p] || p} (${p})`), 'Total'], [...subjArr.map((a, i) => [a.o.name, ...fm[i], a.n]), ['ALL AREAS', ...pv.map((p, j) => fm.reduce((s, r) => s + r[j], 0)), entries]],
+            { styles: { fontSize: 7.5, cellPadding: 1.6, halign: 'center' }, columnStyles: { 0: { halign: 'left', cellWidth: 46 } }, didParseCell: d => { if (d.section === 'body' && d.column.index >= 1 && d.column.index <= MAXP) { const c = ptsColor(d.column.index), rowMax = Math.max.apply(null, d.row.index < subjArr.length ? fm[d.row.index] : [1]) || 1; const val = Number(d.cell.raw), t = d.row.index < subjArr.length ? val / rowMax : .5; const fc = lerp([255, 255, 255], c, .15 + .85 * t); d.cell.styles.fillColor = fc; d.cell.styles.textColor = lum(fc) < 140 ? [255, 255, 255] : [30, 30, 30]; } if (d.section === 'body' && d.row.index === subjArr.length) d.cell.styles.fontStyle = 'bold'; } });
+        sub('Share of learners at each point value (all areas combined)');
+        hbars(pv.map(p => { const n = fm.reduce((s, r) => s + r[p - 1], 0); return { label: `${LEVEL[p] || p} - ${p} point${p > 1 ? 's' : ''}`, frac: n / Math.max.apply(null, pv.map((q, j) => fm.reduce((s, r) => s + r[j], 0))), color: bandColor(p), text: `${n} (${pc(n, entries)})` }; }), 36);
+
+        // ================= 5. LEARNING AREA OVERVIEW =================
+        section('Learning Area Overview', `Mean points out of ${MAXP}. Discrimination = top 27% minus bottom 27% of learners. Item-total r = how well the area tracks overall ability`, true);
+        hbars(subjArr.map(a => ({ label: a.o.name, frac: a.mean / MAXP, color: bandColor(a.mean), text: f(a.mean, 2) })), 56);
+        sub('Spread of results per learning area (box plot)');
+        boxRows(subjArr.map(a => ({ label: a.o.name, min: a.min, q1: a.q1, med: a.med, q3: a.q3, max: a.max, mean: a.mean })), 0, MAXP, 56, r => bandColor(r.mean));
+        sub('Performance-level mix per learning area'); subjArr.forEach(a => stackRow(a.o.name, a.o.lv8, a.n, 56)); y += 2; legend();
+        table(['#', 'Learning area', 'n', 'Mean', '95% CI', 'Median', 'SD', 'CV%', 'Min-Max', 'ME+EE %', 'Difficulty'],
+            subjArr.map((a, i) => [i + 1, a.o.name, a.n, f(a.mean, 2), `${f(a.mean - a.ci, 2)}-${f(a.mean + a.ci, 2)}`, f(a.med, 1), f(a.sd, 2), f(a.cv, 0), `${a.min}-${a.max}`, f(a.meUp * 100, 0), f(a.diff * 100, 0) + '%']),
+            { styles: { fontSize: 7.5, cellPadding: 1.6 }, columnStyles: { 0: { cellWidth: 8 }, 1: { cellWidth: 40 } }, didParseCell: d => { if (d.section === 'body' && d.column.index === 3) d.cell.styles.textColor = bandColor(subjArr[d.row.index].mean); } });
+        para('Difficulty = how far the mean sits below the maximum (higher = harder). CV% = SD relative to the mean (higher = less consistent).', 7, GREY, true);
+        sub('Discrimination, reliability and gender (Welch t-test, effect size Cohen d)');
+        table(['Learning area', 'Discr.', 'Item-total r', 'Boys', 'Girls', 'Gap', 'p-value', 'Effect size', 'Significant?'],
+            subjArr.map(a => [a.o.name, f(a.disc, 2), f(a.itemR, 2), f(a.gm, 2), f(a.gf, 2), a.gt ? sg(a.gm - a.gf) : '-', a.gt ? (a.gt.p < .001 ? '<0.001' : f(a.gt.p, 3)) : '-', a.gt ? `${f(a.gt.d, 2)} (${dLab(a.gt.d)})` : '-', a.gt ? (a.gt.p < .05 ? 'Yes' : 'No') : '-']),
+            { styles: { fontSize: 7.5, cellPadding: 1.6 }, columnStyles: { 0: { cellWidth: 44 } }, didParseCell: d => { if (d.section === 'body' && d.column.index === 8 && d.cell.raw === 'Yes') { d.cell.styles.textColor = COL.BE; d.cell.styles.fontStyle = 'bold'; } if (d.section === 'body' && d.column.index === 2) { const r = subjArr[d.row.index].itemR; if (isFinite(r) && r < .3) d.cell.styles.textColor = COL.BE; } } });
+        para('Item-total r below 0.30 (red) means the area behaves differently from the rest and contributes less to the overall picture. Gap = Boys minus Girls. p < 0.05 is flagged as statistically significant (normal approximation).', 7, GREY, true);
+
+        // ================= 6. DEEP DIVE =================
+        section('Learning Area Deep-Dive', 'One profile per learning area: statistics, point distribution, level mix, gender, centres and the learners at either end', true);
+        const strList = (arr, k) => arr.map(e => `${trunc(e.s.name, 22)} (${e.pts})`).join(', ') || '-';
+        subjArr.forEach((a, idx) => {
+            ensure(86);
+            doc.setFillColor(...bandColor(a.mean)); doc.roundedRect(M, y, CW, 7.5, 1.5, 1.5, 'F');
+            txt(`${idx + 1}. ${a.o.name}`, M + 3, y + 5.2, 10, true, [255, 255, 255]); txt(`mean ${f(a.mean, 2)} / ${MAXP}  -  rank ${idx + 1} of ${K}`, M + CW - 3, y + 5.2, 8.5, true, [255, 255, 255], { align: 'right' });
+            y += 11;
+            const kv = [['Learners', a.n], ['Mean (95% CI)', `${f(a.mean, 2)} (${f(a.mean - a.ci, 2)}-${f(a.mean + a.ci, 2)})`], ['Median (Q1-Q3)', `${f(a.med, 1)} (${f(a.q1, 1)}-${f(a.q3, 1)})`], ['Std dev / CV', `${f(a.sd, 2)} / ${f(a.cv, 0)}%`], ['Range', `${a.min} to ${a.max}`], ['At ME or EE', pc(a.o.lv.EE + a.o.lv.ME, a.n)],
+                ['Difficulty', f(a.diff * 100, 0) + '%'], ['Discrimination', f(a.disc, 2)], ['Item-total r', f(a.itemR, 2)], ['Boys / Girls', `${f(a.gm, 2)} / ${f(a.gf, 2)}`], ['Gender effect', a.gt ? `d = ${f(a.gt.d, 2)} (${dLab(a.gt.d)})` : '-'], ['Skewness', f(a.skew, 2)]];
+            kv.forEach((r, i) => { const cx = M + (i % 3) * 33, cy = y + 1 + Math.floor(i / 3) * 7.2; txt(r[0], cx, cy, 6.5, false, GREY); txt(r[1], cx, cy + 3.4, 7.8, true, [30, 30, 30]); });
+            miniHist(M + 102, y - 1, CW - 102, 27, pv.map(p => a.o.freq[p] || 0), pv.map(p => LEVEL[p] || String(p)), pv.map(p => bandColor(p)));
+            y += 32;
+            stackRow('Level mix', a.o.lv8, a.n, 20); y += 1;
+            const es = a.o.ents.slice().sort((p, q) => q.pts - p.pts || p.s.rank - q.s.rank);
+            para(`Top 5: ${strList(es.slice(0, 5))}`, 7.5, [30, 110, 70]);
+            para(`Bottom 5: ${strList(es.slice(-5).reverse())}`, 7.5, [170, 50, 50]);
+            const atBE = es.filter(e => bandOfPts(e.pts) === 'BE'); para(`At BE (${atBE.length}): ${atBE.length ? strList(atBE.slice(0, 12)) + (atBE.length > 12 ? ` ... and ${atBE.length - 12} more` : '') : 'none'}`, 7.5, [90, 90, 90]);
+            const cm = Object.keys(a.o.cen).map(c => [c, mean(a.o.cen[c])]).sort((p, q) => q[1] - p[1]); if (cm.length > 1) para(`By centre: ${cm.map(c => `${trunc(c[0], 18)} ${f(c[1], 2)}`).join('  |  ')}`, 7.5, [90, 90, 90]);
+            y += 4;
+        });
+
+        // ================= 7. RELATIONSHIPS =================
+        section('Reliability and Relationships', 'Do learners who do well in one area do well in the others?', true);
+        tiles([[isFinite(alpha) ? f(alpha, 2) : '-', 'Cronbach alpha (internal consistency)'], [complete.length, 'Complete records used'], [f(mean(subjArr.map(a => a.itemR).filter(isFinite)), 2), 'Mean item-total correlation']], 3);
+        const nm = subjArr.map(a => a.o.name);
+        if (K >= 3 && N >= 8) {
+            const C = nm.map(a => nm.map(b => a === b ? 1 : (() => { const xs = [], ys = []; S.forEach(s => { const p = ptsOf(s, a), q = ptsOf(s, b); if (p !== null && q !== null) { xs.push(p); ys.push(q); } }); return pearson(xs, ys); })()));
+            const ab = nm.map((n, i) => `${i + 1}`);
+            sub('Correlation heat-map between learning areas (numbered as listed below)');
+            heat(['Learning area', ...ab], nm.map((n, i) => `${i + 1}. ${trunc(n, 26)}`), C, corrColor, { fs: 6.5, lw: 56 });
+            const pairs = []; for (let i = 0; i < K; i++) for (let j = i + 1; j < K; j++) if (isFinite(C[i][j])) pairs.push({ r: C[i][j], a: nm[i], b: nm[j] }); pairs.sort((p, q) => q.r - p.r);
+            if (pairs.length) { sub('Most closely linked pairs'); table(['Area A', 'Area B', 'r'], pairs.slice(0, 6).map(p => [p.a, p.b, f(p.r, 2)]), { styles: { fontSize: 7.5, cellPadding: 1.5 } }); sub('Least linked pairs'); table(['Area A', 'Area B', 'r'], pairs.slice(-6).reverse().map(p => [p.a, p.b, f(p.r, 2)]), { styles: { fontSize: 7.5, cellPadding: 1.5 }, headStyles: { fillColor: COL.AE, textColor: [255, 255, 255], fontStyle: 'bold' } }); }
+        }
+        sub('Which areas best predict overall performance (correlation with total points)');
+        const tcor = subjArr.map(a => { const xs = [], ys = []; S.forEach(s => { const p = ptsOf(s, a.o.name); if (p !== null) { xs.push(p); ys.push(s.tot); } }); return { n: a.o.name, r: pearson(xs, ys) }; }).filter(q => isFinite(q.r)).sort((p, q) => q.r - p.r);
+        hbars(tcor.map(q => ({ label: q.n, frac: Math.max(0, q.r), color: NAVY, text: f(q.r, 2) })), 56);
+
+        // ================= 8. PATHWAYS =================
+        if (pathArr.length) {
+            section('Pathway Analysis', 'Mean pathway score. "Best fit" = learners whose highest score is this pathway', true);
+            const pmx = Math.max.apply(null, pathArr.map(p => p.max)) || 1;
+            hbars(pathArr.map(p => ({ label: p.o.name, frac: p.mean / pmx, color: NAVY, text: f(p.mean) })), 56);
+            sub('Spread of pathway scores (box plot)'); boxRows(pathArr.map(p => ({ label: p.o.name, min: p.min, q1: p.q1, med: p.med, q3: p.q3, max: p.max })), 0, Math.ceil(pmx / 10) * 10, 56, () => NAVY);
+            table(['#', 'Pathway', 'Learners', 'Mean', 'Median', 'SD', 'Lowest', 'Highest', 'Best fit', 'Best fit %'], pathArr.map((p, i) => [i + 1, p.o.name, p.o.v.length, f(p.mean), f(p.med), f(p.sd), f(p.min), f(p.max), p.o.top, pc(p.o.top, N)]), { styles: { fontSize: 7.5, cellPadding: 1.6 }, columnStyles: { 0: { cellWidth: 8 }, 1: { cellWidth: 48 } } });
+            sub('Who each pathway suits (best fit by gender)');
+            table(['Pathway', 'Boys best-fit', '% of boys', 'Girls best-fit', '% of girls', 'Boys mean', 'Girls mean', 'p-value'], pathArr.map(p => [p.o.name, p.o.topM, pc(p.o.topM, boys.length), p.o.topF, pc(p.o.topF, girls.length), f(p.gm), f(p.gf), p.gt ? (p.gt.p < .001 ? '<0.001' : f(p.gt.p, 3)) : '-']), { styles: { fontSize: 7.5, cellPadding: 1.6 }, columnStyles: { 0: { cellWidth: 46 } } });
+            if (cenArr.length > 1) { sub('Best-fit learners by centre'); table(['Pathway', ...cenArr.map(c => trunc(c.name, 12))], pathArr.map(p => [p.o.name, ...cenArr.map(c => `${p.o.cenTop[c.name] || 0} (${pc(p.o.cenTop[c.name] || 0, c.g.n)})`)]), { styles: { fontSize: 7, cellPadding: 1.5, halign: 'center' }, headStyles: { fillColor: NAVY, textColor: [255, 255, 255], fontStyle: 'bold', halign: 'center', fontSize: 6.5 }, columnStyles: { 0: { halign: 'left', cellWidth: 44 } } }); }
+            sub('What drives each pathway (correlation of pathway score with learning-area points)');
+            const PC = pathArr.map(p => nm.map(n => { const xs = [], ys = []; p.o.ents.forEach(e => { const q = ptsOf(e.s, n); if (q !== null) { xs.push(q); ys.push(e.v); } }); return pearson(xs, ys); }));
+            heat(['Pathway', ...nm.map((n, i) => `${i + 1}`)], pathArr.map(p => trunc(p.o.name, 30)), PC, corrColor, { fs: 7, lw: 52 });
+            para('Columns are the learning areas in the order used in the Reliability section (1 = ' + nm[0] + ', 2 = ' + (nm[1] || '-') + ', ...). Darker blue = that area strongly shapes the pathway score.', 7, GREY, true);
+            sub('Top 5 learners per pathway');
+            pathArr.forEach(p => { const es = p.o.ents.slice().sort((a, b) => b.v - a.v).slice(0, 5); para(`${p.o.name}: ${es.map(e => `${trunc(e.s.name, 22)} (${f(e.v)})`).join(', ')}`, 7.5, [60, 60, 60]); });
+        }
+
+        // ================= 9. GENDER =================
+        section('Gender Analysis', 'Boys and girls compared overall, by band, by learning area and by top performers', true);
+        const gB = groupOf(boys), gG = groupOf(girls), gw = welch(boys.map(s => s.avg), girls.map(s => s.avg));
+        if (boys.length && girls.length) {
+            table(['Group', 'n', 'Mean total', 'Mean / area', 'Median', 'SD', 'Lowest', 'Highest', 'ME+EE (areas)'], [['Boys', gB.n, f(gB.tMean), f(gB.aMean, 2), f(gB.med), f(gB.sd), f(gB.lo, 0), f(gB.hi, 0), pc(gB.lv.EE + gB.lv.ME, Object.values(gB.lv).reduce((a, b) => a + b, 0))], ['Girls', gG.n, f(gG.tMean), f(gG.aMean, 2), f(gG.med), f(gG.sd), f(gG.lo, 0), f(gG.hi, 0), pc(gG.lv.EE + gG.lv.ME, Object.values(gG.lv).reduce((a, b) => a + b, 0))]]);
+            para(gw ? `Overall gender gap in mean points per area: ${sg(gB.aMean - gG.aMean)} (boys minus girls). Welch t = ${f(gw.t, 2)}, p ${gw.p < .001 ? '< 0.001' : '= ' + f(gw.p, 3)}, Cohen d = ${f(gw.d, 2)} (${dLab(gw.d)} effect). The difference is ${gw.p < .05 ? 'statistically significant' : 'not statistically significant'}.` : 'Not enough data for a significance test.', 8.5);
+            sub('Band distribution by gender (learner averages)'); stackRow('Boys', gB.b8, gB.n, 36); stackRow('Girls', gG.b8, gG.n, 36); y += 2; legend();
+            sub('Learning area gap by gender (positive = boys ahead)');
+            hbars(subjArr.filter(a => isFinite(a.gm) && isFinite(a.gf)).map(a => ({ label: a.o.name, frac: Math.min(1, Math.abs(a.gm - a.gf) / 1.5), color: (a.gm - a.gf) >= 0 ? COL.ME : [199, 90, 160], text: `${sg(a.gm - a.gf)}${a.gt && a.gt.p < .05 ? ' *' : ''}` })), 56);
+            para('Blue = boys ahead, pink = girls ahead. * = statistically significant (p < 0.05).', 7, GREY, true);
+            const lead = subjArr.filter(a => a.gm > a.gf).length; para(`Boys lead in ${lead} of ${K} learning areas; girls lead in ${K - lead}.`, 8.5);
+            sub('Top 5 boys and top 5 girls (by total points)');
+            table(['Boys - rank', 'Name', 'Total', 'Girls - rank', 'Name', 'Total'], Array.from({ length: 5 }, (_, i) => [boys[i] ? boys[i].rank : '', boys[i] ? trunc(boys[i].name, 24) : '', boys[i] ? f(boys[i].tot, 0) : '', girls[i] ? girls[i].rank : '', girls[i] ? trunc(girls[i].name, 24) : '', girls[i] ? f(girls[i].tot, 0) : '']), { styles: { fontSize: 7.5, cellPadding: 1.5 } });
+            sub('Representation in the top 10% and bottom 10% of learners');
+            const t10 = S.slice(0, Math.max(1, Math.ceil(N * .1))), b10 = S.slice(-Math.max(1, Math.ceil(N * .1)));
+            table(['Group', 'Share of cohort', 'In top 10%', 'Share of top 10%', 'In bottom 10%', 'Share of bottom 10%'], [['Boys', pc(boys.length, N), t10.filter(s => s.gender === 'M').length, pc(t10.filter(s => s.gender === 'M').length, t10.length), b10.filter(s => s.gender === 'M').length, pc(b10.filter(s => s.gender === 'M').length, b10.length)], ['Girls', pc(girls.length, N), t10.filter(s => s.gender === 'F').length, pc(t10.filter(s => s.gender === 'F').length, t10.length), b10.filter(s => s.gender === 'F').length, pc(b10.filter(s => s.gender === 'F').length, b10.length)]], { styles: { fontSize: 8, cellPadding: 1.8 } });
+        } else para('Gender data is not available for both groups in this selection.', 9);
+
+        // ================= 10. CENTRES =================
+        section('Centre Analysis', 'Centres ranked and compared on every measure', true);
+        if (cenArr.length) {
+            hbars(cenArr.map(c => ({ label: c.name, frac: c.g.aMean / MAXP, color: bandColor(c.g.aMean), text: f(c.g.aMean, 2) })), 56);
+            sub('Spread of total points per centre (box plot)'); boxRows(cenArr.map(c => ({ label: c.name, min: c.g.lo, q1: c.g.q1, med: c.g.med, q3: c.g.q3, max: c.g.hi, mean: c.g.aMean })), Math.floor(Math.min.apply(null, tots) / 5) * 5, Math.ceil(Math.max.apply(null, tots) / 5) * 5, 56, r => bandColor(r.mean));
+            sub('Band mix per centre (learner averages)'); cenArr.forEach(c => stackRow(c.name, c.g.b8, c.g.n, 56)); y += 2; legend();
+            table(['#', 'Centre', 'n', 'Mean total', 'Mean / area', 'Median', 'SD', 'Lowest', 'Highest', 'ME+EE', 'vs school'], cenArr.map((c, i) => [i + 1, c.name, c.g.n, f(c.g.tMean), f(c.g.aMean, 2), f(c.g.med), f(c.g.sd), f(c.g.lo, 0), f(c.g.hi, 0), pc(c.g.b.EE + c.g.b.ME, c.g.n), sg(c.g.aMean - aMean)]), { styles: { fontSize: 7.5, cellPadding: 1.6 }, columnStyles: { 0: { cellWidth: 8 }, 1: { cellWidth: 38 } }, didParseCell: d => { if (d.section === 'body' && d.column.index === 10) d.cell.styles.textColor = String(d.cell.raw).startsWith('-') ? COL.BE : COL.EE; } });
+            para(`Differences between centres account for ${isFinite(eta2) ? f(eta2 * 100, 1) : '-'}% of all variation in total points (eta squared); the remaining ${isFinite(eta2) ? f((1 - eta2) * 100, 1) : '-'}% is variation between learners inside the same centre.`, 8.5);
+            if (cenArr.length > 1) {
+                sub('Mean points per learning area by centre (colour = points)');
+                const CM = cenArr.map(c => subjArr.map(a => mean(a.o.cen[c.name] || [])));
+                heat(['Centre', ...subjArr.map((a, i) => String(i + 1))], cenArr.map(c => trunc(c.name, 28)), CM, ptsColor, { fs: 7, lw: 50 });
+                para('Columns follow the learning-area ranking: ' + subjArr.map((a, i) => `${i + 1} = ${a.o.name}`).join(', ') + '.', 7, GREY, true);
+                sub('Strongest and weakest centre in each learning area');
+                table(['Learning area', 'Strongest centre', 'Mean', 'Weakest centre', 'Mean', 'Spread'], subjArr.map((a, j) => { const v = cenArr.map((c, i) => ({ c: c.name, m: CM[i][j] })).filter(q => isFinite(q.m)).sort((p, q) => q.m - p.m); return v.length ? [a.o.name, v[0].c, f(v[0].m, 2), v[v.length - 1].c, f(v[v.length - 1].m, 2), f(v[0].m - v[v.length - 1].m, 2)] : [a.o.name, '-', '-', '-', '-', '-']; }), { styles: { fontSize: 7.5, cellPadding: 1.6 }, columnStyles: { 0: { cellWidth: 46 } } });
+            }
+            sub('Top 3 learners in each centre');
+            table(['Centre', '1st', '2nd', '3rd'], cenArr.map(c => { const a = c.g.arr.slice(0, 3); return [c.name, ...[0, 1, 2].map(i => a[i] ? `${trunc(a[i].name, 22)} (${f(a[i].tot, 0)})` : '-')]; }), { styles: { fontSize: 7.5, cellPadding: 1.6 }, columnStyles: { 0: { cellWidth: 36 } } });
+        }
+
+        // ================= 11. LEARNER PROFILES =================
+        section('Learner Profile Types', 'Beyond the average: how each learner\'s results are distributed across learning areas', true);
+        table(['Profile', 'Definition', 'Learners', '% of cohort', 'Mean total'], TYPES.map(t => { const g = S.filter(s => s.type === t); return [t, { 'Top-tier all-rounder': 'EE in every area', 'Solid all-rounder': 'ME or EE in every area', 'Balanced mid-range': 'Mixed, no extreme gaps', 'Specialist (peaks and dips)': 'EE area(s) plus AE/BE area(s), range 4+', 'Consistently low': 'AE or BE in every area' }[t], g.length, pc(g.length, N), f(mean(g.map(s => s.tot)))]; }), { styles: { fontSize: 8, cellPadding: 1.8 }, columnStyles: { 0: { cellWidth: 44 }, 1: { cellWidth: 62 } } });
+        sub('Consistency: spread of each learner\'s own results'); const sw = S.map(s => s.sdw), rg = S.map(s => s.range);
+        table(['Measure', 'Mean', 'Median', 'Highest', 'Meaning'], [['Within-learner SD', f(mean(sw), 2), f(pctl(sorted(sw), .5), 2), f(Math.max.apply(null, sw), 2), 'Lower = more even profile'], ['Range (best minus weakest area)', f(mean(rg), 1), f(pctl(sorted(rg), .5), 1), f(Math.max.apply(null, rg), 0), 'Larger = more uneven']], { styles: { fontSize: 8, cellPadding: 1.8 } });
+        sub('Most uneven profiles (largest gap between best and weakest area)');
+        table(['Rank', 'Name', 'Centre', 'Best area', 'Weakest area', 'Gap'], S.slice().sort((a, b) => b.range - a.range || a.rank - b.rank).slice(0, 12).map(s => [s.rank, trunc(s.name, 26), trunc(s.centre, 18), `${trunc(s.best.name, 18)} (${s.best.pts})`, `${trunc(s.worst.name, 18)} (${s.worst.pts})`, s.range]), { styles: { fontSize: 7.5, cellPadding: 1.5 } });
+        sub('Most frequent weakest and strongest area across learners');
+        const cb = {}, cw = {}; S.forEach(s => { cb[s.best.name] = (cb[s.best.name] || 0) + 1; cw[s.worst.name] = (cw[s.worst.name] || 0) + 1; });
+        table(['Learning area', 'Learners whose BEST area it is', 'Learners whose WEAKEST area it is'], subjArr.map(a => [a.o.name, `${cb[a.o.name] || 0} (${pc(cb[a.o.name] || 0, N)})`, `${cw[a.o.name] || 0} (${pc(cw[a.o.name] || 0, N)})`]), { styles: { fontSize: 7.5, cellPadding: 1.6 }, columnStyles: { 0: { cellWidth: 56 } } });
+        para('Ties are counted for the first area reached in the learner\'s result order.', 7, GREY, true);
+        sub('Number of learners by count of areas at each band');
+        table(['Band', ...Array.from({ length: nSub + 1 }, (_, i) => `${i} area${i === 1 ? '' : 's'}`)], LV.map(k => [k, ...Array.from({ length: nSub + 1 }, (_, i) => S.filter(s => s[k.toLowerCase()] === i).length)]), { styles: { fontSize: 7.5, cellPadding: 1.5, halign: 'center' }, columnStyles: { 0: { halign: 'left', cellWidth: 16 } }, didParseCell: d => { if (d.section === 'body' && d.column.index === 0) { d.cell.styles.textColor = COL[d.cell.raw]; d.cell.styles.fontStyle = 'bold'; } } });
+
+        // ================= 12. INTERVENTION =================
+        section('Intervention Planning', 'Who needs support, who is close to the next band, and where to focus teaching time', true);
+        const cut = aMean - aSd, watch = S.filter(s => s.be >= 2 || s.avg <= cut).sort((a, b) => a.avg - b.avg);
+        tiles([[watch.length, 'At-risk learners', COL.BE], [border, 'Within 0.5 of ME boundary', COL.AE], [nearEE, 'Within 0.5 of EE boundary', COL.EE], [S.filter(s => s.ee >= Math.max(2, Math.ceil(s.subs.length / 2))).length, 'EE in half or more areas', COL.EE]]);
+        sub('Priority support by learning area (learners at BE x2 + AE)');
+        const load = subjArr.map(a => ({ a, be: a.o.lv.BE, ae: a.o.lv.AE })).sort((p, q) => (q.be * 2 + q.ae) - (p.be * 2 + p.ae));
+        hbars(load.map(l => ({ label: l.a.o.name, frac: (l.be * 2 + l.ae) / (Math.max.apply(null, load.map(z => z.be * 2 + z.ae)) || 1), color: COL.BE, text: `${l.be} BE + ${l.ae} AE` })), 56);
+        sub(`At-risk watchlist - BE in 2+ areas, or average at/below ${f(cut, 2)} (${watch.length} learner${watch.length === 1 ? '' : 's'})`);
+        if (watch.length) table(['Rank', 'Name', 'Centre', 'Avg', 'BE', 'Areas needing support (points)'], watch.map(s => [s.rank, trunc(s.name, 26), trunc(s.centre, 18), f(s.avg, 2), s.be, s.subs.filter(x => x.lv === 'BE' || x.lv === 'AE').sort((a, b) => a.pts - b.pts).map(x => `${trunc(x.name, 14)} ${x.pts}`).join(', ')]),
+            { styles: { fontSize: 7, cellPadding: 1.4 }, headStyles: { fillColor: COL.BE, textColor: [255, 255, 255], fontStyle: 'bold' }, columnStyles: { 0: { cellWidth: 11 }, 1: { cellWidth: 44 }, 2: { cellWidth: 22 }, 3: { cellWidth: 11 }, 4: { cellWidth: 9 }, 5: { cellWidth: 'auto' } } });
+        else para('No learners flagged.', 9);
+        const bl = S.filter(s => s.avg >= meCut - .5 && s.avg < meCut).sort((a, b) => b.avg - a.avg);
+        sub(`Borderline - within half a point of Meeting expectation (${bl.length})`);
+        if (bl.length) table(['Rank', 'Name', 'Centre', 'Avg', 'Needed for ME', 'Closest areas to lift (AE/BE, highest first)'], bl.map(s => [s.rank, trunc(s.name, 26), trunc(s.centre, 18), f(s.avg, 2), f(meCut - s.avg, 2), s.subs.filter(x => x.lv === 'AE' || x.lv === 'BE').sort((a, b) => b.pts - a.pts).slice(0, 3).map(x => `${trunc(x.name, 14)} ${x.pts}`).join(', ')]),
+            { styles: { fontSize: 7, cellPadding: 1.4 }, headStyles: { fillColor: COL.AE, textColor: [255, 255, 255], fontStyle: 'bold' }, columnStyles: { 0: { cellWidth: 11 }, 1: { cellWidth: 44 }, 2: { cellWidth: 22 } } });
+        else para('No borderline learners.', 9);
+        const eeCut = EE_CUT, ne = S.filter(s => s.avg >= eeCut - .5 && s.avg < eeCut).sort((a, b) => b.avg - a.avg);
+        sub(`Stretch - within half a point of Exceeding expectation (${ne.length})`);
+        if (ne.length) table(['Rank', 'Name', 'Centre', 'Avg', 'Needed for EE', 'Areas below EE'], ne.map(s => [s.rank, trunc(s.name, 26), trunc(s.centre, 18), f(s.avg, 2), f(eeCut - s.avg, 2), s.subs.filter(x => x.lv !== 'EE').sort((a, b) => b.pts - a.pts).slice(0, 3).map(x => `${trunc(x.name, 14)} ${x.pts}`).join(', ')]),
+            { styles: { fontSize: 7, cellPadding: 1.4 }, headStyles: { fillColor: COL.EE, textColor: [255, 255, 255], fontStyle: 'bold' }, columnStyles: { 0: { cellWidth: 11 }, 1: { cellWidth: 44 }, 2: { cellWidth: 22 } } });
+        else para('No learners in this range.', 9);
+        sub('Learners at BE, by learning area');
+        subjArr.forEach(a => { const l = a.o.ents.filter(e => bandOfPts(e.pts) === 'BE').sort((p, q) => p.pts - q.pts); if (l.length) para(`${a.o.name} (${l.length}): ${l.slice(0, 25).map(e => `${trunc(e.s.name, 20)} ${e.pts}`).join(', ')}${l.length > 25 ? ` ... +${l.length - 25} more` : ''}`, 7.3, [70, 70, 70]); });
+        const hi2 = S.filter(s => s.ee >= Math.max(2, Math.ceil(s.subs.length / 2)));
+        sub(`High achievers - EE in at least half of their areas (${hi2.length})`);
+        if (hi2.length) table(['Rank', 'Name', 'Centre', 'Total', 'Avg', 'EE areas', 'Top pathway'], hi2.slice(0, 40).map(s => [s.rank, trunc(s.name, 26), trunc(s.centre, 18), f(s.tot, 0), f(s.avg, 2), s.ee, s.topPath ? trunc(s.topPath[0], 22) : '-']), { styles: { fontSize: 7.5, cellPadding: 1.5 }, headStyles: { fillColor: COL.EE, textColor: [255, 255, 255], fontStyle: 'bold' } });
+
+        // ================= 13. YEAR ON YEAR =================
+        if (prev.length) {
+            section('Year-on-Year Comparison', 'Current records against other assessment years available in the portal (all records of each year)', true);
+            const yrs = [{ year: yr || 'Current', recs: allRecords.length ? allRecords : filteredRecords }, ...prev].map(q => { const st = mkStudents(q.recs); return { year: q.year, st, n: st.length }; }).filter(q => q.n).sort((a, b) => String(a.year).localeCompare(String(b.year)));
+            const yrow = q => { const m = mean(q.st.map(s => s.avg)), bc = { EE: 0, ME: 0, AE: 0, BE: 0 }; q.st.forEach(s => bc[bandOfAvg(s.avg)]++); return { m, tm: mean(q.st.map(s => s.tot)), med: pctl(sorted(q.st.map(s => s.tot)), .5), sd: sdv(q.st.map(s => s.avg), m), bc, nm: q.st.length }; };
+            const ys = yrs.map(q => ({ q, r: yrow(q) }));
+            table(['Year', 'Learners', 'Mean total', 'Mean / area', 'Median total', 'SD (avg)', 'EE', 'ME', 'AE', 'BE', 'ME+EE %', 'Change'], ys.map((z, i) => [z.q.year + (String(z.q.year) === yr ? ' (current)' : ''), z.r.nm, f(z.r.tm), f(z.r.m, 2), f(z.r.med), f(z.r.sd, 2), z.r.bc.EE, z.r.bc.ME, z.r.bc.AE, z.r.bc.BE, pc(z.r.bc.EE + z.r.bc.ME, z.r.nm), i ? sg(z.r.m - ys[i - 1].r.m) : '-']), { styles: { fontSize: 7.5, cellPadding: 1.6 }, didParseCell: d => { if (d.section === 'body' && d.column.index === 11 && d.cell.raw !== '-') d.cell.styles.textColor = String(d.cell.raw).startsWith('-') ? COL.BE : COL.EE; } });
+            sub('Mean points per learning area by year');
+            const allN = Array.from(new Set([].concat.apply([], ys.map(z => z.q.st.reduce((a, s) => a.concat(s.subs.map(x => x.name)), []))))); const YM = allN.map(n => ys.map(z => mean(z.q.st.map(s => ptsOf(s, n)).filter(v => v !== null))));
+            heat(['Learning area', ...ys.map(z => String(z.q.year))], allN.map(n => trunc(n, 30)), YM, ptsColor, { fs: 7.5, lw: 56 });
+            sub('Change from the previous year (mean points)');
+            if (ys.length > 1) { const last = ys[ys.length - 1].r, ch = allN.map((n, i) => ({ n, d: YM[i][ys.length - 1] - YM[i][ys.length - 2] })).filter(q => isFinite(q.d)).sort((a, b) => b.d - a.d); hbars(ch.map(q => ({ label: q.n, frac: Math.min(1, Math.abs(q.d) / 1.5), color: q.d >= 0 ? COL.EE : COL.BE, text: sg(q.d) })), 56); }
+        }
+
+        // ================= 14. FULL RANKING =================
+        section('Complete Learner Ranking', 'Every learner in the analysis, ranked by total points (ties share a rank)', true);
+        table(['Rank', 'Assessment no.', 'Name', 'Sex', 'Centre', 'Total', 'Avg', '%ile', 'Level', 'Cl', 'EE', 'ME', 'AE', 'BE', 'Best / weakest area'],
+            S.map(s => [s.rank, s.asm, trunc(s.name, 22), s.gender, trunc(s.centre, 16), f(s.tot, 0), f(s.avg, 2), s.pct, s.lvl8, s.cluster, s.ee, s.me, s.ae, s.be, `${trunc(s.best.name, 9)} ${s.best.pts} / ${trunc(s.worst.name, 9)} ${s.worst.pts}`]),
+            { styles: { fontSize: 6.3, cellPadding: 1 }, headStyles: { fillColor: NAVY, textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 6.3 }, columnStyles: { 0: { cellWidth: 8 }, 1: { cellWidth: 20 }, 2: { cellWidth: 36 }, 3: { cellWidth: 6 }, 4: { cellWidth: 19 }, 5: { cellWidth: 9 }, 6: { cellWidth: 9 }, 7: { cellWidth: 8 }, 8: { cellWidth: 8 }, 9: { cellWidth: 7 }, 10: { cellWidth: 5 }, 11: { cellWidth: 5 }, 12: { cellWidth: 5 }, 13: { cellWidth: 5 } },
+              didParseCell: d => { if (d.section === 'body' && d.column.index === 8) { d.cell.styles.textColor = COL8[d.cell.raw]; d.cell.styles.fontStyle = 'bold'; } if (d.section === 'body' && d.column.index === 9) { d.cell.styles.textColor = PL[d.cell.raw].col; d.cell.styles.fontStyle = 'bold'; } } });
+
+        // ================= 15. MARKS SHEET =================
+        section('Complete Marks Sheet', 'Points per learning area for every learner (cell colour = performance band)', true);
+        const abbr = {}, usedA = {}; names0.forEach(n => { const w = n.replace(/&/g, ' ').split(/\s+/).filter(Boolean); let a = w.length > 1 ? w.map(x => x[0]).join('').toUpperCase().slice(0, 4) : n.slice(0, 4); a = a.charAt(0).toUpperCase() + a.slice(1); let b = a, i = 2; while (usedA[b]) b = a + (i++); usedA[b] = 1; abbr[n] = b; });
+        sub('Column key'); para(subjArr.map(a => `${abbr[a.o.name]} = ${a.o.name}`).join('   |   '), 7.5, [60, 60, 60]);
+        const cwid = Math.max(8, Math.min(14, (CW - 8 - 36 - 30) / K));
+        table(['#', 'Name', ...subjArr.map(a => abbr[a.o.name]), 'Total', 'Avg', 'Cl'], S.map(s => [s.rank, trunc(s.name, 24), ...subjArr.map(a => { const v = ptsOf(s, a.o.name); return v === null ? '-' : v; }), f(s.tot, 0), f(s.avg, 1), s.cluster]).concat([['', 'SCHOOL MEAN', ...subjArr.map(a => f(a.mean, 2)), f(tMean), f(aMean, 2), '']]),
+            { styles: { fontSize: 6.5, cellPadding: 1, halign: 'center' }, headStyles: { fillColor: NAVY, textColor: [255, 255, 255], fontStyle: 'bold', halign: 'center', fontSize: 6.5 }, columnStyles: Object.assign({ 0: { cellWidth: 8 }, 1: { halign: 'left', cellWidth: 36 } }, ...subjArr.map((a, i) => ({ [i + 2]: { cellWidth: cwid } }))),
+              didParseCell: d => { if (d.section === 'body' && d.column.index >= 2 && d.column.index < 2 + K) { if (d.row.index < N) { const v = Number(d.cell.raw); if (isFinite(v) && d.cell.raw !== '-') { const c = COL[bandOfPts(v)]; d.cell.styles.fillColor = lerp([255, 255, 255], c, .28); d.cell.styles.textColor = [30, 30, 30]; } } } if (d.section === 'body' && d.row.index === N) { d.cell.styles.fontStyle = 'bold'; d.cell.styles.fillColor = [225, 232, 242]; } } });
+
+        // ================= 16. APPENDIX =================
+        section('Methodology and Glossary', 'How every number in this report was produced', false);
+        table(['Term', 'Definition'], [
+            ['Grade 10 placement', 'Total points decide the projected cluster: C1 61-72, C2 41-60, C3 21-40, C4 1-20. Rosters and boundary lists use these ranges.'],
+            ['Scope', 'Learners currently shown in the portal after filters. Year comparison uses all records of each other year.'],
+            ['Points and bands', `Each learning area earns 1 to 8 points: EE1 = 8, EE2 = 7, ME1 = 6, ME2 = 5, AE1 = 4, AE2 = 3, BE1 = 2, BE2 = 1. EE = 7-8, ME = 5-6, AE = 3-4, BE = 1-2. A learner's overall level is their average points rounded to the nearest whole point (EE1 7.5+, EE2 6.5+, ME1 5.5+, ME2 4.5+, AE1 3.5+, AE2 2.5+, BE1 1.5+, BE2 below 1.5).`],
+            ['Total / average', 'Total = sum of points over all learning areas (the stored total when present). Average = total divided by the number of areas.'],
+            ['Rank and percentile', 'Ranked by total points, then average. Ties share a rank. Percentile = share of learners ranked below.'],
+            ['Standard deviation (SD)', 'Population SD for descriptive spread. Sample SD is used for confidence intervals and tests.'],
+            ['95% CI of mean', 'Mean plus or minus 1.96 x SD / sqrt(n): the range the true mean is likely to fall in.'],
+            ['Skewness / kurtosis', 'Shape measures. Skewness 0 = symmetric; excess kurtosis 0 = normal bell shape.'],
+            ['Discrimination', 'Mean points of the top 27% of learners (by total) minus the bottom 27%. Higher = separates ability better.'],
+            ['Difficulty', 'Share of the maximum points not reached on average: (1 - mean / maximum).'],
+            ['Item-total r', 'Correlation between an area and the sum of all other areas for learners with complete records.'],
+            ['Cronbach alpha', 'Internal consistency of the learning areas as one scale (0.7 acceptable, 0.8 good, 0.9 excellent).'],
+            ['Welch t-test / Cohen d', 'Compares boys and girls. p < 0.05 = significant (normal approximation). d: 0.2 small, 0.5 medium, 0.8 large.'],
+            ['Eta squared', 'Share of variation in total points explained by centre membership.'],
+            ['Learner profiles', 'Based on the count of EE, ME, AE and BE areas and the gap between best and weakest area.'],
+            ['Correlation (r)', 'Pearson correlation between learners\' points in two areas; needs at least 5 learners with both.']
+        ], { styles: { fontSize: 7.5, cellPadding: 1.6 }, columnStyles: { 0: { cellWidth: 40, fontStyle: 'bold' } } });
+
+        sub('CBE grading scale (raw mark to level and points)');
+        table(['Score range', 'Level', 'Points', 'Meaning'], [['90 - 100', 'EE1', '8.0', 'Exceeding Expectation (Highest)'], ['75 - 89.9', 'EE2', '7.0', 'Exceeding Expectation'], ['58 - 74.9', 'ME1', '6.0', 'Meeting Expectation (Upper)'], ['41 - 57.9', 'ME2', '5.0', 'Meeting Expectation (Lower)'], ['31 - 40.9', 'AE1', '4.0', 'Approaching Expectation'], ['21 - 30.9', 'AE2', '3.0', 'Approaching Expectation'], ['11 - 20.9', 'BE1', '2.0', 'Below Expectation'], ['1 - 10.9', 'BE2', '1.0', 'Below Expectation']],
+            { styles: { fontSize: 8, cellPadding: 1.8 }, didParseCell: d => { if (d.section === 'body' && d.column.index === 1) { d.cell.styles.textColor = COL[String(d.cell.raw).slice(0, 2)]; d.cell.styles.fontStyle = 'bold'; } } });
+        sub('Grade 10 placement guide');
+        table(['School cluster', 'Former school category', 'Typical point range', 'Dominant achievement band'], PLACE.map(p => [p.c, p.cat, `${p.lo} - ${p.hi} points`, p.band]), { styles: { fontSize: 8, cellPadding: 1.8 }, didParseCell: d => { if (d.section === 'body' && d.column.index === 0) { d.cell.styles.textColor = PLACE[d.row.index].col; d.cell.styles.fontStyle = 'bold'; } } });
+
+        // ---------- contents page, headers, footers ----------
+        doc.setPage(1); let ty = tocY;
+        toc.forEach(e => { txt(e.t, M + 2, ty, 9.5, false, [40, 40, 40]); doc.setDrawColor(210, 215, 225); doc.setLineWidth(.2); doc.setLineDashPattern([.6, 1.2], 0); doc.line(M + 2 + doc.getTextWidth(e.t) + 2, ty - .6, PW - M - 8, ty - .6); doc.setLineDashPattern([], 0); txt(e.p, PW - M, ty, 9.5, true, NAVY, { align: 'right' }); ty += 6.6; });
+        const totalPages = doc.internal.getNumberOfPages();
+        for (let i = 1; i <= totalPages; i++) {
+            doc.setPage(i);
+            if (i > 1) { doc.setFillColor(41, 128, 185); doc.rect(0, 0, PW, 10, 'F'); txt(`KANYADET PRIMARY & JUNIOR SCHOOL  |  KJSEA Advanced Analytics Report${yr ? '  |  ' + yr : ''}`, M, 6.6, 8.5, true, [255, 255, 255]); }
+            addPDFFooter(doc, i, totalPages);
+        }
+
+        doc.save(`KJSEA_Advanced_Analytics_Report_${new Date().toISOString().split('T')[0]}.pdf`);
+        showStatus(`✅ Advanced analytics report generated (${totalPages} pages)!`, 'success');
+    } catch (error) {
+        console.error(error);
+        showStatus('❌ Error generating report: ' + error.message, 'error');
+    } finally {
+        showLoader(false);
+    }
+}
+
+   </script>
+</body>
+</html>
