@@ -6,7 +6,7 @@
 <title>Results portal</title>
 <script>
 /* APP VERSION - bump on every release. Shown on the splash, setup screen, login footer and console. */
-window.APP_VERSION='v2026.12.11';
+window.APP_VERSION='v2026.12.12';
 window._applyAppVersion=function(){document.querySelectorAll('.app-ver').forEach(function(e){e.textContent='Version '+window.APP_VERSION.replace(/^v/,'');});};
 document.addEventListener('DOMContentLoaded',window._applyAppVersion);
 console.log('%cKanyadet Results Portal '+window.APP_VERSION,'font-weight:700;color:#0b3d5c');
@@ -3787,6 +3787,16 @@ setInterval(function(){ if(!document.hidden) _rotateAuthTip(); }, 5000);
     </div>
 
     <div class="sidebar-section">
+      <div class="s-label">National Assessments</div>
+      <div class="nav-item" onclick="navTo('kpsea',this)" data-label="KPSEA Results">
+        <span class="nav-icon">📝</span><span class="nav-label">KPSEA Results</span>
+      </div>
+      <div class="nav-item" onclick="navTo('kjsea',this)" data-label="KJSEA Results">
+        <span class="nav-icon">🏆</span><span class="nav-label">KJSEA Results</span>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
       <div class="s-label">Management</div>
       <div class="nav-item" onclick="navTo('reports',this)" data-label="Report Cards">
         <span class="nav-icon">📄</span> Report Cards
@@ -5889,6 +5899,32 @@ setInterval(function(){ if(!document.hidden) _rotateAuthTip(); }, 5000);
           </div>
         </div>
       </div>
+    </div>
+
+    <div class="view" id="view-kpsea">
+      <div class="sec-hdr"><h2>📝 KPSEA Results</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <span id="nat-tabs-kpsea" style="display:none;gap:8px">
+            <button class="btn btn-sm" id="nat-tab-kpsea-admin" onclick="_natSet('kpsea','admin')">🛠️ Admin</button>
+            <button class="btn btn-sm" id="nat-tab-kpsea-teacher" onclick="_natSet('kpsea','teacher')">👩‍🏫 Teachers</button>
+          </span>
+          <a class="btn btn-outline btn-sm" id="nat-open-kpsea" href="#" target="_blank" rel="noopener">↗ Open in new tab</a>
+        </div>
+      </div>
+      <iframe id="nat-frame-kpsea" title="KPSEA Results" style="width:100%;height:calc(100vh - 170px);min-height:520px;border:1px solid var(--border,#e0e6ed);border-radius:12px;background:#fff" allow="publickey-credentials-get *; clipboard-write"></iframe>
+    </div>
+
+    <div class="view" id="view-kjsea">
+      <div class="sec-hdr"><h2>🏆 KJSEA Results</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <span id="nat-tabs-kjsea" style="display:none;gap:8px">
+            <button class="btn btn-sm" id="nat-tab-kjsea-admin" onclick="_natSet('kjsea','admin')">🛠️ Admin</button>
+            <button class="btn btn-sm" id="nat-tab-kjsea-teacher" onclick="_natSet('kjsea','teacher')">👩‍🏫 Teachers</button>
+          </span>
+          <a class="btn btn-outline btn-sm" id="nat-open-kjsea" href="#" target="_blank" rel="noopener">↗ Open in new tab</a>
+        </div>
+      </div>
+      <iframe id="nat-frame-kjsea" title="KJSEA Results" style="width:100%;height:calc(100vh - 170px);min-height:520px;border:1px solid var(--border,#e0e6ed);border-radius:12px;background:#fff" allow="publickey-credentials-get *; clipboard-write"></iframe>
     </div>
 
     <div class="view" id="view-progressrecords">
@@ -20682,6 +20718,30 @@ setTimeout(function(){
    NAVIGATION
 ══════════════════════════════════════════ */
 const views={'dashboard':'Overview & Analytics','students':'Manage Students','results':'Results & Grades','analytics':'Deep Analytics','reports':'Report Cards & Export','announcements':'School Announcements','settings':'Admin tools, access & configuration','auditlog':'Full Admin Audit Trail','teacherperf':'Subject results by teacher & class','interventions':'Follow up at-risk learners'};
+/* ══════════════════════════════════════════
+   NATIONAL ASSESSMENTS - KPSEA / KJSEA portals embedded in the Results Portal.
+   Same origin + same Firebase project, so the signed-in session is shared.
+   Advanced Admins get Admin / Teachers tabs; everyone else gets the Teachers page.
+══════════════════════════════════════════ */
+const _NAT={
+  kpsea:{admin:'./Kjsea-Kpsea/Admin-Kpsea-Results.html',teacher:'./Kjsea-Kpsea/Teachers-Kpsea-Results.html'},
+  kjsea:{admin:'./Kjsea-Kpsea/Admin-Kjsea-Results.html',teacher:'./Kjsea-Kpsea/Teachers-Kjsea-Results.html'}
+};
+const _natMode={};
+function _natRender(v){
+  const adm=!!isAdvancedAdmin;
+  if(!adm)_natMode[v]='teacher';
+  const m=_natMode[v]||(adm?'admin':'teacher'),url=_NAT[v][m];
+  _natMode[v]=m;
+  const tabs=document.getElementById('nat-tabs-'+v);if(tabs)tabs.style.display=adm?'inline-flex':'none';
+  ['admin','teacher'].forEach(k=>{const b=document.getElementById('nat-tab-'+v+'-'+k);if(b)b.className='btn btn-sm '+(k===m?'btn-primary':'btn-outline');});
+  const f=document.getElementById('nat-frame-'+v);if(f&&f.dataset.src!==url){f.dataset.src=url;f.src=url;}
+  const o=document.getElementById('nat-open-'+v);if(o)o.href=url;
+}
+function _natEnter(v){_natRender(v);}
+function _natSet(v,m){_natMode[v]=m;_natRender(v);}
+window._natSet=_natSet;
+
 function navTo(view,el){
   // Leaving the Quick Entry sheet — clear this device's live-editing presence
   // so it doesn't linger in the Advanced Admin's Live Editors list.
@@ -20753,6 +20813,7 @@ function navTo(view,el){
   if(view==='progressrecords') _prInit();
   if(view==='teacherperf') _tpRender();
   if(view==='interventions') _ivRender(true);
+  if(view==='kpsea'||view==='kjsea') _natEnter(view);
   if(view==='quickentry' && document.getElementById('tr-remind-modal') && typeof _trCloseModal==='function') _trCloseModal();
   if(window.innerWidth<768) closeSidebar();
 }
