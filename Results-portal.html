@@ -6,7 +6,7 @@
 <title>Results portal</title>
 <script>
 /* APP VERSION - bump on every release. Shown on the splash, setup screen, login footer and console. */
-window.APP_VERSION='v2026.12.12';
+window.APP_VERSION='v2026.12.13';
 window._applyAppVersion=function(){document.querySelectorAll('.app-ver').forEach(function(e){e.textContent='Version '+window.APP_VERSION.replace(/^v/,'');});};
 document.addEventListener('DOMContentLoaded',window._applyAppVersion);
 console.log('%cKanyadet Results Portal '+window.APP_VERSION,'font-weight:700;color:#0b3d5c');
@@ -5908,6 +5908,7 @@ setInterval(function(){ if(!document.hidden) _rotateAuthTip(); }, 5000);
             <button class="btn btn-sm" id="nat-tab-kpsea-admin" onclick="_natSet('kpsea','admin')">🛠️ Admin</button>
             <button class="btn btn-sm" id="nat-tab-kpsea-teacher" onclick="_natSet('kpsea','teacher')">👩‍🏫 Teachers</button>
           </span>
+          <button class="btn btn-red btn-sm" id="nat-dl-btn-kpsea" style="display:none" onclick="_natDlOpen()">🔑 Download access</button>
           <a class="btn btn-outline btn-sm" id="nat-open-kpsea" href="#" target="_blank" rel="noopener">↗ Open in new tab</a>
         </div>
       </div>
@@ -5921,6 +5922,7 @@ setInterval(function(){ if(!document.hidden) _rotateAuthTip(); }, 5000);
             <button class="btn btn-sm" id="nat-tab-kjsea-admin" onclick="_natSet('kjsea','admin')">🛠️ Admin</button>
             <button class="btn btn-sm" id="nat-tab-kjsea-teacher" onclick="_natSet('kjsea','teacher')">👩‍🏫 Teachers</button>
           </span>
+          <button class="btn btn-red btn-sm" id="nat-dl-btn-kjsea" style="display:none" onclick="_natDlOpen()">🔑 Download access</button>
           <a class="btn btn-outline btn-sm" id="nat-open-kjsea" href="#" target="_blank" rel="noopener">↗ Open in new tab</a>
         </div>
       </div>
@@ -6763,6 +6765,25 @@ body.lem-on .tr-chip{top:calc(var(--tr-top,calc(env(safe-area-inset-top,0px) + 1
 </div>
 
 <!-- END-OF-TERM REPORT MODAL -->
+<div class="modal-overlay" id="nat-dl-modal" onclick="if(event.target===this)this.classList.remove('on')">
+  <div class="modal-box" style="max-width:760px;width:96%">
+    <div class="modal-hdr">
+      <h3>🔑 Download access — KPSEA &amp; KJSEA results</h3>
+      <button class="modal-close" onclick="document.getElementById('nat-dl-modal').classList.remove('on')">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="margin:0 0 12px;font-size:12.5px;line-height:1.6;color:var(--text2)">Downloading, exporting and printing KPSEA / KJSEA results is limited to <b>Advanced Admins</b> and the teachers you switch on below. Changes take effect on the teacher's open page immediately.</p>
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap">
+        <input class="sel" id="nat-dl-search" placeholder="🔍 Search teachers…" oninput="_natDlRender()" style="flex:1;min-width:180px">
+        <span id="nat-dl-count" style="font-size:12px;font-weight:700;color:var(--text2)"></span>
+      </div>
+      <div id="nat-dl-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;max-height:52vh;overflow:auto"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline btn-sm" onclick="document.getElementById('nat-dl-modal').classList.remove('on')">Close</button>
+    </div>
+  </div>
+</div>
 <div class="modal-overlay" id="la-modal" onclick="if(event.target===this)this.classList.remove('on')">
   <div class="modal-box">
     <div class="modal-hdr">
@@ -20737,10 +20758,71 @@ function _natRender(v){
   ['admin','teacher'].forEach(k=>{const b=document.getElementById('nat-tab-'+v+'-'+k);if(b)b.className='btn btn-sm '+(k===m?'btn-primary':'btn-outline');});
   const f=document.getElementById('nat-frame-'+v);if(f&&f.dataset.src!==url){f.dataset.src=url;f.src=url;}
   const o=document.getElementById('nat-open-'+v);if(o)o.href=url;
+  const dl=document.getElementById('nat-dl-btn-'+v);if(dl)dl.style.display=adm?'':'none';
 }
 function _natEnter(v){_natRender(v);}
 function _natSet(v,m){_natMode[v]=m;_natRender(v);}
 window._natSet=_natSet;
+
+/* Download delegation: RTDB downloadDelegates/{uid}=true is what the KPSEA/KJSEA pages check;
+   users/{uid}.canDownloadNational mirrors it for audit. Advanced Admins never need it. */
+let _natDlUsers=[],_natDlSet={};
+const _natEsc=x=>String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function _natRdb(){return (typeof db!=='undefined'&&db)||window._fb.getDatabase();}
+async function _natDlOpen(){
+  if(!isAdvancedAdmin){notify('Only Advanced Admins can manage download access.','error');return;}
+  const list=document.getElementById('nat-dl-list');
+  document.getElementById('nat-dl-modal').classList.add('on');
+  list.innerHTML='<p style="color:var(--text3);font-size:12px;grid-column:1/-1;text-align:center;padding:20px">Loading teachers…</p>';
+  try{
+    const [snap,del]=await Promise.all([
+      window._fb.getDocs(window._fb.collection(firestoreDb,'users')),
+      window._fb.get(window._fb.ref(_natRdb(),'downloadDelegates')).catch(()=>null)
+    ]);
+    _natDlUsers=[];snap.forEach(d=>_natDlUsers.push(Object.assign({uid:d.id},d.data())));
+    _natDlSet=(del&&del.exists())?del.val():{};
+    _natDlRender();
+  }catch(e){list.innerHTML='<p style="color:var(--red);font-size:12px;grid-column:1/-1">Could not load teachers: '+_natEsc(e.message)+'</p>';}
+}
+function _natDlRender(){
+  const list=document.getElementById('nat-dl-list');if(!list)return;
+  const q=((document.getElementById('nat-dl-search')||{}).value||'').toLowerCase().trim();
+  const all=_natDlUsers.filter(u=>{const r=String(u.role||'').trim().toLowerCase();return (r==='teacher'||r==='admin'||/teacher/.test(r))&&u.Advancedadmin!==true&&u.disabled!==true;})
+    .sort((a,b)=>(a.name||a.displayName||'').localeCompare(b.name||b.displayName||''));
+  const shown=q?all.filter(u=>((u.name||u.displayName||'')+' '+(u.email||'')).toLowerCase().includes(q)):all;
+  const on=all.filter(u=>_natDlSet[u.uid]===true).length;
+  document.getElementById('nat-dl-count').textContent=on+' of '+all.length+' teachers can download';
+  if(!shown.length){list.innerHTML='<p style="color:var(--text3);font-size:12px;grid-column:1/-1;text-align:center;padding:20px">'+(q?'No teachers match “'+_natEsc(q)+'”.':'No teacher accounts found.')+'</p>';return;}
+  list.innerHTML=shown.map(u=>{
+    const nm=u.name||u.displayName||'(no name)',ok=_natDlSet[u.uid]===true;
+    const ini=nm.split(' ').map(w=>w[0]||'').slice(0,2).join('').toUpperCase()||'?';
+    return '<div class="ipr-card'+(ok?'':' is-blocked')+'" style="display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--border);border-radius:14px;background:var(--surface2)" data-uid="'+_natEsc(u.uid)+'" data-name="'+_natEsc(nm)+'">'+
+      '<div style="width:42px;height:42px;border-radius:50%;flex:none;background:linear-gradient(135deg,'+(ok?'#16a34a,#15803d':'#64748b,#475569')+');color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800">'+_natEsc(ini)+'</div>'+
+      '<div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:800;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+_natEsc(nm)+'</div>'+
+      '<div style="font-size:11px;color:var(--text3);word-break:break-all">'+_natEsc(u.email||'')+'</div>'+
+      '<div style="font-size:10px;font-weight:800;margin-top:3px;color:'+(ok?'var(--green)':'var(--text3)')+'">'+(ok?'CAN DOWNLOAD':'VIEW ONLY')+'</div></div>'+
+      '<label class="ipr-switch"><input type="checkbox"'+(ok?' checked':'')+' onchange="_natDlToggle(this)"><span class="ipr-slider"></span></label></div>';
+  }).join('');
+}
+async function _natDlToggle(inp){
+  const card=inp.closest('[data-uid]'),uid=card.dataset.uid,name=card.dataset.name,allow=inp.checked;
+  inp.disabled=true;
+  const okc=await showConfirm(allow?'Allow downloads':'Remove download access',
+    allow?'Allow '+name+' to download, export and print KPSEA / KJSEA results?':'Remove '+name+'’s permission to download, export and print KPSEA / KJSEA results?',
+    allow?'Allow':'Remove',allow?'Allow downloads':'Remove access',allow?'btn-green':'btn-red');
+  if(!okc){inp.checked=!allow;inp.disabled=false;return;}
+  try{
+    await window._fb.set(window._fb.ref(_natRdb(),'downloadDelegates/'+uid),allow?true:null);   /* this is what is enforced */
+    try{await window._fb.updateDoc(window._fb.doc(firestoreDb,'users',uid),{canDownloadNational:allow,canDownloadNationalUpdatedAt:new Date().toISOString(),canDownloadNationalUpdatedBy:currentAdminName||'Admin'});}catch(e){console.warn('[download access] audit mirror failed',e);}
+    if(allow)_natDlSet[uid]=true;else delete _natDlSet[uid];
+    notify('Download access '+(allow?'granted to':'removed from')+' <strong>'+_natEsc(name)+'</strong>.','success',5000);
+    try{logActivity('National results download access '+(allow?'granted: ':'removed: ')+name,allow?'act-green':'act-orange',currentAdminName,{category:'system'});}catch(e){}
+  }catch(e){
+    inp.checked=!allow;notify('Could not update download access: '+_natEsc(e.message)+' — check the Realtime Database rules for downloadDelegates.','error',9000);
+  }
+  _natDlRender();
+}
+window._natDlOpen=_natDlOpen;window._natDlRender=_natDlRender;window._natDlToggle=_natDlToggle;
 
 function navTo(view,el){
   // Leaving the Quick Entry sheet — clear this device's live-editing presence
