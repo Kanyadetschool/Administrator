@@ -22111,6 +22111,29 @@ function updateCountdown(){
   if(el) el.textContent=m+':'+(s<10?'0':'')+s;
 }
 window.resetInactivity=resetInactivity;
+/* Activity inside the embedded KPSEA / KJSEA pages happens in a different document, so the
+   listeners below never saw it: a teacher busy in those pages looked "inactive", got the
+   25-minute warning and was then signed out, and the embedded pages (whose content was still on
+   screen) reacted with "Access restricted". Forward the frames' activity to the same timer. */
+let _natLastAct=0;
+function _natWatchFrame(f){
+  try{
+    const d=f.contentDocument; if(!d||d.__kkAct) return;
+    d.__kkAct=true;
+    ['click','keydown','mousemove','touchstart','scroll','wheel'].forEach(ev=>{
+      d.addEventListener(ev,()=>{
+        const now=Date.now(); if(now-_natLastAct<1000) return; _natLastAct=now;
+        if(!document.getElementById('inactivity-banner').classList.contains('on')) resetInactivity();
+      },{passive:true,capture:true});
+    });
+  }catch(e){}
+}
+['nat-frame-kpsea','nat-frame-kjsea'].forEach(id=>{
+  const f=document.getElementById(id);
+  if(!f) return;
+  f.addEventListener('load',()=>_natWatchFrame(f));
+  _natWatchFrame(f);
+});
 ['click','keydown','mousemove','touchstart'].forEach(ev=>{
   document.addEventListener(ev,()=>{
     // Only reset if warning not already showing

@@ -994,16 +994,41 @@ function refreshDisplay() {
     updateStats();
     updateSummary();
 }
+// Reads staff/<uid> reliably. {ok:true, role} only when the SERVER answered; {ok:false, denied} when it could not.
+// A network blip / expired token must never be mistaken for "this account is not staff".
+window.kkReadRole = async function (u) {
+    let denied = false;
+    for (let i = 0; i < 3; i++) {
+        try {
+            if (i > 0) await u.getIdToken(true);   // fresh sign-in token before every retry
+            const snap = await Promise.race([
+                firebase.database().ref('staff/' + u.uid).once('value'),
+                new Promise((_, rj) => setTimeout(() => rj(new Error('timeout')), 8000))
+            ]);
+            return { ok: true, role: snap.val() };
+        } catch (e) {
+            denied = !!(e && (e.code === 'PERMISSION_DENIED' || /permission[_ ]denied/i.test(e.message || '')));
+            await new Promise(r => setTimeout(r, 600 * (i + 1)));
+        }
+    }
+    return { ok: false, denied: denied };
+};
 // ==================== STAFF-ONLY GATE (mirrors the database rules) ====================
 let _staffOk = null;
 async function requireStaff() {
     const u = auth.currentUser;
     if (!u) return false;
     if (_staffOk === u.uid) return true;
-    let role = null;
-    try { role = (await db.ref('staff/' + u.uid).once('value')).val(); } catch (e) {}
+    const rr = await kkReadRole(u);
+    const role = rr.ok ? rr.role : null;
     if (role === 'admin' || role === 'staff') { _staffOk = u.uid; return true; }
     _staffOk = null;
+    if (!rr.ok && !rr.denied) {
+        // Could not reach the server: says nothing about the account, so keep the session (no sign-out) and offer a retry
+        showLoader(false);
+        kkGuard({kind:'error',who:'staff',user:u});
+        return false;
+    }
     clearCaches();
     if (currentRef) { currentRef.off(); currentRef = null; }
     allRecords = []; filteredRecords = [];
@@ -3948,9 +3973,9 @@ function buildAdv(){
 (function(){
   var PAGE=location.pathname.split('/').pop(),ADMIN_PAGE=/^admin/i.test(PAGE);
   var DL=['exportToCSV','printAllRecords','printByYear','printIndividualRecord','generateLearningAreasReport','generateAdvancedAnalyticsPDF'];
-  var perm={role:undefined,delegate:undefined,uid:'',email:''},refs=[],guarded=false;
+  var perm={role:undefined,delegate:undefined,uid:'',email:''},refs=[],guarded=false,W=[];
   function ready(){return perm.role!==undefined&&perm.delegate!==undefined;}
-  function allowed(){return ready()&&(perm.role==='admin'||perm.delegate===true);}
+  function allowed(){return perm.role==='admin'||(ready()&&perm.delegate===true);}
   function deny(what){
     var old=document.getElementById('kkDeny');if(old)old.remove();
     var u=perm.uid?{email:perm.email,uid:perm.uid}:null,wait=!ready()&&perm.uid;
@@ -3969,24 +3994,75 @@ function buildAdv(){
   DL.forEach(function(n){var o=window[n];if(typeof o!=='function'||o.__kk)return;var w=function(){if(!allowed()){deny(n);return;}return o.apply(this,arguments);};w.__kk=true;window[n]=w;});
   var op=window.print;if(typeof op==='function')window.print=function(){if(!allowed()){deny('print');return;}return op.apply(window,arguments);};
   document.addEventListener('keydown',function(e){if((e.ctrlKey||e.metaKey)&&(e.key==='p'||e.key==='P')&&!allowed()){e.preventDefault();deny('print');}},true);
+  function signedIn(){try{return !!firebase.auth().currentUser;}catch(e){return false;}}
   function apply(){
     B.classList.toggle('kk-nodl',!allowed());
-    if(!ready())return;
+    if(perm.role===undefined)return;            /* role not answered by the server yet */
     var role=perm.role,bad=ADMIN_PAGE?role!=='admin':(role!=='admin'&&role!=='staff');
-    if(bad){B.classList.add('kk-locked');if(!guarded){guarded=true;try{kkGuard({kind:'denied',who:ADMIN_PAGE?'admin':'staff',role:role,user:{email:perm.email,uid:perm.uid}});}catch(e){}}}
+    if(bad){
+      if(!signedIn())return;                    /* signed out (session ended): that is "sign in", never "Access restricted" */
+      B.classList.add('kk-locked');
+      if(!guarded){guarded=true;try{kkGuard({kind:'denied',who:ADMIN_PAGE?'admin':'staff',role:role,user:{email:perm.email,uid:perm.uid}});}catch(e){}}
+    }
     else if(guarded){location.reload();}   /* access restored while the page was locked */
   }
-  function stop(){refs.forEach(function(r){try{r.off();}catch(e){}});refs=[];}
+  function stop(){W.forEach(function(w){try{w.stop();}catch(e){}});W=[];}
+  /* Live listener that survives token refreshes, reconnects and short network drops.
+     The SDK cancels listeners in all of those cases, so an error is NOT proof of "no access":
+     refresh the sign-in token, re-attach with back-off, and only give up (fail closed) when the
+     server has never answered even once. */
+  function watch(u,path,onVal,onGiveUp,giveUpAfter){
+    var st={dead:false,got:false,n:0,ref:null,timer:null};
+    function attach(){
+      if(st.dead)return;
+      var r=firebase.database().ref(path);st.ref=r;
+      r.on('value',function(s){st.got=true;st.n=0;onVal(s.val());},function(){
+        try{r.off();}catch(e){}
+        if(st.dead)return;
+        st.n++;
+        if(!st.got&&st.n>=giveUpAfter){try{onGiveUp();}catch(e){}}
+        schedule(Math.min(30000,1000*Math.pow(2,Math.min(st.n,6)-1)));
+      });
+    }
+    function retry(){
+      st.timer=null;if(st.dead)return;
+      var cu=null;try{cu=firebase.auth().currentUser;}catch(e){}
+      if(!cu||cu.uid!==u.uid)return;            /* signed out or switched account: nothing to restore */
+      cu.getIdToken(true).catch(function(){}).then(attach);
+    }
+    function schedule(ms){if(st.timer||st.dead)return;st.timer=setTimeout(retry,ms);}
+    attach();
+    return {
+      stop:function(){st.dead=true;clearTimeout(st.timer);try{st.ref&&st.ref.off();}catch(e){}},
+      nudge:function(){if(st.timer){clearTimeout(st.timer);st.timer=null;retry();}}
+    };
+  }
+  /* before locking someone who was already let in, confirm with a fresh server read */
+  function confirmRole(u){
+    var cu=null;try{cu=firebase.auth().currentUser;}catch(e){}
+    if(!cu||cu.uid!==u.uid||!window.kkReadRole)return Promise.resolve(perm.role);
+    return window.kkReadRole(cu).then(function(r){return r.ok?(r.role||null):perm.role;});   /* could not confirm: keep what we had */
+  }
   function start(u){
     stop();perm={role:undefined,delegate:undefined,uid:u.uid,email:u.email||''};guarded=guarded&&false;
-    var d=firebase.database();
-    var a=d.ref('staff/'+u.uid),b=d.ref('downloadDelegates/'+u.uid);refs=[a,b];
-    a.on('value',function(s){perm.role=s.val()||null;apply();},function(){perm.role=null;apply();});
-    b.on('value',function(s){perm.delegate=s.val()===true;apply();},function(){perm.delegate=false;apply();});   /* no rule / no node = no delegation (fails closed) */
+    W=[
+      watch(u,'staff/'+u.uid,function(v){
+        if(v==null&&perm.role){confirmRole(u).then(function(r){perm.role=r;apply();});return;}
+        perm.role=v||null;apply();
+      },function(){perm.role=null;apply();},3),
+      /* no rule / no node / unreadable = no delegation (fails closed), but keeps retrying in the background */
+      watch(u,'downloadDelegates/'+u.uid,function(v){perm.delegate=v===true;apply();},function(){if(perm.delegate===undefined){perm.delegate=false;apply();}},1)
+    ];
   }
   try{
     if(window.firebase&&firebase.auth&&firebase.database){
-      firebase.auth().onAuthStateChanged(function(u){if(u)start(u);else{stop();perm={role:undefined,delegate:undefined,uid:'',email:''};apply();}});
+      firebase.auth().onAuthStateChanged(function(u){
+        if(u){if(perm.uid===u.uid&&W.length)return;start(u);}
+        else{stop();perm={role:undefined,delegate:undefined,uid:'',email:''};apply();}
+      });
+      var nudge=function(){W.forEach(function(w){try{w.nudge();}catch(e){}});};
+      window.addEventListener('online',nudge);
+      document.addEventListener('visibilitychange',function(){if(!document.hidden)nudge();});
     }
   }catch(e){console.warn('[KK access]',e);}
   apply();
@@ -4003,21 +4079,22 @@ hook('updateStats');hook('updateSummary');
 try{render();}catch(e){}
 /* ---------- access guard ---------- */
 window.kkGuard=function(o){
-  o=o||{};var u=null;try{u=firebase.auth().currentUser;}catch(e){}u=u||o.user||null;
+  o=o||{};var u=null;try{u=firebase.auth().currentUser;}catch(e){}var cu=u;u=u||o.user||null;
   var old=$('#kkGuard');if(old)old.remove();
-  var signin=o.kind==='signin'||!u,role=(o.role!==undefined?o.role:window._kkRole),staff=o.who==='staff',WHO=staff?'school staff':'Advanced Admin';
-  var title=o.title||(signin?'Sign in required':'Access restricted');
-  var msg=o.msg||(signin?'Sign in with your '+WHO+' Google account to open the '+LABEL+(staff?' results.':' admin console.'):'These '+LABEL+' results are limited to '+WHO+' accounts. Your account is signed in, but it has not been granted '+(staff?'staff':'admin')+' access.');
+  var err=o.kind==='error',signin=o.kind==='signin'||(!cu&&!err),role=(o.role!==undefined?o.role:window._kkRole),staff=o.who==='staff',WHO=staff?'school staff':'Advanced Admin';
+  var title=o.title||(err?'Could not verify your access':signin?'Sign in required':'Access restricted');
+  var msg=o.msg||(err?'We could not reach the server to check your access. This is usually a network problem, not a permissions problem: your account has not been blocked. Check your connection and try again.':signin?'Sign in with your '+WHO+' Google account to open the '+LABEL+(staff?' results.':' admin console.'):'These '+LABEL+' results are limited to '+WHO+' accounts. Your account is signed in, but it has not been granted '+(staff?'staff':'admin')+' access.');
   var g=document.createElement('div');g.id='kkGuard';
-  g.innerHTML='<div class="kkg"><div class="kkg-top"><div class="kkg-ic">'+(signin?'🔐':'🛡️')+'</div><div><h1>'+esc(title)+'</h1><p>'+esc(msg)+'</p></div></div>'+
-    (signin?'':'<div class="kkg-diag"><div><span>Signed in as</span><b>'+esc(u&&u.email||'—')+'</b></div><div><span>Account ID</span><b><code id="kkUid">'+esc(u&&u.uid||'—')+'</code></b></div><div><span>Access level on record</span><b>'+esc(role==null||role===undefined||role===''?'none':role)+'</b></div><div><span>Required</span><b>'+(staff?'School staff (staff or admin)':'Advanced Admin (admin)')+'</b></div></div>'+
+  g.innerHTML='<div class="kkg"><div class="kkg-top"><div class="kkg-ic">'+(err?'📡':signin?'🔐':'🛡️')+'</div><div><h1>'+esc(title)+'</h1><p>'+esc(msg)+'</p></div></div>'+
+    (signin||err?'':'<div class="kkg-diag"><div><span>Signed in as</span><b>'+esc(u&&u.email||'—')+'</b></div><div><span>Account ID</span><b><code id="kkUid">'+esc(u&&u.uid||'—')+'</code></b></div><div><span>Access level on record</span><b>'+esc(role==null||role===undefined||role===''?'none':role)+'</b></div><div><span>Required</span><b>'+(staff?'School staff (staff or admin)':'Advanced Admin (admin)')+'</b></div></div>'+
     '<div class="kkg-why"><b>What to do:</b> if you should have access, send your Account ID to the school administrator so your account can be added as '+(staff?'school staff':'an Advanced Admin')+'. If you have several Google accounts, use <b>Switch account</b> and pick the right one.</div>')+
-    '<div class="kkg-act">'+(signin?'<button class="pri" id="kkgIn">Sign in with Google</button>':'<button class="pri" id="kkgSwitch">Switch account</button><button id="kkgCopy">Copy access request</button><button id="kkgOut">Sign out</button>')+
+    '<div class="kkg-act">'+(err?'<button class="pri" id="kkgRetry">Try again</button><button id="kkgOut">Sign out</button>':signin?'<button class="pri" id="kkgIn">Sign in with Google</button>':'<button class="pri" id="kkgSwitch">Switch account</button><button id="kkgCopy">Copy access request</button><button id="kkgOut">Sign out</button>')+
     (inFrame?'':'<a href="../Results-portal.html">← Results Portal</a>')+'</div><div class="kkg-foot">'+LABEL+(staff?' Teachers Portal':' Admin Console')+' · Kanyadet Primary &amp; Junior School</div></div>';
   document.body.appendChild(g);document.body.classList.remove('auth-pending');
   try{if(typeof showLoader==='function')showLoader(false);}catch(e){}
   function gsign(){var p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});return firebase.auth().signInWithPopup(p).then(function(){location.reload();}).catch(function(e){alert('Sign-in failed: '+e.message);});}
   var a;
+  if(a=$('#kkgRetry'))a.onclick=function(){location.reload();};
   if(a=$('#kkgIn'))a.onclick=gsign;
   if(a=$('#kkgSwitch'))a.onclick=function(){firebase.auth().signOut().then(gsign);};
   if(a=$('#kkgOut'))a.onclick=function(){firebase.auth().signOut().then(function(){location.reload();});};
