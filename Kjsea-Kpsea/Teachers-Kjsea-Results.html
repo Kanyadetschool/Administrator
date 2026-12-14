@@ -1320,398 +1320,463 @@ async function generateLearningAreasReport() {
         alert('No records available to analyze!');
         return;
     }
-
-    const confirmed = confirm(`Generate detailed Learning Areas Performance Report for ${filteredRecords.length} students?`);
+    const confirmed = confirm(`Generate the FULL Learning Areas Performance Report for ${filteredRecords.length} students? (It can run to many pages.)`);
     if (!confirmed) return;
 
     showLoader(true);
-    showStatus('📊 Analyzing learning areas performance...', 'info');
+    showStatus('📊 Building learning areas report...', 'info');
 
     try {
         const { jsPDF } = window.jspdf;
         const doc = new jsPDF('portrait');
+        const PW = doc.internal.pageSize.width, PH = doc.internal.pageSize.height;
+        const M = 14, CW = PW - 2 * M, TOP = 18, BOT = PH - 24;
+        const COL = { EE: [30, 158, 90], ME: [46, 107, 181], AE: [224, 168, 0], BE: [214, 69, 69], '?': [149, 165, 166] };
+        const NAVY = [41, 128, 185], GREY = [110, 120, 135];
+        const LV = ['EE', 'ME', 'AE', 'BE'];
+        const LEVEL = { 8: 'EE1', 7: 'EE2', 6: 'ME1', 5: 'ME2', 4: 'AE1', 3: 'AE2', 2: 'BE1', 1: 'BE2' };
 
-        // Calculate analytics
-        const analytics = calculateLearningAreasAnalytics(filteredRecords);
+        // ---------- maths helpers (same toolkit as the Advanced Analytics PDF) ----------
+        const mean = a => a.length ? a.reduce((p, c) => p + c, 0) / a.length : NaN;
+        const sdv = (a, m) => a.length ? Math.sqrt(a.reduce((p, c) => p + (c - m) * (c - m), 0) / a.length) : NaN;
+        const sdS = a => { if (a.length < 2) return NaN; const m = mean(a); return Math.sqrt(a.reduce((p, c) => p + (c - m) * (c - m), 0) / (a.length - 1)); };
+        const pctl = (s, p) => { if (!s.length) return NaN; const i = (s.length - 1) * p, lo = Math.floor(i), hi = Math.ceil(i); return s[lo] + (s[hi] - s[lo]) * (i - lo); };
+        const sorted = a => a.slice().sort((x, y) => x - y);
+        const skew = a => { const n = a.length; if (n < 3) return NaN; const m = mean(a), s = sdv(a, m); return s ? a.reduce((p, c) => p + Math.pow((c - m) / s, 3), 0) / n : 0; };
+        const kurt = a => { const n = a.length; if (n < 4) return NaN; const m = mean(a), s = sdv(a, m); return s ? a.reduce((p, c) => p + Math.pow((c - m) / s, 4), 0) / n - 3 : 0; };
+        const pearson = (xs, ys) => { if (xs.length < 5) return NaN; const mx = mean(xs), my = mean(ys); let sxy = 0, sxx = 0, syy = 0; xs.forEach((v, i) => { sxy += (v - mx) * (ys[i] - my); sxx += (v - mx) * (v - mx); syy += (ys[i] - my) * (ys[i] - my); }); return sxx && syy ? sxy / Math.sqrt(sxx * syy) : NaN; };
+        const erf = x => { const t = 1 / (1 + .3275911 * Math.abs(x)), y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - .284496736) * t + .254829592) * t * Math.exp(-x * x); return x >= 0 ? y : -y; };
+        const pTwo = z => 2 * (1 - .5 * (1 + erf(Math.abs(z) / Math.SQRT2)));
+        const welch = (a, b) => { if (a.length < 3 || b.length < 3) return null; const ma = mean(a), mb = mean(b), va = Math.pow(sdS(a), 2), vb = Math.pow(sdS(b), 2), se = Math.sqrt(va / a.length + vb / b.length); if (!se) return null; const t = (ma - mb) / se, sp = Math.sqrt(((a.length - 1) * va + (b.length - 1) * vb) / (a.length + b.length - 2)); return { t, p: pTwo(t), d: sp ? (ma - mb) / sp : NaN }; };
+        const dLab = d => !isFinite(d) ? '-' : Math.abs(d) < .2 ? 'negligible' : Math.abs(d) < .5 ? 'small' : Math.abs(d) < .8 ? 'medium' : 'large';
+        const f = (v, d = 1) => isFinite(v) ? Number(v).toFixed(d) : '-';
+        const sg = (v, d = 2) => isFinite(v) ? (v > 0 ? '+' : '') + Number(v).toFixed(d) : '-';
+        const trunc = (s, n) => { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n - 1) + '.' : s; };
+        const num = v => { const n = parseFloat(v); return isNaN(n) ? null : n; };
+        const pc = (a, b) => b ? f(a / b * 100, 0) + '%' : '-';
+        const lerp = (c1, c2, t) => c1.map((v, i) => Math.round(v + (c2[i] - v) * Math.max(0, Math.min(1, t))));
+        const lum = c => .299 * c[0] + .587 * c[1] + .114 * c[2];
 
-        // ========== PAGE 1: OVERVIEW ==========
-        await addPDFHeader(doc, 'Learning Areas Performance Analytics Report');
-        let yPos = 45;
-
-        // Add filter info
-        yPos = addFilterInfoToPDF(doc, yPos);
-        yPos += 5;
-
-        // Executive Summary
-        doc.setFontSize(16);
-        doc.setFont(undefined, 'bold');
-        doc.setTextColor(41, 128, 185);
-        doc.text('Executive Summary', 14, yPos);
-        
-        yPos += 10;
-        doc.setFontSize(10);
-        doc.setFont(undefined, 'normal');
-        doc.setTextColor(0, 0, 0);
-
-        // Summary box
-        doc.setFillColor(245, 247, 250);
-        doc.roundedRect(14, yPos, 182, 55, 3, 3, 'F');
-        
-        yPos += 10;
-        const summaryData = [
-            ['Total Students Analyzed:', String(analytics.totalStudents)],
-            ['Total Learning Areas:', String(Object.keys(analytics.bySubject).length)],
-            ['Total Subject Entries:', String(analytics.totalSubjectEntries)],
-            ['Avg Entries per Student:', (analytics.totalSubjectEntries / analytics.totalStudents).toFixed(1)],
-            ['Report Generated:', new Date().toLocaleString()]
-        ];
-
-        summaryData.forEach(([label, value]) => {
-            doc.setFont(undefined, 'bold');
-            doc.text(label, 20, yPos);
-            doc.setFont(undefined, 'normal');
-            doc.text(value, 90, yPos);
-            yPos += 8;
+        // ---------- drawing helpers ----------
+        let y = 0, secNo = 0; const toc = [];
+        const ensure = h => { if (y + h > BOT) { doc.addPage(); y = TOP; } };
+        const txt = (s, x, yy, size, bold, color, opt) => { doc.setFontSize(size); doc.setFont(undefined, bold ? 'bold' : 'normal'); doc.setTextColor(...(color || [30, 30, 30])); doc.text(String(s), x, yy, opt); };
+        const para = (s, size = 8.5, color = [50, 50, 50], italic = false, indent = 0) => {
+            doc.setFontSize(size); doc.setFont(undefined, italic ? 'italic' : 'normal');
+            const lines = doc.splitTextToSize(String(s), CW - indent); ensure(lines.length * (size * .5) + 3);
+            doc.setTextColor(...color); doc.text(lines, M + indent, y); y += lines.length * (size * .5) + 2.5;
+        };
+        const sub = s => { ensure(36); txt(s, M, y, 9.5, true, NAVY); y += 4.5; };
+        const section = (title, subtitle, forcePage) => {
+            if (forcePage && y > TOP + 70) { doc.addPage(); y = TOP; } else ensure(40);
+            secNo++; const label = `${secNo}. ${title}`;
+            toc.push({ t: label, p: doc.internal.getCurrentPageInfo().pageNumber });
+            doc.setFillColor(...NAVY); doc.rect(M, y, 2.2, 8, 'F');
+            txt(label, M + 5, y + 6, 13, true, NAVY);
+            if (subtitle) txt(subtitle, M + 5, y + 11.5, 8, false, GREY);
+            y += subtitle ? 17 : 12;
+        };
+        const bullets = items => items.forEach(it => {
+            doc.setFontSize(8.5); doc.setFont(undefined, 'normal');
+            const lines = doc.splitTextToSize(it[1], CW - 8); ensure(lines.length * 4.2 + 3);
+            doc.setFillColor(...it[0]); doc.circle(M + 1.6, y - 1, 1.3, 'F');
+            doc.setTextColor(40, 40, 40); doc.text(lines, M + 6, y); y += lines.length * 4.2 + 2.2;
         });
+        const table = (head, body, opts = {}) => {
+            ensure(30);
+            doc.autoTable(Object.assign({
+                head: [head], body, startY: y, margin: { left: M, right: M, top: TOP, bottom: 26 },
+                styles: { fontSize: 8, cellPadding: 1.8 }, headStyles: { fillColor: NAVY, textColor: [255, 255, 255], fontStyle: 'bold' },
+                alternateRowStyles: { fillColor: [245, 247, 250] }
+            }, opts));
+            y = doc.lastAutoTable.finalY + 8;
+        };
+        const tiles = (arr, perRow = 4) => {
+            const tw = (CW - (perRow - 1) * 4) / perRow, rows = Math.ceil(arr.length / perRow); ensure(rows * 20 + 4);
+            arr.forEach((t, i) => {
+                const tx = M + (i % perRow) * (tw + 4), ty = y + Math.floor(i / perRow) * 20;
+                doc.setFillColor(245, 247, 250); doc.roundedRect(tx, ty, tw, 17, 2, 2, 'F'); doc.setFillColor(...(t[2] || NAVY)); doc.rect(tx, ty + 2, 1.4, 13, 'F');
+                txt(t[0], tx + 4, ty + 8.5, 13, true, NAVY); txt(t[1], tx + 4, ty + 13.8, 6.5, false, GREY);
+            });
+            y += rows * 20 + 3;
+        };
+        const hbars = (rows, labelW) => {
+            const bw = CW - labelW - 22, rh = 6.4;
+            rows.forEach(r => {
+                ensure(rh + 1);
+                txt(trunc(r.label, 32), M, y + 4.3, 8, false, [40, 40, 40]);
+                doc.setFillColor(232, 237, 244); doc.roundedRect(M + labelW, y + 1, bw, rh - 2.6, 1, 1, 'F');
+                doc.setFillColor(...r.color); doc.roundedRect(M + labelW, y + 1, Math.max(.9, bw * Math.max(0, Math.min(1, r.frac))), rh - 2.6, 1, 1, 'F');
+                txt(r.text, M + labelW + bw + 2, y + 4.3, 8, true, [40, 40, 40]);
+                y += rh;
+            });
+            y += 4;
+        };
+        const LV8 = ['EE1', 'EE2', 'ME1', 'ME2', 'AE1', 'AE2', 'BE1', 'BE2'];
+        const COL8 = { EE1: [20, 130, 70], EE2: [72, 187, 122], ME1: [30, 84, 160], ME2: [104, 160, 222], AE1: [196, 140, 0], AE2: [240, 200, 80], BE1: [214, 69, 69], BE2: [146, 32, 32] };
+        const stackRow = (label, lv, total, labelW) => {
+            const bw = CW - labelW - 26, rh = 7; ensure(rh + 1);
+            txt(trunc(label, 32), M, y + 4.6, 8, false, [40, 40, 40]);
+            let x = M + labelW;
+            LV8.forEach(k => { const w = total ? bw * lv[k] / total : 0; if (w > 0) { doc.setFillColor(...COL8[k]); doc.rect(x, y + 1, w, rh - 2.6, 'F'); if (w > 7) txt(lv[k], x + w / 2, y + 4.3, 6, true, [255, 255, 255], { align: 'center' }); x += w; } });
+            txt(`${pc(lv.EE1 + lv.EE2 + lv.ME1 + lv.ME2, total)} ME+EE`, M + labelW + bw + 2, y + 4.6, 7.5, true, [60, 60, 60]);
+            y += rh;
+        };
+        const legend = () => { ensure(8); let x = M; LV8.forEach(k => { doc.setFillColor(...COL8[k]); doc.rect(x, y, 3.4, 3.4, 'F'); txt(k, x + 4.8, y + 3, 7.5, false, [70, 70, 70]); x += 15; }); txt('(white numbers = results at that level)', x + 2, y + 3, 6.5, false, GREY); y += 7; };
+        const boxRows = (rows, lo, hi, labelW, colorFn) => {
+            const bw = CW - labelW - 6, rh = 7.2; ensure(rows.length * rh + 14);
+            const X = v => M + labelW + (v - lo) / (hi - lo || 1) * bw, step = Math.max(1, Math.round((hi - lo) / 8));
+            doc.setDrawColor(225, 230, 238); doc.setLineWidth(.2);
+            for (let t = Math.ceil(lo); t <= hi; t += step) { doc.line(X(t), y, X(t), y + rows.length * rh); txt(t, X(t), y + rows.length * rh + 3.5, 6.5, false, GREY, { align: 'center' }); }
+            rows.forEach((r, i) => {
+                const cy = y + i * rh + rh / 2, c = colorFn(r);
+                txt(trunc(r.label, 32), M, cy + 1.2, 7.5, false, [40, 40, 40]);
+                doc.setDrawColor(...c); doc.setLineWidth(.35); doc.line(X(r.min), cy, X(r.max), cy); doc.line(X(r.min), cy - 1.3, X(r.min), cy + 1.3); doc.line(X(r.max), cy - 1.3, X(r.max), cy + 1.3);
+                doc.setFillColor(...lerp(c, [255, 255, 255], .35)); doc.rect(X(r.q1), cy - 2.3, Math.max(.6, X(r.q3) - X(r.q1)), 4.6, 'F');
+                doc.setDrawColor(...c); doc.setLineWidth(.2); doc.rect(X(r.q1), cy - 2.3, Math.max(.6, X(r.q3) - X(r.q1)), 4.6, 'S');
+                doc.setDrawColor(20, 20, 20); doc.setLineWidth(.7); doc.line(X(r.med), cy - 2.3, X(r.med), cy + 2.3);
+            });
+            y += rows.length * rh + 8;
+            para('Box = middle 50% of learners (Q1-Q3), black bar = median, whiskers = lowest and highest.', 7, GREY, true);
+        };
+        const miniHist = (x, yy, w, h, counts, labels, colors) => {
+            const mx = Math.max.apply(null, counts) || 1, sl = w / counts.length;
+            doc.setDrawColor(200, 205, 215); doc.setLineWidth(.2); doc.line(x, yy + h, x + w, yy + h);
+            counts.forEach((n, i) => { const bh = n / mx * (h - 5); doc.setFillColor(...colors[i]); doc.rect(x + i * sl + 1, yy + h - bh, sl - 2, bh, 'F'); txt(n, x + i * sl + sl / 2, yy + h - bh - 1, 6.5, true, [60, 60, 60], { align: 'center' }); txt(labels[i], x + i * sl + sl / 2, yy + h + 3.5, 6.5, false, GREY, { align: 'center' }); });
+        };
+        let MAXP = 8;
+        const scan = recs => recs.forEach(r => (r.subjects || []).forEach(s => { const p = num(s.points); if (p !== null && p > MAXP) MAXP = p; }));
+        scan(filteredRecords);
+        const ptsColor = v => { const t = (v - 1) / ((MAXP - 1) || 1); return t < .5 ? lerp([226, 110, 110], [245, 205, 90], t * 2) : lerp([245, 205, 90], [95, 190, 135], (t - .5) * 2); };
+        const corrColor = r => r >= 0 ? lerp([255, 255, 255], COL.ME, Math.abs(r)) : lerp([255, 255, 255], COL.BE, Math.abs(r));
+        const devColor = v => v >= 0 ? lerp([255, 255, 255], COL.EE, Math.min(1, Math.abs(v) / 1.2)) : lerp([255, 255, 255], COL.BE, Math.min(1, Math.abs(v) / 1.2));
+        const heat = (head, labels, Mx, colorFn, o = {}) => {
+            const body = Mx.map((row, i) => [labels[i], ...row.map(v => isFinite(v) ? (o.fmt ? o.fmt(v) : f(v, 2)) : '-')]);
+            table(head, body, { styles: { fontSize: o.fs || 7, cellPadding: 1.4, halign: 'center' }, headStyles: { fillColor: NAVY, textColor: [255, 255, 255], fontStyle: 'bold', halign: 'center', fontSize: o.hfs || 6.5 },
+                columnStyles: { 0: { halign: 'left', cellWidth: o.lw || 44 } },
+                didParseCell: d => { if (d.section === 'body' && d.column.index > 0) { const v = Mx[d.row.index][d.column.index - 1]; if (isFinite(v)) { const c = colorFn(v); d.cell.styles.fillColor = c; d.cell.styles.textColor = lum(c) < 140 ? [255, 255, 255] : [30, 30, 30]; } } } });
+        };
 
-        yPos += 10;
-// In the generateLearningAreasReport function, replace the performance distribution section with:
-
-// Overall Performance Distribution
-doc.setFontSize(14);
-doc.setFont(undefined, 'bold');
-doc.setTextColor(41, 128, 185);
-doc.text('Overall Performance Distribution', 14, yPos);
-
-yPos += 10;
-doc.setFontSize(10);
-doc.setTextColor(0, 0, 0);
-
-// Check if we have any performance level data
-if (Object.keys(analytics.byPerformanceLevel).length === 0) {
-    doc.setFont(undefined, 'italic');
-    doc.setTextColor(100, 100, 100);
-    doc.text('No performance level data available in the records.', 20, yPos);
-    yPos += 10;
-} else {
-    // Sort performance levels by count (descending)
-    const sortedLevels = Object.entries(analytics.byPerformanceLevel)
-        .sort((a, b) => b[1] - a[1]);
-    
-    sortedLevels.forEach(([level, count]) => {
-        const percentage = ((count / analytics.totalSubjectEntries) * 100).toFixed(1);
-        const color = getPerformanceLevelColor(level);
-        
-        doc.setFont(undefined, 'bold');
-        doc.setTextColor(color[0], color[1], color[2]);
-        doc.text('●', 20, yPos);
-        doc.setTextColor(0, 0, 0);
-        doc.text(`${level}:`, 25, yPos);
-        doc.setFont(undefined, 'normal');
-        doc.text(`${count} entries (${percentage}%)`, 90, yPos);
-        yPos += 7;
-    });
-}
-
-        // ========== PAGE 2: SUBJECT RANKINGS ==========
-        doc.addPage();
-        await addPDFHeader(doc, 'Learning Areas Performance Analytics Report');
-        yPos = 45;
-
-        doc.setFontSize(16);
-        doc.setFont(undefined, 'bold');
-        doc.setTextColor(41, 128, 185);
-        doc.text('Learning Areas Ranked by Performance', 14, yPos);
-        
-        yPos += 12;
-
-        // Create ranking table data
-        const rankingTableData = analytics.rankedSubjects.map((subject, index) => {
-            const rank = index + 1;
-            const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : String(rank);
-            
-            return [
-                medal,
-                subject.name,
-                subject.code || '-',
-                String(subject.count),
-                String(subject.avgPoints),
-                String(subject.highestScore),
-                String(subject.lowestScore)
-            ];
+        // ---------- data ----------
+        const bandOfPts = p => { const q = p / MAXP; return q >= .875 ? 'EE' : q >= .625 ? 'ME' : q >= .375 ? 'AE' : 'BE'; };
+        const bandColor = p => COL[bandOfPts(Math.round(p))];
+        const lvKey = (l, p) => { const m = String(l || '').toUpperCase().match(/^(EE|ME|AE|BE)/); return m ? m[1] : bandOfPts(p); };
+        const lvl8Pts = p => LEVEL[Math.max(1, Math.min(8, Math.round(p)))];
+        const lvl8Of = (l, p) => { const m = String(l || '').toUpperCase().match(/^(EE|ME|AE|BE)([12])/); return m ? m[1] + m[2] : lvl8Pts(p); };
+        const zero8 = () => { const o = {}; LV8.forEach(k => o[k] = 0); return o; };
+        const mkStudents = recs => recs.filter(r => r.subjects && r.subjects.length).map(r => {
+            const subs = r.subjects.map(s => ({ name: s.name || 'Unknown', pts: num(s.points) || 0, lv: lvKey(s.performanceLevel, num(s.points) || 0), lv8: lvl8Of(s.performanceLevel, num(s.points) || 0) }));
+            const sum = subs.reduce((p, c) => p + c.pts, 0), tp = num(r.totalPoints), g = String(r.gender || '').trim().toLowerCase().charAt(0);
+            const so = subs.slice().sort((a, b) => b.pts - a.pts);
+            return { rec: r, asm: r.assessmentNumber || '', name: r.fullName || r.assessmentNumber || 'Learner', centre: r.centreName || 'Unknown', gender: g === 'm' ? 'M' : g === 'f' ? 'F' : '?', subs, sum, tot: tp !== null ? tp : sum, avg: mean(subs.map(x => x.pts)), best: so[0], worst: so[so.length - 1] };
         });
+        const S = mkStudents(filteredRecords);
+        if (!S.length) throw new Error('No records with learning area data');
+        S.sort((a, b) => b.tot - a.tot || b.avg - a.avg);
+        S.forEach((s, i) => { s.rank = i > 0 && s.tot === S[i - 1].tot ? S[i - 1].rank : i + 1; });
+        const N = S.length, tots = S.map(s => s.tot), avgs = S.map(s => s.avg);
+        const tMean = mean(tots), aMean = mean(avgs), aSd = sdv(avgs, aMean);
+        const nSub = Math.max.apply(null, S.map(s => s.subs.length)), maxTotal = nSub * MAXP;
+        const entries = S.reduce((p, s) => p + s.subs.length, 0) || 1;
+        const boys = S.filter(s => s.gender === 'M'), girls = S.filter(s => s.gender === 'F');
+        const yr = (typeof activeYear !== 'undefined') ? String(activeYear) : '';
+        const entryLv8 = zero8(); S.forEach(s => s.subs.forEach(x => entryLv8[x.lv8]++));
+        const entryLv = { EE: 0, ME: 0, AE: 0, BE: 0, '?': 0 }; S.forEach(s => s.subs.forEach(x => entryLv[x.lv]++));
 
-        doc.autoTable({
-            head: [['Rank', 'Learning Area', 'Code', 'Students', 'Avg', 'Highest', 'Lowest']],
-            body: rankingTableData,
-            startY: yPos,
-            styles: {
-                fontSize: 8,
-                cellPadding: 3
-            },
-            headStyles: {
-                fillColor: [41, 128, 185],
-                textColor: [255, 255, 255],
-                fontStyle: 'bold'
-            },
-            columnStyles: {
-                0: { cellWidth: 15, halign: 'center' },
-                1: { cellWidth: 70 },
-                2: { cellWidth: 20, halign: 'center' },
-                3: { cellWidth: 22, halign: 'center' },
-                4: { cellWidth: 20, halign: 'center' },
-                5: { cellWidth: 22, halign: 'center' },
-                6: { cellWidth: 22, halign: 'center' }
-            },
-            didDrawCell: function(data) {
-                // Color code average scores
-                if (data.column.index === 4 && data.row.index > 0) {
-                    const avgPoints = parseFloat(data.cell.text[0]);
-                    const color = getSubjectPerformanceColor(avgPoints);
-                    doc.setFillColor(color[0], color[1], color[2]);
-                    doc.setTextColor(255, 255, 255);
+        const subj = {};
+        S.forEach(s => s.subs.forEach(x => {
+            const o = subj[x.name] || (subj[x.name] = { name: x.name, code: '', pts: [], ents: [], lv: { EE: 0, ME: 0, AE: 0, BE: 0, '?': 0 }, lv8: zero8(), M: [], F: [], top: [], bot: [], cen: {}, freq: new Array(MAXP + 1).fill(0), dev: [] });
+            o.pts.push(x.pts); o.ents.push({ s, pts: x.pts }); o.lv[x.lv]++; o.lv8[x.lv8]++; o.freq[Math.max(0, Math.min(MAXP, Math.round(x.pts)))]++; o.dev.push(x.pts - s.avg);
+            if (s.gender === 'M') o.M.push(x.pts); else if (s.gender === 'F') o.F.push(x.pts);
+            (o.cen[s.centre] = o.cen[s.centre] || []).push(x.pts);
+        }));
+        filteredRecords.forEach(r => (r.subjects || []).forEach(s => { const o = subj[s.name || 'Unknown']; if (o && !o.code && s.code) o.code = s.code; }));
+        const grp = Math.max(1, Math.ceil(N * .27));
+        S.slice(0, grp).forEach(s => s.subs.forEach(x => subj[x.name].top.push(x.pts)));
+        S.slice(-grp).forEach(s => s.subs.forEach(x => subj[x.name].bot.push(x.pts)));
+        const names0 = Object.keys(subj), K = names0.length;
+        const complete = S.filter(s => s.subs.length === K && new Set(s.subs.map(x => x.name)).size === K);
+        const ptsOf = (s, n) => { const x = s.subs.find(q => q.name === n); return x ? x.pts : null; };
+        const subjArr = names0.map(nm => {
+            const o = subj[nm], so = sorted(o.pts), m = mean(o.pts), sd = sdv(o.pts, m), n = o.pts.length;
+            const items = complete.map(s => ptsOf(s, nm)), rest = complete.map(s => s.sum - ptsOf(s, nm));
+            const gm = mean(o.all || o.pts);
+            // between-centre share of variance (eta squared)
+            const ss = o.pts.reduce((p, c) => p + (c - m) * (c - m), 0);
+            const eta = ss && Object.keys(o.cen).length > 1 ? Object.keys(o.cen).reduce((p, k) => p + o.cen[k].length * Math.pow(mean(o.cen[k]) - m, 2), 0) / ss : NaN;
+            return { o, n, mean: m, med: pctl(so, .5), q1: pctl(so, .25), q3: pctl(so, .75), sd, cv: m ? sd / m * 100 : NaN, ci: 1.96 * sdS(o.pts) / Math.sqrt(n), min: so[0], max: so[n - 1], skew: skew(o.pts),
+                meUp: (o.lv.EE + o.lv.ME) / n, gm: mean(o.M), gf: mean(o.F), disc: mean(o.top) - mean(o.bot), itemR: pearson(items, rest), gt: welch(o.M, o.F), diff: 1 - m / MAXP, rel: mean(o.dev), eta };
+        }).sort((a, b) => b.mean - a.mean);
+        const alpha = (() => { if (K < 2 || complete.length < 10) return NaN; const mat = complete.map(s => names0.map(n => ptsOf(s, n))), tt = mat.map(r => r.reduce((a, b) => a + b, 0)); const vt = Math.pow(sdS(tt), 2); if (!vt) return NaN; const vs = names0.reduce((p, n, j) => p + Math.pow(sdS(mat.map(r => r[j])), 2), 0); return K / (K - 1) * (1 - vs / vt); })();
+        const alphaDrop = subjArr.map(a => { if (K < 3 || complete.length < 10) return { n: a.o.name, v: NaN }; const keep = names0.filter(n => n !== a.o.name), mat = complete.map(s => keep.map(n => ptsOf(s, n))), tt = mat.map(r => r.reduce((p, c) => p + c, 0)), vt = Math.pow(sdS(tt), 2); if (!vt) return { n: a.o.name, v: NaN }; const vs = keep.reduce((p, n, j) => p + Math.pow(sdS(mat.map(r => r[j])), 2), 0); return { n: a.o.name, v: keep.length / (keep.length - 1) * (1 - vs / vt) }; });
+        const cenMap = {}; S.forEach(s => (cenMap[s.centre] = cenMap[s.centre] || []).push(s));
+        const cenArr = Object.keys(cenMap).map(k => ({ name: k, n: cenMap[k].length, arr: cenMap[k], aMean: mean(cenMap[k].map(s => s.avg)) })).sort((a, b) => b.aMean - a.aMean);
+        const nm = subjArr.map(a => a.o.name);
+        const best = subjArr[0], weak = subjArr[subjArr.length - 1];
+
+        // other years for the per-area trend
+        const prev = [];
+        try {
+            const ys = (typeof getYears === 'function' ? getYears() : []).filter(q => String(q) !== yr).slice(0, 5);
+            for (const q of ys) {
+                showStatus(`📊 Looking up ${q} results for comparison...`, 'info');
+                let recs = (typeof readCache === 'function') ? readCache(q) : null;
+                if (!recs) {
+                    try { const snap = await Promise.race([db.ref(yearPath(q)).once('value'), new Promise((_, rj) => setTimeout(() => rj(new Error('timeout')), 8000))]); const v = snap.val(); recs = v ? Object.values(v) : null; } catch (e) { recs = null; }
                 }
+                if (recs && recs.length) { scan(recs); prev.push({ year: String(q), recs }); }
             }
-        });
+        } catch (e) { /* year comparison is optional */ }
+        showStatus('📊 Building learning areas report...', 'info');
 
-        yPos = doc.lastAutoTable.finalY + 15;
+        // ================= PAGE 1 : cover =================
+        await addPDFHeader(doc, 'Learning Areas Performance Report');
+        y = 45;
+        const af = addFilterInfoToPDF(doc, y); y = af + (af === y ? 0 : 2);
+        doc.setFillColor(245, 247, 250); doc.roundedRect(M, y, CW, 34, 2, 2, 'F');
+        txt('REPORT SCOPE', M + 5, y + 7, 8, true, GREY);
+        txt(`KJSEA ${yr || ''} - learning areas performance`, M + 5, y + 14.5, 13, true, NAVY);
+        [`${N} learners analysed (${boys.length} boys, ${girls.length} girls${N - boys.length - girls.length ? `, ${N - boys.length - girls.length} unspecified` : ''}) across ${cenArr.length} centre${cenArr.length === 1 ? '' : 's'}`,
+            `${K} learning areas, ${entries} individual results - points scale 1 to ${MAXP}`, `Generated ${new Date().toLocaleString()}${prev.length ? ` - compared with ${prev.length} other year${prev.length === 1 ? '' : 's'}` : ''}`]
+            .forEach((l, i) => txt(l, M + 5, y + 21 + i * 4.6, 8.5, false, [60, 60, 60]));
+        y += 42;
+        txt('Contents', M, y, 12, true, NAVY); const tocY = y + 6; y = tocY;
+        doc.addPage(); y = TOP;
 
-        // Top 3 and Bottom 3 Highlights
-        if (yPos > 220) {
-            doc.addPage();
-            await addPDFHeader(doc, 'Learning Areas Performance Analytics Report');
-            yPos = 45;
+        // ================= 1. EXECUTIVE SUMMARY =================
+        section('Executive Summary', `${K} learning areas, ${N} learners - rubric: EE1 8, EE2 7, ME1 6, ME2 5, AE1 4, AE2 3, BE1 2, BE2 1`, false);
+        const wide = subjArr.slice().sort((a, b) => b.sd - a.sd)[0], disc = subjArr.slice().sort((a, b) => b.disc - a.disc)[0], lowDisc = subjArr.slice().sort((a, b) => a.disc - b.disc)[0];
+        const mostBE = subjArr.slice().sort((a, b) => b.o.lv.BE / b.n - a.o.lv.BE / a.n)[0];
+        tiles([
+            [K, 'Learning areas analysed'], [f(mean(subjArr.map(a => a.mean)), 2), `Mean points / area (of ${MAXP})`], [f(best.mean, 2), `Strongest: ${trunc(best.o.name, 20)}`, COL.EE], [f(weak.mean, 2), `Weakest: ${trunc(weak.o.name, 20)}`, COL.BE],
+            [f(best.mean - weak.mean, 2), 'Gap strongest to weakest'], [pc(entryLv.EE + entryLv.ME, entries), 'Results at ME or EE', COL.ME], [pc(entryLv.BE, entries), 'Results at BE', COL.BE], [isFinite(alpha) ? f(alpha, 2) : '-', 'Reliability (Cronbach alpha)']
+        ]);
+        const ins = [];
+        ins.push([COL.EE, `Strongest learning area: ${best.o.name} (mean ${f(best.mean, 2)}/${MAXP}, ${f(best.meUp * 100, 0)}% at ME or EE). Weakest: ${weak.o.name} (mean ${f(weak.mean, 2)}, ${f(weak.meUp * 100, 0)}% at ME or EE).`]);
+        const relS = subjArr.slice().sort((a, b) => b.rel - a.rel);
+        ins.push([COL.ME, `Relative to learners' own averages, ${relS[0].o.name} is the area learners do best in (${sg(relS[0].rel)} points above their own average) and ${relS[relS.length - 1].o.name} the area they do worst in (${sg(relS[relS.length - 1].rel)}). This removes the effect of overall ability.`]);
+        ins.push([COL.AE, `Widest spread of results: ${wide.o.name} (SD ${f(wide.sd, 2)}). Best at separating strong from weak learners: ${disc.o.name} (discrimination ${f(disc.disc, 2)}); least: ${lowDisc.o.name} (${f(lowDisc.disc, 2)}).`]);
+        ins.push([mostBE.o.lv.BE ? COL.BE : COL.EE, mostBE.o.lv.BE ? `${mostBE.o.name} has the highest share of Below Expectation results (${mostBE.o.lv.BE} learners, ${pc(mostBE.o.lv.BE, mostBE.n)}) - the first place to direct remedial time.` : 'No learner is Below Expectation in any learning area.']);
+        const gl = subjArr.filter(a => a.gt && a.gt.p < .05);
+        if (boys.length && girls.length) ins.push([COL.AE, gl.length ? `${gl.length} learning area(s) show a statistically significant gender difference: ${gl.map(a => `${a.o.name} (${sg(a.gm - a.gf)}, ${(a.gm > a.gf) ? 'boys ahead' : 'girls ahead'})`).join(', ')}.` : 'No learning area shows a statistically significant gender difference.']);
+        if (cenArr.length > 1) { const ce = subjArr.filter(a => isFinite(a.eta)).sort((a, b) => b.eta - a.eta)[0]; if (ce) ins.push([COL.ME, `Centre makes most difference in ${ce.o.name} (centres explain ${f(ce.eta * 100, 1)}% of the variation in that area).`]); }
+        if (isFinite(alpha)) ins.push([COL.ME, `The learning areas hang together ${alpha >= .9 ? 'very strongly' : alpha >= .8 ? 'strongly' : alpha >= .7 ? 'acceptably' : 'only weakly'} (Cronbach alpha ${f(alpha, 2)}).`]);
+        const sk = subjArr.filter(a => isFinite(a.skew) && Math.abs(a.skew) > .5);
+        if (sk.length) ins.push([COL.AE, `Lopsided results: ${sk.slice(0, 4).map(a => `${a.o.name} (${a.skew > 0 ? 'bunched low, tail of high scorers' : 'bunched high, tail of low scorers'})`).join('; ')}.`]);
+        sub('Key insights'); bullets(ins);
+
+        // ================= 2. LEAGUE TABLE =================
+        section('Learning Area League Table', `Mean points out of ${MAXP}. Ranked from strongest to weakest`, true);
+        hbars(subjArr.map(a => ({ label: a.o.name, frac: a.mean / MAXP, color: bandColor(a.mean), text: f(a.mean, 2) })), 56);
+        sub('Spread of results per learning area (box plot)');
+        boxRows(subjArr.map(a => ({ label: a.o.name, min: a.min, q1: a.q1, med: a.med, q3: a.q3, max: a.max, mean: a.mean })), 0, MAXP, 56, r => bandColor(r.mean));
+        sub('Performance-level mix per learning area'); subjArr.forEach(a => stackRow(a.o.name, a.o.lv8, a.n, 56)); y += 2; legend();
+        table(['#', 'Learning area', 'Code', 'n', 'Mean', '95% CI', 'Median', 'SD', 'CV%', 'Min-Max', 'ME+EE %', 'Difficulty'],
+            subjArr.map((a, i) => [i + 1, a.o.name, a.o.code || '-', a.n, f(a.mean, 2), `${f(a.mean - a.ci, 2)}-${f(a.mean + a.ci, 2)}`, f(a.med, 1), f(a.sd, 2), f(a.cv, 0), `${a.min}-${a.max}`, f(a.meUp * 100, 0), f(a.diff * 100, 0) + '%']),
+            { styles: { fontSize: 7.3, cellPadding: 1.6 }, columnStyles: { 0: { cellWidth: 7 }, 1: { cellWidth: 36 } }, didParseCell: d => { if (d.section === 'body' && d.column.index === 4) d.cell.styles.textColor = bandColor(subjArr[d.row.index].mean); } });
+        para('Difficulty = how far the mean sits below the maximum (higher = harder). CV% = SD relative to the mean (higher = less consistent).', 7, GREY, true);
+        sub('Relative strength - how each area compares with learners\' own averages');
+        hbars(relS.map(a => ({ label: a.o.name, frac: Math.min(1, Math.abs(a.rel) / 1.2), color: a.rel >= 0 ? COL.EE : COL.BE, text: sg(a.rel) })), 56);
+        para('Positive (green) = learners do better here than in their other areas; negative (red) = learners do worse here than their own average. Unlike the plain mean, this is not affected by how able the cohort is.', 7, GREY, true);
+
+        // ================= 3. POINTS MATRIX =================
+        section('Points Frequency Matrix', 'How many learners earned each level and point value in every learning area', true);
+        const pv = []; for (let p = 1; p <= MAXP; p++) pv.push(p);
+        const fm = subjArr.map(a => pv.map(p => a.o.freq[p] || 0));
+        table(['Learning area', ...pv.map(p => `${LEVEL[p] || p} (${p})`), 'Total'], [...subjArr.map((a, i) => [a.o.name, ...fm[i], a.n]), ['ALL AREAS', ...pv.map((p, j) => fm.reduce((s, r) => s + r[j], 0)), entries]],
+            { styles: { fontSize: 7.5, cellPadding: 1.6, halign: 'center' }, columnStyles: { 0: { halign: 'left', cellWidth: 46 } }, didParseCell: d => { if (d.section === 'body' && d.column.index >= 1 && d.column.index <= MAXP) { const c = ptsColor(d.column.index), rowMax = Math.max.apply(null, d.row.index < subjArr.length ? fm[d.row.index] : [1]) || 1; const val = Number(d.cell.raw), t = d.row.index < subjArr.length ? val / rowMax : .5; const fc = lerp([255, 255, 255], c, .15 + .85 * t); d.cell.styles.fillColor = fc; d.cell.styles.textColor = lum(fc) < 140 ? [255, 255, 255] : [30, 30, 30]; } if (d.section === 'body' && d.row.index === subjArr.length) d.cell.styles.fontStyle = 'bold'; } });
+        sub('Share of results at each point value (all areas combined)');
+        const tot1 = pv.map((p, j) => fm.reduce((s, r) => s + r[j], 0));
+        hbars(pv.map((p, j) => ({ label: `${LEVEL[p] || p} - ${p} point${p > 1 ? 's' : ''}`, frac: tot1[j] / (Math.max.apply(null, tot1) || 1), color: bandColor(p), text: `${tot1[j]} (${pc(tot1[j], entries)})` })), 36);
+        sub('Level counts per learning area');
+        table(['Learning area', ...LV8, 'ME+EE', 'AE+BE'], subjArr.map(a => [a.o.name, ...LV8.map(k => a.o.lv8[k]), pc(a.o.lv.EE + a.o.lv.ME, a.n), pc(a.o.lv.AE + a.o.lv.BE, a.n)]),
+            { styles: { fontSize: 7.5, cellPadding: 1.6, halign: 'center' }, columnStyles: { 0: { halign: 'left', cellWidth: 46 } }, didParseCell: d => { if (d.section === 'head' && d.column.index >= 1 && d.column.index <= 8) { d.cell.styles.fillColor = COL8[LV8[d.column.index - 1]]; } } });
+
+        // ================= 4. DISTRIBUTION DETAIL =================
+        section('Distribution Detail by Learning Area', 'Percentiles, shape, ceiling and floor effects of every area', true);
+        table(['Learning area', 'P10', 'P25', 'Median', 'P75', 'P90', 'IQR', 'Mode', 'Skew', 'Ex. kurt.', 'Shape'],
+            subjArr.map(a => { const so = sorted(a.o.pts), mx = Math.max.apply(null, a.o.freq), md = a.o.freq.indexOf(mx), k = kurt(a.o.pts); return [a.o.name, f(pctl(so, .1), 1), f(a.q1, 1), f(a.med, 1), f(a.q3, 1), f(pctl(so, .9), 1), f(a.q3 - a.q1, 1), `${LEVEL[md] || md} (${md})`, f(a.skew, 2), f(k, 2), !isFinite(a.skew) ? '-' : Math.abs(a.skew) < .3 ? 'Symmetric' : a.skew > 0 ? 'Bunched low, high tail' : 'Bunched high, low tail']; }),
+            { styles: { fontSize: 7.3, cellPadding: 1.6 }, columnStyles: { 0: { cellWidth: 36 } } });
+        para('Mode = the most common result. Excess kurtosis above 0 = sharper peak (results bunched together); below 0 = flatter spread.', 7, GREY, true);
+        sub('Share of learners at or above each point value (colour = share)');
+        const cumM = subjArr.map(a => pv.map(p => a.o.pts.filter(v => v >= p).length / a.n));
+        heat(['Learning area', ...pv.map(p => `${LEVEL[p] || p}+`)], subjArr.map(a => trunc(a.o.name, 28)), cumM, v => lerp([255, 255, 255], COL.ME, v), { fs: 7.5, lw: 50, fmt: v => f(v * 100, 0) + '%' });
+        sub('Ceiling and floor effects (share of learners at the top and bottom point value)');
+        table(['Learning area', `At ${MAXP} points (top)`, 'At 1 point (bottom)', 'Top 2 values', 'Bottom 2 values', 'Flag'],
+            subjArr.map(a => { const top1 = a.o.freq[MAXP] / a.n, bot1 = a.o.freq[1] / a.n, t2 = (a.o.freq[MAXP] + (a.o.freq[MAXP - 1] || 0)) / a.n, b2 = (a.o.freq[1] + (a.o.freq[2] || 0)) / a.n; return [a.o.name, pc(a.o.freq[MAXP], a.n), pc(a.o.freq[1], a.n), f(t2 * 100, 0) + '%', f(b2 * 100, 0) + '%', top1 > .25 ? 'Ceiling effect' : bot1 > .25 ? 'Floor effect' : t2 > .5 ? 'Skews high' : b2 > .5 ? 'Skews low' : 'Well spread']; }),
+            { styles: { fontSize: 7.5, cellPadding: 1.6 }, columnStyles: { 0: { cellWidth: 46 } }, didParseCell: d => { if (d.section === 'body' && d.column.index === 5) { const v = d.cell.raw; d.cell.styles.fontStyle = 'bold'; d.cell.styles.textColor = v === 'Well spread' ? COL.EE : v === 'Skews high' || v === 'Ceiling effect' ? COL.ME : COL.BE; } } });
+        para('A ceiling effect (over 25% at the maximum) means the area cannot tell the strongest learners apart; a floor effect means it cannot tell the weakest apart.', 7, GREY, true);
+
+        // ================= 5. HEAD TO HEAD =================
+        section('Learning Area Head-to-Head', 'Every area against every other area, using the same learners (paired comparison)', true);
+        if (K >= 2 && complete.length >= 8) {
+            const pairD = nm.map(a => nm.map(b => { if (a === b) return { d: 0, p: 1, win: NaN }; const diffs = []; let w = 0, l = 0; complete.forEach(s => { const x = ptsOf(s, a) - ptsOf(s, b); diffs.push(x); if (x > 0) w++; else if (x < 0) l++; }); const m = mean(diffs), se = sdS(diffs) / Math.sqrt(diffs.length); return { d: m, p: se ? pTwo(m / se) : 1, win: (w + l) ? w / (w + l) : NaN, w, l }; }));
+            sub('Mean points difference: row area minus column area (green = row area scores higher)');
+            heat(['Learning area', ...nm.map((n, i) => String(i + 1))], nm.map((n, i) => `${i + 1}. ${trunc(n, 26)}`), pairD.map(r => r.map(c => c.d)), devColor, { fs: 6.8, lw: 56, fmt: v => sg(v) });
+            sub('Share of learners scoring higher in the row area than the column area (ties excluded)');
+            heat(['Learning area', ...nm.map((n, i) => String(i + 1))], nm.map((n, i) => `${i + 1}. ${trunc(n, 26)}`), pairD.map(r => r.map(c => c.win)), v => v >= .5 ? lerp([255, 255, 255], COL.EE, (v - .5) * 2) : lerp([255, 255, 255], COL.BE, (.5 - v) * 2), { fs: 6.8, lw: 56, fmt: v => f(v * 100, 0) + '%' });
+            const flat = []; for (let i = 0; i < K; i++) for (let j = i + 1; j < K; j++) flat.push({ a: nm[i], b: nm[j], c: pairD[i][j] });
+            const sigP = flat.filter(q => q.c.p < .05).sort((p, q) => Math.abs(q.c.d) - Math.abs(p.c.d));
+            sub(`Statistically significant differences (paired t-test, p < 0.05): ${sigP.length} of ${flat.length} pairs`);
+            if (sigP.length) table(['Higher area', 'Lower area', 'Mean gap', 'p-value', 'Higher in', 'Lower in'], sigP.slice(0, 20).map(q => { const hi = q.c.d >= 0; return [hi ? q.a : q.b, hi ? q.b : q.a, f(Math.abs(q.c.d), 2), q.c.p < .001 ? '<0.001' : f(q.c.p, 3), `${hi ? q.c.w : q.c.l} learners`, `${hi ? q.c.l : q.c.w} learners`]; }), { styles: { fontSize: 7.5, cellPadding: 1.5 }, columnStyles: { 0: { cellWidth: 44 }, 1: { cellWidth: 44 } } });
+            else para('No pair of learning areas differs significantly once learners are matched.', 9);
+            const tiers = []; subjArr.forEach((a, i) => { const wins = subjArr.filter((b, j) => i !== j && pairD[i][j].d > 0 && pairD[i][j].p < .05).length, loses = subjArr.filter((b, j) => i !== j && pairD[i][j].d < 0 && pairD[i][j].p < .05).length; tiers.push([a.o.name, wins, loses, wins - loses]); });
+            sub('Significant wins and losses per area');
+            table(['Learning area', 'Areas it significantly beats', 'Areas that significantly beat it', 'Net'], tiers.sort((p, q) => q[3] - p[3]), { styles: { fontSize: 7.5, cellPadding: 1.6, halign: 'center' }, columnStyles: { 0: { halign: 'left', cellWidth: 56 } }, didParseCell: d => { if (d.section === 'body' && d.column.index === 3) d.cell.styles.textColor = Number(d.cell.raw) > 0 ? COL.EE : Number(d.cell.raw) < 0 ? COL.BE : [60, 60, 60]; } });
+        } else para('Not enough complete records for paired comparisons.', 9);
+
+        // ================= 4. DISCRIMINATION & RELIABILITY =================
+        section('Discrimination and Reliability', 'How well each learning area separates strong from weak learners and tracks overall ability', true);
+        tiles([[isFinite(alpha) ? f(alpha, 2) : '-', 'Cronbach alpha (all areas)'], [complete.length, 'Complete records used'], [f(mean(subjArr.map(a => a.itemR).filter(isFinite)), 2), 'Mean item-total correlation'], [f(mean(subjArr.map(a => a.disc)), 2), 'Mean discrimination']]);
+        table(['Learning area', 'Discr. (top-bottom 27%)', 'Item-total r', 'Alpha if removed', 'Top 27% mean', 'Bottom 27% mean', 'Reading'],
+            subjArr.map((a, i) => [a.o.name, f(a.disc, 2), f(a.itemR, 2), f(alphaDrop[i].v, 2), f(mean(a.o.top), 2), f(mean(a.o.bot), 2), !isFinite(a.itemR) ? '-' : a.itemR >= .6 ? 'Tracks overall ability well' : a.itemR >= .3 ? 'Moderate link to overall ability' : 'Behaves differently from the rest']),
+            { styles: { fontSize: 7.3, cellPadding: 1.6 }, columnStyles: { 0: { cellWidth: 38 } }, didParseCell: d => { if (d.section === 'body' && d.column.index === 2) { const r = subjArr[d.row.index].itemR; if (isFinite(r) && r < .3) d.cell.styles.textColor = COL.BE; } } });
+        para('Item-total r below 0.30 (red) means the area behaves differently from the rest. If "alpha if removed" is higher than the overall alpha, taking that area out would make the set of areas more consistent.', 7, GREY, true);
+        sub('Which areas best predict overall performance (correlation with total points)');
+        const tcor = subjArr.map(a => { const xs = [], ys = []; S.forEach(s => { const p = ptsOf(s, a.o.name); if (p !== null) { xs.push(p); ys.push(s.tot); } }); return { n: a.o.name, r: pearson(xs, ys) }; }).filter(q => isFinite(q.r)).sort((p, q) => q.r - p.r);
+        hbars(tcor.map(q => ({ label: q.n, frac: Math.max(0, q.r), color: NAVY, text: f(q.r, 2) })), 56);
+        if (K >= 3 && N >= 8) {
+            const C = nm.map(a => nm.map(b => a === b ? 1 : (() => { const xs = [], ys = []; S.forEach(s => { const p = ptsOf(s, a), q = ptsOf(s, b); if (p !== null && q !== null) { xs.push(p); ys.push(q); } }); return pearson(xs, ys); })()));
+            sub('Correlation heat-map between learning areas (numbered as in the league table)');
+            heat(['Learning area', ...nm.map((n, i) => String(i + 1))], nm.map((n, i) => `${i + 1}. ${trunc(n, 26)}`), C, corrColor, { fs: 6.5, lw: 56 });
+            const pairs = []; for (let i = 0; i < K; i++) for (let j = i + 1; j < K; j++) if (isFinite(C[i][j])) pairs.push({ r: C[i][j], a: nm[i], b: nm[j] }); pairs.sort((p, q) => q.r - p.r);
+            if (pairs.length) { sub('Most closely linked pairs (learners strong in one are strong in the other)'); table(['Area A', 'Area B', 'r'], pairs.slice(0, 6).map(p => [p.a, p.b, f(p.r, 2)]), { styles: { fontSize: 7.5, cellPadding: 1.5 } }); sub('Least linked pairs'); table(['Area A', 'Area B', 'r'], pairs.slice(-6).reverse().map(p => [p.a, p.b, f(p.r, 2)]), { styles: { fontSize: 7.5, cellPadding: 1.5 }, headStyles: { fillColor: COL.AE, textColor: [255, 255, 255], fontStyle: 'bold' } }); }
         }
 
-        doc.setFontSize(14);
-        doc.setFont(undefined, 'bold');
-        doc.setTextColor(46, 204, 113);
-        doc.text(' Top 3 Performing Learning Areas', 14, yPos);
-        
-        yPos += 10;
-        doc.setFontSize(9);
-        doc.setFont(undefined, 'normal');
-        doc.setTextColor(0, 0, 0);
+        // ================= 5. GENDER =================
+        section('Gender by Learning Area', 'Boys and girls compared in each area (Welch t-test, effect size Cohen d)', true);
+        if (boys.length && girls.length) {
+            table(['Learning area', 'Boys n', 'Girls n', 'Boys mean', 'Girls mean', 'Gap', 'p-value', 'Effect size', 'Significant?'],
+                subjArr.map(a => [a.o.name, a.o.M.length, a.o.F.length, f(a.gm, 2), f(a.gf, 2), a.gt ? sg(a.gm - a.gf) : '-', a.gt ? (a.gt.p < .001 ? '<0.001' : f(a.gt.p, 3)) : '-', a.gt ? `${f(a.gt.d, 2)} (${dLab(a.gt.d)})` : '-', a.gt ? (a.gt.p < .05 ? 'Yes' : 'No') : '-']),
+                { styles: { fontSize: 7.5, cellPadding: 1.6 }, columnStyles: { 0: { cellWidth: 40 } }, didParseCell: d => { if (d.section === 'body' && d.column.index === 8 && d.cell.raw === 'Yes') { d.cell.styles.textColor = COL.BE; d.cell.styles.fontStyle = 'bold'; } } });
+            sub('Gap by learning area (positive = boys ahead)');
+            hbars(subjArr.filter(a => isFinite(a.gm) && isFinite(a.gf)).map(a => ({ label: a.o.name, frac: Math.min(1, Math.abs(a.gm - a.gf) / 1.5), color: (a.gm - a.gf) >= 0 ? COL.ME : [199, 90, 160], text: `${sg(a.gm - a.gf)}${a.gt && a.gt.p < .05 ? ' *' : ''}` })), 56);
+            para('Blue = boys ahead, pink = girls ahead. * = statistically significant (p < 0.05). Gap = Boys minus Girls.', 7, GREY, true);
+            sub('ME+EE share by gender');
+            table(['Learning area', 'Boys at ME/EE', 'Girls at ME/EE', 'Boys at BE', 'Girls at BE'], subjArr.map(a => { const bm = S.filter(s => s.gender === 'M').map(s => s.subs.find(x => x.name === a.o.name)).filter(Boolean), gm2 = S.filter(s => s.gender === 'F').map(s => s.subs.find(x => x.name === a.o.name)).filter(Boolean); return [a.o.name, pc(bm.filter(x => x.lv === 'EE' || x.lv === 'ME').length, bm.length), pc(gm2.filter(x => x.lv === 'EE' || x.lv === 'ME').length, gm2.length), pc(bm.filter(x => x.lv === 'BE').length, bm.length), pc(gm2.filter(x => x.lv === 'BE').length, gm2.length)]; }), { styles: { fontSize: 7.5, cellPadding: 1.6 }, columnStyles: { 0: { cellWidth: 50 } } });
+            const lead = subjArr.filter(a => a.gm > a.gf).length; para(`Boys lead in ${lead} of ${K} learning areas; girls lead in ${K - lead}.`, 8.5);
+        } else para('Gender data is not available for both groups in this selection.', 9);
 
-        analytics.rankedSubjects.slice(0, 3).forEach((subject, index) => {
-            doc.setFont(undefined, 'bold');
-            doc.text(`${index + 1}. ${subject.name}`, 20, yPos);
-            doc.setFont(undefined, 'normal');
-            yPos += 5;
-            doc.text(`   Average: ${subject.avgPoints} points | Students: ${subject.count} | Highest: ${subject.highestScore}`, 20, yPos);
-            yPos += 8;
+        // ================= 6. CENTRES =================
+        section('Learning Areas by Centre', 'How every centre performs in every learning area', true);
+        if (cenArr.length > 1) {
+            const CM = cenArr.map(c => subjArr.map(a => mean(a.o.cen[c.name] || [])));
+            sub('Mean points per learning area by centre (colour = points)');
+            heat(['Centre', ...subjArr.map((a, i) => String(i + 1))], cenArr.map(c => trunc(c.name, 28)), CM, ptsColor, { fs: 7, lw: 50 });
+            para('Columns follow the league table: ' + subjArr.map((a, i) => `${i + 1} = ${a.o.name}`).join(', ') + '.', 7, GREY, true);
+            sub('Centre minus school mean (green = above the school, red = below)');
+            const CD = cenArr.map((c, i) => subjArr.map((a, j) => CM[i][j] - a.mean));
+            heat(['Centre', ...subjArr.map((a, i) => String(i + 1))], cenArr.map(c => trunc(c.name, 28)), CD, devColor, { fs: 7, lw: 50, fmt: v => sg(v) });
+            sub('Strongest and weakest centre in each learning area');
+            table(['Learning area', 'Strongest centre', 'Mean', 'Weakest centre', 'Mean', 'Spread', 'Centre effect'], subjArr.map((a, j) => { const v = cenArr.map((c, i) => ({ c: c.name, m: CM[i][j] })).filter(q => isFinite(q.m)).sort((p, q) => q.m - p.m); return v.length ? [a.o.name, v[0].c, f(v[0].m, 2), v[v.length - 1].c, f(v[v.length - 1].m, 2), f(v[0].m - v[v.length - 1].m, 2), isFinite(a.eta) ? f(a.eta * 100, 1) + '%' : '-'] : [a.o.name, '-', '-', '-', '-', '-', '-']; }), { styles: { fontSize: 7.3, cellPadding: 1.6 }, columnStyles: { 0: { cellWidth: 38 } } });
+            para('Centre effect = share of the variation in that area explained by which centre the learner sat at (eta squared).', 7, GREY, true);
+            sub('Centre ranking within each learning area');
+            const RK = cenArr.map((c, i) => subjArr.map((a, j) => { const order = CM.map((r, k) => ({ k, m: r[j] })).filter(q => isFinite(q.m)).sort((p, q) => q.m - p.m); const pos = order.findIndex(q => q.k === i); return pos < 0 ? NaN : pos + 1; }));
+            heat(['Centre', ...subjArr.map((a, i) => String(i + 1)), 'Mean rank'], cenArr.map(c => trunc(c.name, 28)), RK.map(r => [...r, mean(r.filter(isFinite))]), v => lerp(lerp(COL.EE, [255, 255, 255], .45), lerp(COL.BE, [255, 255, 255], .45), (v - 1) / Math.max(1, cenArr.length - 1)), { fs: 7, lw: 50, fmt: v => f(v, Number.isInteger(v) ? 0 : 1) });
+        } else para(`Only one centre in this selection (${cenArr[0] ? cenArr[0].name : '-'}), so there is no between-centre comparison.`, 9);
+
+        // ================= 8. DEEP DIVE =================
+        section('Learning Area Deep-Dive', 'One profile per learning area: statistics, point distribution, level mix, gender, centres and the learners at either end', true);
+        const strList = arr => arr.map(e => `${trunc(e.s.name, 22)} (${e.pts})`).join(', ') || '-';
+        subjArr.forEach((a, idx) => {
+            ensure(96);
+            doc.setFillColor(...bandColor(a.mean)); doc.roundedRect(M, y, CW, 7.5, 1.5, 1.5, 'F');
+            txt(`${idx + 1}. ${a.o.name}${a.o.code ? ' (' + a.o.code + ')' : ''}`, M + 3, y + 5.2, 10, true, [255, 255, 255]); txt(`mean ${f(a.mean, 2)} / ${MAXP}  -  rank ${idx + 1} of ${K}`, M + CW - 3, y + 5.2, 8.5, true, [255, 255, 255], { align: 'right' });
+            y += 11;
+            const kv = [['Learners', a.n], ['Mean (95% CI)', `${f(a.mean, 2)} (${f(a.mean - a.ci, 2)}-${f(a.mean + a.ci, 2)})`], ['Median (Q1-Q3)', `${f(a.med, 1)} (${f(a.q1, 1)}-${f(a.q3, 1)})`], ['Std dev / CV', `${f(a.sd, 2)} / ${f(a.cv, 0)}%`], ['Range', `${a.min} to ${a.max}`], ['At ME or EE', pc(a.o.lv.EE + a.o.lv.ME, a.n)],
+                ['Difficulty', f(a.diff * 100, 0) + '%'], ['Discrimination', f(a.disc, 2)], ['Item-total r', f(a.itemR, 2)], ['Boys / Girls', `${f(a.gm, 2)} / ${f(a.gf, 2)}`], ['Gender effect', a.gt ? `d = ${f(a.gt.d, 2)} (${dLab(a.gt.d)})` : '-'], ['Relative strength', sg(a.rel)]];
+            kv.forEach((r, i) => { const cx = M + (i % 3) * 33, cy = y + 1 + Math.floor(i / 3) * 7.2; txt(r[0], cx, cy, 6.5, false, GREY); txt(r[1], cx, cy + 3.4, 7.8, true, [30, 30, 30]); });
+            miniHist(M + 102, y - 1, CW - 102, 27, pv.map(p => a.o.freq[p] || 0), pv.map(p => LEVEL[p] || String(p)), pv.map(p => bandColor(p)));
+            y += 32;
+            stackRow('Level mix', a.o.lv8, a.n, 20); y += 1;
+            const es = a.o.ents.slice().sort((p, q) => q.pts - p.pts || p.s.rank - q.s.rank);
+            para(`Top 5: ${strList(es.slice(0, 5))}`, 7.5, [30, 110, 70]);
+            para(`Bottom 5: ${strList(es.slice(-5).reverse())}`, 7.5, [170, 50, 50]);
+            const atBE = es.filter(e => bandOfPts(e.pts) === 'BE'); para(`At BE (${atBE.length}): ${atBE.length ? strList(atBE.slice(0, 12)) + (atBE.length > 12 ? ` ... and ${atBE.length - 12} more` : '') : 'none'}`, 7.5, [90, 90, 90]);
+            const cm = Object.keys(a.o.cen).map(c => [c, mean(a.o.cen[c])]).sort((p, q) => q[1] - p[1]); if (cm.length > 1) para(`By centre: ${cm.map(c => `${trunc(c[0], 18)} ${f(c[1], 2)}`).join('  |  ')}`, 7.5, [90, 90, 90]);
+            y += 4;
         });
 
-        yPos += 5;
-        doc.setFontSize(14);
-        doc.setFont(undefined, 'bold');
-        doc.setTextColor(231, 76, 60);
-        doc.text(' Bottom 3 Performing Learning Areas', 14, yPos);
-        
-        yPos += 10;
-        doc.setFontSize(9);
-        doc.setFont(undefined, 'normal');
-        doc.setTextColor(0, 0, 0);
+        // ================= 9. INTERVENTION =================
+        section('Intervention Planning by Learning Area', 'Where to focus teaching time, who needs support and who can be stretched', true);
+        const load = subjArr.map(a => ({ a, be: a.o.lv.BE, ae: a.o.lv.AE, score: a.o.lv.BE * 2 + a.o.lv.AE })).sort((p, q) => q.score - p.score);
+        sub('Priority by learning area (learners at BE x2 + AE)');
+        hbars(load.map(l => ({ label: l.a.o.name, frac: l.score / (load[0].score || 1), color: COL.BE, text: `${l.be} BE + ${l.ae} AE` })), 56);
+        table(['Priority', 'Learning area', 'Mean', 'BE learners', 'AE learners', 'Boys at BE/AE', 'Girls at BE/AE', 'Points to lift for ME'],
+            load.map((l, i) => { const lo = l.a.o.ents.filter(e => bandOfPts(e.pts) === 'AE' || bandOfPts(e.pts) === 'BE'); return [i + 1, l.a.o.name, f(l.a.mean, 2), l.be, l.ae, lo.filter(e => e.s.gender === 'M').length, lo.filter(e => e.s.gender === 'F').length, lo.reduce((p, e) => p + Math.max(0, 5 - e.pts), 0)]; }),
+            { styles: { fontSize: 7.5, cellPadding: 1.6 }, columnStyles: { 0: { cellWidth: 14 }, 1: { cellWidth: 40 } } });
+        para('Points to lift for ME = total extra points needed for every AE/BE learner in that area to reach 5 points (ME2).', 7, GREY, true);
+        sub('Learners at BE, by learning area');
+        subjArr.forEach(a => { const l = a.o.ents.filter(e => bandOfPts(e.pts) === 'BE').sort((p, q) => p.pts - q.pts); if (l.length) para(`${a.o.name} (${l.length}): ${l.slice(0, 25).map(e => `${trunc(e.s.name, 20)} ${e.pts}`).join(', ')}${l.length > 25 ? ` ... +${l.length - 25} more` : ''}`, 7.3, [70, 70, 70]); });
+        sub('Closest to Meeting expectation - AE1 (4 points) learners, by learning area');
+        subjArr.forEach(a => { const l = a.o.ents.filter(e => Math.round(e.pts) === 4).sort((p, q) => p.s.rank - q.s.rank); if (l.length) para(`${a.o.name} (${l.length}): ${l.slice(0, 20).map(e => trunc(e.s.name, 20)).join(', ')}${l.length > 20 ? ` ... +${l.length - 20} more` : ''}`, 7.3, [70, 70, 70]); });
+        sub('Stretch and enrichment - EE1 (8 points) learners, by learning area');
+        subjArr.forEach(a => { const l = a.o.ents.filter(e => Math.round(e.pts) >= MAXP).sort((p, q) => p.s.rank - q.s.rank); if (l.length) para(`${a.o.name} (${l.length}): ${l.slice(0, 20).map(e => trunc(e.s.name, 20)).join(', ')}${l.length > 20 ? ` ... +${l.length - 20} more` : ''}`, 7.3, [30, 110, 70]); });
+        sub('Learners whose weakest / strongest area it is');
+        const cb = {}, cw = {}; S.forEach(s => { cb[s.best.name] = (cb[s.best.name] || 0) + 1; cw[s.worst.name] = (cw[s.worst.name] || 0) + 1; });
+        table(['Learning area', 'Learners whose BEST area it is', 'Learners whose WEAKEST area it is'], subjArr.map(a => [a.o.name, `${cb[a.o.name] || 0} (${pc(cb[a.o.name] || 0, N)})`, `${cw[a.o.name] || 0} (${pc(cw[a.o.name] || 0, N)})`]), { styles: { fontSize: 7.5, cellPadding: 1.6 }, columnStyles: { 0: { cellWidth: 56 } } });
+        para('Ties are counted for the first area reached in the learner\'s result order.', 7, GREY, true);
 
-        analytics.rankedSubjects.slice(-3).reverse().forEach((subject, index) => {
-            doc.setFont(undefined, 'bold');
-            doc.text(`${index + 1}. ${subject.name}`, 20, yPos);
-            doc.setFont(undefined, 'normal');
-            yPos += 5;
-            doc.text(`   Average: ${subject.avgPoints} points | Students: ${subject.count} | Lowest: ${subject.lowestScore}`, 20, yPos);
-            yPos += 8;
-        });
-
-        // ========== PAGES 3+: DETAILED SUBJECT ANALYSIS ==========
-        for (const subject of analytics.rankedSubjects) {
-            doc.addPage();
-            await addPDFHeader(doc, 'Learning Areas Performance Analytics Report');
-            yPos = 45;
-
-            // Subject header
-            doc.setFillColor(41, 128, 185);
-            doc.rect(14, yPos, 182, 10, 'F');
-            doc.setTextColor(255, 255, 255);
-            doc.setFontSize(14);
-            doc.setFont(undefined, 'bold');
-            doc.text(subject.name.toUpperCase(), 16, yPos + 7);
-            
-            yPos += 15;
-
-            // Subject statistics
-            doc.setTextColor(0, 0, 0);
-            doc.setFontSize(11);
-            doc.setFont(undefined, 'bold');
-            doc.text('Performance Statistics', 14, yPos);
-            
-            yPos += 8;
-            doc.setFontSize(9);
-            doc.setFont(undefined, 'normal');
-
-            doc.setFillColor(245, 247, 250);
-            doc.roundedRect(14, yPos, 182, 40, 3, 3, 'F');
-            
-            yPos += 8;
-            const subjectStats = [
-                ['Subject Code:', subject.code || 'N/A'],
-                ['Total Students:', String(subject.count)],
-                ['Average Points:', `${subject.avgPoints} / 12`],
-                ['Highest Score:', String(subject.highestScore)],
-                ['Lowest Score:', String(subject.lowestScore)],
-                ['Point Range:', String(subject.highestScore - subject.lowestScore)]
-            ];
-
-            subjectStats.forEach(([label, value]) => {
-                doc.setFont(undefined, 'bold');
-                doc.text(label, 20, yPos);
-                doc.setFont(undefined, 'normal');
-                doc.text(value, 80, yPos);
-                yPos += 6;
-            });
-
-            yPos += 5;
-// In the detailed subject analysis section, replace the performance level breakdown with:
-
-// Performance level breakdown
-doc.setFontSize(11);
-doc.setFont(undefined, 'bold');
-doc.text('Performance Level Breakdown', 14, yPos);
-
-yPos += 8;
-doc.setFontSize(9);
-
-if (Object.keys(subject.performanceLevels).length === 0) {
-    doc.setFont(undefined, 'italic');
-    doc.setTextColor(100, 100, 100);
-    doc.text('No performance level data available for this subject.', 20, yPos);
-    yPos += 10;
-} else {
-    // Sort by count descending
-    const sortedSubjectLevels = Object.entries(subject.performanceLevels)
-        .sort((a, b) => b[1] - a[1]);
-    
-    sortedSubjectLevels.forEach(([level, count]) => {
-        const percentage = ((count / subject.count) * 100).toFixed(1);
-        const color = getPerformanceLevelColor(level);
-        
-        doc.setFont(undefined, 'bold');
-        doc.setTextColor(color[0], color[1], color[2]);
-        doc.text('●', 20, yPos);
-        doc.setTextColor(0, 0, 0);
-        doc.text(`${level}:`, 25, yPos);
-        doc.setFont(undefined, 'normal');
-        doc.text(`${count} students (${percentage}%)`, 90, yPos);
-        yPos += 7;
-    });
-}
-
-            yPos += 5;
-
-            // Top performers in this subject
-            doc.setFontSize(11);
-            doc.setFont(undefined, 'bold');
-            doc.setTextColor(46, 204, 113);
-            doc.text(`Top 10 Students in ${subject.name}`, 14, yPos);
-            
-            yPos += 8;
-
-            const topStudentsData = subject.students.slice(0, 10).map((student, index) => [
-                String(index + 1),
-                student.name,
-                String(student.points),
-                student.performanceLevel,
-                student.centre || 'N/A'
-            ]);
-
-            doc.autoTable({
-                head: [['Rank', 'Student Name', 'Points', 'Performance', 'Centre']],
-                body: topStudentsData,
-                startY: yPos,
-                styles: {
-                    fontSize: 8,
-                    cellPadding: 2
-                },
-                headStyles: {
-                    fillColor: [46, 204, 113],
-                    textColor: [255, 255, 255],
-                    fontStyle: 'bold'
-                },
-                columnStyles: {
-                    0: { cellWidth: 15, halign: 'center' },
-                    1: { cellWidth: 60 },
-                    2: { cellWidth: 20, halign: 'center' },
-                    3: { cellWidth: 45 },
-                    4: { cellWidth: 42 }
-                }
-            });
-
-            yPos = doc.lastAutoTable.finalY + 10;
-
-            // Students needing improvement
-            if (yPos > 220) {
-                doc.addPage();
-                await addPDFHeader(doc, 'Learning Areas Performance Analytics Report');
-                yPos = 45;
-            }
-
-            doc.setFontSize(11);
-            doc.setFont(undefined, 'bold');
-            doc.setTextColor(231, 76, 60);
-            doc.text(`Students Needing Support in ${subject.name}`, 14, yPos);
-            
-            yPos += 8;
-
-            const needingSupportData = subject.students
-                .filter(s => s.points < 6)
-                .slice(0, 10)
-                .map((student, index) => [
-                    String(index + 1),
-                    student.name,
-                    String(student.points),
-                    student.performanceLevel,
-                    student.centre || 'N/A'
-                ]);
-
-            if (needingSupportData.length > 0) {
-                doc.autoTable({
-                    head: [['#', 'Student Name', 'Points', 'Performance', 'Centre']],
-                    body: needingSupportData,
-                    startY: yPos,
-                    styles: {
-                        fontSize: 8,
-                        cellPadding: 2
-                    },
-                    headStyles: {
-                        fillColor: [231, 76, 60],
-                        textColor: [255, 255, 255],
-                        fontStyle: 'bold'
-                    },
-                    columnStyles: {
-                        0: { cellWidth: 15, halign: 'center' },
-                        1: { cellWidth: 60 },
-                        2: { cellWidth: 20, halign: 'center' },
-                        3: { cellWidth: 45 },
-                        4: { cellWidth: 42 }
-                    }
-                });
-            } else {
-                doc.setFont(undefined, 'normal');
-                doc.setFontSize(9);
-                doc.setTextColor(100, 100, 100);
-                doc.text('✓ All students are performing satisfactorily (6+ points)', 20, yPos);
+        // ================= 10. YEAR ON YEAR =================
+        if (prev.length) {
+            section('Year-on-Year by Learning Area', 'Current records against other assessment years available in the portal (all records of each year)', true);
+            const yrs = [{ year: yr || 'Current', recs: allRecords.length ? allRecords : filteredRecords }, ...prev].map(q => ({ year: q.year, st: mkStudents(q.recs) })).filter(q => q.st.length).sort((a, b) => String(a.year).localeCompare(String(b.year)));
+            const allN = Array.from(new Set([].concat.apply([], yrs.map(z => z.st.reduce((a, s) => a.concat(s.subs.map(x => x.name)), [])))));
+            const YM = allN.map(n => yrs.map(z => mean(z.st.map(s => ptsOf(s, n)).filter(v => v !== null))));
+            heat(['Learning area', ...yrs.map(z => String(z.year))], allN.map(n => trunc(n, 30)), YM, ptsColor, { fs: 7.5, lw: 56 });
+            sub('Share of results at ME or EE by year');
+            table(['Learning area', ...yrs.map(z => String(z.year))], allN.map(n => [trunc(n, 30), ...yrs.map(z => { const xs = z.st.map(s => s.subs.find(x => x.name === n)).filter(Boolean); return xs.length ? pc(xs.filter(x => x.lv === 'EE' || x.lv === 'ME').length, xs.length) : '-'; })]), { styles: { fontSize: 7.5, cellPadding: 1.6, halign: 'center' }, columnStyles: { 0: { halign: 'left', cellWidth: 56 } } });
+            if (yrs.length > 1) {
+                sub('Change from the previous year (mean points)');
+                const ch = allN.map((n, i) => ({ n, d: YM[i][yrs.length - 1] - YM[i][yrs.length - 2] })).filter(q => isFinite(q.d)).sort((a, b) => b.d - a.d);
+                hbars(ch.map(q => ({ label: q.n, frac: Math.min(1, Math.abs(q.d) / 1.5), color: q.d >= 0 ? COL.EE : COL.BE, text: sg(q.d) })), 56);
+                if (ch.length) para(`Biggest improvement: ${ch[0].n} (${sg(ch[0].d)}). Biggest decline: ${ch[ch.length - 1].n} (${sg(ch[ch.length - 1].d)}).`, 8.5);
             }
         }
 
-        // Add page numbers
+        // ================= LEARNER ROSTERS PER AREA =================
+        section('Complete Roster per Learning Area', 'Every learner ranked within each learning area (ties share a rank). Level colour = band', true);
+        subjArr.forEach(a => {
+            const es = a.o.ents.slice().sort((p, q) => q.pts - p.pts || p.s.name.localeCompare(q.s.name));
+            let rk = 0; es.forEach((e, i) => { rk = i > 0 && e.pts === es[i - 1].pts ? rk : i + 1; e.ar = rk; });
+            ensure(40); txt(`${a.o.name}${a.o.code ? ' (' + a.o.code + ')' : ''} - ${a.n} learners, mean ${f(a.mean, 2)}`, M, y, 9, true, bandColor(a.mean)); y += 3;
+            table(['Rank', 'Assessment no.', 'Name', 'Sex', 'Centre', 'Points', 'Level', 'Learner avg', 'vs own avg'], es.map(e => [e.ar, e.s.asm, trunc(e.s.name, 28), e.s.gender, trunc(e.s.centre, 20), e.pts, e.s.subs.find(x => x.name === a.o.name).lv8, f(e.s.avg, 2), sg(e.pts - e.s.avg, 1)]),
+                { styles: { fontSize: 6.8, cellPadding: 1.2 }, headStyles: { fillColor: bandColor(a.mean), textColor: [255, 255, 255], fontStyle: 'bold' }, columnStyles: { 0: { cellWidth: 10 }, 1: { cellWidth: 24 }, 3: { cellWidth: 8 }, 5: { cellWidth: 12 }, 6: { cellWidth: 12 }, 7: { cellWidth: 18 }, 8: { cellWidth: 17 } },
+                  didParseCell: d => { if (d.section === 'body' && d.column.index === 6) { d.cell.styles.textColor = COL8[d.cell.raw]; d.cell.styles.fontStyle = 'bold'; } if (d.section === 'body' && d.column.index === 8) { d.cell.styles.textColor = String(d.cell.raw).startsWith('-') ? COL.BE : String(d.cell.raw).startsWith('+') ? COL.EE : [90, 90, 90]; } } });
+        });
+
+        // ================= 11. METHODOLOGY =================
+        section('Methodology and Glossary', 'How every number in this report was produced', false);
+        table(['Term', 'Definition'], [
+            ['Scope', 'Learners currently shown in the portal after filters. Year comparison uses all records of each other year.'],
+            ['Points and bands', 'Each learning area earns 1 to 8 points: EE1 = 8, EE2 = 7, ME1 = 6, ME2 = 5, AE1 = 4, AE2 = 3, BE1 = 2, BE2 = 1. EE = 7-8, ME = 5-6, AE = 3-4, BE = 1-2.'],
+            ['Difficulty', 'Share of the maximum points not reached on average: (1 - mean / maximum).'],
+            ['Relative strength', 'Mean of (learner\'s points in the area minus that learner\'s own average). Shows whether learners do better or worse here than in their other areas, independent of ability.'],
+            ['Discrimination', 'Mean points of the top 27% of learners (by total) minus the bottom 27%. Higher = separates ability better.'],
+            ['Item-total r', 'Correlation between an area and the sum of all other areas for learners with complete records.'],
+            ['Cronbach alpha', 'Internal consistency of the learning areas as one scale (0.7 acceptable, 0.8 good, 0.9 excellent). "Alpha if removed" recomputes it without that area.'],
+            ['95% CI of mean', 'Mean plus or minus 1.96 x SD / sqrt(n): the range the true mean is likely to fall in.'],
+            ['Skewness', 'Shape measure. 0 = symmetric; positive = bunched low with a tail of high scorers; negative = bunched high.'],
+            ['Welch t-test / Cohen d', 'Compares boys and girls. p < 0.05 = significant (normal approximation). d: 0.2 small, 0.5 medium, 0.8 large.'],
+            ['Centre effect (eta squared)', 'Share of variation in an area explained by centre membership.'],
+            ['Correlation (r)', 'Pearson correlation between learners\' points in two areas; needs at least 5 learners with both.']
+        ], { styles: { fontSize: 7.5, cellPadding: 1.6 }, columnStyles: { 0: { cellWidth: 44, fontStyle: 'bold' } } });
+        sub('CBE grading scale (raw mark to level and points)');
+        table(['Score range', 'Level', 'Points', 'Meaning'], [['90 - 100', 'EE1', '8.0', 'Exceeding Expectation (Highest)'], ['75 - 89.9', 'EE2', '7.0', 'Exceeding Expectation'], ['58 - 74.9', 'ME1', '6.0', 'Meeting Expectation (Upper)'], ['41 - 57.9', 'ME2', '5.0', 'Meeting Expectation (Lower)'], ['31 - 40.9', 'AE1', '4.0', 'Approaching Expectation'], ['21 - 30.9', 'AE2', '3.0', 'Approaching Expectation'], ['11 - 20.9', 'BE1', '2.0', 'Below Expectation'], ['1 - 10.9', 'BE2', '1.0', 'Below Expectation']],
+            { styles: { fontSize: 8, cellPadding: 1.8 }, didParseCell: d => { if (d.section === 'body' && d.column.index === 1) { d.cell.styles.textColor = COL[String(d.cell.raw).slice(0, 2)]; d.cell.styles.fontStyle = 'bold'; } } });
+
+        // ---------- contents page, headers, footers ----------
+        doc.setPage(1); let ty = tocY;
+        toc.forEach(e => { txt(e.t, M + 2, ty, 9.5, false, [40, 40, 40]); doc.setDrawColor(210, 215, 225); doc.setLineWidth(.2); doc.setLineDashPattern([.6, 1.2], 0); doc.line(M + 2 + doc.getTextWidth(e.t) + 2, ty - .6, PW - M - 8, ty - .6); doc.setLineDashPattern([], 0); txt(e.p, PW - M, ty, 9.5, true, NAVY, { align: 'right' }); ty += 6.6; });
         const totalPages = doc.internal.getNumberOfPages();
         for (let i = 1; i <= totalPages; i++) {
             doc.setPage(i);
+            if (i > 1) { doc.setFillColor(41, 128, 185); doc.rect(0, 0, PW, 10, 'F'); txt(`KANYADET PRIMARY & JUNIOR SCHOOL  |  KJSEA Learning Areas Performance Report${yr ? '  |  ' + yr : ''}`, M, 6.6, 8.5, true, [255, 255, 255]); }
             addPDFFooter(doc, i, totalPages);
         }
 
-        doc.save(`Learning_Areas_Analytics_Report_${new Date().toISOString().split('T')[0]}.pdf`);
-        
-        showStatus('✅ Learning Areas report generated successfully!', 'success');
+        doc.save(`KJSEA_Learning_Areas_Report_${new Date().toISOString().split('T')[0]}.pdf`);
+        showStatus(`✅ Learning Areas report generated (${totalPages} pages)!`, 'success');
     } catch (error) {
         console.error(error);
         showStatus('❌ Error generating report: ' + error.message, 'error');
