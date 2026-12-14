@@ -293,7 +293,7 @@ function enrollmentPageStyles(){
     .em-count{margin-left:auto;font-size:.78rem;color:var(--text2)}
     .em-card{border:1px solid var(--border);border-radius:var(--em-r);background:var(--surface)}
     .em-table{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed}
-    .em-table th:nth-child(1){width:24%}.em-table th:nth-child(2){width:13%}.em-table th:nth-child(3){width:19%}.em-table th:nth-child(4){width:13%}.em-table th:nth-child(5){width:11%}.em-table th:nth-child(6){width:120px}.em-table th:nth-child(7){width:200px}
+    .em-table th:nth-child(1){width:24%}.em-table th:nth-child(2){width:13%}.em-table th:nth-child(3){width:19%}.em-table th:nth-child(4){width:18%}.em-table th:nth-child(5){width:26%}.em-table th:nth-child(6){width:120px}.em-table th:nth-child(7){width:200px}
     .em-table tbody tr.em-row-click{cursor:pointer}
     .em-table th{position:sticky;top:0;z-index:1;padding:11px 14px;background:var(--surface2);border-bottom:1px solid var(--border);color:var(--text2);font-size:.7rem;font-weight:700;letter-spacing:.07em;text-align:left;text-transform:uppercase;white-space:nowrap}
     .em-table th:first-child{border-top-left-radius:var(--em-r)}.em-table th:last-child{border-top-right-radius:var(--em-r);text-align:right}
