@@ -1141,6 +1141,55 @@ window.kkReadRole = async function (u) {
     </script>
 
 <script src="https://kanyadet-school-admin.web.app/js/intergratedAuthLoginTracker copy.js"></script>
+<script id="kk-onetap">
+/* ---------- Google One Tap (google-one-tap.js) ----------
+   One Tap only hands back a Google ID token; it does not sign anyone in. We exchange the token for a
+   real Firebase session, after which this page's normal onAuthStateChanged flow takes over unchanged:
+   privacy-consent gate -> staff/admin role check -> results. So One Tap is held to exactly the same
+   rules as the Google button. The prompt is held back until Firebase confirms there is no session. */
+(function(){
+  if(window.self!==window.top)return;   /* embedded in the Results Portal: the portal handles sign-in and shares its session */
+  var tap=null,pending;                  /* pending = session state reported before One Tap finished loading */
+  function note(t){try{if(typeof showNotification==='function')showNotification(t,'error');else console.warn('[OneTap]',t);}catch(e){}}
+  function signal(signedIn){
+    if(!tap){pending=signedIn;return;}
+    try{if(signedIn)tap.notifySignedIn();else tap.notifySignedOut();}catch(e){}
+  }
+  function onProfile(p){
+    var idToken=p&&p.raw&&p.raw.credential;
+    if(!idToken||!window.firebase)return;
+    if(!p.emailVerified){note('Your Google email is not verified, so it cannot be used to sign in.');return;}
+    firebase.auth().signInWithCredential(firebase.auth.GoogleAuthProvider.credential(idToken)).catch(function(e){
+      if(e&&e.code==='auth/consent-required')return;   /* they declined the privacy notice: nothing to report */
+      note('Google sign-in failed: '+String((e&&e.message)||e).replace('Firebase: ',''));
+    });
+  }
+  async function init(){
+    var bases=[];
+    try{bases.push(new URL('../js/',location.href).href);}catch(e){}
+    bases.push('https://kanyadet-school-admin.web.app/js/');
+    for(var i=0;i<bases.length;i++){
+      try{
+        var m=await Promise.all([import(bases[i]+'google-one-tap.js'),import(bases[i]+'config.js')]);
+        tap=new m[0].GoogleOneTap({
+          clientId:m[1].GOOGLE_CLIENT_ID,
+          deferAutoPromptUntilSignal:true,          /* wait until Firebase confirms there is no session */
+          onSuccess:onProfile,
+          onUnavailable:function(){},               /* the Google button still works */
+          onSuppressed:function(r){console.log('[OneTap] suppressed:',r);},
+          onError:function(e){console.warn('[OneTap]',e);},
+          debug:false
+        });
+        await tap.init();
+        if(pending!==undefined)signal(pending);
+        return;
+      }catch(e){tap=null;console.warn('[OneTap] could not load from',bases[i],(e&&e.message)||e);}
+    }
+  }
+  try{if(window.firebase&&firebase.auth)firebase.auth().onAuthStateChanged(function(u){signal(!!u);});}catch(e){}
+  setTimeout(init,0);
+})();
+</script>
 <script id="kk-js">
 /* ===== KK Console — dashboard, tools, compact view and access guard (KJSEA / KPSEA admin) ===== */
 (function(){
