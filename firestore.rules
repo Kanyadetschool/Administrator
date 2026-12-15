@@ -170,6 +170,29 @@ service cloud.firestore {
         (resource.data.uid == request.auth.uid || isAdvancedAdmin());
     }
 
+    // New-device sign-in alerts (written by Results-portal.html when an unrecorded device signs in to an
+    // account already used elsewhere). One doc per device, id = {uid}_{deviceId}, so it can't be repeated or
+    // spoofed for someone else. Signed-in users may only ADD their own strictly shaped alert; Advanced Admins
+    // read them (live toast + welcome screen) and clear old ones; nobody edits.
+    // The device record itself lives on users/{uid}.knownDevices, which the existing users update rule already
+    // lets a person write on their own doc (it is not one of the self-locked fields).
+    match /deviceAlerts/{alertId} {
+      allow create: if request.auth != null &&
+                       request.resource.data.keys().hasOnly(['uid', 'name', 'email', 'device', 'deviceId', 'ts', 'ref']) &&
+                       request.resource.data.keys().hasAll(['uid', 'name', 'device', 'deviceId', 'ts']) &&
+                       request.resource.data.uid == request.auth.uid &&
+                       request.resource.data.deviceId is string &&
+                       request.resource.data.deviceId.size() > 0 && request.resource.data.deviceId.size() <= 60 &&
+                       alertId == request.auth.uid + '_' + request.resource.data.deviceId &&
+                       request.resource.data.name is string && request.resource.data.name.size() <= 80 &&
+                       request.resource.data.get('email', '') is string && request.resource.data.get('email', '').size() <= 120 &&
+                       request.resource.data.device is string && request.resource.data.device.size() <= 120 &&
+                       request.resource.data.ts is number &&
+                       request.resource.data.get('ref', '') is string && request.resource.data.get('ref', '').size() <= 40;
+      allow read, delete: if request.auth != null && isAdvancedAdmin();
+      allow update: if false;
+    }
+
     match /nameVerificationRegisters/{regId} {
       allow read: if request.auth != null &&
         (isAnyAdmin() ||
