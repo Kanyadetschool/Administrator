@@ -87,11 +87,11 @@ function gradeShort(value){
   return match ? match[0].replace(/\s+/g, ' ').trim() : '';
 }
 
-function studentCertificateCandidates(name, grade){
-  const cleanName = String(name || '').trim();
-  if(!cleanName) return [];
-  const base = `./Report-Cards/student_pdf/${encodeURIComponent(String(grade || '').trim())}/${encodeURIComponent(cleanName)}`;
-  return [`${base}.pdf`, `${base}.PDF`];
+// Birth certificate PDF = ./Report-Cards/student_pdf/<Assessment No>.pdf (no class folders)
+function studentCertificateCandidates(assessmentNo){
+  const no = String(assessmentNo || '').trim();
+  if(!no) return [];
+  return [`./Report-Cards/student_pdf/${encodeURIComponent(no)}.pdf`];
 }
 
 function normaliseDob(value){
@@ -743,7 +743,7 @@ export async function mountHomeContacts(area, options){
 
   async function findBirthCertificate(student){
     let lastError = null;
-    for(const url of studentCertificateCandidates(student.name, student.grade)){
+    for(const url of studentCertificateCandidates(student.assessmentNo)){
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 10000);
       try{

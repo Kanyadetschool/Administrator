@@ -418,7 +418,7 @@ function enrollmentPageStyles(){
 
 
 
-// Birth certificate PDFs live at Report-Cards/student_pdf/<Grade>/<Name>.pdf (same lookup Home Contacts uses).
+// Birth certificate PDF = Report-Cards/student_pdf/<Assessment No>.pdf (same lookup Home Contacts uses).
 const enrollmentCertCache = new Map();   // cacheKey -> {url} | {url:'', error}
 const enrollmentCertPending = new Map(); // cacheKey -> Promise
 function enrollmentCertShortGrade(value){
@@ -426,11 +426,9 @@ function enrollmentCertShortGrade(value){
   return match ? match[0].replace(/\s+/g, ' ').trim() : '';
 }
 function enrollmentCertCandidates(row){
-  const name = String(row['Official Student Name'] || row.Name || '').trim();
-  const grade = enrollmentCertShortGrade(row.Grade || row.Class);
-  if(!name || !grade) return [];
-  const base = `./Report-Cards/student_pdf/${encodeURIComponent(grade)}/${encodeURIComponent(name)}`;
-  return [`${base}.pdf`, `${base}.PDF`];
+  const no = String(row['Assessment No'] || row.assessmentNo || '').trim();
+  if(!no) return [];
+  return [`./Report-Cards/student_pdf/${encodeURIComponent(no)}.pdf`];
 }
 function enrollmentCertKey(row){
   return enrollmentCertCandidates(row)[0] || '';
@@ -1567,7 +1565,7 @@ export async function renderEnrollmentManager(container, options){
         <label>Date of birth (optional)<input id="enrollment-add-dob" type="date"></label>
         <label>Parent / guardian name (optional)<input id="enrollment-add-guardian" maxlength="120"></label>
         <label>Parent / guardian phone (optional)<input id="enrollment-add-phone" maxlength="40" type="tel"></label>
-        <label>Photo URL or hosted path (optional)<input id="enrollment-add-photo" maxlength="500" placeholder="./Report-Cards/student_images/Grade 3/NAME.jpg"></label>
+        <label>Photo URL or hosted path (optional)<input id="enrollment-add-photo" maxlength="500" placeholder="./Report-Cards/student_images/2026001.jpg"></label>
       </div>
       <p style="font-size:12px;color:#666;text-align:left">Photo files remain in the existing hosted image folders; enter their URL/path here. This adds an enrollment profile only and does not create exam results.</p>`,
       width: 760,
@@ -1602,7 +1600,7 @@ export async function renderEnrollmentManager(container, options){
             : 'A learner with this Assessment No is already enrolled. Refresh and edit the existing learner instead.');
         }
         if(value('enrollment-add-photo') && !student.photoPath){
-          return invalid('Photo must be an HTTPS URL or a hosted relative path such as ./Report-Cards/student_images/Grade 3/name.jpg.');
+          return invalid('Photo must be an HTTPS URL or a hosted relative path such as ./Report-Cards/student_images/2026001.jpg.');
         }
         if(student.guardianPhone && !/^\+?\d{9,13}$/.test(student.guardianPhone)){
           return invalid('Enter a guardian phone using 9–13 digits, optionally prefixed by +.');
