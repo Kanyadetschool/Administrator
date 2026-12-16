@@ -594,6 +594,20 @@ export async function mountHomeContacts(area, options){
   let showingIds = new Set();
   let pageSize = 25;
   let currentPage = 1;
+  /* Learner photo = ./Report-Cards/student_images/<Assessment No>.jpg (no name lookup, no retries).
+     Resolves to '' when the file is missing so the initials / default.jpg show instead. */
+  function findLearnerPhoto(student){
+    const no = String(student.assessmentNo || '').trim();
+    if(!no) return Promise.resolve('');
+    const url = `./Report-Cards/student_images/${encodeURIComponent(no)}.jpg`;
+    return new Promise(resolve => {
+      const image = new Image();
+      image.onload = () => resolve(url);
+      image.onerror = () => resolve('');
+      image.src = url;
+    });
+  }
+
   const photoCache = new Map();
   const pdfPhotoCache = new Map();
   const birthCertCache = new Map();
@@ -982,8 +996,8 @@ export async function mountHomeContacts(area, options){
       pdfViewerImage.onerror = null;
       pdfViewerImage.src = './Report-Cards/student_images/default.jpg';
     };
-    if(loadPhoto){
-      Promise.resolve(loadPhoto(student.name, student.grade)).then(src => {
+    {
+      Promise.resolve(findLearnerPhoto(student)).then(src => {
         if(src && viewerCurrentStudent && viewerCurrentStudent.key === student.key){
           pdfViewerImage.src = src;
         }
@@ -1785,9 +1799,9 @@ export async function mountHomeContacts(area, options){
       }
       const cachedPhoto = photoCache.get(student.key);
       if(cachedPhoto) applyPhoto(student, cachedPhoto);
-      else if(loadPhoto && !photoPending.has(student.key)){
+      else if(!photoPending.has(student.key)){
         photoPending.add(student.key);
-        Promise.resolve().then(() => loadPhoto(student.name, student.grade)).then(src => {
+        Promise.resolve().then(() => findLearnerPhoto(student)).then(src => {
           photoCache.set(student.key, src || '');
           if(src) applyPhoto(student, src);
         }).catch(error => {
@@ -2216,13 +2230,12 @@ export async function mountHomeContacts(area, options){
       const schoolLogo = await pdfSchoolLogoDataUrl();
       for(let start = 0; start < rows.length; start += 8){
         await Promise.all(rows.slice(start, start + 8).map(async student => {
-          if(!loadPhoto) return;
           try{
             const src = photoCache.has(student.key)
               ? photoCache.get(student.key)
-              : await loadPhoto(student.name, student.grade);
+              : await findLearnerPhoto(student);
             if(src) photoCache.set(student.key, src);
-            photos.set(student.key, await pdfPhotoDataUrl(src));
+            photos.set(student.key, src ? await pdfPhotoDataUrl(src) : null);
           }catch(error){
             console.warn(`Could not load photo for ${student.name}:`, error);
             photos.set(student.key, null);

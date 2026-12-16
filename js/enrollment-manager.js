@@ -103,29 +103,13 @@ function enrollmentAgeText(value){
   return `${years} yrs${months ? ` ${months} mths` : ''}`;
 }
 
+// Photos are looked up by ASSESSMENT NO only: ./Report-Cards/student_images/<Assessment No>.jpg
 function enrollmentPhotoCandidates(row){
   const explicit = enrollmentPhotoPath(row.photoPath || row.photoUrl);
-  const name = String(row['Official Student Name'] || row.Name || '').trim();
-  const grade = enrollmentGrade(row.Grade || row.Class) || String(row.Grade || row.Class || '').trim();
+  const no = String(row['Assessment No'] || row.assessmentNo || '').trim();
   const candidates = [];
   if(explicit) candidates.push(explicit);
-  [grade, row._gradeBase, enrollmentGrade(row._storedGrade)].filter(Boolean).forEach(folder => {
-    if(!name) return;
-    const encodedGrade = encodeURIComponent(folder);
-    const encodedName = encodeURIComponent(name);
-    candidates.push(
-      `./Report-Cards/student_images/${encodedGrade}/${encodedName}.jpg`,
-      `./Report-Cards/student_images/${encodedGrade}/${encodedName}.png`,
-      `./Report-Cards/student_images/${encodedGrade}/${encodedName}.JPG`
-    );
-  });
-  if(name){
-    const encodedName = encodeURIComponent(name);
-    candidates.push(
-      `./Report-Cards/student_images/${encodedName}.jpg`,
-      `./Report-Cards/student_images/${encodedName}.png`
-    );
-  }
+  if(no) candidates.push(`./Report-Cards/student_images/${encodeURIComponent(no)}.jpg`);
   candidates.push('./Report-Cards/student_images/default.jpg');
   return [...new Set(candidates)];
 }
@@ -2904,7 +2888,7 @@ export async function renderEnrollmentManager(container, options){
     const photoPath = await enrollmentDialog(MicroModal, {
       title: 'Set student photo',
       html: `<label for="enrollment-photo-path" style="display:block;text-align:left">Hosted photo URL or path</label>
-        <input id="enrollment-photo-path" maxlength="500" value="${enrollmentEscape(row.photoPath || '')}" placeholder="./Report-Cards/student_images/Grade 3/name.jpg">
+        <input id="enrollment-photo-path" maxlength="500" value="${enrollmentEscape(row.photoPath || '')}" placeholder="./Report-Cards/student_images/2026001.jpg">
         <p style="font-size:12px;color:#666;text-align:left">Use an HTTPS URL or a file already hosted in the school’s image folders. Leave blank to use the standard name/grade photo lookup.</p>`,
       confirmText: 'Save photo path',
       onConfirm: (form, errorBox) => {
