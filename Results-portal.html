@@ -3804,6 +3804,265 @@ window._kkArtHTML=function(part){
 })();
 </script>
 
+<style id="kk-extras-css">
+/* tools bar (language / accessibility / report) */
+.kk-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font:600 12px Outfit,'Plus Jakarta Sans',system-ui,sans-serif}
+.kk-tools-fixed{position:fixed;top:10px;left:10px;z-index:29500;max-width:calc(100vw - 20px)}
+.kk-lang{display:inline-flex;border:1px solid rgba(63,90,76,.35);border-radius:999px;overflow:hidden;background:rgba(255,255,255,.85)}
+.kk-lang button,.kk-tbtn{font:inherit;border:0;background:transparent;color:#223329;padding:6px 11px;cursor:pointer;min-height:30px}
+.kk-lang button[aria-pressed=true]{background:#3F5A4C;color:#fff}
+.kk-tbtn{border:1px solid rgba(63,90,76,.35);border-radius:999px;background:rgba(255,255,255,.85)}
+.kk-tbtn:hover,.kk-lang button:hover{filter:brightness(.96)}
+.kk-tools button:focus-visible{outline:3px solid #2C6B66;outline-offset:2px}
+#kk-ready .kk-tools{justify-content:center;margin:10px 0 4px}
+/* accessibility popover */
+#kk-a11y-pop{position:fixed;z-index:29600;width:min(290px,calc(100vw - 20px));padding:12px 14px;border-radius:16px;background:#fff;color:#223329;border:1px solid #BFCBC2;box-shadow:0 12px 40px rgba(0,0,0,.25);font:500 13px Outfit,system-ui,sans-serif;display:none}
+#kk-a11y-pop.on{display:block}
+#kk-a11y-pop h4{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6B7F72;margin:0 0 8px}
+.kk-a11y-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid #E3E8E4}
+.kk-a11y-row:first-of-type{border-top:0}
+.kk-a11y-row select{font:inherit;padding:5px 8px;border-radius:8px;border:1px solid #BFCBC2;background:#fff;color:inherit}
+.kk-a11y-row input[type=checkbox]{width:20px;height:20px;accent-color:#3F5A4C}
+/* install card on welcome */
+.kkr-install{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;width:100%;padding:10px 12px;margin:0 0 12px;border:1px solid #BFD0C4;border-radius:14px;background:#EEF4EF;text-align:left}
+.kkr-install>span:first-child{font-size:20px;flex:none}
+.kkr-install>div{flex:1 1 150px;min-width:0;font-size:12px;color:#4d6055;line-height:1.35}
+.kkr-install>div b{display:block;font-size:13px;color:#223329}
+.kkr-install button{flex:none;border:0;border-radius:999px;padding:8px 14px;background:#3F5A4C;color:#fff;font:600 12.5px Outfit,sans-serif;cursor:pointer}
+.kkr-install button.alt{background:transparent;color:#4d6055;padding:8px 8px}
+/* text size */
+html.kk-lg body{zoom:1.15}
+html.kk-xl body{zoom:1.3}
+/* high contrast */
+html.kk-hc{--text:#000;--text2:#111;--text3:#222;--border:#000;--border-strong:#000}
+html.kk-hc[data-theme="dark"]{--text:#fff;--text2:#fff;--text3:#eee;--border:#fff;--border-strong:#fff;--bg:#000;--bg2:#000;--surface:#000;--surface2:#000;--surface3:#111}
+html.kk-hc[data-theme="light"]{--bg:#fff;--bg2:#fff;--surface:#fff;--surface2:#fff;--surface3:#f2f2f2}
+html.kk-hc a{text-decoration:underline}
+html.kk-hc button,html.kk-hc .btn,html.kk-hc input,html.kk-hc select,html.kk-hc textarea{border:2px solid currentColor!important}
+html.kk-hc *:focus-visible{outline:4px solid #ff9800!important;outline-offset:2px!important}
+html.kk-hc #kk-ready,html.kk-hc #login-screen,html.kk-hc #ld-progress{filter:contrast(1.25)}
+/* reduced motion */
+html.kk-rm *,html.kk-rm *::before,html.kk-rm *::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
+html.kk-rm #ps-dust{display:none}
+</style>
+<script>
+/* Everyday-use extras: Kiswahili for the setup / welcome / login screens, "Report a problem", accessibility options. */
+(function(){
+  function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k); if(v===null) localStorage.removeItem(k); else localStorage.setItem(k,v); }catch(e){} return null; }
+  function uidNow(){ try{ return (window._currentUser&&window._currentUser.uid)||''; }catch(e){ return ''; } }
+
+  /* ---------- recent errors, for problem reports ---------- */
+  var errs=[]; function pushErr(m){ errs.push(new Date().toTimeString().slice(0,8)+' '+String(m).slice(0,160)); if(errs.length>5) errs.shift(); }
+  window.addEventListener('error',function(e){ pushErr((e.message||'error')+(e.filename?' @'+String(e.filename).split('/').pop()+':'+e.lineno:'')); });
+  window.addEventListener('unhandledrejection',function(e){ var r=e&&e.reason; pushErr('promise: '+((r&&(r.message||r.code))||r)); });
+
+  /* ---------- Kiswahili ---------- */
+  var D={
+   'Install App':'Sakinisha Programu',
+   'Exam results, student records and the CBC gradebook — all in one secure staff portal.':'Matokeo ya mitihani, rekodi za wanafunzi na daftari la alama la CBC — vyote katika tovuti moja salama ya wafanyakazi.',
+   'Welcome Back':'Karibu Tena','Tap your account to unlock with biometrics':'Gusa akaunti yako ili kufungua kwa alama ya kidole au uso',
+   'Add another account':'Ongeza akaunti nyingine','Privacy notice':'Taarifa ya Faragha','Terms of use':'Masharti ya Matumizi','Device storage':'Hifadhi ya kifaa',
+   '🎓 Students Portal →':'🎓 Tovuti ya Wanafunzi →','Other portals':'Tovuti nyingine',
+   'Results':'Matokeo','Scores & rankings':'Alama na nafasi',"You're here":'Uko hapa','Parents':'Wazazi','Follow your child':'Fuatilia mtoto wako',
+   'Teachers':'Walimu','Classes & marks':'Madarasa na alama','Admin':'Msimamizi','School control':'Usimamizi wa shule',
+   'Results Portal':'Tovuti ya Matokeo','Sign in to access the exam results portal.':'Ingia ili kufikia tovuti ya matokeo ya mitihani.',
+   'I have read the':'Nimesoma','and':'na','Continue with Google':'Endelea na Google',
+   "You'll set up biometric unlock after signing in":'Utaweka kufungua kwa alama ya kidole baada ya kuingia',
+   'Continue with Email':'Endelea na Barua pepe','Sign in with Email':'Ingia kwa Barua pepe','Access the exam results portal':'Fikia tovuti ya matokeo ya mitihani',
+   'Sign In':'Ingia','Create Account':'Fungua Akaunti','First name':'Jina la kwanza','Last name':'Jina la mwisho','Email address':'Anwani ya barua pepe',
+   'Phone number':'Nambari ya simu','TSC No.':'Nambari ya TSC','Main subject':'Somo kuu','Password':'Nenosiri','Confirm password':'Thibitisha nenosiri','Forgot password?':'Umesahau nenosiri?',
+   /* setup screen */
+   'Setting up Results Portal':'Tunaandaa Tovuti ya Matokeo','Starting…':'Inaanza…',
+   'Authentication':'Uthibitishaji','Database Connection':'Muunganisho wa Hifadhidata','Loading Student Data':'Inapakia Data ya Wanafunzi','Building Interface':'Inajenga Kiolesura',
+   'Loading Firebase modules…':'Inapakia moduli za Firebase…','Checking session state…':'Inakagua hali ya kikao…',
+   'Connecting to Realtime Database…':'Inaunganisha kwenye hifadhidata…','Fetching records from Firebase…':'Inaleta rekodi kutoka Firebase…',
+   'Rendering charts and tables…':'Inaonyesha chati na majedwali…','Authenticated':'Umethibitishwa','Biometric auth verified':'Alama ya kidole imethibitishwa',
+   'Database connected':'Hifadhidata imeunganishwa','Firebase SDK failed to load':'Firebase SDK imeshindwa kupakia','Firebase SDK ready':'Firebase SDK iko tayari',
+   'Initializing Firebase app…':'Inaanzisha programu ya Firebase…','Interface ready':'Kiolesura kiko tayari','No records found':'Hakuna rekodi zilizopatikana',
+   'Not signed in':'Hujaingia','Rendering from cache…':'Inaonyesha kutoka hifadhi ya muda…',
+   'Verifying protections…':'Inakagua kinga…','Encrypted connection':'Muunganisho uliosimbwa','Secure browser context':'Mazingira salama ya kivinjari',
+   'Biometric unlock ready':'Kufungua kwa alama ya kidole kuko tayari','Sign-in session checked':'Kikao cha kuingia kimekaguliwa','Database link secured':'Muunganisho wa hifadhidata umelindwa',
+   'Role-based access applied':'Ufikiaji kulingana na jukumu umetumika','Session reference':'Rejea ya kikao','Connection not encrypted':'Muunganisho haujasimbwa',
+   'Browser context not secure':'Mazingira ya kivinjari si salama','Biometrics unavailable (PIN only)':'Alama ya kidole haipatikani (PIN pekee)','All protections active':'Kinga zote zinatumika',
+   /* welcome screen */
+   'Welcome back':'Karibu tena','Your session is secured and ready.':'Kikao chako ni salama na tayari.','Signed in as':'Umeingia kama','Protections':'Kinga','Active':'Zinatumika',
+   'Records ready':'Rekodi tayari','Last opened here':'Ilifunguliwa mwisho hapa','First time on this device':'Mara ya kwanza kwenye kifaa hiki','Connection':'Muunganisho','Offline':'Hakuna mtandao',
+   'Open Results Portal':'Fungua Tovuti ya Matokeo','Retry':'Jaribu tena','Initializing Firebase SDK\u2026':'Inaanzisha Firebase SDK\u2026','Copy diagnostic':'Nakili uchunguzi','Auto-open paused':'Ufunguzi wa kiotomatiki umesimamishwa','Skip this screen for 7 days':'Ruka skrini hii kwa siku 7',
+   'Needs your attention':'Inahitaji uangalizi wako','Checking for anything that needs you…':'Inakagua kama kuna kinachokuhitaji…','✓ Nothing needs your attention right now.':'✓ Hakuna kinachohitaji uangalizi wako sasa.',
+   'Secure this account — add fingerprint or PIN unlock':'Linda akaunti hii — ongeza kufungua kwa alama ya kidole au PIN',
+   /* tools */
+   'Report a problem':'Ripoti tatizo','Accessibility':'Ufikivu','Text size':'Ukubwa wa maandishi','Normal':'Kawaida','Large':'Kubwa','Extra large':'Kubwa zaidi',
+   'High contrast':'Utofautishaji wa juu','Reduce motion':'Punguza mwendo','Saved for your account on this device.':'Imehifadhiwa kwa akaunti yako kwenye kifaa hiki.',
+   'Install Results Portal on this device':'Sakinisha Tovuti ya Matokeo kwenye kifaa hiki','Opens faster and works like an app.':'Hufunguka haraka na hufanya kazi kama programu.',
+   'Install':'Sakinisha','Not now':'Si sasa',
+   'Report copied. Paste it in a message to the ICT admin.':'Ripoti imenakiliwa. Ibandike kwenye ujumbe kwa msimamizi wa ICT.',
+   'Could not copy automatically — the report is shown so you can copy it.':'Imeshindwa kunakili kiotomatiki — ripoti imeonyeshwa ili uinakili.'
+  };
+  var P=[
+   [/^Welcome back, (.+)$/,'Karibu tena, $1'],
+   [/^Opening automatically in (\d+)s$/,'Inafunguka yenyewe baada ya sekunde $1'],
+   [/^(\d+)\/(\d+) active$/,'$1/$2 zinatumika'],
+   [/^(\d+) of (\d+) protections active$/,'Kinga $1 kati ya $2 zinatumika'],
+   [/^1 unread announcement$/,'Tangazo 1 ambalo halijasomwa'],[/^(\d+) unread announcements$/,'Matangazo $1 ambayo hayajasomwa'],
+   [/^1 of your classes has missing scores$/,'Darasa 1 lako lina alama zinazokosekana'],[/^(\d+) of your classes have missing scores$/,'Madarasa $1 kati ya yako yana alama zinazokosekana'],
+   [/^1 class has missing scores$/,'Darasa 1 lina alama zinazokosekana'],[/^(\d+) classes have missing scores$/,'Madarasa $1 yana alama zinazokosekana'],
+   [/^1 new-device sign-in since you last opened$/,'Uingiaji 1 kwa kifaa kipya tangu ulipofungua mwisho'],[/^(\d+) new-device sign-ins since you last opened$/,'Uingiaji $1 kwa vifaa vipya tangu ulipofungua mwisho']
+  ];
+  var SCOPE='#login-screen,#ld-progress,#kk-ready,#kk-a11y-pop,.kk-tools';
+  var lang=ls('kk_lang'); if(lang!=='en'&&lang!=='sw') lang=((navigator.language||'').slice(0,2)==='sw')?'sw':'en';
+  function norm(t){ return t.replace(/\s+/g,' ').trim(); }
+  function tr(t){ var k=norm(t); if(!k) return null; if(D[k]) return D[k]; for(var i=0;i<P.length;i++){ if(P[i][0].test(k)) return k.replace(P[i][0],P[i][1]); } return null; }
+  window._kkT=function(en){ return lang==='sw'&&D[en]?D[en]:en; };
+  window._kkLang=function(){ return lang; };
+  function inScope(n){ var e=n.nodeType===1?n:n.parentNode; return !!(e&&e.closest&&e.closest(SCOPE)); }
+  function doText(n){
+    var v=n.nodeValue; if(n.__kkLast===v) return;      /* our own write */
+    n.__kkOrig=v; n.__kkLast=undefined;
+    if(lang!=='sw') return;
+    var t=tr(v); if(t==null) return;
+    var lead=v.match(/^\s*/)[0], trail=v.match(/\s*$/)[0], out=lead+t+trail; n.__kkLast=out; n.nodeValue=out;
+  }
+  function doAttr(e){
+    ['placeholder','aria-label','title'].forEach(function(a){
+      if(!e.hasAttribute||!e.hasAttribute(a)) return; var k='data-kk-o-'+a, cur=e.getAttribute(a);
+      var orig=e.hasAttribute(k)?e.getAttribute(k):cur;
+      if(lang==='sw'){ var t=tr(orig); if(t){ if(!e.hasAttribute(k)) e.setAttribute(k,orig); e.setAttribute(a,t); } }
+      else if(e.hasAttribute(k)){ e.setAttribute(a,e.getAttribute(k)); }
+    });
+  }
+  function walk(root){
+    if(!root) return;
+    if(root.nodeType===3){ if(inScope(root)) doText(root); return; }
+    if(root.nodeType!==1) return;
+    if(root.tagName==='SCRIPT'||root.tagName==='STYLE') return;
+    var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,null), n, list=[];
+    while((n=w.nextNode())) list.push(n);
+    list.forEach(function(x){ if(x.parentNode&&!/^(SCRIPT|STYLE)$/.test(x.parentNode.tagName)) doText(x); });
+    if(root.querySelectorAll) { doAttr(root); root.querySelectorAll('[placeholder],[aria-label],[title]').forEach(doAttr); }
+  }
+  function restore(root){
+    var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,null), n;
+    while((n=w.nextNode())){ if(n.__kkLast!==undefined&&n.nodeValue===n.__kkLast){ n.nodeValue=n.__kkOrig; n.__kkLast=undefined; } }
+    root.querySelectorAll('[placeholder],[aria-label],[title]').forEach(doAttr);
+  }
+  function scopes(){ return Array.prototype.slice.call(document.querySelectorAll(SCOPE)); }
+  function syncBtns(){ document.querySelectorAll('.kk-lang button').forEach(function(b){ b.setAttribute('aria-pressed',String(b.getAttribute('data-l')===lang)); }); }
+  window._kkSetLang=function(l){
+    lang=(l==='sw')?'sw':'en'; ls('kk_lang',lang); document.documentElement.setAttribute('lang',lang);
+    scopes().forEach(function(r){ if(lang==='sw') walk(r); else restore(r); }); syncBtns();
+  };
+  var mo=null;
+  function startObserver(){
+    if(mo||!document.body) return;
+    mo=new MutationObserver(function(list){
+      for(var i=0;i<list.length;i++){ var m=list[i];
+        if(m.type==='characterData'){ if(inScope(m.target)) doText(m.target); }
+        else if(m.type==='childList'){ for(var j=0;j<m.addedNodes.length;j++){ var an=m.addedNodes[j]; if(an.nodeType&&inScope(an)) walk(an); } }
+      }
+    });
+    mo.observe(document.body,{subtree:true,childList:true,characterData:true});
+  }
+
+  /* ---------- accessibility prefs (per user, plus a device fallback for the sign-in page) ---------- */
+  var A={size:0,hc:false,rm:null}, curKey='';
+  function keyFor(u){ return 'kk_a11y_'+(u||'device'); }
+  function readPrefs(u){ try{ var o=JSON.parse(ls(keyFor(u))||'null'); return o&&typeof o==='object'?o:null; }catch(e){ return null; } }
+  function applyA(){
+    var h=document.documentElement; h.classList.toggle('kk-lg',A.size===1); h.classList.toggle('kk-xl',A.size===2);
+    h.classList.toggle('kk-hc',!!A.hc);
+    var rm=A.rm; if(rm===null||rm===undefined){ try{ rm=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches); }catch(e){ rm=false; } }
+    h.classList.toggle('kk-rm',!!rm);
+    document.querySelectorAll('[data-kk-a="size"]').forEach(function(e){ e.value=String(A.size); });
+    document.querySelectorAll('[data-kk-a="hc"]').forEach(function(e){ e.checked=!!A.hc; });
+    document.querySelectorAll('[data-kk-a="rm"]').forEach(function(e){ e.checked=h.classList.contains('kk-rm'); });
+  }
+  window._kkA11ySet=function(patch){
+    Object.assign(A,patch); applyA();
+    var s=JSON.stringify(A); ls(keyFor('device'),s); var u=uidNow(); if(u) ls(keyFor(u),s);
+  };
+  (function init(){ var d=readPrefs('device'); if(d) Object.assign(A,d); applyA(); })();
+  setInterval(function(){ var u=uidNow(); if(u&&u!==curKey){ curKey=u; var p=readPrefs(u); if(p){ A={size:0,hc:false,rm:null}; Object.assign(A,p); applyA(); } else { ls(keyFor(u),JSON.stringify(A)); } } if(!u) curKey=''; },1500);
+
+  /* ---------- report a problem ---------- */
+  function diag(){
+    var g=function(id){ var e=document.getElementById(id); return e?e.textContent.trim():''; };
+    var role='signed out'; try{ if(window._currentUser){ role=(typeof isAdvancedAdmin!=='undefined'&&isAdvancedAdmin===true)?'Advanced Admin':'Staff'; } }catch(e){}
+    var name='',email=''; try{ name=currentAdminName||''; email=currentAdminEmail||''; }catch(e){}
+    var nav=document.querySelector('.nav-item.active'), view=nav?(nav.getAttribute('data-label')||nav.textContent.trim()):'';
+    var c=navigator.connection||{}, ver=(document.querySelector('.app-ver')||{}).textContent||'';
+    var zone=''; try{ zone=Intl.DateTimeFormat().resolvedOptions().timeZone; }catch(e){}
+    var L=['Kanyadet Results Portal — problem report',
+      'Session ref: '+(window._sessionRef||'n/a'),
+      'Time: '+new Date().toLocaleString('en-KE',{hour12:false})+(zone?' ('+zone+')':''),
+      'User: '+(name||'-')+(email?' <'+email+'>':'')+' · '+role,
+      'Version: '+(ver.replace(/^Version\s*/,'')||'n/a'),
+      'Screen: '+(view||(document.getElementById('login-screen')&&document.getElementById('login-screen').offsetParent?'sign-in':'n/a')),
+      'Setup: '+(g('ldp-pct')||'-')+' · '+(g('ldp-current-label')||'-')+' · protections '+(g('ldp-sec-n')||'-'),
+      'Network: '+(navigator.onLine?'online':'OFFLINE')+(c.effectiveType?' '+c.effectiveType:'')+(c.downlink?' '+c.downlink+'Mbps':''),
+      'Device: '+(navigator.userAgent||'').slice(0,140)+' · '+screen.width+'x'+screen.height+' · '+(navigator.language||''),
+      'Mode: '+((window.matchMedia&&matchMedia('(display-mode: standalone)').matches)?'installed app':'browser tab')+' · lang '+lang,
+      'Recent errors: '+(errs.length?'':'none')].concat(errs.map(function(x){ return '  - '+x; }));
+    return L.join('\n');
+  }
+  window._kkDiag=diag;
+  function toast(en){ var m=window._kkT(en); try{ if(typeof notify==='function'){ notify(m,'success',7000); return; } }catch(e){} try{ alert(m); }catch(e){} }
+  window._kkReport=function(){
+    var text=diag();
+    function fallback(){
+      var ta=document.createElement('textarea'); ta.value=text; ta.setAttribute('readonly',''); ta.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;height:150px;z-index:30000;font:12px monospace;padding:8px;border:2px solid #3F5A4C;border-radius:10px';
+      document.body.appendChild(ta); ta.select(); var ok=false; try{ ok=document.execCommand('copy'); }catch(e){}
+      if(ok){ ta.remove(); toast('Report copied. Paste it in a message to the ICT admin.'); }
+      else { toast('Could not copy automatically — the report is shown so you can copy it.'); ta.addEventListener('blur',function(){ ta.remove(); }); }
+    }
+    if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(text).then(function(){ toast('Report copied. Paste it in a message to the ICT admin.'); },fallback); } else fallback();
+  };
+
+  /* ---------- accessibility popover ---------- */
+  function buildPop(){
+    var p=document.getElementById('kk-a11y-pop'); if(p) return p;
+    p=document.createElement('div'); p.id='kk-a11y-pop'; p.setAttribute('role','dialog'); p.setAttribute('aria-label','Accessibility');
+    p.innerHTML='<h4>Accessibility</h4>'+
+      '<div class="kk-a11y-row"><label for="kk-a-size">Text size</label><select id="kk-a-size" data-kk-a="size"><option value="0">Normal</option><option value="1">Large</option><option value="2">Extra large</option></select></div>'+
+      '<div class="kk-a11y-row"><label for="kk-a-hc">High contrast</label><input type="checkbox" id="kk-a-hc" data-kk-a="hc"></div>'+
+      '<div class="kk-a11y-row"><label for="kk-a-rm">Reduce motion</label><input type="checkbox" id="kk-a-rm" data-kk-a="rm"></div>';
+    document.body.appendChild(p); applyA(); if(lang==='sw') walk(p); return p;
+  }
+  document.addEventListener('change',function(e){ var t=e.target, k=t&&t.getAttribute&&t.getAttribute('data-kk-a'); if(!k) return;
+    if(k==='size') window._kkA11ySet({size:parseInt(t.value,10)||0}); else if(k==='hc') window._kkA11ySet({hc:t.checked}); else window._kkA11ySet({rm:t.checked}); });
+  document.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('.kk-lang button'); if(b){ window._kkSetLang(b.getAttribute('data-l')); } });
+  document.addEventListener('click',function(e){ var p=document.getElementById('kk-a11y-pop'); if(p&&p.classList.contains('on')&&!p.contains(e.target)&&!(e.target.closest&&e.target.closest('[data-kk-open-a11y]'))) p.classList.remove('on'); },true);
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape'){ var p=document.getElementById('kk-a11y-pop'); if(p) p.classList.remove('on'); } });
+  function togglePop(btn){
+    var p=buildPop(), on=!p.classList.contains('on'); p.classList.toggle('on',on); if(!on) return;
+    var r=btn.getBoundingClientRect(), w=p.offsetWidth||290, left=Math.max(10,Math.min(r.left,window.innerWidth-w-10)), top=r.bottom+8;
+    if(top+190>window.innerHeight) top=Math.max(10,r.top-200);
+    p.style.left=left+'px'; p.style.top=top+'px'; var f=p.querySelector('select'); if(f) f.focus();
+  }
+
+  /* ---------- the tools bar ---------- */
+  window._kkToolsBar=function(opts){
+    opts=opts||{}; var d=document.createElement('div'); d.className='kk-tools';
+    d.innerHTML='<div class="kk-lang" role="group" aria-label="Language"><button type="button" data-l="en" lang="en" aria-pressed="false">EN</button><button type="button" data-l="sw" lang="sw" aria-pressed="false">SW</button></div>'+
+      '<button type="button" class="kk-tbtn" data-kk-open-a11y="1"><span aria-hidden="true">Aa</span> Accessibility</button>'+
+      '<button type="button" class="kk-tbtn" data-kk-report="1">Report a problem</button>';
+    d.querySelector('[data-kk-open-a11y]').addEventListener('click',function(e){ e.stopPropagation(); togglePop(e.currentTarget); });
+    d.querySelector('[data-kk-report]').addEventListener('click',function(e){ e.stopPropagation(); window._kkReport(); });
+    if(opts.fixed) d.classList.add('kk-tools-fixed');
+    syncBtnsSoon(); return d;
+  };
+  function syncBtnsSoon(){ setTimeout(syncBtns,0); }
+  /* shared by the Settings section */
+  window._kkBindSettings=function(){ buildPop(); applyA(); syncBtns(); };
+
+  function boot(){
+    document.documentElement.setAttribute('lang',lang);
+    ['login-screen','ld-progress'].forEach(function(id){ var c=document.getElementById(id); if(c&&!c.querySelector(':scope > .kk-tools')) c.appendChild(window._kkToolsBar({fixed:true})); });
+    startObserver(); if(lang==='sw') scopes().forEach(walk); syncBtns();
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot); else boot();
+})();
+</script>
+
 <script>
 /* Session-ready screen. Uses only real data: signed-in name/email, records loaded, the protection
    check result, and the last time THIS device opened the portal (stored locally, per user). */
@@ -3830,9 +4089,11 @@ window._kkArtHTML=function(part){
       '<h1 id="kkr-t"></h1><p class="kkr-sub">Your session is secured and ready.</p>'+
       '<div class="kkr-rows"></div>'+
       '<div class="kkr-todo" aria-live="polite"></div>'+
+      '<div class="kkr-install-slot"></div>'+
       '<button type="button" class="kkr-btn"><span>Open Results Portal</span><i></i></button>'+
       '<div class="kkr-auto" aria-live="polite"></div>'+
       '<label class="kkr-skip"><input type="checkbox"> Skip this screen for 7 days</label>'+
+      '<div class="kkr-tools-slot"></div>'+
       '<div class="kkr-ref">Session reference <code></code></div></div></div>';
     ov.querySelector('h1').textContent=first?'Welcome back, '+first:'Welcome back';
     ov.querySelector('.kkr-ref code').textContent=window._sessionRef||'\u2014';
@@ -3857,6 +4118,36 @@ window._kkArtHTML=function(part){
     btn.onclick=close;
     /* "Needs your attention": real counts only. Each source fills in as it becomes ready (the list updates live while this screen is open). */
     var todo=ov.querySelector('.kkr-todo'),polls=0,bumped=false,kicked=false,myUid=uid;
+    /* Language / accessibility / report-a-problem row */
+    var tslot=ov.querySelector('.kkr-tools-slot');
+    if(tslot&&window._kkToolsBar)tslot.appendChild(window._kkToolsBar());
+    ov.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('.kk-tools,.kkr-install')){paused=true;render();}},true);
+    /* Install-app card: only when the browser can install (or on iOS, where it is a manual Share step), not already installed, not dismissed */
+    var inst=ov.querySelector('.kkr-install-slot'),instShown=false;
+    function canInstall(){
+      try{if((window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true)return false;}catch(e){}
+      if((+lsGet('kk_install_dismiss')||0)>Date.now())return false;
+      var ios=/iphone|ipad|ipod/i.test(navigator.userAgent)&&!window.MSStream,have=false;
+      try{have=!!_pwaDeferredPrompt;}catch(e){}
+      return have||ios;
+    }
+    function dropInstall(){instShown=false;if(inst)inst.textContent='';}
+    function paintInstall(){
+      if(!inst||closed)return;
+      var ok=canInstall();
+      if(!ok&&instShown){dropInstall();return;}
+      if(!ok||instShown)return;
+      instShown=true;
+      inst.innerHTML='<div class="kkr-install"><span aria-hidden="true">\uD83D\uDCF2</span><div><b>Install Results Portal on this device</b>Opens faster and works like an app.</div><button type="button" data-i>Install</button><button type="button" class="alt" data-n>Not now</button></div>';
+      inst.querySelector('[data-i]').onclick=function(){
+        paused=true;render();
+        try{if(typeof installPwaApp==='function')installPwaApp();}catch(e){}
+        setTimeout(function(){var still=false;try{still=!!_pwaDeferredPrompt;}catch(e){}if(!still&&!/iphone|ipad|ipod/i.test(navigator.userAgent))dropInstall();},1500);
+      };
+      inst.querySelector('[data-n]').onclick=function(){lsSet('kk_install_dismiss',String(Date.now()+14*864e5));dropInstall();};
+    }
+    window.addEventListener('appinstalled',dropInstall);
+    paintInstall();
     var secBusy=false;
     function loadSec(){
       if(secBusy)return;secBusy=true;
@@ -3914,7 +4205,7 @@ window._kkArtHTML=function(part){
       }else if(!r.ready)todo.appendChild(el('p','kkr-todo-s','Checking for anything that needs you\u2026'));
       else todo.appendChild(el('p','kkr-todo-s ok','\u2713 Nothing needs your attention right now.'));
     }
-    fill();var poll=setInterval(function(){if(closed){clearInterval(poll);return;}polls++;fill();if(polls>=16)clearInterval(poll);},500);
+    fill();var poll=setInterval(function(){if(closed){clearInterval(poll);return;}polls++;fill();paintInstall();if(polls>=16)clearInterval(poll);},500);
     var form=ov.querySelector('.kkr-form');   /* pause only on real pointer movement over the form, not a resting cursor */
     form.addEventListener('pointermove',function(e){if(e.pointerType==='mouse'&&!paused){paused=true;render();}});
     form.addEventListener('pointerleave',function(){if(!chk.checked){paused=false;render();}});
@@ -5272,6 +5563,14 @@ setInterval(function(){ if(!document.hidden) _rotateAuthTip(); }, 5000);
                 </span>
                 <span class="settings-tile-arrow">&rsaquo;</span>
               </button>
+              <button class="settings-tile" data-target="a11y-section" data-kw="accessibility larger text bigger font high contrast reduced motion animation language kiswahili swahili report problem help diagnostic" onclick="openSettingsModal('a11y-section','&#9855; Language, Accessibility &amp; Help'); try{_kkBindSettings()}catch(e){}">
+                <span class="settings-tile-icon">&#9855;</span>
+                <span class="settings-tile-body">
+                  <span class="settings-tile-title">Language, Accessibility &amp; Help</span>
+                  <span class="settings-tile-desc">Kiswahili, larger text, high contrast, report a problem</span>
+                </span>
+                <span class="settings-tile-arrow">&rsaquo;</span>
+              </button>
               <button class="settings-tile" data-target="legal-section" data-kw="legal privacy terms of use acceptable use cookies device storage copyright consent data protection" onclick="openSettingsModal('legal-section','⚖️ Legal &amp; Privacy')">
                 <span class="settings-tile-icon">⚖️</span>
                 <span class="settings-tile-body">
@@ -5544,6 +5843,14 @@ setInterval(function(){ if(!document.hidden) _rotateAuthTip(); }, 5000);
             <div class="setting-row" style="gap:8px;flex-wrap:wrap"><div class="setting-info"><h4 id="td-summary">Loading…</h4><p>Devices with a saved fingerprint, face or passkey sign-in. Removing one signs it out and stops its biometric sign-in. Lost phone? Remove it here.</p></div><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><select class="cc-in" id="td-who" style="width:auto;max-width:210px;display:none" onchange="tdPick(this.value)"></select><button class="btn btn-outline btn-sm" onclick="tdLoad()">&#8635; Refresh</button></span></div>
             <div id="td-list"></div>
             <div class="setting-row" style="gap:8px;flex-wrap:wrap"><div class="setting-info"><h4>Sign out all other devices</h4><p>Lost a phone or left yourself signed in somewhere? This signs your account out everywhere except this device and removes the fingerprint / passkey sign-in on those devices. You stay signed in here.</p></div><button class="btn btn-red btn-sm" id="so-all-btn" onclick="signOutOtherDevices()">Sign out other devices</button></div>
+          </div>
+          <div class="settings-section" id="a11y-section">
+            <h3 class="settings-section-title">Language, Accessibility &amp; Help</h3>
+            <div class="setting-row"><div class="setting-info"><h4>Language</h4><p>English or Kiswahili for the setup, welcome and sign-in screens. Saved on this device.</p></div><div class="kk-lang" role="group" aria-label="Language"><button type="button" data-l="en" aria-pressed="false">EN</button><button type="button" data-l="sw" aria-pressed="false">SW</button></div></div>
+            <div class="setting-row"><div class="setting-info"><h4>Text size</h4><p>Makes everything bigger. Saved for your account on this device.</p></div><select class="cc-in" style="width:auto" data-kk-a="size" aria-label="Text size"><option value="0">Normal</option><option value="1">Large</option><option value="2">Extra large</option></select></div>
+            <div class="setting-row"><div class="setting-info"><h4>High contrast</h4><p>Stronger text and borders, thicker focus outlines.</p></div><input type="checkbox" data-kk-a="hc" aria-label="High contrast" style="width:22px;height:22px"></div>
+            <div class="setting-row"><div class="setting-info"><h4>Reduce motion</h4><p>Turns off animations and the blur-screen sparkle. Follows your device setting until you change it here.</p></div><input type="checkbox" data-kk-a="rm" aria-label="Reduce motion" style="width:22px;height:22px"></div>
+            <div class="setting-row" style="gap:8px;flex-wrap:wrap"><div class="setting-info"><h4>Report a problem</h4><p>Copies your session reference and a short technical summary. Paste it in a message to the ICT admin so they can see exactly what failed.</p></div><button class="btn btn-outline btn-sm" onclick="_kkReport()">Copy problem report</button></div>
           </div>
           <div class="settings-section" id="sec-status-section">
             <h3 class="settings-section-title">Staff Security Status</h3>
@@ -7443,6 +7750,7 @@ body.lem-on .tr-chip{top:calc(var(--tr-top,calc(env(safe-area-inset-top,0px) + 1
     <h3 id="ps-title">Privacy shield on</h3>
     <p id="ps-sub">Student data is hidden while you are away. Tap anywhere to continue.</p>
     <button id="ps-btn" type="button">Tap to continue</button>
+    <button id="ps-enrol" type="button" style="display:none;margin-top:10px;padding:11px 18px;border-radius:12px;border:0;background:#fff;color:#1f3a2c;font:700 14px inherit;font-family:inherit;cursor:pointer;width:100%" onclick="event.stopPropagation();_psEnrol()">&#128274; Set up fingerprint unlock</button>
     <div id="ps-msg" aria-live="polite"></div>
   </div>
 </div>
@@ -7451,9 +7759,9 @@ body.lem-on .tr-chip{top:calc(var(--tr-top,calc(env(safe-area-inset-top,0px) + 1
 <script type="module">
   import { initializeApp, getApps } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
   import { getDatabase, ref, get, set, push, update, remove, query, orderByChild, limitToFirst, limitToLast, onValue, off, increment, serverTimestamp, onDisconnect, runTransaction } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
-  import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithPopup, signInWithCredential, GoogleAuthProvider, onAuthStateChanged, signOut, updateProfile, updatePassword, EmailAuthProvider, reauthenticateWithCredential, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
+  import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithPopup, signInWithCredential, GoogleAuthProvider, onAuthStateChanged, signOut, updateProfile, updatePassword, EmailAuthProvider, reauthenticateWithCredential, reauthenticateWithPopup, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
   import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, collection, getDocs, updateDoc, onSnapshot, deleteDoc, deleteField } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
-  window._fb = { initializeApp, getApps, getDatabase, ref, get, set, push, update, remove, query, orderByChild, limitToFirst, limitToLast, onValue, off, increment, serverTimestamp, onDisconnect, runTransaction, getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithPopup, signInWithCredential, GoogleAuthProvider, onAuthStateChanged, signOut, updateProfile, updatePassword, EmailAuthProvider, reauthenticateWithCredential, sendPasswordResetEmail, getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, collection, getDocs, updateDoc, onSnapshot, deleteDoc, deleteField };
+  window._fb = { initializeApp, getApps, getDatabase, ref, get, set, push, update, remove, query, orderByChild, limitToFirst, limitToLast, onValue, off, increment, serverTimestamp, onDisconnect, runTransaction, getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithPopup, signInWithCredential, GoogleAuthProvider, onAuthStateChanged, signOut, updateProfile, updatePassword, EmailAuthProvider, reauthenticateWithCredential, reauthenticateWithPopup, sendPasswordResetEmail, getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, collection, getDocs, updateDoc, onSnapshot, deleteDoc, deleteField };
 </script>
 
 <script>
@@ -21117,10 +21425,10 @@ async function _ccSessBeat(){
       if(await _tdCheckRevoked(cu.uid)) return; // this device was removed from trusted devices
       try{ await F.deleteDoc(ref); }catch(e){}
       await F.setDoc(ref,{uid:cu.uid,name:currentAdminName||cu.name||'',email:em,deviceId:_ccDeviceId(),device:_ccDeviceLabel(),startedAt:now,lastSeen:now,revoked:false});
-      _ccSess={ready:true,unsub:null,uid:cu.uid}; try{ _ndCheck(cu.uid,em); }catch(e){}
+      _ccSess={ready:true,unsub:null,uid:cu.uid}; try{ _ndCheck(cu.uid,em); }catch(e){} try{ _kkCheckRevoked(true); }catch(e){}
       _ccSess.unsub=F.onSnapshot(ref,function(sn){ if(sn.exists()&&sn.data().revoked===true){ if(sn.data().wipe===true){ _tdWipeLocal('This device was removed from your trusted devices.'); return; } try{ notify('You were signed out by an administrator.','warn',6000); }catch(e){} (typeof doSignOut==='function'?doSignOut():F.signOut(auth)); } },function(){});
       try{ var pk=(typeof PK!=='undefined')&&em&&PK.get(em); if(pk) ccMirrorPasskey(em,cu.uid); }catch(e){}
-    } else { await F.setDoc(ref,{lastSeen:now,name:currentAdminName||cu.name||''},{merge:true}); }
+    } else { await F.setDoc(ref,{lastSeen:now,name:currentAdminName||cu.name||''},{merge:true}); try{ _kkCheckRevoked(); }catch(e){} }
   }catch(e){}
 }
 setInterval(_ccSessBeat,60000); setTimeout(_ccSessBeat,6000);
@@ -23017,7 +23325,7 @@ window._psActive=false;
 let _psLast=Date.now(), _psUnlocking=false;
 function _psCfg(){
   let c={}; try{ c=JSON.parse(localStorage.getItem(PS_KEY)||'{}')||{}; }catch(e){}
-  return { on:c.on!==false, idle:[60,120,300].indexOf(c.idle)>-1?c.idle:60, bio:c.bio===true };
+  return { on:c.on!==false, idle:[60,120,300].indexOf(c.idle)>-1?c.idle:60, bio:c.bio!==false };
 }
 function _psSave(p){
   const c=Object.assign(_psCfg(),p);
@@ -23078,10 +23386,14 @@ function _psShow(){
   const o=document.getElementById('privacy-shield'); if(!o) return;
   window._psActive=true;
   const bio=_psNeedBio();
+  let canEnrol=false; try{ const em=_psEmail(); canEnrol=!bio && !!window.PublicKeyCredential && !!em && !PK.get(em); }catch(e){}
   document.getElementById('ps-sub').textContent = bio
     ? 'Student data is hidden. Confirm with your fingerprint, face or PIN to continue.'
-    : 'Student data is hidden while you are away. Tap anywhere to continue.';
-  const b=document.getElementById('ps-btn'); b.textContent = bio ? '🔓 Unlock with fingerprint / PIN' : 'Tap to continue';
+    : canEnrol
+      ? 'Student data is hidden. Right now anybody can tap to get back in. Set up fingerprint unlock so only you can.'
+      : 'Student data is hidden while you are away. Tap anywhere to continue.';
+  const b=document.getElementById('ps-btn'); b.textContent = bio ? '🔓 Unlock with fingerprint / PIN' : canEnrol ? 'Continue without fingerprint' : 'Tap to continue';
+  const en=document.getElementById('ps-enrol'); if(en) en.style.display = canEnrol ? '' : 'none';
   document.getElementById('ps-msg').textContent='';
   o.classList.add('on'); document.body.classList.add('ps-on'); _psDustStart();
   const a=document.getElementById('app-shell'); if(a){ try{ a.inert=true; }catch(e){} }
@@ -23098,6 +23410,12 @@ function _psHide(){
   _psRelease();
   try{ if(_psSignedIn()) resetInactivity(); }catch(e){} // coming back is real presence
 }
+/* Shield "Set up fingerprint unlock": drop the shield, then run the same setup dialog as the welcome-screen nudge. */
+function _psEnrol(){
+  _psHide();
+  setTimeout(function(){ if(typeof _kkSecureAccount==='function') _kkSecureAccount(); },150);
+}
+window._psEnrol=_psEnrol;
 async function _psUnlock(){
   if(!window._psActive || _psUnlocking) return;
   if(!_psNeedBio()){ _psHide(); return; }
@@ -23182,8 +23500,8 @@ function tdPaint(){
   var sel=document.getElementById('ps-idle'); if(sel) sel.value=String(c.idle);
   var hint=document.getElementById('ps-bio-hint');
   if(hint) hint.textContent = _psNeedBioCapable()
-    ? 'Off: a tap is enough. A tap only hides the screen from passers-by; sign-out is what protects the account.'
-    : 'Needs a fingerprint / passkey saved on this device. Off: a tap is enough.';
+    ? (c.bio ? 'On: your fingerprint, face or PIN is needed to unblur. Turn off if a tap should be enough.' : 'Off: a tap is enough. A tap only hides the screen from passers-by; sign-out is what protects the account.')
+    : 'On by default, but only applies once a fingerprint / passkey is saved on this device. Until then a tap unblurs.';
 }
 async function _tdLoadUsers(){
   try{
@@ -23241,12 +23559,57 @@ async function tdRemove(uid,devId,label,mine){
    Device ids come from three places so nothing is missed: live session docs for this uid (if the rules allow listing),
    users/{uid}.knownDevices and users/{uid}.passkeyDevices. Each gets sessions/{uid}_{id}.revoked=true (the device signs
    itself out within a minute); devices that had a passkey are also marked revoked so biometric sign-in stops there. */
+/* Server-enforced revocation. Needs the rules in security-rules-revocation.md.
+   Flow: re-confirm identity here (this device gets a fresh sign-in time), then record that time as "revoke before":
+     Firestore revocations/{uid} {after}  and  RTDB revocations/{uid} = after   (the rules only accept your own latest sign-in time).
+   Every other device holds an older sign-in time, so the rules reject it from then on, even with the page closed.
+   Each device also checks the marker itself (_kkCheckRevoked) and signs out. */
+async function _kkReauth(){
+  var F=window._fb, u=auth&&auth.currentUser; if(!u) throw new Error('Not signed in');
+  var pid=(u.providerData&&u.providerData[0]&&u.providerData[0].providerId)||'';
+  if(pid==='password'){
+    var pw='';
+    if(window.Swal){ var r=await Swal.fire({title:'Confirm it\u2019s you',text:'Enter your password to continue.',input:'password',inputAttributes:{autocomplete:'current-password'},showCancelButton:true,confirmButtonText:'Confirm'}); if(!r.isConfirmed) throw new Error('cancelled'); pw=r.value||''; }
+    else { pw=window.prompt('Enter your password to continue')||''; if(!pw) throw new Error('cancelled'); }
+    await F.reauthenticateWithCredential(u,F.EmailAuthProvider.credential(u.email,pw));
+  } else {
+    await F.reauthenticateWithPopup(u,new F.GoogleAuthProvider());
+  }
+  var tr=await u.getIdTokenResult(true); return tr.claims.auth_time; // seconds, set by Google when the sign-in happened
+}
+async function _kkSelfAuthTime(){ var u=auth&&auth.currentUser; if(!u) return 0; var tr=await u.getIdTokenResult(); return +tr.claims.auth_time||0; }
+var _kkRevChecks=0;
+async function _kkCheckRevoked(force){
+  try{
+    var F=window._fb, uid=_tdMe(); if(!uid||!F||typeof firestoreDb==='undefined'||!firestoreDb) return false;
+    if(!force && (_kkRevChecks++ % 3)) return false; // roughly every 3 minutes
+    var sn=await F.getDoc(F.doc(firestoreDb,'revocations',uid)); if(!sn.exists()) return false;
+    var after=+sn.data().after||0, mine=await _kkSelfAuthTime();
+    if(mine && after && mine<after){
+      try{ notify('You were signed out because the account was signed out everywhere.','warn',8000); }catch(e){}
+      try{ await F.signOut(auth); }catch(e){} try{ await doSignOut(); }catch(e){}
+      return true;
+    }
+  }catch(e){}
+  return false;
+}
+window._kkCheckRevoked=_kkCheckRevoked;
+document.addEventListener('visibilitychange',function(){ if(!document.hidden) _kkCheckRevoked(true); });
+
 async function signOutOtherDevices(){
   var F=window._fb, uid=_tdMe(), here=_ccDeviceId(), btn=document.getElementById('so-all-btn');
   if(!uid||!F||typeof firestoreDb==='undefined'||!firestoreDb){ notify('Sign in first.','warn'); return; }
-  var ok=await showConfirm('Sign out other devices','Every device except this one will be signed out within a minute, and fingerprint / passkey sign-in is removed on them. They can sign in again normally. Continue?','📵','Sign out','btn-red'); if(!ok) return;
-  if(btn){ btn.disabled=true; btn.textContent='Signing out…'; }
+  var ok=await showConfirm('Sign out other devices','Every device except this one will be signed out, and fingerprint / passkey sign-in is removed on them. You will be asked to confirm it is you first. Continue?','📵','Continue','btn-red'); if(!ok) return;
+  if(btn){ btn.disabled=true; btn.textContent='Working…'; }
   try{
+    var after=0, enforced=true;
+    try{ after=await _kkReauth(); }
+    catch(e){ if(String(e&&e.message)==='cancelled'||(e&&/popup-closed|cancelled/i.test(e.code||''))){ notify('Cancelled — nothing was changed.','info'); if(btn){ btn.disabled=false; btn.textContent='Sign out other devices'; } return; }
+      notify('Could not confirm it is you: '+(e.message||e),'error'); if(btn){ btn.disabled=false; btn.textContent='Sign out other devices'; } return; }
+    /* 1) server marker (Firestore + RTDB mirror) */
+    try{ await F.setDoc(F.doc(firestoreDb,'revocations',uid),{after:after}); }catch(e){ enforced=false; }
+    try{ if(typeof db!=='undefined'&&db) await F.set(F.ref(db,'revocations/'+uid),after); }catch(e){}
+    /* 2) instant sign-out for devices that are online right now, and passkey removal */
     var ids={}, pk={}, uref=F.doc(firestoreDb,'users',uid);
     try{ var sn=await F.getDoc(uref), o=sn.exists()?sn.data():{};
       Object.keys(o.knownDevices||{}).forEach(function(k){ ids[k]=1; });
@@ -23261,8 +23624,8 @@ async function signOutOtherDevices(){
       if(wipe){ up['passkeyDevices.'+id]=F.deleteField(); up['revokedDevices.'+id]=Date.now(); }
     }
     if(Object.keys(up).length){ try{ await F.updateDoc(uref,up); }catch(e){ notify('Signed out, but could not remove some passkey sign-ins: '+e.message,'warn',7000); } }
-    try{ logActivity('📵 Signed out all other devices ('+n+' reached)','act-orange',currentAdminName,{category:'auth',extra:list.length+' other device(s) known'}); }catch(e){}
-    notify(list.length?'Other devices will be signed out within a minute.':'No other devices found for your account.','success',6000);
+    try{ logActivity('📵 Signed out all other devices ('+n+' live reached'+(enforced?', server-enforced':', marker NOT saved')+')','act-orange',currentAdminName,{category:'auth',extra:list.length+' other device(s) known'}); }catch(e){}
+    notify(enforced?'Done. Every other device is signed out and can no longer read data.':'Other devices will be signed out within a minute. Server enforcement is not active yet — see the setup note.','success',8000);
     try{ tdLoad(); }catch(e){}
   }catch(e){ notify('Could not sign out other devices: '+e.message,'error'); }
   if(btn){ btn.disabled=false; btn.textContent='Sign out other devices'; }
