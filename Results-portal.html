@@ -5555,11 +5555,11 @@ setInterval(function(){ if(!document.hidden) _rotateAuthTip(); }, 5000);
                 </span>
                 <span class="settings-tile-arrow">›</span>
               </button>
-              <button class="settings-tile" data-target="privacy-devices-section" data-kw="privacy shield blur auto sign-out inactivity timeout session trusted devices passkey fingerprint biometric remove lost phone" onclick="openSettingsModal('privacy-devices-section','&#128737;&#65039; Privacy &amp; Devices')">
+              <button class="settings-tile" data-target="privacy-devices-section" data-kw="presentation mode hide names photos projector access log retention archive delete data protection privacy shield blur auto sign-out inactivity timeout session trusted devices passkey fingerprint biometric remove lost phone" onclick="openSettingsModal('privacy-devices-section','&#128737;&#65039; Privacy &amp; Devices')">
                 <span class="settings-tile-icon">&#128737;&#65039;</span>
                 <span class="settings-tile-body">
                   <span class="settings-tile-title">Privacy &amp; Devices</span>
-                  <span class="settings-tile-desc">Privacy shield, auto sign-out, trusted devices</span>
+                  <span class="settings-tile-desc">Presentation mode, access log, privacy shield, trusted devices</span>
                 </span>
                 <span class="settings-tile-arrow">&rsaquo;</span>
               </button>
@@ -5839,6 +5839,10 @@ setInterval(function(){ if(!document.hidden) _rotateAuthTip(); }, 5000);
             <div class="setting-row"><div class="setting-info"><h4>Blur after</h4><p>Time with no activity before the screen blurs.</p></div><select class="cc-in" id="ps-idle" style="width:auto" onchange="psIdleSet(this.value)"><option value="60">1 minute</option><option value="120">2 minutes</option><option value="300">5 minutes</option></select></div>
             <div class="setting-row"><div class="setting-info"><h4>Welcome screen after sign-in</h4><p id="ws-hint">Shows what needs your attention when you open the portal. Turn it back on here if you chose “Skip this screen for 7 days”. Saved on this device.</p></div><div class="toggle-sw on" id="ws-tg" role="switch" tabindex="0" aria-checked="true" aria-label="Welcome screen after sign-in" onclick="wsToggle()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();wsToggle()}"></div></div>
             <div class="setting-row"><div class="setting-info"><h4>Require fingerprint / PIN to unblur</h4><p id="ps-bio-hint">Off: a tap is enough. A tap only hides the screen from passers-by; sign-out is what protects the account.</p></div><div class="toggle-sw" id="ps-tg-bio" role="switch" tabindex="0" aria-checked="false" onclick="psToggle('bio')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();psToggle('bio')}"></div></div>
+            <h3 style="margin-top:18px">Student data &amp; privacy</h3>
+            <div class="setting-row"><div class="setting-info"><h4>Presentation mode</h4><p>Hides learner names and photos so this screen can be shown on a projector or shared in a meeting. Switches off when you reload or sign out. Shortcut: Alt + P.</p></div><div class="toggle-sw" id="pm-tg" role="switch" tabindex="0" aria-checked="false" aria-label="Presentation mode" onclick="pmToggle()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();pmToggle()}"></div></div>
+            <div class="setting-row" id="dp-acc-row" style="display:none;gap:8px;flex-wrap:wrap"><div class="setting-info"><h4>Student record access log</h4><p>Who opened which learner's records or photo, and when. Use it to answer a parent's request under the Data Protection Act, 2019.</p></div><button type="button" class="btn btn-outline btn-sm" onclick="dpOpenAccessLog()">📜 Open log</button></div>
+            <div class="setting-row" id="dp-ret-row" style="display:none;gap:8px;flex-wrap:wrap"><div class="setting-info"><h4>Yearly records review</h4><p id="dp-ret-hint">Learners who have left: archive or delete their results once a year.</p></div><button type="button" class="btn btn-outline btn-sm" onclick="dpOpenRetention()">🗂 Review now</button></div>
             <h3 style="margin-top:18px">Trusted devices</h3>
             <div class="setting-row" style="gap:8px;flex-wrap:wrap"><div class="setting-info"><h4 id="td-summary">Loading…</h4><p>Devices with a saved fingerprint, face or passkey sign-in. Removing one signs it out and stops its biometric sign-in. Lost phone? Remove it here.</p></div><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><select class="cc-in" id="td-who" style="width:auto;max-width:210px;display:none" onchange="tdPick(this.value)"></select><button class="btn btn-outline btn-sm" onclick="tdLoad()">&#8635; Refresh</button></span></div>
             <div id="td-list"></div>
@@ -39521,5 +39525,333 @@ return { ENROLLMENT_NODE, enrollmentAssessmentNo, enrollmentKey, enrollmentMatch
   };
 })();
 </script>
+<script>
+/* ══════════════════════════════════════════════════════════════════════
+   STUDENT DATA & PRIVACY
+   1) Presentation mode  – hides learner names + photos on screen
+   2) Access log         – who opened which learner's records/photo, and when
+   3) Retention review   – yearly "archive or delete?" for learners who left
+   Additive only: wraps existing functions, keeps their signatures.
+══════════════════════════════════════════════════════════════════════ */
+(function(){
+  'use strict';
+  var ACC_PATH='studentAccessLog', RET_PATH='retentionReview';
+  function F(){ return window._fb; }
+  function adv(){ try{ return isAdvancedAdmin===true; }catch(e){ return false; } }
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function norm(s){ return String(s||'').replace(/\s+/g,' ').trim().toUpperCase(); }
+  function adminName(){ try{ return currentAdminName||''; }catch(e){ return ''; } }
+  function adminEmail(){ try{ return currentAdminEmail||(auth&&auth.currentUser&&auth.currentUser.email)||''; }catch(e){ return ''; } }
+  function rows(){ try{ return Array.isArray(allData)?allData:[]; }catch(e){ return []; } }
+  function say(m,t,d){ try{ notify(m,t||'info',d); }catch(e){} }
+
+  /* ── styles ─────────────────────────────────────────────────────────── */
+  var st=document.createElement('style');
+  st.textContent=
+   '@media screen{'+
+   'body.kps-present .stu-av-wrap img,body.kps-present #student-photo-lightbox{display:none!important}'+
+   'body.kps-present .stu-av-wrap{color:transparent!important}'+
+   'body.kps-present .rank-name,body.kps-present .s-name,body.kps-present .iv-name,body.kps-present .move-name,body.kps-present .em-name{filter:blur(7px);user-select:none}'+
+   '}'+
+   '#pm-pill{display:none;position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:29000;align-items:center;gap:10px;padding:8px 10px 8px 16px;border-radius:99px;background:#0f1c33;color:#fff;font-weight:700;font-size:12px;font-family:inherit;box-shadow:0 6px 24px rgba(0,0,0,.35)}'+
+   'body.kps-present #pm-pill{display:flex}'+
+   '#pm-pill button{border:0;border-radius:99px;padding:7px 12px;font-weight:700;font-size:12px;font-family:inherit;background:#fff;color:#0f1c33;cursor:pointer}'+
+   '@media print{#pm-pill{display:none!important}}'+
+   '.dp-tbl{width:100%;border-collapse:collapse;font-size:12px;text-align:left}'+
+   '.dp-tbl th{position:sticky;top:0;background:var(--surface2,#eef2f8);padding:6px 8px;font-size:11px}'+
+   '.dp-tbl td{padding:5px 8px;border-top:1px solid var(--border,#dde3ee);vertical-align:top}'+
+   '.dp-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}'+
+   '.dp-bar input,.dp-bar select{padding:7px 9px;border-radius:8px;border:1px solid var(--border,#ccd);font:inherit;font-size:12px}'+
+   '.dp-warn{background:#fff4e5;color:#7a4b00;border-radius:8px;padding:8px 10px;font-size:12px;margin-bottom:10px;text-align:left}';
+  document.head.appendChild(st);
+  var pill=document.createElement('div');
+  pill.id='pm-pill';
+  pill.innerHTML='<span>🎦 Presentation mode — names &amp; photos hidden</span><button type="button" onclick="pmSet(false)">Exit</button>';
+  document.body.appendChild(pill);
+
+  /* ══ 1. PRESENTATION MODE ═══════════════════════════════════════════ */
+  var PM={on:false,prevPhotos:true,names:new Set(),namesFor:-1,orig:new Map(),queue:[],timer:0,obs:null};
+  var MASK='Learner ••••';
+  function buildNames(){
+    var d=rows(); if(PM.namesFor===d.length) return;
+    var s=new Set(); d.forEach(function(r){ var n=norm(r['Official Student Name']); if(n.length>3) s.add(n); });
+    PM.names=s; PM.namesFor=d.length;
+  }
+  function maskText(n){
+    var v=n.nodeValue; if(!v||v.length<4||v.length>90||PM.orig.has(n)) return;
+    var p=n.parentNode; if(!p) return;
+    var tag=p.nodeName; if(tag==='SCRIPT'||tag==='STYLE'||tag==='TEXTAREA'||tag==='OPTION') return;
+    if(PM.names.has(norm(v))){ PM.orig.set(n,v); n.nodeValue=MASK; return; }
+    var i=v.indexOf(' — ');           // e.g. "NAME — Progress"
+    if(i>3 && PM.names.has(norm(v.slice(0,i)))){ PM.orig.set(n,v); n.nodeValue=MASK+v.slice(i); }
+  }
+  function maskNode(node){
+    if(!node) return;
+    if(node.nodeType===3){ maskText(node); return; }
+    if(node.nodeType!==1 || node.id==='pm-pill') return;
+    var w=document.createTreeWalker(node,NodeFilter.SHOW_TEXT,null), t;
+    while((t=w.nextNode())) maskText(t);
+  }
+  function flush(){
+    PM.timer=0; if(!PM.on) return; buildNames();
+    PM.orig.forEach(function(v,n){ if(!n.isConnected) PM.orig.delete(n); });
+    var q=PM.queue; PM.queue=[]; q.forEach(maskNode);
+  }
+  function enqueue(n){ PM.queue.push(n); if(!PM.timer) PM.timer=setTimeout(flush,120); }
+  function startObs(){
+    if(PM.obs) return;
+    PM.obs=new MutationObserver(function(ms){
+      ms.forEach(function(m){
+        if(m.type==='characterData') enqueue(m.target);
+        else m.addedNodes.forEach(enqueue);
+      });
+    });
+    PM.obs.observe(document.body,{childList:true,subtree:true,characterData:true});
+  }
+  function unmaskAll(){ PM.orig.forEach(function(v,n){ if(n.isConnected) n.nodeValue=v; }); PM.orig.clear(); }
+  function syncSwitch(){
+    var t=document.getElementById('pm-tg'); if(!t) return;
+    t.classList.toggle('on',PM.on); t.setAttribute('aria-checked',PM.on?'true':'false');
+  }
+  function pmSet(on){
+    on=!!on; if(on===PM.on){ syncSwitch(); return; }
+    PM.on=on;
+    if(on){
+      PM.prevPhotos=window._showStudentPhotos!==false;
+      window._showStudentPhotos=false;               // report cards / directory stop loading photos
+      document.body.classList.add('kps-present');
+      buildNames(); startObs(); maskNode(document.body);
+    }else{
+      document.body.classList.remove('kps-present');
+      if(PM.obs){ PM.obs.disconnect(); PM.obs=null; }
+      unmaskAll();
+      window._showStudentPhotos=PM.prevPhotos;
+    }
+    try{ if(typeof renderAll==='function') renderAll(); }catch(e){}
+    syncSwitch();
+    say(on?'Presentation mode on — names and photos are hidden.':'Presentation mode off.','info',2500);
+  }
+  window.pmSet=pmSet;
+  window.pmToggle=function(){ pmSet(!PM.on); };
+  window.addEventListener('beforeprint',function(){ if(PM.on) unmaskAll(); });
+  window.addEventListener('afterprint',function(){ if(PM.on){ buildNames(); maskNode(document.body); } });
+  document.addEventListener('keydown',function(e){
+    if(e.altKey&&!e.ctrlKey&&!e.metaKey&&e.code==='KeyP'){ e.preventDefault(); window.pmToggle(); }
+  });
+  (function(){ var o=window.doSignOut; if(typeof o!=='function') return;
+    window.doSignOut=function(){ try{ if(PM.on) pmSet(false); }catch(e){} return o.apply(this,arguments); }; })();
+
+  /* ══ 2. ACCESS LOG ═════════════════════════════════════════════════ */
+  var recent=new Map(), accFail='';
+  function logAccess(kind,rec){
+    try{
+      if(!rec||typeof db==='undefined'||!db||!F()) return;
+      var asm=String(rec['Assessment No']||'').trim(), name=String(rec['Official Student Name']||rec.name||'').trim();
+      if(!asm&&!name) return;
+      var uid=''; try{ uid=auth.currentUser.uid; }catch(e){}
+      var key=uid+'|'+kind+'|'+(asm||name), now=Date.now();
+      if(recent.has(key)&&now-recent.get(key)<300000) return;   // once per 5 min per person+learner+kind
+      recent.set(key,now);
+      var f=F();
+      Promise.resolve(f.push(f.ref(db,ACC_PATH),{t:now,by:adminName(),email:adminEmail(),uid:uid,kind:kind,asm:asm,name:name,grade:String(rec['Grade']||rec.grade||'')}))
+        .catch(function(e){ accFail=String((e&&e.message)||e); });
+    }catch(e){}
+  }
+  function byId(list,id){ try{ return (list||[]).find(function(r){ return r.id===id; }); }catch(e){ return null; } }
+  function wrap(fn,kind,resolve){
+    var o=window[fn]; if(typeof o!=='function'||o.__acc) return;
+    var w=function(){ try{ var r=resolve.apply(null,arguments); if(r) logAccess(kind,r); }catch(e){} return o.apply(this,arguments); };
+    w.__acc=true; window[fn]=w;
+  }
+  wrap('viewStudent','record',function(id){ return byId(rows(),id); });
+  wrap('openRecordsModal','record',function(id){ var l; try{ l=filteredStudents; }catch(e){} return byId(l,id)||byId(rows(),id); });
+  wrap('openProgressModal','progress',function(id){ var l; try{ l=filteredStudents; }catch(e){} return byId(l,id)||byId(rows(),id); });
+  wrap('openStudentPhotoLightbox','photo',function(src,name,grade){
+    var n=norm(name); var r=rows().find(function(x){ return norm(x['Official Student Name'])===n; });
+    return r||{'Official Student Name':name||'','Grade':grade||''};
+  });
+
+  function fmtT(t){ try{ return new Date(t).toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}); }catch(e){ return ''; } }
+  var KIND={record:'Records',progress:'Progress',photo:'Photo'};
+  function csvCell(v){ v=v==null?'':(typeof v==='object'?JSON.stringify(v):String(v)); return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }
+  function toCsv(list,cols){ return '\uFEFF'+[cols.map(csvCell).join(',')].concat(list.map(function(r){ return cols.map(function(c){ return csvCell(r[c]); }).join(','); })).join('\r\n'); }
+  function download(name,text){
+    var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));
+    a.download=name; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },1000);
+  }
+
+  window.dpOpenAccessLog=async function(){
+    if(!adv()){ say('⛔ Advanced Admin only.','error'); return; }
+    var data=[];
+    try{
+      var f=F(), snap=await f.get(f.query(f.ref(db,ACC_PATH),f.orderByChild('t'),f.limitToLast(1000))), v=snap.val()||{};
+      data=Object.keys(v).map(function(k){ return v[k]; }).sort(function(a,b){ return (b.t||0)-(a.t||0); });
+    }catch(e){ say('Could not read the access log: '+esc(e.message||e),'error',8000); return; }
+    var view=data;
+    function draw(){
+      var q=norm(document.getElementById('dp-q').value), days=parseInt(document.getElementById('dp-d').value,10)||0, cut=days?Date.now()-days*864e5:0;
+      view=data.filter(function(r){ return (!cut||r.t>=cut)&&(!q||norm([r.name,r.asm,r.by,r.email].join(' ')).indexOf(q)>-1); });
+      document.getElementById('dp-n').textContent=view.length+' of '+data.length+' entries';
+      document.getElementById('dp-body').innerHTML=view.slice(0,400).map(function(r){
+        return '<tr><td>'+esc(fmtT(r.t))+'</td><td>'+esc(r.by||r.email||'—')+'</td><td>'+esc(KIND[r.kind]||r.kind||'')+'</td><td>'+esc(r.name||'—')+'</td><td>'+esc(r.asm||'')+'</td><td>'+esc(r.grade||'')+'</td></tr>';
+      }).join('')||'<tr><td colspan="6" style="text-align:center;padding:18px;opacity:.7">No entries match.</td></tr>';
+    }
+    await Swal.fire({
+      title:'📜 Student record access log', width:'min(960px,96vw)', showConfirmButton:false, showCloseButton:true,
+      html:(accFail?'<div class="dp-warn">⚠️ This device could not save recent entries ('+esc(accFail)+'). Check that the <b>studentAccessLog</b> rule is published.</div>':'')+
+        '<div class="dp-bar"><input id="dp-q" type="search" placeholder="Search learner, Assessment No or staff" style="flex:1;min-width:180px">'+
+        '<select id="dp-d"><option value="0">All time</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select>'+
+        '<button type="button" class="btn btn-outline btn-sm" id="dp-x">⬇ CSV</button><span id="dp-n" style="font-size:11px;opacity:.7"></span></div>'+
+        '<div style="max-height:52vh;overflow:auto"><table class="dp-tbl"><thead><tr><th>When</th><th>Who</th><th>Opened</th><th>Learner</th><th>Assess. No</th><th>Class</th></tr></thead><tbody id="dp-body"></tbody></table></div>'+
+        '<p style="font-size:11px;opacity:.65;margin-top:8px;text-align:left">Repeat opens by the same person within 5 minutes are counted once. Showing the latest 1,000 entries.</p>',
+      didOpen:function(){
+        document.getElementById('dp-q').addEventListener('input',draw);
+        document.getElementById('dp-d').addEventListener('change',draw);
+        document.getElementById('dp-x').addEventListener('click',function(){
+          var out=view.map(function(r){ return {When:fmtT(r.t),Who:r.by||'',Email:r.email||'',Opened:KIND[r.kind]||r.kind||'',Learner:r.name||'','Assessment No':r.asm||'',Class:r.grade||''}; });
+          download('student-access-log-'+new Date().toISOString().slice(0,10)+'.csv',toCsv(out,['When','Who','Email','Opened','Learner','Assessment No','Class']));
+        });
+        draw();
+      }
+    });
+  };
+
+  /* ══ 3. RETENTION REVIEW ════════════════════════════════════════════ */
+  function leavers(){
+    try{
+      if(!window._enrollmentRoot||typeof _enrollCore==='undefined') return null;
+      var inact=_enrollCore.inactiveMatchKeys(window._enrollmentRoot), by={};
+      rows().forEach(function(r){
+        var a=String(r['Assessment No']||'').trim(); if(!a) return;
+        if(typeof isEnrollmentOnlyResultRecord==='function'&&isEnrollmentOnlyResultRecord(r)) return;
+        (by[a]=by[a]||[]).push(r);
+      });
+      var out=[];
+      Object.keys(by).forEach(function(a){
+        try{
+          if(typeof _graduateInfo==='function'&&_graduateInfo(a)) return;       // alumni are handled by graduation
+          if(!inact.has(_enrollCore.enrollmentMatchKey(a))) return;
+        }catch(e){ return; }
+        var recs=by[a], last=recs[recs.length-1], yr=0;
+        recs.forEach(function(r){ var m=String(r.Term||'').match(/\b(20\d\d)\b/); if(m) yr=Math.max(yr,+m[1]); });
+        out.push({asm:a,name:String(last['Official Student Name']||'').trim(),grade:String(last['Grade']||''),recs:recs,lastYear:yr});
+      });
+      return out.sort(function(x,y){ return x.name.localeCompare(y.name); });
+    }catch(e){ return null; }
+  }
+  async function reviewState(){
+    try{ var f=F(), s=await f.get(f.ref(db,RET_PATH)); return {ok:true,v:s.val()}; }catch(e){ return {ok:false,v:null}; }
+  }
+  async function markReviewed(action,count){
+    try{ var f=F(); await f.set(f.ref(db,RET_PATH),{year:new Date().getFullYear(),at:Date.now(),by:adminName(),action:action,count:count||0}); }
+    catch(e){ say('Review done, but the date could not be saved: '+esc(e.message||e),'warn',7000); }
+  }
+  function archiveCsv(L,asms){
+    var recs=[]; L.forEach(function(l){ if(asms.indexOf(l.asm)>-1) recs=recs.concat(l.recs); });
+    var cols=[], seen={}; recs.forEach(function(r){ Object.keys(r).forEach(function(k){ if(k.charAt(0)!=='_'&&!seen[k]){ seen[k]=1; cols.push(k); } }); });
+    download('archive-learners-who-left-'+new Date().toISOString().slice(0,10)+'.csv',toCsv(recs,cols));
+    return recs.length;
+  }
+
+  window.dpOpenRetention=async function(){
+    if(!adv()){ say('⛔ Advanced Admin only.','error'); return; }
+    var L=leavers();
+    if(L===null){ say('Enrollment data is still loading — try again in a moment.','warn'); return; }
+    if(!L.length){ Swal.fire({icon:'info',title:'Nothing to review',text:'No learners who have left have result records on file.'}); return; }
+    var archivedKey='';
+    function picked(){ return [].slice.call(document.querySelectorAll('.dp-pick:checked')).map(function(c){ return c.value; }); }
+    function key(a){ return a.slice().sort().join('|'); }
+    function refresh(){
+      var a=picked(), n=0; L.forEach(function(l){ if(a.indexOf(l.asm)>-1) n+=l.recs.length; });
+      document.getElementById('dp-sel').textContent=a.length+' learner'+(a.length===1?'':'s')+', '+n+' record'+(n===1?'':'s')+' selected';
+      document.getElementById('dp-del').disabled=!a.length||archivedKey!==key(a);
+      document.getElementById('dp-arc').disabled=!a.length;
+    }
+    var total=0; L.forEach(function(l){ total+=l.recs.length; });
+    var res=await Swal.fire({
+      title:'🗂 Yearly records review', width:'min(900px,96vw)', showCloseButton:true, showCancelButton:true,
+      confirmButtonText:'✅ Done — keep records', cancelButtonText:'Close',
+      html:'<p style="text-align:left;font-size:13px;margin:0 0 10px"><b>'+L.length+'</b> learner'+(L.length===1?'':'s')+' who left still have <b>'+total+'</b> result record'+(total===1?'':'s')+' on file. For each, decide: <b>keep</b> (leave ticked off), or <b>archive then delete</b>. Deletion is only enabled after you download the archive of the same selection.</p>'+
+        '<div class="dp-bar"><label style="font-size:12px"><input type="checkbox" id="dp-all"> Select all</label><span id="dp-sel" style="font-size:11px;opacity:.7"></span>'+
+        '<span style="flex:1"></span><button type="button" class="btn btn-outline btn-sm" id="dp-arc">⬇ Download archive</button><button type="button" class="btn btn-red btn-sm" id="dp-del" disabled>🗑 Delete selected</button></div>'+
+        '<div style="max-height:44vh;overflow:auto"><table class="dp-tbl"><thead><tr><th></th><th>Learner</th><th>Assess. No</th><th>Last class</th><th>Records</th><th>Last year</th></tr></thead><tbody>'+
+        L.map(function(l){ return '<tr><td><input type="checkbox" class="dp-pick" value="'+esc(l.asm)+'"></td><td>'+esc(l.name||'—')+'</td><td>'+esc(l.asm)+'</td><td>'+esc(l.grade)+'</td><td>'+l.recs.length+'</td><td>'+(l.lastYear||'—')+'</td></tr>'; }).join('')+
+        '</tbody></table></div><p style="font-size:11px;opacity:.65;margin-top:8px;text-align:left">Locked terms are skipped on delete. Enrollment entries, codes and published pages are not touched here.</p>',
+      didOpen:function(){
+        document.querySelectorAll('.dp-pick').forEach(function(c){ c.addEventListener('change',refresh); });
+        document.getElementById('dp-all').addEventListener('change',function(e){ document.querySelectorAll('.dp-pick').forEach(function(c){ c.checked=e.target.checked; }); refresh(); });
+        document.getElementById('dp-arc').addEventListener('click',function(){
+          var a=picked(); if(!a.length) return; var n=archiveCsv(L,a); archivedKey=key(a); refresh(); say('Archive downloaded ('+n+' records). Check it opens before deleting.','success',6000);
+        });
+        document.getElementById('dp-del').addEventListener('click',function(){ Swal.close({isDenied:true,value:picked()}); });
+        refresh();
+      }
+    });
+    if(res.isDenied&&res.value&&res.value.length){ await dpDelete(L,res.value); return; }
+    if(res.isConfirmed){ await markReviewed('kept',0); say('Review recorded for '+new Date().getFullYear()+'.','success'); dpPaint(); }
+  };
+
+  async function dpDelete(L,asms){
+    var recs=[]; L.forEach(function(l){ if(asms.indexOf(l.asm)>-1) recs=recs.concat(l.recs); });
+    var skipped=0, ids=[];
+    recs.forEach(function(r){ if(typeof isTermLocked==='function'&&isTermLocked(r)){ skipped++; } else ids.push(r.id); });
+    if(!ids.length){ Swal.fire({icon:'info',title:'Nothing deleted',text:'Every selected record is in a locked term. Unlock the term in Settings first.'}); return; }
+    var c=await Swal.fire({
+      icon:'warning',title:'Delete '+ids.length+' record'+(ids.length===1?'':'s')+'?',
+      html:'This permanently removes the results of <b>'+asms.length+'</b> learner'+(asms.length===1?'':'s')+' who left.'+(skipped?' '+skipped+' record'+(skipped===1?'':'s')+' in locked terms will be kept.':'')+' It cannot be undone — keep your archive file safe.<br><br>Type <b>DELETE</b> to confirm.',
+      input:'text',showCancelButton:true,confirmButtonText:'Delete',confirmButtonColor:'#c0392b',
+      inputValidator:function(v){ return String(v).trim()==='DELETE'?null:'Type DELETE to continue'; }
+    });
+    if(!c.isConfirmed) return;
+    try{
+      var f=F();
+      for(var i=0;i<ids.length;i+=100){
+        var up={}; ids.slice(i,i+100).forEach(function(id){ up[DB_PATH+'/'+id]=null; });
+        await f.update(f.ref(db),up);
+      }
+      var gone=new Set(ids); allData=allData.filter(function(r){ return !gone.has(r.id); });
+      try{ logActivity('🗑 Yearly review: deleted '+ids.length+' result record(s) of '+asms.length+' learner(s) who left','act-red',adminName(),{category:'delete',extra:'Archive downloaded before deletion'}); }catch(e){}
+      await markReviewed('deleted',ids.length);
+      try{ renderAll(); }catch(e){}
+      say('🗑 Deleted '+ids.length+' record'+(ids.length===1?'':'s')+'.','warn',6000); dpPaint();
+    }catch(e){ say('Could not delete: '+esc(e.message||e),'error',9000); }
+  }
+
+  /* yearly reminder: Advanced Admin, once per session, snooze 7 days on this device */
+  var tries=0;
+  async function remind(){
+    if(!adv()) return;
+    try{ if(sessionStorage.getItem('dp_ret_shown')||+localStorage.getItem('dp_ret_snooze')>Date.now()) return; }catch(e){}
+    if(document.querySelector('.swal2-container')||(document.getElementById('privacy-shield')||{classList:{contains:function(){return false;}}}).classList.contains('on')) return retry();
+    var L=leavers(); if(L===null) return retry(); if(!L.length) return;
+    var s=await reviewState(); if(!s.ok) return;
+    if(s.v&&s.v.year>=new Date().getFullYear()) return;
+    try{ sessionStorage.setItem('dp_ret_shown','1'); }catch(e){}
+    var r=await Swal.fire({
+      icon:'question',title:'📁 Yearly records review',
+      html:'<b>'+L.length+'</b> learner'+(L.length===1?'':'s')+' who left still have results on file. Under the Data Protection Act, records should not be kept longer than needed — decide whether to archive or delete them.',
+      showDenyButton:true,showCancelButton:true,confirmButtonText:'Review now',denyButtonText:'Remind me in 7 days',cancelButtonText:'Not now'
+    });
+    if(r.isConfirmed) window.dpOpenRetention();
+    else if(r.isDenied){ try{ localStorage.setItem('dp_ret_snooze',String(Date.now()+7*864e5)); }catch(e){} }
+  }
+  function retry(){ if(++tries<20) setTimeout(remind,20000); }
+  setTimeout(remind,15000);
+
+  /* settings rows */
+  async function dpPaint(){
+    syncSwitch();
+    var a=document.getElementById('dp-acc-row'), r=document.getElementById('dp-ret-row'); if(!a||!r) return;
+    a.style.display=r.style.display=adv()?'flex':'none';
+    if(!adv()) return;
+    var h=document.getElementById('dp-ret-hint'), L=leavers(), s=await reviewState(), yr=new Date().getFullYear();
+    var last=s.v&&s.v.year?'Last reviewed in '+s.v.year+(s.v.action==='deleted'?' (records deleted)':' (records kept)')+'.':'Not reviewed yet.';
+    h.textContent=(L===null?'Enrollment data is still loading. ':(L.length+' learner'+(L.length===1?'':'s')+' who left still have results on file. '))+last+(s.v&&s.v.year>=yr?'':' Due this year.');
+  }
+  (function(){ var o=window.openSettingsModal; if(typeof o!=='function') return;
+    window.openSettingsModal=function(elId){ var x=o.apply(this,arguments); if(elId==='privacy-devices-section'){ try{ dpPaint(); }catch(e){} } return x; }; })();
+})();
+</script>
+
 </body>
 </html>
