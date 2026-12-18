@@ -5207,7 +5207,7 @@ body.kk .container{background:var(--q-bg)!important;border-radius:44px!important
 .qd-bar{height:6px;border-radius:9px;background:rgba(128,120,100,.25);margin-top:7px;overflow:hidden}.qd-bar i{display:block;height:100%;background:var(--q-yellow);width:var(--w)}
 .qd-lv{display:grid;gap:6px;margin:10px 0}.qd-lv div{display:flex;align-items:center;gap:8px;font-size:12px}.qd-lv span{width:78px;color:var(--q-mut)}.qd-lv em{flex:1;height:8px;border-radius:9px;background:var(--q-tile2);overflow:hidden}.qd-lv em i{display:block;height:100%;width:var(--w);background:var(--c)}
 .qd-st{display:flex}.qd-st i{width:30px;height:30px;border-radius:50%;border:2px solid var(--q-card);margin-left:-8px;display:grid;place-items:center;font:700 10px system-ui;font-style:normal;color:#1c1b18;background:var(--c)}.qd-st i:first-child{margin-left:0}
-.qd-lc{display:flex;gap:12px;align-items:center;cursor:pointer}.qd-lc .ph{position:relative;width:84px;height:84px;border-radius:18px;background:var(--q-yellow) center/cover;display:grid;place-items:center;font:800 22px system-ui;color:#1c1b18;flex:none;overflow:hidden}
+.qd-lc{display:flex;gap:12px;align-items:center;cursor:pointer}#qDeck img{position:static!important;max-width:100%}.qd-lc .ph{position:relative;contain:paint;width:84px;height:84px;border-radius:18px;background:var(--q-yellow) center/cover;display:grid;place-items:center;font:800 22px system-ui;color:#1c1b18;flex:none;overflow:hidden}
 .qd-lc b{display:block;font-size:14px}.qd-lc .stars{color:#e8a800;letter-spacing:2px;font-size:12px}
 .qd-ch{display:inline-block;padding:3px 10px;border-radius:99px;background:var(--q-tile);font:600 11px system-ui;margin:4px 4px 0 0}
 .qd-wk{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;margin:12px 0}.qd-wk button{border:0;background:none;color:var(--q-ink);border-radius:14px;padding:6px 0;cursor:pointer;font:600 13px system-ui;position:relative}
@@ -5273,7 +5273,7 @@ function render(){
  var sh=tk.filter(function(x){return taskF==='all'||(taskF==='done')===!!done[x.id]});
  var tb='<div class="qd-c" id="qTasks"><div class="qd-row" style="justify-content:space-between"><h3>Tasks Board</h3><select data-a="tf"><option value="prog"'+(taskF==='prog'?' selected':'')+'>In Progress</option><option value="done"'+(taskF==='done'?' selected':'')+'>Done</option><option value="all"'+(taskF==='all'?' selected':'')+'>All</option></select></div>'+(sh.length?sh.map(function(x){return'<div class="qd-task '+(done[x.id]?'dn':'')+'"><span class="qd-tag">'+x.tag+'</span><h4>'+esc(x.h)+'</h4><p>'+esc(x.p)+'</p><div class="qd-tf"><span class="l">👥 '+esc(x.l)+'</span><span>'+esc(x.d)+'</span><button class="qd-b" data-a="dn" data-id="'+esc(x.id)+'">'+(done[x.id]?'Reopen':'Mark done')+'</button></div></div>'}).join(''):'<p class="qd-m" style="margin-top:12px">Nothing here.</p>')+'</div>';
  d.innerHTML='<div class="col">'+goalCard+'<div class="qd-2">'+pw+coh+'</div><div class="qd-2">'+cards+'</div></div><div class="col">'+cal()+tb+'</div>';
- $$('.ph',d).forEach(function(el){var r=top[+el.dataset.i];if(r&&typeof lazyPhoto==='function'){try{lazyPhoto(el,r)}catch(e){}}});
+ $$('.ph',d).forEach(function(el){var r=top[+el.dataset.i];if(r&&typeof loadStudentPhoto==='function'){try{loadStudentPhoto(r.fullName,r.assessmentNumber).then(function(src){if(src&&el.isConnected){el.style.backgroundImage='url("'+src+'")';el.textContent=''}}).catch(function(){})}catch(e){}}});
 }
 function ask(o,cb){if(typeof Swal==='undefined'){var v=prompt(o.title);if(v)cb([v]);return}Swal.fire({title:o.title,html:o.html,showCancelButton:true,confirmButtonText:'Save',preConfirm:function(){return $$('.qd-in').map(function(x){return x.value})}}).then(function(r){if(r.isConfirmed)cb(r.value)})}
 function onClick(e){
@@ -5318,6 +5318,61 @@ var pend=false;function refresh(){if(pend)return;pend=true;requestAnimationFrame
 function hook(n){try{var o=window[n];if(typeof o!=='function'||o.__qd)return;var w=function(){var x=o.apply(this,arguments);refresh();return x};w.__qd=1;window[n]=w}catch(e){}}
 function boot(){['displayRecords','updateStats','applyFilters'].forEach(hook);refresh();[600,1800,3500].forEach(function(t){setTimeout(refresh,t)});try{firebase.auth().onAuthStateChanged(function(){$$('.qd-ava').forEach(function(x){x.remove()});refresh()})}catch(e){}}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
+})();
+</script>
+
+<script id="qd-bulk">
+(function(){
+var BTN='qSlips',busy=false,seen='';
+var $=function(s){return document.querySelector(s)};
+function admin(){var u=null;try{u=firebase.auth().currentUser}catch(e){}
+ if(!u||!window.kkReadRole)return Promise.resolve(false);
+ return window.kkReadRole(u).then(function(r){return!!(r&&r.ok&&r.role==='admin')}).catch(function(){return false})}
+function ensure(){var t=$('#qTop');if(!t)return;
+ if(!$('#'+BTN)){var b=document.createElement('button');b.id=BTN;b.className='qd-pri';b.hidden=true;b.textContent='⬇ All Slips';b.title='Admin: download every KJSEA slip as one ZIP';b.onclick=run;t.insertBefore(b,$('#qPrint'))}
+ var u=null;try{u=firebase.auth().currentUser}catch(e){}
+ if(u&&seen!==u.uid){seen=u.uid;admin().then(function(ok){var b=$('#'+BTN);if(b)b.hidden=!ok})}}
+function zipLib(){return window.JSZip?Promise.resolve():new Promise(function(ok,no){var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';s.onload=ok;s.onerror=function(){no(new Error('Could not load the ZIP library (are you offline?)'))};document.head.appendChild(s)})}
+function overlay(){
+ var o=document.createElement('div');o.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(20,18,12,.55);display:grid;place-items:center;font-family:system-ui';
+ o.innerHTML='<div style="background:var(--q-card,#fff);color:var(--q-ink,#222);border-radius:26px;padding:26px;width:min(380px,90vw);box-shadow:0 30px 60px rgba(0,0,0,.35)"><h3 style="margin:0 0 6px;font-size:17px">Downloading slips</h3><div id="qbT" style="font-size:13px;opacity:.7">Starting…</div><div style="height:8px;border-radius:9px;background:rgba(128,120,100,.25);margin:14px 0;overflow:hidden"><i id="qbB" style="display:block;height:100%;width:0;background:#fdc835"></i></div><button id="qbC" style="height:38px;padding:0 18px;border:0;border-radius:99px;background:var(--q-dark,#222);color:var(--q-bg,#fff);font-weight:700;cursor:pointer">Cancel</button></div>';
+ document.body.appendChild(o);var api={cancelled:false,txt:function(t){o.querySelector('#qbT').textContent=t},bar:function(p){o.querySelector('#qbB').style.width=p+'%'},close:function(){o.remove()}};
+ o.querySelector('#qbC').onclick=function(){api.cancelled=true;api.txt('Cancelling…')};return api}
+var clean=function(s){return String(s||'').replace(/[\\\/:*?"<>|]+/g,'-').replace(/\s+/g,' ').trim()};
+async function run(){
+ if(busy)return;
+ if(!(await admin())){alert('Only an admin can bulk download slips.');return}
+ var seenA={},rs=((typeof allRecords!=='undefined'&&allRecords)||[]).filter(function(r){var a=String(r.assessmentNumber||'').trim();if(!a||seenA[a])return false;seenA[a]=1;return true});
+ var yr=typeof activeYear!=='undefined'?activeYear:new Date().getFullYear();
+ if(!rs.length){alert('No learners with assessment numbers for '+yr+'.');return}
+ if(!confirm('Download '+rs.length+' KJSEA slips ('+yr+') as one ZIP file?'))return;
+ busy=true;var ov=overlay(),zip,done=0,got=0,errs=0,miss=[],i=0;
+ try{
+  await zipLib();zip=new JSZip();
+  var work=async function(){while(!ov.cancelled){var r=rs[i++];if(!r)return;
+    var ok=false,bad=false;
+    for(var t=0;t<2&&!ok&&!bad;t++){var ac=new AbortController(),to=setTimeout(function(){ac.abort()},15000);
+     try{var res=await fetch(slipUrl(r.assessmentNumber),{signal:ac.signal});
+      if(res.ok){zip.file(clean(r.fullName)+' - '+clean(r.assessmentNumber)+'.pdf',await res.blob(),{binary:true,compression:'STORE'});got++;ok=true}
+      else if(res.status===404||res.status===403)bad=true}
+     catch(e){if(t)errs++}
+     clearTimeout(to)}
+    if(!ok)miss.push(r);
+    done++;ov.txt(done+' of '+rs.length+' checked · '+got+' found');ov.bar(done/rs.length*90)}};
+  var W=[];for(var k=0;k<24;k++)W.push(work());await Promise.all(W);
+  if(ov.cancelled)return;
+  if(!got&&errs)throw new Error('The browser blocked the download (cross-origin). Open this page from https://kanyadet-school-admin.web.app/ , or allow CORS on the Kjsea-slips folder.');
+  if(!got)throw new Error('No slips were found in the Kjsea-slips folder.');
+  if(miss.length)zip.file('_missing-slips.txt',miss.length+' learners had no slip:\r\n'+miss.map(function(r){return r.assessmentNumber+'  '+(r.fullName||'')}).join('\r\n'));
+  var blob=await zip.generateAsync({type:'blob',compression:'STORE',streamFiles:true},function(m){ov.txt('Zipping '+Math.round(m.percent)+'%');ov.bar(90+m.percent/10)});
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='KJSEA-Slips-'+yr+'.zip';document.body.appendChild(a);a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},4000);
+  if(miss.length)alert(got+' slips downloaded. '+miss.length+' had no slip (listed in _missing-slips.txt inside the ZIP).');
+ }catch(e){alert(e.message||String(e))}
+ finally{ov.close();busy=false}
+}
+try{firebase.auth().onAuthStateChanged(function(){seen='';var b=$('#'+BTN);if(b)b.hidden=true;setTimeout(ensure,300)})}catch(e){}
+setInterval(ensure,1500);ensure();
 })();
 </script>
 
