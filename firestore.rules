@@ -178,6 +178,18 @@ service cloud.firestore {
       allow write: if signedIn() && isAdvancedAdmin();
     }
 
+    // Administrator control of the privacy shield. Every signed-in device reads it (so it also reaches
+    // teachers); only Advanced Admins change it. mode: user | on | off, maxIdle: 0|60|120|300, lockAt: ms.
+    match /config/privacyShield {
+      allow read: if signedIn();
+      allow write: if signedIn() && isAdvancedAdmin() &&
+        request.resource.data.keys().hasOnly(['mode', 'maxIdle', 'lockAt', 'updatedBy', 'updatedAt']) &&
+        request.resource.data.get('mode', 'user') in ['user', 'on', 'off'] &&
+        request.resource.data.get('maxIdle', 0) in [0, 60, 120, 300] &&
+        request.resource.data.get('lockAt', 0) is number &&
+        request.resource.data.get('updatedAt', 0) is number;
+    }
+
     match /config/termAutomation {
       allow read, write: if signedIn() && isAdvancedAdmin();
     }

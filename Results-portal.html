@@ -5973,6 +5973,7 @@ setInterval(function(){ if(!document.hidden) _rotateAuthTip(); }, 5000);
             <h3 style="margin-top:18px">Trusted devices</h3>
             <div class="setting-row" style="gap:8px;flex-wrap:wrap"><div class="setting-info"><h4 id="td-summary">Loading…</h4><p>Devices with a saved fingerprint, face or passkey sign-in. Removing one signs it out and stops its biometric sign-in. Lost phone? Remove it here.</p></div><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><select class="cc-in" id="td-who" style="width:auto;max-width:210px;display:none" onchange="tdPick(this.value)"></select><button class="btn btn-outline btn-sm" onclick="tdLoad()">&#8635; Refresh</button></span></div>
             <div id="td-list"></div>
+            <div class="setting-row" id="psa-row" style="display:none;gap:8px;flex-wrap:wrap;border:1px solid var(--border);border-radius:12px;padding:12px"><div class="setting-info" style="flex:1 1 260px"><h4>Privacy shield for everyone <em class="cc-badge">Advanced</em></h4><p id="psa-state">Choose whether the shield is forced on for all staff, left to each person, or switched off. Applies within moments on signed-in devices and when a device next connects.</p></div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><select class="cc-in" id="psa-mode" style="width:auto"><option value="user">Each person decides</option><option value="on">Activate for everyone (forced ON)</option><option value="off">Revoke for everyone (OFF)</option></select><select class="cc-in" id="psa-idle" style="width:auto"><option value="0">No blur-time limit</option><option value="60">Max 1 minute</option><option value="120">Max 2 minutes</option><option value="300">Max 5 minutes</option></select><button class="btn btn-green btn-sm" onclick="psaSave()">Apply</button><button class="btn btn-red btn-sm" onclick="psaLockNow()">Lock all screens now</button></div></div>
             <div class="setting-row" style="gap:8px;flex-wrap:wrap"><div class="setting-info"><h4>Sign out all other devices</h4><p>Lost a phone or left yourself signed in somewhere? This signs your account out everywhere except this device and removes the fingerprint / passkey sign-in on those devices. You stay signed in here.</p></div><button class="btn btn-red btn-sm" id="so-all-btn" onclick="signOutOtherDevices()">Sign out other devices</button></div>
           </div>
           <div class="settings-section" id="a11y-section">
@@ -21517,6 +21518,57 @@ setInterval(function(){ if(!document.hidden) _ccGateTiles(); },2000);
   pill.insertBefore(sb,pill.querySelector('.rv'));
   document.addEventListener('kkpres',function(e){ if(e.detail){ window._kkSummary(true); } else ov.classList.remove('on'); });
 })();
+
+/* ── Administrator control of the privacy shield (Advanced Admin writes, everyone reads) ──────────────────── */
+var _psaLive=null;
+function _psaApply(d){
+  d=d||{};
+  var a={mode:d.mode,maxIdle:+d.maxIdle||0,lockAt:+d.lockAt||0};
+  try{ localStorage.setItem('kk_ps_admin',JSON.stringify(a)); }catch(e){}
+  try{ if(!_psCfg().on) _psRelease(); tdPaint(); }catch(e){}
+  var m=document.getElementById('psa-mode'); if(m) m.value=_psAdminCfg().mode;
+  var i=document.getElementById('psa-idle'); if(i) i.value=String(_psAdminCfg().maxIdle);
+  var st=document.getElementById('psa-state'); if(st&&d.updatedBy) st.textContent='Last changed by '+d.updatedBy+(d.updatedAt?' · '+new Date(d.updatedAt).toLocaleString('en-KE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hour12:false}):'')+'.';
+  // "Lock all screens now": cover this device once per lock command (a brand-new device only records it).
+  try{
+    var seen=localStorage.getItem('kk_ps_lockseen');
+    if(a.lockAt){
+      if(seen===null){ localStorage.setItem('kk_ps_lockseen',String(a.lockAt)); }
+      else if(a.lockAt>(+seen||0)){ localStorage.setItem('kk_ps_lockseen',String(a.lockAt)); if(_psSignedIn()&&!window._psActive){ window._psFails=0; _psShow(true); } }
+    }
+  }catch(e){}
+}
+function _psaStart(){
+  if(_psaLive||typeof firestoreDb==='undefined'||!firestoreDb||!window._currentUser) return;
+  var F=window._fb; if(!F||!F.onSnapshot) return; _psaLive=true;
+  try{
+    _psaLive=F.onSnapshot(F.doc(firestoreDb,'config','privacyShield'),function(sn){ _psaApply(sn.exists()?sn.data():{}); },function(){ _psaLive=null; });
+  }catch(e){ _psaLive=null; }
+  var r=document.getElementById('psa-row'); if(r&&_ccAdv()) r.style.display='';
+}
+setInterval(function(){ _psaStart(); var r=document.getElementById('psa-row'); if(r&&_psaLive&&_ccAdv()) r.style.display=''; },3000);
+async function psaSave(){
+  var F=window._fb, mode=document.getElementById('psa-mode').value, mx=+document.getElementById('psa-idle').value||0;
+  if(mode==='off'){
+    var ok=await showConfirm('Revoke the privacy shield for everyone?','Learner data will no longer blur when a screen is left alone, on every staff device. Only do this for a short, known reason.','⚠️','Revoke for everyone','btn-red'); if(!ok) return;
+  }
+  try{
+    await F.setDoc(F.doc(firestoreDb,'config','privacyShield'),{mode:mode,maxIdle:mx,updatedBy:currentAdminName||'',updatedAt:Date.now()},{merge:true});
+    notify('Privacy shield setting saved for everyone.','success');
+    try{ logActivity('🛡️ Privacy shield for everyone set to '+(mode==='on'?'FORCED ON':mode==='off'?'REVOKED (off)':'each person decides')+(mx?' · max blur time '+(mx/60)+' min':''),'security',undefined,{category:'privacy'}); }catch(e){}
+  }catch(e){ notify('Could not save: '+(e.message||e),'error'); }
+}
+async function psaLockNow(){
+  var ok=await showConfirm('Lock all screens now?','Every signed-in device blurs immediately and must be unlocked with fingerprint or PIN. Devices that are offline lock when they next connect.','🔒','Lock all screens','btn-red'); if(!ok) return;
+  var F=window._fb, t=Date.now();
+  try{
+    await F.setDoc(F.doc(firestoreDb,'config','privacyShield'),{lockAt:t,updatedBy:currentAdminName||'',updatedAt:t},{merge:true});
+    try{ localStorage.setItem('kk_ps_lockseen',String(t)); }catch(e){}
+    notify('Lock sent to all devices.','success');
+    try{ logActivity('🔒 Privacy shield: all screens locked by administrator','security',undefined,{category:'privacy'}); }catch(e){}
+  }catch(e){ notify('Could not send: '+(e.message||e),'error'); }
+}
+window.psaSave=psaSave; window.psaLockNow=psaLockNow;
 /* ── Problem reports inbox (Advanced Admin) ───────────────────────────────────────────────────────────────
    Reads Firestore problemReports (written from the sign-in page / app by the "Report a problem" form). */
 var _prItems=[], _prAlerted=false;
@@ -22362,8 +22414,8 @@ const views={'dashboard':'Overview & Analytics','students':'Manage Students','re
    Advanced Admins get Admin / Teachers tabs; everyone else gets the Teachers page.
 ══════════════════════════════════════════ */
 const _NAT={
-  kpsea:{admin:'./Kjsea-Kpsea/Admin-Kpsea-Results.html',teacher:'./Kjsea-Kpsea/Teachers-Kpsea-Results.html'},
-  kjsea:{admin:'./Kjsea-Kpsea/Admin-Kjsea-Results.html',teacher:'./Kjsea-Kpsea/Teachers-Kjsea-Results.html'}
+  kpsea:{admin:'./Kjsea-Kpsea/Admin-Kpsea-Results.html',teacher:'./Kjsea-Kpsea/Kpsea-Results.html'},
+  kjsea:{admin:'./Kjsea-Kpsea/Admin-Kjsea-Results.html',teacher:'./Kjsea-Kpsea/Kjsea-Results.html'}
 };
 const _natMode={};
 function _natRender(v){
@@ -23840,14 +23892,24 @@ window._startAbsoluteSessionTimer = _startAbsoluteSessionTimer;
 const PS_KEY='kss_privacy_shield';
 window._psActive=false;
 let _psLast=Date.now(), _psUnlocking=false;
-function _psCfg(){
+function _psCfgRaw(){
   let c={}; try{ c=JSON.parse(localStorage.getItem(PS_KEY)||'{}')||{}; }catch(e){}
   return { on:c.on!==false, idle:[60,120,300].indexOf(c.idle)>-1?c.idle:120, bio:c.bio!==false };
 }
+/* Administrator override (Firestore config/privacyShield, cached on the device so it also applies offline):
+   mode 'user' = each person decides · 'on' = forced ON for everyone · 'off' = switched OFF for everyone. */
+function _psAdminCfg(){ try{ const a=JSON.parse(localStorage.getItem('kk_ps_admin')||'{}')||{}; return { mode:['on','off'].indexOf(a.mode)>-1?a.mode:'user', maxIdle:[60,120,300].indexOf(a.maxIdle)>-1?a.maxIdle:0, lockAt:+a.lockAt||0 }; }catch(e){ return {mode:'user',maxIdle:0,lockAt:0}; } }
+function _psCfg(){
+  const c=_psCfgRaw(), a=_psAdminCfg();
+  if(a.mode==='on'){ c.on=true; }
+  else if(a.mode==='off'){ c.on=false; }
+  if(a.maxIdle && c.idle>a.maxIdle) c.idle=a.maxIdle;
+  return c;
+}
 function _psSave(p){
-  const c=Object.assign(_psCfg(),p);
+  const c=Object.assign(_psCfgRaw(),p);
   try{ localStorage.setItem(PS_KEY,JSON.stringify(c)); }catch(e){}
-  if(!c.on) _psRelease();
+  if(!_psCfg().on) _psRelease();
   tdPaint();
 }
 function _psSignedIn(){
@@ -23993,11 +24055,12 @@ document.addEventListener('visibilitychange',()=>{
 window._psUnlock=_psUnlock; window._psSignedIn=_psSignedIn; window._psRelease=_psRelease;
 function psToggle(k){
   const c=_psCfg();
+  if(_psAdminCfg().mode!=='user'&&k==='on'){ notify('The privacy shield is set by your administrator for everyone and cannot be changed here.','info',6000); return; }
   if(k==='bio'){ notify('Fingerprint / PIN to unblur is required for all staff to protect student data.','info',6000); return; }
   _psSave(k==='on' ? {on:!c.on} : {bio:!c.bio});
 }
 function _psNeedBioCapable(){ try{ const em=_psEmail(); return !!(window.PublicKeyCredential && em && PK.get(em)); }catch(e){ return false; } }
-function psIdleSet(v){ _psSave({idle:parseInt(v,10)||60}); }
+function psIdleSet(v){ if(_psAdminCfg().maxIdle){ notify('Your administrator limits the blur time for everyone.','info',5000); } _psSave({idle:parseInt(v,10)||60}); }
 window.psToggle=psToggle; window.psIdleSet=psIdleSet;
 /* Welcome screen switch: undoes (or sets) "Skip this screen for 7 days". Same key the welcome screen itself uses. */
 function _wsSkipUntil(){ try{ return +localStorage.getItem('kk_ready_skip_until')||0; }catch(e){ return 0; } }
