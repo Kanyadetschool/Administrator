@@ -22414,8 +22414,8 @@ const views={'dashboard':'Overview & Analytics','students':'Manage Students','re
    Advanced Admins get Admin / Teachers tabs; everyone else gets the Teachers page.
 ══════════════════════════════════════════ */
 const _NAT={
-  kpsea:{admin:'./Kjsea-Kpsea/Admin-Kpsea-Results.html',teacher:'./Kjsea-Kpsea/Kpsea-Results.html'},
-  kjsea:{admin:'./Kjsea-Kpsea/Admin-Kjsea-Results.html',teacher:'./Kjsea-Kpsea/Kjsea-Results.html'}
+  kpsea:{admin:'./Kjsea-Kpsea/Admin-Kpsea-Results.html',teacher:'./Kjsea-Kpsea/Teachers-Kpsea-Results.html'},
+  kjsea:{admin:'./Kjsea-Kpsea/Admin-Kjsea-Results.html',teacher:'./Kjsea-Kpsea/Teachers-Kjsea-Results.html'}
 };
 const _natMode={};
 function _natRender(v){
@@ -24465,7 +24465,8 @@ function _annWatchAll(){
   const { ref: fref, onValue: fonValue } = window._fb || {};
   if(!fref || !fonValue || !db) return;
   _annUnsub = fonValue(fref(db, ANNOUNCEMENTS_PATH), (snap)=>{
-    const raw = snap.val() || {};
+    // Targeted notices (a.grades = ['Grade 7', ...]) only reach teachers of those grades; Advanced Admins see all.
+    const raw = (()=>{ const r0 = snap.val() || {}, o = {}; Object.keys(r0).forEach(k=>{ if(_annForMe(r0[k])) o[k] = r0[k]; }); return o; })();
     const myUid = window._currentUser?.uid;
     const keys = Object.keys(raw);
 
@@ -24512,6 +24513,14 @@ let _annNewSet = new Set();      // keys shown with a NEW tag during the current
 let _annExpanded = new Set();    // keys whose long body is expanded
 let _annLastUnread = 0;
 
+function _annForMe(a){
+  if(!a || !Array.isArray(a.grades) || !a.grades.length) return true;
+  if(typeof isAdvancedAdmin !== 'undefined' && isAdvancedAdmin) return true;
+  const norm = g => String(g||'').toLowerCase().replace(/\s+/g,' ').trim();
+  const mine = (currentAssignedGrades && currentAssignedGrades.length ? currentAssignedGrades : (currentAssignedGrade && currentAssignedGrade!=='__NONE__' ? [currentAssignedGrade] : [])).map(norm);
+  if(!mine.length) return currentAssignedGrade === null;   // null = sees everything; '__NONE__' = nothing assigned
+  return a.grades.some(g=>mine.includes(norm(g)));
+}
 function _annUid(){ return (window._currentUser && window._currentUser.uid) || ''; }
 function _annReadKey(){ return 'ann_read_' + _annUid(); }
 function _annReadMap(){ try{ return JSON.parse(localStorage.getItem(_annReadKey())||'{}'); }catch(e){ return {}; } }
@@ -24534,6 +24543,9 @@ function _annMarkRead(keys){
   const map = _annReadMap();
   keys.forEach(k=>{ if(_announcements[k]) map[k] = _annStamp(_announcements[k]); });
   try{ localStorage.setItem(_annReadKey(), JSON.stringify(map)); }catch(e){}
+  // "Please confirm" notices (a.ack) record who has read them, so the Control Centre can show "read by 14 of 20".
+  try{ const F = window._fb, me = _annUid(); if(F && db && me && navigator.onLine !== false){
+    keys.forEach(k=>{ const a = _announcements[k]; if(a && a.ack === true) F.set(F.ref(db, `${ANNOUNCEMENTS_PATH}/${k}/acks/${me}`), {name: currentAdminName||'', at: Date.now()}).catch(()=>{}); }); } }catch(e){}
   _annUpdateBell();
 }
 function annMarkAllRead(){

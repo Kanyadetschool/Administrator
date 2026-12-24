@@ -3056,204 +3056,78 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
 
-function showImageModal(imageSrc, studentName, studentGrade, assessmentNo, centreName) {
-    const modal = document.createElement('div');
-    modal.style.cssText = `
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        backdrop-filter: blur(50px);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        z-index: 10000;
-        animation: fadeIn 0.3s ease-out;
-    `;
-    
-    modal.innerHTML = `
-        <div style="
-            position: relative;
-            background: linear-gradient(135deg, #e9ebecff 0%, #8b9197ff 100%);
-            border-radius: 24px;
-            padding: 15px;
-            max-width: 500px;
-            width: 90%;
-            animation: slideUp 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
-        ">
-            <!-- Close Button -->
-            <button onclick="this.closest('[style*=fixed]').remove()" style="
-                position: absolute;
-                top: 16px;
-                right: 16px;
-                width: 36px;
-                height: 36px;
-                border-radius: 50%;
-                background: rgba(255, 255, 255, 0.2);
-                border: 2px solid rgba(255, 255, 255, 0.3);
-                color: white;
-                font-size: 20px;
-                cursor: pointer;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                transition: all 0.3s ease;
-                backdrop-filter: blur(10px);
-            " onmouseover="this.style.background='rgba(255,255,255,0.3)'; this.style.transform='rotate(90deg)'" 
-               onmouseout="this.style.background='rgba(255,255,255,0.2)'; this.style.transform='rotate(0deg)'">
-                ×
-            </button>
-            
-            <!-- Student Image -->
-            <div style="
-                width: 200px;
-                height: 200px;
-                margin: 0 auto 24px;
-                border-radius: 50%;
-                overflow: hidden;
-                border: 6px solid rgba(255, 255, 255, 0.3);
-                box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
-                background: rgba(255, 255, 255, 0.1);
-                cursor: pointer;
-                transition: all 0.3s ease;
-            " onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
-                <img src="${imageSrc}" 
-                     alt="${studentName}" 
-                     style="
-                        width: 100%;
-                        height: 100%;
-                        object-fit: cover;
-                     "
-                     onerror="this.src='./student_images/default.jpg'">
-            </div>
-            
-            <!-- Student Info Card -->
-            <div style="
-                background: rgba(255, 255, 255, 0.95);
-                border-radius: 16px;
-                padding: 24px;
-                text-align: center;
-                box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
-            ">
-                <!-- Student Name -->
-                <h2 style="
-                    margin: 0 0 16px 0;
-                    font-size: 24px;
-                    font-weight: 700;
-                    color: #2c3e50;
-                    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-                    -webkit-background-clip: text;
-                    -webkit-text-fill-color: transparent;
-                    background-clip: text;
-                ">${studentName}</h2>
-                
-                <!-- Grade Badge -->
-                <div style="
-                    display: inline-flex;
-                    align-items: center;
-                    gap: 8px;
-                    background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
-                    color: white;
-                    padding: 10px 20px;
-                    border-radius: 50px;
-                    font-size: 16px;
-                    font-weight: 600;
-                    margin-bottom: 16px;
-                    box-shadow: 0 4px 12px rgba(52, 152, 219, 0.3);
-                ">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
-                        <path d="M6 12v5c3 3 9 3 12 0v-5"></path>
-                    </svg>
-                    <span>Grade ${studentGrade}</span>
-                </div>
-                
-                <!-- Assessment Details -->
-                <div style="
-                    display: flex;
-                    flex-direction: column;
-                    gap: 8px;
-                    padding: 12px 20px;
-                    background: rgba(52, 152, 219, 0.1);
-                    border-radius: 12px;
-                    font-size: 14px;
-                    color: #34495e;
-                    font-weight: 500;
-                ">
-                    <div>
-                        <span style="color: #7f8c8d;">Assessment No:</span>
-                        <span style="font-weight: 700; color: #2c3e50;">${assessmentNo}</span>
-                    </div>
-                    <div>
-                        <span style="color: #7f8c8d;">Centre:</span>
-                        <span style="font-weight: 700; color: #2c3e50;">${centreName}</span>
-                    </div>
-                </div>
-            </div>
-            
-            <!-- Action Buttons -->
-            <div style="
-                display: flex;
-                gap: 12px;
-                margin-top: 20px;
-            ">
-                <button onclick="showFullStudentInfo('${assessmentNo}')" style="
-                    flex: 1;
-                    padding: 12px 24px;
-                    background: rgba(255, 255, 255, 0.2);
-                    border: 2px solid rgba(255, 255, 255, 0.3);
-                    color: white;
-                    border-radius: 12px;
-                    font-size: 14px;
-                    font-weight: 600;
-                    cursor: pointer;
-                    transition: all 0.3s ease;
-                    backdrop-filter: blur(10px);
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    gap: 6px;
-                " onmouseover="this.style.background='rgba(255,255,255,0.3)'" 
-                   onmouseout="this.style.background='rgba(255,255,255,0.2)'">
-                    ℹ️ More Info
-                </button>
-                <button onclick="this.closest('[style*=fixed]').remove()" style="
-                    flex: 1;
-                    padding: 12px 24px;
-                    background: rgba(255, 255, 255, 0.95);
-                    border: 2px solid transparent;
-                    color: #667eea;
-                    border-radius: 12px;
-                    font-size: 14px;
-                    font-weight: 600;
-                    cursor: pointer;
-                    transition: all 0.3s ease;
-                " onmouseover="this.style.background='white'; this.style.transform='translateY(-2px)'; this.style.boxShadow='0 4px 12px rgba(0,0,0,0.2)'" 
-                   onmouseout="this.style.background='rgba(255,255,255,0.95)'; this.style.transform='translateY(0)'; this.style.boxShadow='none'">
-                    Close
-                </button>
-            </div>
-        </div>
-    `;
-    
-    // Close modal when clicking outside
-    modal.addEventListener('click', (e) => {
-        if (e.target === modal) {
-            modal.remove();
-        }
+let _pswpLoad;
+function loadPhotoSwipe() {
+    const base = 'https://cdn.jsdelivr.net/npm/photoswipe@5.4.4/dist/';
+    return _pswpLoad || (_pswpLoad = new Promise((resolve, reject) => {
+        const css = document.createElement('link');
+        css.rel = 'stylesheet';
+        css.href = base + 'photoswipe.css';
+        const style = document.createElement('style');
+        style.textContent = `.pswp{--pswp-bg:#eceeee;--pswp-icon-color:#111;--pswp-icon-color-secondary:#fff;--pswp-icon-stroke-width:0;font-family:'DM Sans',system-ui,sans-serif}
+.pswp__button--zoom,.pswp__button--close{width:44px;height:44px;margin:10px 10px 0 0;border-radius:50%;background:#fff;opacity:1;display:flex;align-items:center;justify-content:center}
+.pswp__button--zoom .pswp__icn,.pswp__button--close .pswp__icn{top:50%;left:50%;margin:-16px 0 0 -16px}.pswp__img{border-radius:24px}
+.kj-cap{text-align:left;position:absolute;left:50%;bottom:calc(12px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(520px,calc(100% - 24px));box-sizing:border-box;display:grid;grid-template-columns:1fr auto;align-items:end;gap:10px;padding:18px 20px;background:#fff;color:#111;border-radius:28px;pointer-events:auto}
+.kj-cap b{grid-column:1/-1;font-size:24px;font-weight:500;letter-spacing:-.02em;line-height:1.15}
+.kj-cap span{display:inline-block;margin:0 6px 6px 0;padding:5px 12px;border-radius:999px;background:#cfe6e3;font-size:12px}
+.kj-cap span+span{background:#ecdcf6}.kj-cap span:empty{display:none}
+.kj-cap small{display:block;font-size:13px;color:#6f7474}
+.kj-cap button{border:0;border-radius:999px;min-height:44px;padding:0 18px;background:#111;color:#fff;font:500 14px 'DM Sans',system-ui,sans-serif;cursor:pointer}`;
+        const js = document.createElement('script');
+        js.src = base + 'umd/photoswipe.umd.min.js';
+        js.onload = resolve;
+        js.onerror = () => { _pswpLoad = null; js.remove(); reject(); };
+        document.head.append(css, style, js);
+    }));
+}
+
+async function showImageModal(imageSrc, studentName, studentGrade, assessmentNo, centreName) {
+    const measure = src => new Promise((resolve, reject) => {
+        const i = new Image();
+        i.onload = () => resolve({ src, width: i.naturalWidth || 600, height: i.naturalHeight || 750 });
+        i.onerror = reject;
+        i.src = src;
     });
-    
-    // Close modal with Escape key
-    const handleEscape = (e) => {
-        if (e.key === 'Escape') {
-            modal.remove();
-            document.removeEventListener('keydown', handleEscape);
+    let photo;
+    try {
+        [photo] = await Promise.all([
+            measure(imageSrc).catch(() => measure('./student_images/default.jpg')),
+            loadPhotoSwipe()
+        ]);
+    } catch (e) {
+        window.open(imageSrc, '_blank');
+        return;
+    }
+    if (document.querySelector('.pswp')) return;
+
+    const known = v => v && v !== 'N/A';
+    const pswp = new PhotoSwipe({
+        dataSource: [{ ...photo, alt: studentName }],
+        bgOpacity: 1,
+        padding: { top: 60, bottom: 180, left: 12, right: 12 },
+        initialZoomLevel: 'fit',
+        secondaryZoomLevel: z => z.fit * 2.5,
+        maxZoomLevel: z => z.fit * 5,
+        wheelToZoom: true,
+        counter: false,
+        arrowPrev: false,
+        arrowNext: false
+    });
+    pswp.on('uiRegister', () => pswp.ui.registerElement({
+        name: 'kj-cap',
+        appendTo: 'root',
+        onInit: el => {
+            el.className = 'kj-cap';
+            el.innerHTML = '<b></b><div><span></span><span></span><small></small></div><button type="button">More info</button>';
+            el.querySelector('b').textContent = studentName;
+            const s = el.querySelectorAll('span');
+            s[0].textContent = known(assessmentNo) ? assessmentNo : '';
+            s[1].textContent = known(studentGrade) ? 'KJSEA ' + studentGrade : '';
+            el.querySelector('small').textContent = known(centreName) ? centreName : '';
+            el.querySelector('button').onclick = () => { pswp.destroy(); showFullStudentInfo(assessmentNo); };
         }
-    };
-    document.addEventListener('keydown', handleEscape);
-    
-    document.body.appendChild(modal);
+    }));
+    pswp.init();
 }
 
 // ===== DETAILED STUDENT INFO MODAL - Fixed for allRecords =====
@@ -5373,6 +5247,654 @@ async function run(){
 }
 try{firebase.auth().onAuthStateChanged(function(){seen='';var b=$('#'+BTN);if(b)b.hidden=true;setTimeout(ensure,300)})}catch(e){}
 setInterval(ensure,1500);ensure();
+})();
+</script>
+
+
+<style id="kk-intel-css">
+#kiBtn{position:fixed;left:18px;bottom:18px;z-index:9000;display:none;align-items:center;gap:8px;height:46px;padding:0 20px;border:0;border-radius:999px;background:linear-gradient(135deg,var(--kk-brand,#0b3d5c),var(--kk-brand2,#1b6a97));color:#fff;font:600 13.5px 'Poppins',system-ui,sans-serif;cursor:pointer;box-shadow:0 10px 26px rgba(11,61,92,.35)}
+#kiBtn:hover{filter:brightness(1.08)}
+#kiX{position:fixed;inset:0;z-index:9500;display:none;background:rgba(8,14,26,.62);backdrop-filter:blur(3px);font-family:'Poppins',system-ui,sans-serif;color:var(--kk-ink,#0f172a)}
+#kiX.open{display:block}
+#kiX *{box-sizing:border-box}
+#kiX .ki-panel{position:absolute;inset:18px;max-width:1240px;margin:auto;background:var(--kk-bg,#eef2f7);border-radius:22px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+#kiX .ki-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:16px 22px;background:linear-gradient(135deg,var(--kk-brand,#0b3d5c),var(--kk-brand2,#1b6a97));color:#fff}
+#kiX .ki-head h2{margin:0;font-size:18px;font-weight:700;flex:1;min-width:200px}
+#kiX .ki-head small{font-weight:500;opacity:.85}
+#kiX .ki-hb{height:34px;padding:0 14px;border:1px solid rgba(255,255,255,.35);border-radius:999px;background:rgba(255,255,255,.14);color:#fff;font:600 12px 'Poppins',system-ui,sans-serif;cursor:pointer}
+#kiX .ki-hb:hover,#kiX .ki-hb.on{background:rgba(255,255,255,.3)}
+#kiX .ki-tabs{display:flex;gap:6px;padding:10px 16px;overflow-x:auto;background:var(--kk-card,#fff);border-bottom:1px solid var(--kk-line,#e2e8f0)}
+#kiX .ki-tab{flex:none;height:36px;padding:0 15px;border:0;border-radius:999px;background:transparent;color:var(--kk-mut,#64748b);font:600 12.5px 'Poppins',system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+#kiX .ki-tab:hover{background:var(--kk-soft,#f8fafc)}
+#kiX .ki-tab.on{background:var(--kk-brand,#0b3d5c);color:#fff}
+#kiX .ki-body{flex:1;overflow:auto;padding:20px 22px 30px}
+#kiX .ki-grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-bottom:16px}
+#kiX .ki-kpi{background:var(--kk-card,#fff);border:1px solid var(--kk-line,#e2e8f0);border-radius:16px;padding:14px 16px}
+#kiX .ki-kpi b{display:block;font-size:24px;font-weight:700;color:var(--kk-brand,#0b3d5c)}
+#kiX .ki-kpi span{font-size:11.5px;color:var(--kk-mut,#64748b)}
+#kiX .ki-kpi em{display:block;font-style:normal;font-size:11px;color:var(--kk-mut,#64748b);margin-top:2px}
+#kiX .ki-card{background:var(--kk-card,#fff);border:1px solid var(--kk-line,#e2e8f0);border-radius:18px;padding:16px 18px;margin-bottom:16px}
+#kiX .ki-card h3{margin:0 0 4px;font-size:14.5px;font-weight:700}
+#kiX .ki-card p.ki-sub{margin:0 0 12px;font-size:12px;color:var(--kk-mut,#64748b);line-height:1.5}
+#kiX .ki-two{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+#kiX .ki-tw{overflow-x:auto}
+#kiX table{width:100%;border-collapse:collapse;font-size:12.5px}
+#kiX th{position:sticky;top:0;text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--kk-mut,#64748b);padding:8px 10px;background:var(--kk-card,#fff);border-bottom:1px solid var(--kk-line,#e2e8f0);white-space:nowrap}
+#kiX td{padding:8px 10px;border-bottom:1px solid var(--kk-line,#e2e8f0);vertical-align:top}
+#kiX tr:hover td{background:var(--kk-soft,#f8fafc)}
+#kiX td.n,#kiX th.n{text-align:right;font-variant-numeric:tabular-nums}
+#kiX .ki-pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700;background:var(--kk-soft,#f1f5f9);color:var(--kk-ink,#0f172a);margin:1px 3px 1px 0;white-space:nowrap}
+#kiX .ki-pill.g{background:rgba(22,163,74,.14);color:#15803d}
+#kiX .ki-pill.b{background:rgba(37,99,235,.14);color:#1d4ed8}
+#kiX .ki-pill.a{background:rgba(245,158,11,.18);color:#b45309}
+#kiX .ki-pill.r{background:rgba(220,38,38,.14);color:#b91c1c}
+#kiX .ki-note{font-size:11.5px;color:var(--kk-mut,#64748b);line-height:1.55;margin:10px 0 0}
+#kiX .ki-in{width:100%;height:42px;padding:0 14px;border:1px solid var(--kk-line,#e2e8f0);border-radius:12px;background:var(--kk-card,#fff);color:var(--kk-ink,#0f172a);font:500 14px 'Poppins',system-ui,sans-serif}
+#kiX .ki-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+#kiX .ki-btn{height:38px;padding:0 16px;border:0;border-radius:999px;background:var(--kk-brand,#0b3d5c);color:#fff;font:600 12.5px 'Poppins',system-ui,sans-serif;cursor:pointer}
+#kiX .ki-btn.alt{background:var(--kk-soft,#f1f5f9);color:var(--kk-ink,#0f172a);border:1px solid var(--kk-line,#e2e8f0)}
+#kiX .ki-chip{display:inline-block;padding:5px 12px;margin:0 6px 6px 0;border:1px solid var(--kk-line,#e2e8f0);border-radius:999px;background:var(--kk-card,#fff);font:600 12px 'Poppins',system-ui,sans-serif;color:var(--kk-ink,#0f172a);cursor:pointer}
+#kiX .ki-chip:hover{background:var(--kk-soft,#f1f5f9)}
+#kiX .ki-story{font-size:13.5px;line-height:1.7}
+#kiX .ki-story li{margin:4px 0}
+#kiX .ki-bar{height:8px;border-radius:99px;background:var(--kk-soft,#e2e8f0);overflow:hidden;min-width:70px}
+#kiX .ki-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--kk-brand2,#1b6a97),var(--kk-brand,#0b3d5c))}
+#kiX .ki-empty{padding:40px;text-align:center;color:var(--kk-mut,#64748b);font-size:14px}
+#kiX svg text{font-family:'Poppins',system-ui,sans-serif;fill:var(--kk-mut,#64748b)}
+#kiX .ki-hm{display:grid;gap:2px;font-size:10.5px}
+#kiX .ki-hm div{padding:6px 4px;text-align:center;border-radius:4px;color:#0f172a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#kiX .ki-hm .h{background:transparent;color:var(--kk-mut,#64748b);font-weight:600}
+#kiX .ki-ins{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));margin-bottom:16px}
+#kiX .ki-ic{position:relative;background:var(--kk-card,#fff);border:1px solid var(--kk-line,#e2e8f0);border-left:5px solid #64748b;border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+#kiX .ki-ic.g{border-left-color:#16a34a}#kiX .ki-ic.a{border-left-color:#f59e0b}#kiX .ki-ic.r{border-left-color:#dc2626}#kiX .ki-ic.b{border-left-color:#2563eb}
+#kiX .ki-ic b{font-size:13.5px}#kiX .ki-ic span{font-size:12px;color:var(--kk-mut,#64748b);line-height:1.5}
+#kiX .ki-ic a{align-self:flex-start;margin-top:4px;font-size:12px;font-weight:700;color:var(--kk-brand2,#1b6a97);text-decoration:none}
+#kiX .ki-ic a:hover{text-decoration:underline}
+#kiX a{color:var(--kk-brand2,#1b6a97)}
+#kiX .ki-flt{margin:0 0 10px;height:36px;font-size:13px}
+#kiX th[data-d="1"]::after{content:' ▲';font-size:9px}#kiX th[data-d="-1"]::after{content:' ▼';font-size:9px}
+#kiX .ki-lab{display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:700;color:var(--kk-mut,#64748b);text-transform:uppercase;letter-spacing:.4px}
+#kiX .ki-sel{min-width:190px;font-weight:500;text-transform:none;letter-spacing:0}
+#kiX .ki-leg{display:inline-flex;align-items:center;gap:6px;margin-right:12px;font-size:12px}
+#kiX .ki-leg i{width:12px;height:12px;border-radius:4px;display:inline-block}
+#kiCmd{position:absolute;inset:0;z-index:5;background:rgba(8,14,26,.45);display:grid;place-items:start center;padding-top:12vh}
+#kiCmd .ki-cm{width:min(560px,92vw);background:var(--kk-card,#fff);border-radius:18px;padding:12px;box-shadow:0 24px 60px rgba(0,0,0,.4)}
+#kiCmd .ki-ci{padding:10px 12px;border-radius:10px;font-size:13.5px;cursor:pointer;color:var(--kk-ink,#0f172a)}
+#kiCmd .ki-ci.on,#kiCmd .ki-ci:hover{background:var(--kk-brand,#0b3d5c);color:#fff}
+#kiCmd #kiCmdList{margin-top:8px;max-height:46vh;overflow:auto}
+.ki-toast{position:absolute;right:26px;bottom:24px;z-index:9;background:#0f172a;color:#fff;padding:10px 16px;border-radius:12px;font:600 12.5px 'Poppins',system-ui,sans-serif;box-shadow:0 10px 26px rgba(0,0,0,.35);transition:opacity .4s}
+.ki-toast.out{opacity:0}
+#kiX.open .ki-tab,#kiX .ki-card,#kiX .ki-kpi{transition:background .15s,box-shadow .15s}
+#kiX .ki-kpi:hover,#kiX .ki-ic:hover{box-shadow:0 8px 22px rgba(15,23,42,.1)}
+@media(max-width:640px){#kiX .ki-panel{inset:0;border-radius:0}#kiX .ki-body{padding:14px 12px 26px}#kiBtn{left:12px;bottom:12px}#kiX .ki-head h2{font-size:16px}}
+@media print{#kiX.pl .ki-head,#kiX.pl #kiLensForm{display:none!important}#kiX.pl .ki-body>*:not(#kiLensOut){display:none!important}#kiX .ki-toast,#kiCmd{display:none!important}}
+@media print{
+ body>*:not(#kiX){display:none!important}
+ #kiX{position:static!important;background:#fff!important;display:block!important}
+ #kiX .ki-panel{position:static!important;max-width:none;box-shadow:none;border-radius:0;inset:auto}
+ #kiX .ki-tabs,#kiX .ki-hb,#kiX .ki-btn{display:none!important}
+ #kiX .ki-body{overflow:visible}
+}
+</style>
+
+<script id="kk-intel">
+/* ===== KJSEA Intelligence Studio =====
+   Cohort analytics, early-warning, trends, learner lens, plain-language search and a data audit.
+   Read-only: it never writes to the database. It works on the records the signed-in staff member
+   has already been allowed to load (allRecords), so it inherits the existing staff access check. */
+(function(){
+'use strict';
+var G=(typeof window!=='undefined')?window:globalThis;
+if(G.__kkIntel)return;G.__kkIntel=1;
+
+/* ================= pure analytics (no DOM) ================= */
+var A={};
+var LEVEL={EE1:8,EE2:7,ME1:6,ME2:5,AE1:4,AE2:3,BE1:2,BE2:1};
+var TT=[0,12.71,4.30,3.18,2.78,2.57,2.45,2.36,2.31,2.26,2.23,2.20,2.18,2.16,2.14,2.13,2.12,2.11,2.10,2.09,2.09,2.08,2.07,2.07,2.06,2.06,2.06,2.05,2.05,2.04,2.04];
+function num(a,b){return a-b;}
+A.mean=function(a){return a.length?a.reduce(function(s,x){return s+x;},0)/a.length:NaN;};
+A.sd=function(a){if(a.length<2)return 0;var m=A.mean(a);return Math.sqrt(a.reduce(function(s,x){return s+(x-m)*(x-m);},0)/(a.length-1));};
+A.q=function(a,p){if(!a.length)return NaN;var s=a.slice().sort(num),i=(s.length-1)*p,lo=Math.floor(i),hi=Math.ceil(i);return s[lo]+(s[hi]-s[lo])*(i-lo);};
+A.ci=function(a){var n=a.length;if(n<2)return [NaN,NaN];var m=A.mean(a),se=A.sd(a)/Math.sqrt(n),t=n-1<=30?TT[n-1]:1.96;return [m-t*se,m+t*se];};
+A.pearson=function(x,y){var n=x.length;if(n<3)return NaN;var mx=A.mean(x),my=A.mean(y),sx=0,sy=0,sxy=0;for(var i=0;i<n;i++){var dx=x[i]-mx,dy=y[i]-my;sx+=dx*dx;sy+=dy*dy;sxy+=dx*dy;}return sx&&sy?sxy/Math.sqrt(sx*sy):NaN;};
+A.cohen=function(a,b){if(a.length<2||b.length<2)return NaN;var na=a.length,nb=b.length,v=((na-1)*Math.pow(A.sd(a),2)+(nb-1)*Math.pow(A.sd(b),2))/(na+nb-2);return v?(A.mean(a)-A.mean(b))/Math.sqrt(v):NaN;};
+A.band=function(avg){return avg>=7?'Exceeding':avg>=5?'Meeting':avg>=3?'Approaching':'Below';};
+A.lc=function(l){return String(l||'').trim().charAt(0).toUpperCase();};
+
+A.norm=function(r){
+  var subs=(r.subjects||[]).filter(function(s){return s&&isFinite(parseFloat(s.points));}).map(function(s){
+    return {code:String(s.code||''),name:String(s.name||s.code||'').trim(),pts:+s.points,lv:String(s.performanceLevel||'').trim().toUpperCase()};
+  });
+  var total=subs.reduce(function(t,s){return t+s.pts;},0);
+  return {id:String(r.assessmentNumber||''),name:String(r.fullName||''),g:String(r.gender||'').trim().charAt(0).toUpperCase(),
+    cc:String(r.centreCode||''),cn:String(r.centreName||r.centreCode||'Unknown centre').trim(),subs:subs,total:total,
+    avg:subs.length?total/subs.length:NaN,path:r.pathways||{},stored:parseFloat(r.totalPoints),raw:r};
+};
+A.cohort=function(records){
+  var L=records.map(A.norm).filter(function(l){return l.subs.length;});
+  var avgs=L.map(function(l){return l.avg;});
+  var areas={};
+  L.forEach(function(l){l.subs.forEach(function(s){var a=areas[s.name]||(areas[s.name]={name:s.name,pts:[],who:[]});a.pts.push(s.pts);a.who.push(l);});});
+  var C={L:L,avgs:avgs,n:L.length,mean:A.mean(avgs),sd:A.sd(avgs),median:A.q(avgs,.5),areas:areas};
+  C.areaList=Object.keys(areas).map(function(k){return areas[k];}).filter(function(a){return a.pts.length>=3;});
+  C.areaList.forEach(function(a){a.mean=A.mean(a.pts);a.sd=A.sd(a.pts);a.meOrAbove=a.pts.filter(function(p){return p>=5;}).length/a.pts.length;
+    a.below=a.pts.filter(function(p){return p<=2;}).length/a.pts.length;
+    var rest=a.who.map(function(l){return l.total-(l.subs.filter(function(s){return s.name===a.name;})[0].pts);});
+    a.disc=A.pearson(a.pts,rest);});
+  return C;
+};
+A.percentile=function(arr,v){if(!arr.length)return NaN;var b=0,e=0;arr.forEach(function(x){if(x<v)b++;else if(x===v)e++;});return (b+.5*e)/arr.length*100;};
+A.byCentre=function(C){
+  var g={};C.L.forEach(function(l){(g[l.cn]=g[l.cn]||[]).push(l.avg);});
+  var rows=Object.keys(g).map(function(k){var v=g[k],ci=A.ci(v);return {name:k,n:v.length,mean:A.mean(v),sd:A.sd(v),lo:ci[0],hi:ci[1],z:(A.mean(v)-C.mean)/(C.sd||1)};});
+  var multi=rows.filter(function(r){return r.n>=2;});
+  var within=multi.length?A.mean(multi.map(function(r){return r.sd*r.sd/r.n;})):0;
+  var meansV=multi.map(function(r){return r.mean;});
+  var tau2=Math.max(0,(meansV.length>1?Math.pow(A.sd(meansV),2):0)-within);
+  rows.forEach(function(r){var se2=r.n>1?r.sd*r.sd/r.n:(C.sd*C.sd);var w=tau2/(tau2+se2||1);r.shrunk=C.mean+w*(r.mean-C.mean);
+    r.sig=r.n<5?'small':(r.lo>C.mean?'above':r.hi<C.mean?'below':'same');});
+  rows.sort(function(a,b){return b.shrunk-a.shrunk;});return {rows:rows,tau2:tau2};
+};
+A.gender=function(C){
+  var F=C.L.filter(function(l){return l.g==='F';}),M=C.L.filter(function(l){return l.g==='M';});
+  var out={nF:F.length,nM:M.length,overall:{f:A.mean(F.map(function(l){return l.avg;})),m:A.mean(M.map(function(l){return l.avg;})),d:A.cohen(F.map(function(l){return l.avg;}),M.map(function(l){return l.avg;}))},areas:[]};
+  C.areaList.forEach(function(a){var f=[],m=[];a.who.forEach(function(l,i){if(l.g==='F')f.push(a.pts[i]);else if(l.g==='M')m.push(a.pts[i]);});
+    if(f.length>=3&&m.length>=3)out.areas.push({name:a.name,nf:f.length,nm:m.length,f:A.mean(f),m:A.mean(m),d:A.cohen(f,m)});});
+  out.areas.sort(function(x,y){return Math.abs(y.d)-Math.abs(x.d);});return out;
+};
+A.risk=function(C){
+  var out=[];
+  C.L.forEach(function(l){
+    var flags=[],score=0,k=l.subs.length,low=l.subs.filter(function(s){return s.pts<=2;});
+    if(l.avg<3){flags.push(['r','Below expectation overall']);score+=5;}
+    if(low.length>=3){flags.push(['r',low.length+' areas at BE level']);score+=3;}
+    else if(low.length>=1&&l.avg<4.5){flags.push(['a',low.length+' area'+(low.length>1?'s':'')+' at BE level']);score+=1.5;}
+    [[3,'Approaching'],[5,'Meeting'],[7,'Exceeding']].forEach(function(c){
+      var gap=c[0]-l.avg;if(gap>0&&gap<=.35){var need=Math.max(1,Math.ceil(c[0]*k-l.total-1e-9));flags.push(['b','Borderline: +'+need+' pt'+(need>1?'s':'')+' reaches '+c[1]]);score+=1;}});
+    var pts=l.subs.map(function(s){return s.pts;}),mx=Math.max.apply(null,pts),mn=Math.min.apply(null,pts);
+    if(A.sd(pts)>=2.2&&mx>=6&&mn<=2){flags.push(['g','Uneven profile: strong in '+l.subs.filter(function(s){return s.pts===mx;})[0].name+', weak in '+l.subs.filter(function(s){return s.pts===mn;})[0].name]);score+=1.5;}
+    if(flags.length)out.push({l:l,flags:flags,score:score});
+  });
+  out.sort(function(a,b){return b.score-a.score||a.l.avg-b.l.avg;});return out;
+};
+A.audit=function(records){
+  var issues=[],L=records.map(A.norm),seen={},nameKey={},cnt={};
+  L.forEach(function(l){cnt[l.subs.length]=(cnt[l.subs.length]||0)+1;});
+  var modal=0,mc=0;Object.keys(cnt).forEach(function(k){if(cnt[k]>mc){mc=cnt[k];modal=+k;}});
+  function add(sev,l,msg){issues.push({sev:sev,id:l.id,name:l.name,centre:l.cn,msg:msg});}
+  L.forEach(function(l){
+    if(!l.id)add('high',l,'Missing assessment number');
+    if(seen[l.id]&&l.id)add('high',l,'Duplicate assessment number'); seen[l.id]=1;
+    var nk=(l.name+'|'+l.cn).toLowerCase();if(l.name&&nameKey[nk]&&nameKey[nk]!==l.id)add('med',l,'Same name and centre as '+nameKey[nk]+' (possible duplicate learner)');else if(l.name)nameKey[nk]=l.id;
+    if(!l.g||'MF'.indexOf(l.g)<0)add('med',l,'Gender missing or not M/F');
+    if(!l.cc)add('low',l,'Centre code missing');
+    if(!l.subs.length)add('high',l,'No learning areas');
+    if(l.subs.length&&modal&&l.subs.length!==modal)add('med',l,'Has '+l.subs.length+' learning areas; most learners have '+modal);
+    var names={};l.subs.forEach(function(s){
+      if(s.pts<1||s.pts>8||s.pts!==Math.round(s.pts))add('high',l,s.name+': points '+s.pts+' outside 1-8');
+      if(LEVEL[s.lv]!==undefined&&LEVEL[s.lv]!==s.pts)add('high',l,s.name+': level '+s.lv+' does not match '+s.pts+' points');
+      if(names[s.name])add('med',l,'Learning area repeated: '+s.name);names[s.name]=1;});
+    if(isFinite(l.stored)&&l.subs.length&&Math.abs(l.stored-l.total)>.5)add('med',l,'Stored total '+l.stored+' differs from sum of points '+l.total);
+    if(!Object.keys(l.path).length)add('low',l,'No pathway scores');
+  });
+  var rank={high:0,med:1,low:2};issues.sort(function(a,b){return rank[a.sev]-rank[b.sev];});return issues;
+};
+A.pathways=function(C){
+  var names={},rows=[],all=[];
+  C.L.forEach(function(l){
+    var ks=Object.keys(l.path).filter(function(k){return isFinite(+l.path[k]);});
+    ks.forEach(function(k){names[k]=1;all.push(+l.path[k]);});
+    if(!ks.length)return;
+    var s=ks.map(function(k){return [k,+l.path[k]];}).sort(function(a,b){return b[1]-a[1];});
+    rows.push({l:l,top:s[0][0],topV:s[0][1],second:s[1]?s[1][0]:null,margin:s[1]?s[0][1]-s[1][1]:NaN});
+  });
+  var thr=Math.max(.25,.2*A.sd(all)),cnt={};
+  rows.forEach(function(r){var c=cnt[r.top]||(cnt[r.top]={name:r.top,n:0,F:0,M:0,close:0,vals:[]});
+    c.n++;if(r.l.g==='F')c.F++;else if(r.l.g==='M')c.M++;if(r.margin<=thr)c.close++;c.vals.push(r.topV);});
+  var list=Object.keys(cnt).map(function(k){var c=cnt[k];c.mean=A.mean(c.vals);return c;}).sort(function(a,b){return b.n-a.n;});
+  return {rows:rows,list:list,names:Object.keys(names),thr:thr,close:rows.filter(function(r){return r.margin<=thr;})};
+};
+A.scenario=function(C,o){
+  var before={Exceeding:0,Meeting:0,Approaching:0,Below:0},after={Exceeding:0,Meeting:0,Approaching:0,Below:0},moved=0,gain=0,d=o.delta||1;
+  C.L.forEach(function(l){
+    var pts=l.subs.map(function(s){return s.pts;});
+    if(o.mode==='all')pts=pts.map(function(p){return Math.min(8,p+d);});
+    else if(o.mode==='area')pts=l.subs.map(function(s){return s.name===o.area?Math.min(8,s.pts+d):s.pts;});
+    else{pts.map(function(p,i){return [p,i];}).sort(function(a,b){return a[0]-b[0];}).slice(0,o.n||1).forEach(function(x){pts[x[1]]=Math.min(8,pts[x[1]]+d);});}
+    var na=A.mean(pts),b0=A.band(l.avg),b1=A.band(na);before[b0]++;after[b1]++;if(na>l.avg)gain+=na-l.avg;if(b1!==b0&&na>l.avg)moved++;});
+  return {before:before,after:after,moved:moved,gain:C.n?gain/C.n:0,meB:C.n?(before.Exceeding+before.Meeting)/C.n:NaN,meA:C.n?(after.Exceeding+after.Meeting)/C.n:NaN};
+};
+A.insights=function(C){
+  var out=[],fx=function(x){return isFinite(x)?(+x).toFixed(2):'-';},al=C.areaList.slice().sort(function(a,b){return a.mean-b.mean;});
+  if(al.length>1){var h=al[0],e=al[al.length-1];out.push({t:'a',h:'Hardest area: '+h.name,p:'Mean '+fx(h.mean)+' against '+fx(e.mean)+' in '+e.name+'; '+Math.round(h.below*100)+'% of learners are at BE level in '+h.name+'.',go:'areas'});}
+  var below=C.L.filter(function(l){return l.avg<3;}).length;
+  out.push({t:below/C.n>.2?'r':'b',h:Math.round(below/C.n*100)+'% below expectation overall',p:below+' of '+C.n+' learners average under 3 points per learning area.',go:'support'});
+  var R=A.risk(C),bl=R.filter(function(r){return r.flags.some(function(f){return /Borderline/.test(f[1]);});}).length;
+  if(bl)out.push({t:'g',h:bl+' learners are one small step from the next band',p:'The cheapest gains in the cohort: each is within 0.35 points of a higher band.',go:'support'});
+  var B=A.byCentre(C).rows,ab=B.filter(function(r){return r.sig==='above';}),be=B.filter(function(r){return r.sig==='below';});
+  if(B.length>1)out.push({t:(ab.length||be.length)?'b':'g',h:(ab.length||be.length)?(ab.length+' centre'+(ab.length===1?'':'s')+' above, '+be.length+' below the cohort'):'Centres are statistically similar',p:(ab.length||be.length)?'Only counted when the evidence is strong and the centre has 5+ learners.':'No centre stands out once small-sample noise is accounted for.',go:'centres'});
+  var g=A.gender(C);if(g.areas.length&&Math.abs(g.areas[0].d)>=.2)out.push({t:'a',h:'Largest gender gap: '+g.areas[0].name,p:(g.areas[0].d>0?'Girls':'Boys')+' lead by '+fx(Math.abs(g.areas[0].f-g.areas[0].m))+' points (effect size '+fx(g.areas[0].d)+').',go:'gender'});
+  var low=C.areaList.filter(function(a){return isFinite(a.disc)&&a.disc<.3;});
+  if(low.length)out.push({t:'a',h:low.length+' area'+(low.length>1?'s':'')+' behave differently from the rest',p:low.map(function(a){return a.name;}).slice(0,3).join(', ')+' track other results weakly; check marking standards.',go:'areas'});
+  var P=A.pathways(C);if(P.rows.length)out.push({t:'b',h:P.close.length+' learners have a close pathway call',p:'Their top two pathway scores are within '+fx(P.thr)+'; guidance should treat these as real choices.',go:'pathways'});
+  var hi=A.audit(C.L.map(function(l){return l.raw;})).filter(function(i){return i.sev==='high';}).length;
+  out.push({t:hi?'r':'g',h:hi?hi+' high-severity data issues':'Data checks passed',p:hi?'Resolve these before publishing or comparing results.':'No duplicate numbers, impossible points or level mismatches.',go:'audit'});
+  return out;
+};
+A.yearStats=function(records){var C=A.cohort(records),o={n:C.n,mean:C.mean,sd:C.sd,me:C.n?C.avgs.filter(function(v){return v>=5;}).length/C.n:NaN,areas:{}};C.areaList.forEach(function(a){o.areas[a.name]=a.mean;});return o;};
+
+/* ---- query engine: an "intent" object is what both the local parser and an optional AI endpoint produce ---- */
+A.parse=function(q,C){
+  var s=' '+String(q||'').toLowerCase().replace(/[?.!,]/g,' ')+' ',it={filters:[],sortBy:'avg',order:'desc',limit:50},m;
+  if(m=s.match(/\b(?:top|best|highest)\s+(\d+)/)){it.limit=+m[1];it.order='desc';}
+  else if(m=s.match(/\b(?:bottom|lowest|weakest|worst)\s+(\d+)/)){it.limit=+m[1];it.order='asc';}
+  else if(/\b(bottom|lowest|weakest|worst|struggling)\b/.test(s))it.order='asc';
+  if(/\bat[- ]risk\b|\bneed(s)? support\b/.test(s)&&!/\b(top|best|highest)\b/.test(s))it.order='asc';
+  if(/\b(girls?|females?)\b/.test(s))it.gender='F';else if(/\b(boys?|males?)\b/.test(s))it.gender='M';
+  var cn=Object.keys(C.L.reduce(function(o,l){o[l.cn]=1;return o;},{})).sort(function(a,b){return b.length-a.length;}).filter(function(c){return c.length>=4&&s.indexOf(c.toLowerCase())>=0;});
+  if(cn.length)it.centre=cn[0];
+  var area=C.areaList.slice().sort(function(a,b){return b.name.length-a.name.length;}).filter(function(a){return s.indexOf(a.name.toLowerCase())>=0;})[0];
+  if(!area){area=C.areaList.filter(function(a){return a.name.toLowerCase().split(/[\s&,/-]+/).some(function(w){return w.length>3&&s.indexOf(' '+w)>=0;});})[0];}
+  if(area)it.area=area.name;
+  if(m=s.match(/\b(?:below|under|less than|<)\s*(\d(?:\.\d)?)/)){it.op='<';it.val=+m[1];}
+  else if(m=s.match(/\b(?:above|over|more than|greater than|at least|>=?)\s*(\d(?:\.\d)?)/)){it.op='>=';it.val=+m[1];}
+  else if(/\b(be|below expectation|struggl\w*|weak)\b/.test(s)){it.op='<=';it.val=2;}
+  else if(/\b(ee|exceeding)\b/.test(s)){it.op='>=';it.val=7;}
+  else if(/\b(meeting or above|me or above|meeting expectation)\b/.test(s)){it.op='>=';it.val=5;}
+  if(/\bat[- ]risk\b|\bneed(s)? support\b/.test(s))it.flag='risk';
+  else if(/\bborderline\b|\bclose to\b|\bnear\b/.test(s))it.flag='borderline';
+  else if(/\buneven\b|\bhidden\b|\binconsistent\b/.test(s))it.flag='uneven';
+  var pw=null;C.L.slice(0,200).forEach(function(l){Object.keys(l.path).forEach(function(k){if(!pw&&s.indexOf(k.toLowerCase().replace(/\s*pathway\s*/,'').trim())>=0&&k.toLowerCase().replace(/\s*pathway\s*/,'').trim().length>3)pw=k;});});
+  if(pw){it.pathway=pw;it.sortBy='pathway';}
+  return it;
+};
+A.run=function(it,C){
+  var risk=null,rm={};
+  if(it.flag){risk=A.risk(C);risk.forEach(function(r){rm[r.l.id]=r;});}
+  var rows=C.L.filter(function(l){
+    if(it.gender&&l.g!==it.gender)return false;
+    if(it.centre&&l.cn!==it.centre)return false;
+    if(it.flag){var r=rm[l.id];if(!r)return false;var tag={risk:/Below expectation|BE level/,borderline:/Borderline/,uneven:/Uneven/}[it.flag];if(!r.flags.some(function(f){return tag.test(f[1]);}))return false;}
+    if(it.op){var v;if(it.area){var s=l.subs.filter(function(x){return x.name===it.area;})[0];if(!s)return false;v=s.pts;}else v=l.avg;
+      if(it.op==='<'&&!(v<it.val))return false;if(it.op==='<='&&!(v<=it.val))return false;if(it.op==='>='&&!(v>=it.val))return false;}
+    return true;});
+  function key(l){if(it.sortBy==='pathway'&&it.pathway)return +l.path[it.pathway]||0;if(it.area){var s=l.subs.filter(function(x){return x.name===it.area;})[0];if(s)return s.pts;}return l.avg;}
+  rows.sort(function(a,b){return it.order==='asc'?key(a)-key(b):key(b)-key(a);});
+  return {rows:rows.slice(0,it.limit||50),total:rows.length,key:key};
+};
+A.describe=function(it){
+  var d=[];if(it.gender)d.push(it.gender==='F'?'girls':'boys');if(it.centre)d.push('centre = '+it.centre);
+  if(it.area)d.push('learning area = '+it.area);if(it.op)d.push((it.area?'points ':'average points ')+it.op+' '+it.val);
+  if(it.flag)d.push('flag = '+it.flag);if(it.pathway)d.push('sorted by '+it.pathway);
+  d.push((it.order==='asc'?'lowest':'highest')+' first, up to '+(it.limit||50));return d;
+};
+G.KJIntel={A:A};
+if(typeof document==='undefined'){if(typeof module!=='undefined')module.exports=A;return;}
+
+/* ================= UI ================= */
+function $(s,r){return (r||document).querySelector(s);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function f2(x){return isFinite(x)?(+x).toFixed(2):'—';}
+function f1(x){return isFinite(x)?(+x).toFixed(1):'—';}
+function pc(x){return isFinite(x)?Math.round(x*100)+'%':'—';}
+function yr(){try{return typeof activeYear!=='undefined'?activeYear:'';}catch(e){return '';}}
+function recs(){var a=[];try{a=(typeof allRecords!=='undefined'&&allRecords)||[];}catch(e){}
+  if(scope==='filtered'){try{if(typeof filteredRecords!=='undefined'&&filteredRecords&&filteredRecords.length)return filteredRecords;}catch(e){}}return a;}
+var scope='all',tab='overview',cache={sig:'',C:null},yearsData=null,yearsLoading=false,lastAsk=null,lens=null;
+function cohort(){var r=recs(),sig=r.length+'|'+scope+'|'+yr()+'|'+r.reduce(function(t,x){return t+(parseFloat(x.totalPoints)||0);},0);
+  if(cache.sig!==sig){cache={sig:sig,C:A.cohort(r)};}return cache.C;}
+function download(name,text,mime){try{toast('Downloading '+name);}catch(e){}var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:mime||'text/csv;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},3000);}
+function csv(rows){return '\ufeff'+rows.map(function(r){return r.map(function(c){c=String(c==null?'':c);return /[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c;}).join(',');}).join('\r\n');}
+function table(head,rows,numCols){
+  numCols=numCols||[];return '<div class="ki-tw"><table><thead><tr>'+head.map(function(h,i){return '<th'+(numCols.indexOf(i)>=0?' class="n"':'')+'>'+h+'</th>';}).join('')+'</tr></thead><tbody>'+
+   rows.map(function(r){return '<tr>'+r.map(function(c,i){return '<td'+(numCols.indexOf(i)>=0?' class="n"':'')+'>'+c+'</td>';}).join('')+'</tr>';}).join('')+'</tbody></table></div>';}
+function kpi(v,l,sub){return '<div class="ki-kpi"><b>'+v+'</b><span>'+l+'</span>'+(sub?'<em>'+sub+'</em>':'')+'</div>';}
+function bar(p){return '<div class="ki-bar"><i style="width:'+Math.max(0,Math.min(100,p))+'%"></i></div>';}
+function pill(c,t){return '<span class="ki-pill '+c+'">'+esc(t)+'</span>';}
+function histSvg(vals){
+  var bins=14,lo=1,hi=8,c=[],i;for(i=0;i<bins;i++)c.push(0);
+  vals.forEach(function(v){var k=Math.min(bins-1,Math.max(0,Math.floor((v-lo)/(hi-lo)*bins)));c[k]++;});
+  var mx=Math.max.apply(null,c.concat([1])),W=560,H=170,bw=W/bins,o='<svg viewBox="0 0 '+W+' '+(H+24)+'" width="100%" role="img" aria-label="Distribution of average points">';
+  c.forEach(function(n,k){var h=n/mx*H,mid=lo+(k+.5)*(hi-lo)/bins,col=mid>=7?'#16a34a':mid>=5?'#2563eb':mid>=3?'#f59e0b':'#dc2626';
+    o+='<rect x="'+(k*bw+3)+'" y="'+(H-h)+'" width="'+(bw-6)+'" height="'+h+'" rx="4" fill="'+col+'" opacity=".85"><title>'+f1(lo+k*(hi-lo)/bins)+'–'+f1(lo+(k+1)*(hi-lo)/bins)+': '+n+' learners</title></rect>';
+    if(n)o+='<text x="'+(k*bw+bw/2)+'" y="'+(H-h-4)+'" font-size="10" text-anchor="middle">'+n+'</text>';});
+  for(i=1;i<=8;i++)o+='<text x="'+((i-lo)/(hi-lo)*W)+'" y="'+(H+16)+'" font-size="10" text-anchor="middle">'+i+'</text>';
+  return o+'</svg>';
+}
+function lineSvg(pts,labels,fmt){
+  var W=560,H=170,P=34,ys=pts.filter(isFinite);if(!ys.length)return '';
+  var lo=Math.min.apply(null,ys),hi=Math.max.apply(null,ys);if(hi-lo<.4){lo-=.3;hi+=.3;}
+  function X(i){return P+(pts.length>1?i/(pts.length-1)*(W-2*P):(W-2*P)/2);}function Y(v){return 12+(1-(v-lo)/(hi-lo))*(H-24);}
+  var d='',o='<svg viewBox="0 0 '+W+' '+(H+24)+'" width="100%">';
+  pts.forEach(function(v,i){if(isFinite(v))d+=(d?'L':'M')+X(i)+' '+Y(v);});
+  o+='<path d="'+d+'" fill="none" stroke="var(--kk-brand2,#1b6a97)" stroke-width="3" stroke-linejoin="round"/>';
+  pts.forEach(function(v,i){if(!isFinite(v))return;o+='<circle cx="'+X(i)+'" cy="'+Y(v)+'" r="5" fill="var(--kk-brand,#0b3d5c)"/><text x="'+X(i)+'" y="'+(Y(v)-10)+'" font-size="11" text-anchor="middle">'+(fmt?fmt(v):f2(v))+'</text><text x="'+X(i)+'" y="'+(H+16)+'" font-size="11" text-anchor="middle">'+esc(labels[i])+'</text>';});
+  return o+'</svg>';
+}
+function hmColor(v){if(!isFinite(v))return 'transparent';var t=Math.max(0,Math.min(1,(v+.2)/1.2));return 'hsl('+(210-t*190)+',70%,'+(88-t*28)+'%)';}
+function ord(n){n=Math.round(n);var v=n%100;return n+((v>=11&&v<=13)?'th':({1:'st',2:'nd',3:'rd'}[n%10]||'th'));}
+function eff(d){if(!isFinite(d))return '—';var a=Math.abs(d);return (a<.2?'negligible':a<.5?'small':a<.8?'medium':'large');}
+
+/* ---------- tabs ---------- */
+var TABS=[['overview','Overview'],['areas','Learning areas'],['centres','Centres'],['gender','Gender'],['pathways','Pathways'],['support','Support &amp; risk'],['scenario','What-if'],['trends','Trends'],['learner','Learner lens'],['ask','Ask your results'],['audit','Data audit']];
+var V={};
+
+V.overview=function(C){
+  var me=C.avgs.filter(function(v){return v>=5;}).length/C.n,ci=A.ci(C.avgs),lv={E:0,M:0,A:0,B:0},tot=0;
+  C.L.forEach(function(l){l.subs.forEach(function(s){var c=A.lc(s.lv);if(lv[c]!==undefined){lv[c]++;tot++;}});});
+  var best=C.areaList.slice().sort(function(a,b){return b.mean-a.mean;}),worst=best.slice().reverse();
+  var h='<div class="ki-grid">'+kpi(C.n,'Learners',yr())+kpi(f2(C.mean),'Mean points per area','95% CI '+f2(ci[0])+' – '+f2(ci[1]))+kpi(f2(C.median),'Median',  'SD '+f2(C.sd))+kpi(pc(me),'Meeting expectation or above','average ≥ 5')+kpi(best[0]?esc(best[0].name):'—','Strongest area',best[0]?f2(best[0].mean)+' mean':'')+kpi(worst[0]?esc(worst[0].name):'—','Weakest area',worst[0]?f2(worst[0].mean)+' mean':'')+'</div>';
+  h+=insightsHtml(C);h+='<div class="ki-two"><div class="ki-card"><h3>Distribution of learner averages</h3><p class="ki-sub">Each bar counts learners whose mean points per learning area fall in that range. Colours mark the Below / Approaching / Meeting / Exceeding bands.</p>'+histSvg(C.avgs)+'</div>';
+  h+='<div class="ki-card"><h3>Performance-level mix</h3><p class="ki-sub">Share of all learning-area results at each level.</p>'+
+    [['E','Exceeding','#16a34a'],['M','Meeting','#2563eb'],['A','Approaching','#f59e0b'],['B','Below','#dc2626']].map(function(x){var p=tot?lv[x[0]]/tot:0;return '<div style="margin:10px 0"><div style="display:flex;justify-content:space-between;font-size:12.5px"><b>'+x[1]+'</b><span>'+pc(p)+' · '+lv[x[0]]+'</span></div><div class="ki-bar"><i style="width:'+p*100+'%;background:'+x[2]+'"></i></div></div>';}).join('')+'</div></div>';
+  return h+'<p class="ki-note">Quartiles of the learner average: Q1 '+f2(A.q(C.avgs,.25))+' · Q3 '+f2(A.q(C.avgs,.75))+'. Confidence intervals use the t-distribution and describe how precisely this year’s mean is known, not how good any learner is.</p>';
+};
+
+V.areas=function(C){
+  var rows=C.areaList.slice().sort(function(a,b){return a.mean-b.mean;});
+  var h='<div class="ki-card"><h3>Learning-area diagnostics</h3><p class="ki-sub"><b>Difficulty</b> is the mean as a share of the maximum 8 points (lower = harder). <b>Discrimination</b> is how strongly an area tracks learners’ results in all other areas; values near 0 or negative can signal an area that is marked on a different standard or measures something different.</p>'+
+   table(['Learning area','n','Mean','SD','Difficulty','% ME or above','% BE','Discrimination'],rows.map(function(a){
+     var d=a.disc;return [esc(a.name),a.pts.length,f2(a.mean),f2(a.sd),bar(a.mean/8*100),pc(a.meOrAbove),pc(a.below),isFinite(d)?(d<.3?pill('a',f2(d)):pill('g',f2(d))):'—'];}),[1,2,3,5,6])+'</div>';
+  var names=C.areaList.map(function(a){return a;}).slice(0,14),k=names.length;
+  if(k>=3){
+    var cells='<div class="ki-hm" style="grid-template-columns:110px repeat('+k+',1fr)"><div class="h"></div>'+names.map(function(a){return '<div class="h" title="'+esc(a.name)+'">'+esc(a.name.slice(0,9))+'</div>';}).join('');
+    names.forEach(function(a){cells+='<div class="h" style="text-align:right" title="'+esc(a.name)+'">'+esc(a.name.slice(0,16))+'</div>';
+      names.forEach(function(b){var xs=[],ys=[];if(a===b){cells+='<div style="background:var(--kk-soft,#e2e8f0)">1</div>';return;}
+        var bm={};b.who.forEach(function(l,i){bm[l.id]=b.pts[i];});a.who.forEach(function(l,i){if(bm[l.id]!==undefined){xs.push(a.pts[i]);ys.push(bm[l.id]);}});
+        var r=A.pearson(xs,ys);cells+='<div style="background:'+hmColor(r)+'" title="'+esc(a.name+' vs '+b.name+': r = '+f2(r))+'">'+(isFinite(r)?r.toFixed(2).replace(/^0/,''):'')+'</div>';});});cells+='</div>';
+    h+='<div class="ki-card"><h3>How learning areas move together</h3><p class="ki-sub">Correlation between areas (Pearson r). Warmer = learners who do well in one tend to do well in the other. Strongly linked areas are candidates for shared interventions.</p><div class="ki-tw">'+cells+'</div></div>';}
+  return h;
+};
+
+V.centres=function(C){
+  var B=A.byCentre(C),rows=B.rows;
+  var h='<div class="ki-card"><h3>Centre benchmarking with uncertainty</h3><p class="ki-sub">Raw rankings mislead when centres are small: a centre of 4 learners can top the list by luck. Here each centre shows a 95% confidence interval and a <b>shrunk score</b> that pulls small centres toward the cohort mean (empirical Bayes). The list is ordered by shrunk score. A centre is called <i>above</i> or <i>below</i> only when its interval excludes the cohort mean and it has at least 5 learners.</p>'+
+   table(['#','Centre','n','Mean','95% CI','z vs cohort','Shrunk score','Verdict'],rows.map(function(r,i){
+     var v=r.sig==='above'?pill('g','Above cohort'):r.sig==='below'?pill('r','Below cohort'):r.sig==='small'?pill('a','Too few learners'):pill('b','Not distinguishable');
+     return [i+1,'<a href="#" data-centre="'+esc(r.name)+'">'+esc(r.name)+'</a>',r.n,f2(r.mean),isFinite(r.lo)?f2(r.lo)+' – '+f2(r.hi):'—',f2(r.z),f2(r.shrunk),v];}),[0,2,3,5,6])+
+   '<p class="ki-note">Cohort mean '+f2(C.mean)+'. Between-centre variance (τ²) = '+B.tau2.toFixed(3)+(B.tau2<.01?' — centres differ little beyond chance.':' — real differences between centres exist.')+'</p></div>';
+  h+='<div style="margin-bottom:10px"><button class="ki-btn alt" data-act="csv-centres">⬇ Export centres (CSV)</button></div>';
+  V._centreRows=rows;return h+drillHtml(C);
+};
+
+V.gender=function(C){
+  var g=A.gender(C);
+  if(g.nF<3||g.nM<3)return '<div class="ki-empty">Not enough learners with gender recorded (F: '+g.nF+', M: '+g.nM+').</div>';
+  var h='<div class="ki-grid">'+kpi(g.nF,'Girls')+kpi(g.nM,'Boys')+kpi(f2(g.overall.f),'Girls’ mean')+kpi(f2(g.overall.m),'Boys’ mean')+kpi(f2(g.overall.d),'Effect size (Cohen’s d)',eff(g.overall.d)+' · + favours girls')+'</div>';
+  h+='<div class="ki-card"><h3>Gap by learning area</h3><p class="ki-sub">Ordered by the size of the gap. Cohen’s d describes how large a difference is in units of spread: below 0.2 is negligible, 0.2–0.5 small, 0.5–0.8 medium, above 0.8 large. Use it to target support, not to label children.</p>'+
+   table(['Learning area','Girls n','Boys n','Girls mean','Boys mean','Difference','d','Size'],g.areas.map(function(a){return [esc(a.name),a.nf,a.nm,f2(a.f),f2(a.m),(a.f-a.m>=0?'+':'')+f2(a.f-a.m),f2(a.d),Math.abs(a.d)>=.5?pill('a',eff(a.d)):pill('b',eff(a.d))];}),[1,2,3,4,5,6])+'</div>';
+  return h;
+};
+
+V.support=function(C){
+  var R=A.risk(C);V._risk=R;
+  var nr=R.filter(function(r){return r.flags.some(function(f){return f[0]==='r';});}).length,nb=R.filter(function(r){return r.flags.some(function(f){return /Borderline/.test(f[1]);});}).length,nu=R.filter(function(r){return r.flags.some(function(f){return /Uneven/.test(f[1]);});}).length;
+  var h='<div class="ki-grid">'+kpi(nr,'Need priority support','below expectation or 3+ BE areas')+kpi(nb,'Borderline','within 0.35 points of the next band')+kpi(nu,'Uneven profiles','strong in one area, weak in another')+'</div>';
+  h+='<div class="ki-row"><button class="ki-btn alt" data-act="csv-risk">⬇ Export support list (CSV)</button></div>';
+  h+='<div class="ki-card"><h3>Learners to look at first</h3><p class="ki-sub">Ordered by priority. “Borderline” shows how many points would move a learner into the next band: these are the cheapest gains. This is a decision-support list for teachers, not a judgement about any child.</p>'+
+   table(['Learner','Centre','Avg','Band','Why flagged'],R.slice(0,150).map(function(r){return ['<a href="#" data-lens="'+esc(r.l.id)+'">'+esc(r.l.name||r.l.id)+'</a>',esc(r.l.cn),f2(r.l.avg),A.band(r.l.avg),r.flags.map(function(f){return pill(f[0],f[1]);}).join('')];}),[2])+
+   (R.length>150?'<p class="ki-note">Showing 150 of '+R.length+'. Export the CSV for the full list.</p>':'')+'</div>';
+  return h;
+};
+
+V.trends=function(C){
+  if(!yearsData){
+    if(!yearsLoading)loadYears();
+    return '<div class="ki-empty">Loading all assessment years…<br><small>Reads each year from the database once, then keeps it in memory.</small></div>';}
+  var ys=yearsData.filter(function(y){return y.s&&y.s.n>0;}).sort(function(a,b){return a.y-b.y;});
+  if(ys.length<2)return '<div class="ki-empty">Trends need at least two years with results. Only '+ys.length+' found so far.</div>';
+  var areaNames={};ys.forEach(function(y){Object.keys(y.s.areas).forEach(function(k){areaNames[k]=1;});});
+  var names=Object.keys(areaNames);
+  var h='<div class="ki-card"><h3>Cohort mean over the years</h3><p class="ki-sub">Mean points per learning area. Each year is a different group of learners, so read this as cohort-to-cohort movement, not individual progress.</p>'+lineSvg(ys.map(function(y){return y.s.mean;}),ys.map(function(y){return y.y;}))+'</div>';
+  h+='<div class="ki-card"><h3>Year summary</h3>'+table(['Year','Learners','Mean','SD','% ME or above','Change in mean'],ys.map(function(y,i){var d=i?y.s.mean-ys[i-1].s.mean:NaN;return [y.y,y.s.n,f2(y.s.mean),f2(y.s.sd),pc(y.s.me),isFinite(d)?(d>=0?pill('g','▲ +'+f2(d)):pill('r','▼ '+f2(d))):'—'];}),[1,2,3,4])+'</div>';
+  h+='<div class="ki-card"><h3>Learning-area mean by year</h3><p class="ki-sub">Arrow shows change from the previous year.</p>'+
+   table(['Learning area'].concat(ys.map(function(y){return y.y;})),names.map(function(n){return [esc(n)].concat(ys.map(function(y,i){var v=y.s.areas[n],p=i?ys[i-1].s.areas[n]:undefined;var ar=(isFinite(v)&&isFinite(p))?(v>p+.05?' <span style="color:#16a34a">▲</span>':v<p-.05?' <span style="color:#dc2626">▼</span>':' <span style="color:#64748b">▬</span>'):'';return isFinite(v)?f2(v)+ar:'—';}));}),ys.map(function(y,i){return i+1;}))+'</div>';
+  return h;
+};
+function loadYears(){
+  if(yearsLoading)return;yearsLoading=true;
+  var ylist=[];try{ylist=getYears();}catch(e){}
+  var cur=yr(),jobs=ylist.map(function(y){
+    if(String(y)===String(cur)&&recs().length&&scope==='all'){return Promise.resolve({y:y,s:A.yearStats(recs())});}
+    if(typeof db==='undefined')return Promise.resolve({y:y,s:null});
+    return Promise.race([db.ref(yearPath(y)).once('value'),new Promise(function(_,no){setTimeout(function(){no(new Error('timeout'));},9000);})]).then(function(sn){var v=sn.val();return {y:y,s:v?A.yearStats(Object.values(v)):null};}).catch(function(){return {y:y,s:null,fail:true};});});
+  Promise.all(jobs).then(function(res){yearsData=res;yearsLoading=false;if(tab==='trends')paint();}).catch(function(){yearsLoading=false;});
+}
+
+/* ---------- UI helpers added in round 2 ---------- */
+var drill='',lens2=null,sc={mode:'weakest',area:'',delta:1,n:1};
+function toast(m){var t=document.createElement('div');t.className='ki-toast';t.textContent=m;($('#kiX')||document.body).appendChild(t);setTimeout(function(){t.classList.add('out');},2200);setTimeout(function(){t.remove();},2700);}
+function wl(){try{return JSON.parse(localStorage.getItem('kiWatch_'+yr())||'[]');}catch(e){return [];}}
+function wlSet(a){try{localStorage.setItem('kiWatch_'+yr(),JSON.stringify(a));}catch(e){toast('Watchlist could not be saved in this browser');}}
+function cellVal(td){var t=td.textContent.trim().replace(/,/g,''),m=t.match(/^[^\d-]{0,2}(-?\d+(?:\.\d+)?)/);return m?parseFloat(m[1])*(/^▼/.test(t)?-1:1):t.toLowerCase();}
+function enhance(root){
+  [].forEach.call(root.querySelectorAll('.ki-tw table'),function(tb){
+    if(tb.__e||!tb.tBodies[0])return;tb.__e=1;var body=tb.tBodies[0];
+    [].forEach.call(tb.tHead.rows[0].cells,function(th,ci){
+      th.style.cursor='pointer';th.title='Click to sort';
+      th.addEventListener('click',function(){
+        var d=th.getAttribute('data-d')==='1'?-1:1;[].forEach.call(th.parentNode.cells,function(c){c.removeAttribute('data-d');});th.setAttribute('data-d',d);
+        var rows=[].slice.call(body.rows);
+        rows.sort(function(a,b){var x=cellVal(a.cells[ci]),y=cellVal(b.cells[ci]);
+          if(typeof x==='number'&&typeof y==='number')return (x-y)*d;if(typeof x==='number')return -1;if(typeof y==='number')return 1;return String(x).localeCompare(String(y))*d;});
+        rows.forEach(function(r){body.appendChild(r);});});});
+    if(body.rows.length>12){var fi=document.createElement('input');fi.className='ki-in ki-flt';fi.placeholder='Filter these '+body.rows.length+' rows…';
+      fi.addEventListener('input',function(){var q=fi.value.toLowerCase();[].forEach.call(body.rows,function(r){r.style.display=r.textContent.toLowerCase().indexOf(q)>=0?'':'none';});});
+      tb.parentNode.parentNode.insertBefore(fi,tb.parentNode);}
+  });
+}
+function insightsHtml(C){
+  var I=A.insights(C);if(!I.length)return '';
+  return '<div class="ki-ins">'+I.map(function(i){return '<div class="ki-ic '+i.t+'"><b>'+esc(i.h)+'</b><span>'+esc(i.p)+'</span>'+(i.go?'<a href="#" data-tab="'+i.go+'">Open →</a>':'')+'</div>';}).join('')+'</div>';
+}
+function radarSvg(axes){
+  var n=axes.length;if(n<3)return '';var S=300,cx=160,cy=160,R=100,o='<svg viewBox="0 0 320 320" width="100%" style="max-width:420px" role="img" aria-label="Radar chart of learning areas">';
+  function pt(i,v){var an=-Math.PI/2+i*2*Math.PI/n;return [cx+R*v/8*Math.cos(an),cy+R*v/8*Math.sin(an)];}
+  [2,4,6,8].forEach(function(r){o+='<polygon points="'+axes.map(function(_,i){return pt(i,r).map(function(c){return c.toFixed(1);}).join(',');}).join(' ')+'" fill="none" stroke="var(--kk-line,#cbd5e1)"/>';});
+  axes.forEach(function(ax,i){var p=pt(i,8),q=pt(i,9.6),an=-Math.PI/2+i*2*Math.PI/n;
+    o+='<line x1="'+cx+'" y1="'+cy+'" x2="'+p[0].toFixed(1)+'" y2="'+p[1].toFixed(1)+'" stroke="var(--kk-line,#cbd5e1)"/><text x="'+q[0].toFixed(1)+'" y="'+(q[1]+3).toFixed(1)+'" font-size="9" text-anchor="'+(Math.cos(an)>.3?'start':Math.cos(an)<-.3?'end':'middle')+'">'+esc(ax.l.slice(0,11))+'</text>';});
+  function poly(k,col,dash,fill){if(!axes.some(function(a){return a[k]!==undefined;}))return;
+    o+='<polygon points="'+axes.map(function(ax,i){return pt(i,ax[k]||0).map(function(c){return c.toFixed(1);}).join(',');}).join(' ')+'" fill="'+(fill||'none')+'" stroke="'+col+'" stroke-width="2.4" '+(dash?'stroke-dasharray="5 4"':'')+'/>';}
+  poly('b','#94a3b8',true);poly('c','#f59e0b',false,'rgba(245,158,11,.15)');poly('a','var(--kk-brand2,#1b6a97)',false,'rgba(27,106,151,.22)');
+  return o+'</svg>';
+}
+function dropt(a){return a.map(function(x){return '<option value="'+esc(x[0])+'">'+esc(x[1])+'</option>';}).join('');}
+
+/* ---------- Pathways ---------- */
+V.pathways=function(C){
+  var P=A.pathways(C);
+  if(!P.rows.length)return '<div class="ki-empty">No pathway scores found in these records.</div>';
+  var h='<div class="ki-grid">'+kpi(P.rows.length,'Learners with pathway scores')+kpi(P.names.length,'Pathways')+kpi(P.close.length,'Close calls','top two within '+f2(P.thr))+kpi(pc(P.close.length/P.rows.length),'Share with a real choice')+'</div>';
+  h+='<div class="ki-card"><h3>Where learners’ strongest pathway lies</h3><p class="ki-sub">Each learner is counted once, under the pathway with their highest score. “Close calls” are learners whose top two pathways are almost tied, so guidance should treat them as a genuine choice.</p>'+
+   table(['Pathway','Learners','Share','Girls','Boys','Mean top score','Close calls'],P.list.map(function(c){return [esc(c.name),c.n,bar(c.n/P.rows.length*100)+' '+pc(c.n/P.rows.length),c.F,c.M,f2(c.mean),c.close];}),[1,3,4,5,6])+'</div>';
+  var by={};P.rows.forEach(function(r){var k=r.l.cn;(by[k]=by[k]||{})[r.top]=(by[k][r.top]||0)+1;});
+  var cs=Object.keys(by).sort();
+  h+='<div class="ki-card"><h3>Pathway demand by centre</h3><p class="ki-sub">Useful for planning which pathways each school and receiving senior school should expect demand for.</p>'+
+   table(['Centre'].concat(P.list.map(function(c){return esc(c.name);})),cs.map(function(k){return [esc(k)].concat(P.list.map(function(c){return by[k][c.name]||0;}));}),P.list.map(function(_,i){return i+1;}))+'</div>';
+  var cl=P.close.slice().sort(function(a,b){return a.margin-b.margin;}).slice(0,60);
+  if(cl.length)h+='<div class="ki-card"><h3>Learners with a close call</h3>'+table(['Learner','Centre','Top pathway','Runner-up','Margin'],cl.map(function(r){return ['<a href="#" data-lens="'+esc(r.l.id)+'">'+esc(r.l.name||r.l.id)+'</a>',esc(r.l.cn),esc(r.top)+' ('+r.topV+')',esc(r.second||'')+'',f2(r.margin)];}),[4])+'</div>';
+  return h;
+};
+
+/* ---------- Scenario ---------- */
+function scResult(C){
+  var S=A.scenario(C,sc);
+  var rows=['Exceeding','Meeting','Approaching','Below'].map(function(b){var d=S.after[b]-S.before[b];return [b+' Expectation',S.before[b],S.after[b],d?(d>0?pill('g','+'+d):pill('r',''+d)):pill('b','0'),bar(S.after[b]/C.n*100)];});
+  return '<div class="ki-grid">'+kpi(S.moved,'Learners move up a band')+kpi(f2(S.gain),'Mean gain per learner','points per learning area')+kpi(pc(S.meB)+' → '+pc(S.meA),'Meeting or above')+'</div>'+
+   '<div class="ki-card"><h3>Before and after</h3>'+table(['Band','Before','After','Change','After (share)'],rows,[1,2])+
+   '<p class="ki-note">A planning estimate, not a prediction. Points are capped at 8, and the model assumes every learner in the target group gains the same amount.</p></div>';
+}
+V.scenario=function(C){
+  if(!sc.area&&C.areaList[0])sc.area=C.areaList[0].name;
+  var h='<div class="ki-card"><h3>What-if planner</h3><p class="ki-sub">Test an intervention before committing to it: “if we lift each learner’s weakest area by one level, how many reach the next band?”</p><div class="ki-row">'+
+   '<label class="ki-lab">Target<select class="ki-in ki-sel" data-sc="mode"><option value="weakest">Each learner’s weakest areas</option><option value="area">One learning area, all learners</option><option value="all">Every learning area</option></select></label>'+
+   '<label class="ki-lab" id="kiScAreaW">Area<select class="ki-in ki-sel" data-sc="area">'+dropt(C.areaList.map(function(a){return [a.name,a.name];}))+'</select></label>'+
+   '<label class="ki-lab" id="kiScNW">How many weakest areas<select class="ki-in ki-sel" data-sc="n">'+dropt([[1,'1'],[2,'2'],[3,'3']])+'</select></label>'+
+   '<label class="ki-lab">Levels gained<select class="ki-in ki-sel" data-sc="delta">'+dropt([[1,'+1 point'],[2,'+2 points'],[3,'+3 points']])+'</select></label></div><div id="kiScRes"></div></div>';
+  return h;
+};
+function scSync(){
+  var C=cohort(),r=$('#kiScRes');if(!r)return;
+  [].forEach.call(document.querySelectorAll('[data-sc]'),function(s){s.value=String(sc[s.dataset.sc]);});
+  var a=$('#kiScAreaW'),n=$('#kiScNW');if(a)a.style.display=sc.mode==='area'?'':'none';if(n)n.style.display=sc.mode==='weakest'?'':'none';
+  r.innerHTML=scResult(C);enhance(r);
+}
+
+/* ---------- Centre drill-down ---------- */
+function drillHtml(C){
+  if(!drill)return '';
+  var ls=C.L.filter(function(l){return l.cn===drill;});if(!ls.length)return '';
+  var sub=A.cohort(ls.map(function(l){return l.raw;})),R=A.risk(sub),top=ls.slice().sort(function(a,b){return b.avg-a.avg;}).slice(0,5),F=ls.filter(function(l){return l.g==='F'}).length;
+  var rows=C.areaList.map(function(a){var s=sub.areas[a.name],m=s?A.mean(s.pts):NaN,d=m-a.mean;return {n:a.name,m:m,c:a.mean,d:d};}).filter(function(r){return isFinite(r.d);}).sort(function(a,b){return b.d-a.d;});
+  return '<div class="ki-card" style="border-color:var(--kk-brand2,#1b6a97)"><div class="ki-row" style="justify-content:space-between;margin:0"><h3>Centre profile: '+esc(drill)+'</h3><button class="ki-btn alt" data-centre="">Close ✕</button></div>'+
+   '<div class="ki-grid" style="margin-top:12px">'+kpi(ls.length,'Learners',F+' girls · '+(ls.length-F)+' boys')+kpi(f2(sub.mean),'Mean points','cohort '+f2(C.mean))+kpi(R.filter(function(r){return r.flags.some(function(f){return f[0]==='r';});}).length,'Need priority support')+'</div>'+
+   table(['Learning area','Centre mean','Cohort mean','Difference',''],rows.map(function(r){var w=Math.min(50,Math.abs(r.d)/2*50);
+     return [esc(r.n),f2(r.m),f2(r.c),(r.d>=0?'+':'')+f2(r.d),'<div style="position:relative;height:10px;min-width:120px;background:var(--kk-soft,#e2e8f0);border-radius:99px"><i style="position:absolute;top:0;bottom:0;'+(r.d>=0?'left:50%':'right:50%')+';width:'+w+'%;background:'+(r.d>=0?'#16a34a':'#dc2626')+';border-radius:99px"></i></div>'];}),[1,2,3])+
+   '<p class="ki-note">Top learners here: '+top.map(function(l){return '<a href="#" data-lens="'+esc(l.id)+'">'+esc(l.name||l.id)+'</a> ('+f2(l.avg)+')';}).join(' · ')+'</p></div>';
+}
+
+/* ---------- Learner lens (radar, compare, watchlist, print) ---------- */
+function lensFind(q,C){q=String(q||'').trim();if(!q)return null;var l=C.L.filter(function(x){return x.id===q;})[0];if(l)return l;q=q.toLowerCase();return C.L.filter(function(x){return x.name.toLowerCase().indexOf(q)>=0;})[0]||null;}
+V.learner=function(C){
+  var opts=C.L.slice(0,800).map(function(l){return '<option value="'+esc(l.id)+'">'+esc(l.name)+'</option>';}).join('');
+  var w=wl().map(function(id){return C.L.filter(function(l){return l.id===id;})[0];}).filter(Boolean);
+  return '<div class="ki-card" id="kiLensForm"><h3>Learner lens</h3><p class="ki-sub">Search by name or assessment number. Add a second learner to overlay them on the same chart. Watched learners are remembered in this browser only, per year.</p>'+
+   '<div class="ki-row"><input class="ki-in" id="kiLens" list="kiLensList" placeholder="Learner name or assessment number…" autocomplete="off" style="flex:1;min-width:220px"><input class="ki-in" id="kiLens2" list="kiLensList" placeholder="Compare with (optional)…" autocomplete="off" style="flex:1;min-width:220px"></div><datalist id="kiLensList">'+opts+'</datalist>'+
+   (w.length?'<div><b style="font-size:12px">Watchlist:</b> '+w.map(function(l){return '<span class="ki-chip" data-lens="'+esc(l.id)+'">★ '+esc(l.name||l.id)+'</span>';}).join('')+'</div>':'')+'</div><div id="kiLensOut"></div>';
+};
+function lensView(id){
+  var C=cohort(),l=lensFind(id,C),out=$('#kiLensOut');if(!out)return;
+  if(!l){out.innerHTML='<div class="ki-empty">No learner found.</div>';return;}
+  lens=l.id;var l2=lensFind(lens2,C);if(l2&&l2.id===l.id)l2=null;
+  var pr=A.percentile(C.avgs,l.avg),rows=l.subs.map(function(s){var a=C.areas[s.name],z=a&&a.sd?(s.pts-a.mean)/a.sd:0;return {s:s,z:z,pr:a?A.percentile(a.pts,s.pts):NaN,mean:a?a.mean:NaN};});
+  var sorted=rows.slice().sort(function(a,b){return b.z-a.z;}),str=sorted.slice(0,2).filter(function(r){return r.z>.3;}),weak=sorted.slice().reverse().slice(0,2).filter(function(r){return r.z<-.3;});
+  var k=l.subs.length,next=[[3,'Approaching'],[5,'Meeting'],[7,'Exceeding']].filter(function(c){return l.avg<c[0];})[0];
+  var paths=Object.keys(l.path).map(function(p){return [p,+l.path[p]];}).filter(function(p){return isFinite(p[1]);}).sort(function(a,b){return b[1]-a[1];});
+  var story='<ul class="ki-story"><li><b>'+esc(l.name||l.id)+'</b> averages <b>'+f2(l.avg)+'</b> points per area ('+A.band(l.avg)+' Expectation), around the <b>'+ord(pr)+' percentile</b> of '+C.n+' learners ('+esc(l.cn)+').</li>';
+  if(str.length)story+='<li>Relative strengths: '+str.map(function(r){return '<b>'+esc(r.s.name)+'</b> ('+r.s.lv+', '+f1(r.z)+' SD above the cohort)';}).join(', ')+'.</li>';
+  if(weak.length)story+='<li>Where support would help most: '+weak.map(function(r){return '<b>'+esc(r.s.name)+'</b> ('+r.s.lv+', '+f1(Math.abs(r.z))+' SD below the cohort)';}).join(', ')+'.</li>';
+  if(next){var need=Math.max(1,Math.ceil(next[0]*k-l.total-1e-9));story+='<li>Reaching <b>'+next[1]+'</b> needs about <b>+'+need+' point'+(need>1?'s':'')+'</b> in total, for example one level higher in '+need+' area'+(need>1?'s':'')+'.</li>';}
+  if(paths.length>1){var gap=paths[0][1]-paths[1][1];story+='<li>Strongest pathway: <b>'+esc(paths[0][0])+'</b> ('+paths[0][1]+')'+(gap<=2?'; <b>'+esc(paths[1][0])+'</b> is close behind, so this is a genuine choice rather than a clear lead.':', ahead of '+esc(paths[1][0])+' by '+f1(gap)+'.')+'</li>';}
+  story+='</ul><p class="ki-note">Generated from the learner’s scores and the cohort only. It is a starting point for a conversation with the learner and family.</p>';
+  var cmp={};if(l2)l2.subs.forEach(function(s){cmp[s.name]=s.pts;});
+  var axes=l.subs.map(function(s){var a=C.areas[s.name],o={l:s.name,a:s.pts,b:a?a.mean:0};if(l2&&cmp[s.name]!==undefined)o.c=cmp[s.name];return o;});
+  var watched=wl().indexOf(l.id)>=0;
+  var head='<div class="ki-row" style="justify-content:space-between"><div><span class="ki-leg"><i style="background:#1b6a97"></i>'+esc(l.name||l.id)+'</span><span class="ki-leg"><i style="background:#94a3b8"></i>Cohort mean</span>'+(l2?'<span class="ki-leg"><i style="background:#f59e0b"></i>'+esc(l2.name||l2.id)+'</span>':'')+'</div><div><button class="ki-btn alt" data-watch="'+esc(l.id)+'">'+(watched?'★ Watching':'☆ Watch')+'</button> <button class="ki-btn alt" data-printlens="1">🖨 Print learner report</button></div></div>';
+  out.innerHTML='<div class="ki-two"><div class="ki-card"><h3>Reading</h3>'+story+'</div><div class="ki-card"><h3>Profile</h3>'+head+radarSvg(axes)+'</div></div><div class="ki-card"><h3>Learning areas against the cohort</h3>'+
+   table(['Learning area','Level','Points','Cohort mean','Percentile','vs cohort'].concat(l2?[esc(l2.name||'Compare')]:[]),rows.map(function(r){return [esc(r.s.name),esc(r.s.lv),r.s.pts,f2(r.mean),isFinite(r.pr)?Math.round(r.pr):'—',bar(r.pr)].concat(l2?[cmp[r.s.name]!==undefined?cmp[r.s.name]+' ('+(cmp[r.s.name]-r.s.pts>=0?'+':'')+(cmp[r.s.name]-r.s.pts)+')':'—']:[]);}),[2,3,4].concat(l2?[6]:[]))+'</div>';
+  enhance(out);
+}
+
+/* ---------- Command palette ---------- */
+function palette(){
+  var x=$('#kiX');if(!x||!x.classList.contains('open')){open();x=$('#kiX');}
+  var old=$('#kiCmd');if(old){old.remove();return;}
+  var p=document.createElement('div');p.id='kiCmd';p.innerHTML='<div class="ki-cm"><input id="kiCmdIn" class="ki-in" placeholder="Jump to a tab or a learner…  (Esc to close)" autocomplete="off"><div id="kiCmdList"></div></div>';x.appendChild(p);
+  var inp=$('#kiCmdIn'),list=$('#kiCmdList'),sel=0,items=[];
+  function run(i){var it=items[i];if(!it)return;p.remove();it.f();}
+  function build(){
+    var q=inp.value.toLowerCase().trim(),C=cohort();
+    items=TABS.filter(function(t){return !q||t[1].replace(/&amp;/g,'&').toLowerCase().indexOf(q)>=0;}).map(function(t){return {l:'Go to '+t[1].replace(/&amp;/g,'&'),f:function(){tab=t[0];paint();}};});
+    if(q.length>=2)C.L.filter(function(l){return l.name.toLowerCase().indexOf(q)>=0||l.id.toLowerCase().indexOf(q)>=0;}).slice(0,8).forEach(function(l){items.push({l:'Learner: '+(l.name||l.id)+' · '+l.id,f:function(){tab='learner';lens=l.id;paint();var i2=$('#kiLens');if(i2)i2.value=l.id;lensView(l.id);}});});
+    items.push({l:'Toggle scope (all records / current filter)',f:function(){$('#kiScope').click();}});
+    if(sel>=items.length)sel=0;
+    list.innerHTML=items.map(function(it,i){return '<div class="ki-ci'+(i===sel?' on':'')+'" data-i="'+i+'">'+esc(it.l)+'</div>';}).join('');
+  }
+  inp.addEventListener('input',function(){sel=0;build();});
+  inp.addEventListener('keydown',function(e){
+    if(e.key==='ArrowDown'){sel=Math.min(items.length-1,sel+1);build();e.preventDefault();}
+    else if(e.key==='ArrowUp'){sel=Math.max(0,sel-1);build();e.preventDefault();}
+    else if(e.key==='Enter'){run(sel);e.preventDefault();}
+    else if(e.key==='Escape'){p.remove();e.stopPropagation();}});
+  list.addEventListener('click',function(e){var c=e.target.closest('[data-i]');if(c)run(+c.dataset.i);});
+  p.addEventListener('click',function(e){if(e.target===p)p.remove();});
+  build();inp.focus();
+}
+
+V.ask=function(C){
+  var ex=['top 10 girls','weakest 20 in mathematics','boys below 3 in '+(C.areaList[0]?C.areaList[0].name.toLowerCase():'english'),'at risk learners','borderline learners','uneven profiles'];
+  var h='<div class="ki-card"><h3>Ask your results</h3><p class="ki-sub">Type a question in plain words. The portal turns it into a filter that runs <b>in your browser on data already loaded</b>, and shows you exactly which filter it used so you can check it. Nothing is sent anywhere unless you have configured an AI endpoint (see note below).</p>'+
+   '<div class="ki-row"><input class="ki-in" id="kiQ" placeholder="e.g. top 10 girls in '+esc(C.areaList[0]?C.areaList[0].name.toLowerCase():'mathematics')+'" style="flex:1;min-width:240px"><button class="ki-btn" data-act="ask">Search</button></div>'+
+   '<div>'+ex.map(function(e){return '<span class="ki-chip" data-q="'+esc(e)+'">'+esc(e)+'</span>';}).join('')+'</div><div id="kiAns" style="margin-top:14px"></div>'+
+   '<p class="ki-note">Understands: top/bottom N, girls/boys, centre names, learning areas, “below/above N”, “at risk”, “borderline”, “uneven”, and pathway names. Optional: set <code>window.KJ_AI_ENDPOINT</code> to a server-side function that returns the same filter structure; only the question and the lists of area, centre and pathway names are sent, never learner records.</p></div>';
+  return h;
+};
+function doAsk(q){
+  var C=cohort(),out=$('#kiAns');if(!out||!q)return;out.innerHTML='<div class="ki-note">Searching…</div>';
+  var ep=G.KJ_AI_ENDPOINT,P;
+  if(ep){P=fetch(ep,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,areas:C.areaList.map(function(a){return a.name;}),centres:Object.keys(C.L.reduce(function(o,l){o[l.cn]=1;return o;},{}))})}).then(function(r){return r.json();}).then(function(j){return j&&j.intent?j.intent:A.parse(q,C);}).catch(function(){return A.parse(q,C);});}
+  else P=Promise.resolve(A.parse(q,C));
+  P.then(function(it){
+    var R=A.run(it,C);lastAsk={it:it,R:R};
+    out.innerHTML='<div class="ki-card" style="margin:0"><h3>'+R.total+' learner'+(R.total===1?'':'s')+' match</h3><p class="ki-sub">Filter used: '+A.describe(it).map(function(d){return pill('b',d);}).join('')+'</p>'+
+     (R.rows.length?table(['Learner','Centre','Gender','Avg',it.area?esc(it.area):'Total'],R.rows.map(function(l){var k=R.key(l);return ['<a href="#" data-lens="'+esc(l.id)+'">'+esc(l.name||l.id)+'</a>',esc(l.cn),esc(l.g||'—'),f2(l.avg),it.area||it.sortBy==='pathway'?f1(k):l.total];}),[3,4])+'<div style="margin-top:10px"><button class="ki-btn alt" data-act="csv-ask">⬇ Export these (CSV)</button></div>':'<div class="ki-empty">No learners match. Try fewer conditions.</div>')+'</div>';});
+}
+
+V.audit=function(){
+  var I=A.audit(recs());V._issues=I;
+  var c={high:0,med:0,low:0};I.forEach(function(i){c[i.sev]++;});
+  var h='<div class="ki-grid">'+kpi(c.high,'High severity','fix before publishing')+kpi(c.med,'Medium','check')+kpi(c.low,'Low','tidy up')+'</div>';
+  if(!I.length)return h+'<div class="ki-card"><h3>✅ No problems found</h3><p class="ki-sub">Every record passed all checks: unique numbers, valid points 1–8, levels matching points, totals matching, consistent subject counts, gender and centre present.</p></div>';
+  h+='<div class="ki-row"><button class="ki-btn alt" data-act="csv-audit">⬇ Export issues (CSV)</button></div><div class="ki-card"><h3>Issues found</h3><p class="ki-sub">Checks: duplicate numbers or learners, points outside 1–8, level not matching points, stored total not matching the sum, unusual number of learning areas, missing gender, centre or pathways.</p>'+
+   table(['Severity','Assessment no.','Learner','Centre','Issue'],I.slice(0,300).map(function(i){return [pill(i.sev==='high'?'r':i.sev==='med'?'a':'b',i.sev),esc(i.id||'—'),esc(i.name),esc(i.centre),esc(i.msg)];}))+(I.length>300?'<p class="ki-note">Showing 300 of '+I.length+'. Export for all.</p>':'')+'</div>';
+  return h;
+};
+
+/* ---------- shell ---------- */
+function shell(){
+  if($('#kiX'))return;
+  var b=document.createElement('button');b.id='kiBtn';b.type='button';b.innerHTML='🧠 Intelligence';b.title='Open Intelligence Studio (Ctrl+K to jump anywhere)';b.onclick=open;document.body.appendChild(b);
+  var x=document.createElement('div');x.id='kiX';x.setAttribute('role','dialog');x.setAttribute('aria-label','KJSEA Intelligence Studio');
+  x.innerHTML='<div class="ki-panel"><div class="ki-head"><h2>🧠 Intelligence Studio <small id="kiSub"></small></h2><button class="ki-hb" id="kiJump" type="button">⌕ Jump · Ctrl+K</button><button class="ki-hb" id="kiScope" type="button">Scope: all records</button><button class="ki-hb" id="kiPrint" type="button">🖨 Print</button><button class="ki-hb" id="kiClose" type="button">✕ Close</button></div><div class="ki-tabs" id="kiTabs"></div><div class="ki-body" id="kiBody"></div></div>';
+  document.body.appendChild(x);
+  $('#kiClose').onclick=close;$('#kiJump').onclick=palette;$('#kiPrint').onclick=function(){window.print();};
+  $('#kiScope').onclick=function(){scope=scope==='all'?'filtered':'all';yearsData=null;cache.sig='';paint();};
+  x.addEventListener('click',function(e){if(e.target===x)close();
+    var t=e.target.closest('[data-tab]');if(t){e.preventDefault();tab=t.dataset.tab;paint();return;}
+    var ce=e.target.closest('[data-centre]');if(ce){e.preventDefault();drill=ce.dataset.centre;paint();return;}
+    var wt=e.target.closest('[data-watch]');if(wt){var w=wl(),ix=w.indexOf(wt.dataset.watch);if(ix>=0){w.splice(ix,1);toast('Removed from watchlist');}else{w.push(wt.dataset.watch);toast('Added to watchlist');}wlSet(w);paint();return;}
+    var pl=e.target.closest('[data-printlens]');if(pl){x.classList.add('pl');window.print();setTimeout(function(){x.classList.remove('pl');},500);return;}
+    var q=e.target.closest('[data-q]');if(q){var i=$('#kiQ');if(i)i.value=q.dataset.q;doAsk(q.dataset.q);return;}
+    var ln=e.target.closest('[data-lens]');if(ln){e.preventDefault();tab='learner';paint();var i2=$('#kiLens');if(i2){i2.value=ln.dataset.lens;lensView(ln.dataset.lens);}return;}
+    var a=e.target.closest('[data-act]');if(!a)return;var act=a.dataset.act,y=yr();
+    if(act==='ask'){var i3=$('#kiQ');doAsk(i3&&i3.value);}
+    if(act==='csv-centres'&&V._centreRows)download('KJSEA-'+y+'-centres.csv',csv([['Centre','Learners','Mean','CI low','CI high','z','Shrunk']].concat(V._centreRows.map(function(r){return [r.name,r.n,f2(r.mean),f2(r.lo),f2(r.hi),f2(r.z),f2(r.shrunk)];}))));
+    if(act==='csv-risk'&&V._risk)download('KJSEA-'+y+'-support-list.csv',csv([['Assessment no.','Learner','Centre','Gender','Average','Band','Flags']].concat(V._risk.map(function(r){return [r.l.id,r.l.name,r.l.cn,r.l.g,f2(r.l.avg),A.band(r.l.avg),r.flags.map(function(f){return f[1];}).join('; ')];}))));
+    if(act==='csv-audit'&&V._issues)download('KJSEA-'+y+'-data-audit.csv',csv([['Severity','Assessment no.','Learner','Centre','Issue']].concat(V._issues.map(function(i){return [i.sev,i.id,i.name,i.centre,i.msg];}))));
+    if(act==='csv-ask'&&lastAsk)download('KJSEA-'+y+'-search.csv',csv([['Assessment no.','Learner','Centre','Gender','Average','Total']].concat(lastAsk.R.rows.map(function(l){return [l.id,l.name,l.cn,l.g,f2(l.avg),l.total];}))));
+  });
+  x.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.id==='kiQ')doAsk(e.target.value);});
+  x.addEventListener('input',function(e){var id=e.target.id;
+    if(id==='kiLens'&&e.target.value.length>=3){lensView(e.target.value);}
+    else if(id==='kiLens2'){lens2=e.target.value.length>=3?e.target.value:null;if(lens)lensView(lens);}});
+  x.addEventListener('change',function(e){var sl=e.target.closest&&e.target.closest('[data-sc]');if(sl){sc[sl.dataset.sc]=(sl.dataset.sc==='mode'||sl.dataset.sc==='area')?sl.value:+sl.value;scSync();}});
+  document.addEventListener('keydown',function(e){
+    if((e.ctrlKey||e.metaKey)&&String(e.key).toLowerCase()==='k'&&recs().length){e.preventDefault();palette();return;}
+    if(e.key==='Escape'&&$('#kiX.open')&&!$('#kiCmd'))close();});
+}
+function open(){shell();$('#kiX').classList.add('open');paint();}
+function close(){var x=$('#kiX');if(x)x.classList.remove('open');}
+function paint(){
+  var x=$('#kiX');if(!x||!x.classList.contains('open'))return;
+  $('#kiSub').textContent='· '+yr()+' · '+recs().length+' records';
+  $('#kiScope').textContent='Scope: '+(scope==='all'?'all records':'current filter');
+  $('#kiTabs').innerHTML=TABS.map(function(t){return '<button class="ki-tab'+(t[0]===tab?' on':'')+'" data-tab="'+t[0]+'" type="button">'+t[1]+'</button>';}).join('');
+  var C=cohort(),b=$('#kiBody'),keepQ=$('#kiQ')?$('#kiQ').value:'';
+  if(tab==='audit'){b.innerHTML=V.audit();enhance(b);return;}
+  if(!C.n){b.innerHTML='<div class="ki-empty">No '+esc('KJSEA')+' records are loaded for '+esc(yr())+'. Sign in as staff and pick a year with results.</div>';return;}
+  try{b.innerHTML=V[tab](C);enhance(b);}catch(e){console.warn('[Intel]',e);b.innerHTML='<div class="ki-empty">Could not build this view: '+esc(e.message)+'</div>';}
+  if(tab==='ask'&&keepQ){var qi=$('#kiQ');if(qi)qi.value=keepQ;}
+  if(tab==='learner'&&lens){var a1=$('#kiLens');if(a1)a1.value=lens;var a2=$('#kiLens2');if(a2&&lens2)a2.value=lens2;lensView(lens);}
+  if(tab==='scenario')scSync();
+}
+var sig='';
+function tick(){
+  shell();var n=recs().length,b=$('#kiBtn');if(b)b.style.display=n?'inline-flex':'none';
+  var s=n+'|'+yr()+'|'+scope;if(s!==sig){sig=s;yearsData=null;yearsLoading=false;paint();}
+}
+function boot(){shell();['displayRecords','applyFilters'].forEach(function(nm){try{var o=G[nm];if(typeof o!=='function'||o.__ki)return;var w=function(){var r=o.apply(this,arguments);try{setTimeout(tick,50);}catch(e){}return r;};w.__ki=1;G[nm]=w;}catch(e){}});
+  tick();setInterval(tick,2000);}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
 })();
 </script>
 
