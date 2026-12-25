@@ -1803,6 +1803,8 @@ body::after{
       <div style="flex:1;font-size:9px;color:var(--text2)">DESCRIPTION</div>
       <div class="scale-pts" style="color:var(--text2);font-size:9px">PTS</div>
     </div>
+    <div id="scale-rows"></div>
+    <div id="scale-static" style="display:none">
     <div class="scale-row"><div class="scale-range">90 – 100</div><div class="scale-lvl" style="color:#4dbb77">EE1</div><div style="flex:1"><div class="scale-bar"><div class="scale-bar-fill" style="width:100%;background:linear-gradient(90deg,#27ae60,#1abc9c)"></div></div><div style="font-size:10px;color:var(--text2);margin-top:2px">Exceeding Expectation (Highest)</div></div><div class="scale-pts">8.0</div></div>
     <div class="scale-row"><div class="scale-range">75 – 89</div><div class="scale-lvl" style="color:#5dade2">EE2</div><div style="flex:1"><div class="scale-bar"><div class="scale-bar-fill" style="width:89%;background:linear-gradient(90deg,#2980b9,#5dade2)"></div></div><div style="font-size:10px;color:var(--text2);margin-top:2px">Exceeding Expectation</div></div><div class="scale-pts">7.0</div></div>
     <div class="scale-row"><div class="scale-range">58 – 74</div><div class="scale-lvl" style="color:#e8a91a">ME1</div><div style="flex:1"><div class="scale-bar"><div class="scale-bar-fill" style="width:74%;background:linear-gradient(90deg,#f39c12,#f8c543)"></div></div><div style="font-size:10px;color:var(--text2);margin-top:2px">Meeting Expectation (Upper)</div></div><div class="scale-pts">6.0</div></div>
@@ -1811,6 +1813,8 @@ body::after{
     <div class="scale-row"><div class="scale-range">21 – 30</div><div class="scale-lvl" style="color:#e25b4b">AE2</div><div style="flex:1"><div class="scale-bar"><div class="scale-bar-fill" style="width:30%;background:linear-gradient(90deg,#c0392b,#e74c3c)"></div></div><div style="font-size:10px;color:var(--text2);margin-top:2px">Approaching Expectation (Lower)</div></div><div class="scale-pts">3.0</div></div>
     <div class="scale-row"><div class="scale-range">11 – 20</div><div class="scale-lvl" style="color:#c39bd3">BE1</div><div style="flex:1"><div class="scale-bar"><div class="scale-bar-fill" style="width:20%;background:linear-gradient(90deg,#8e44ad,#c39bd3)"></div></div><div style="font-size:10px;color:var(--text2);margin-top:2px">Below Expectation (Upper)</div></div><div class="scale-pts">2.0</div></div>
     <div class="scale-row"><div class="scale-range">1 – 10</div><div class="scale-lvl" style="color:#c39bd3">BE2</div><div style="flex:1"><div class="scale-bar"><div class="scale-bar-fill" style="width:10%;background:#8e44ad"></div></div><div style="font-size:10px;color:var(--text2);margin-top:2px">Below Expectation (Lowest)</div></div><div class="scale-pts">1.0</div></div>
+    </div>
+    <p id="scale-note" style="font-size:10px;color:var(--text3);margin-top:10px"></p>
     <button class="scale-close-btn" onclick="closeScaleModal()">Close</button>
   </div>
 </div>
@@ -1950,6 +1954,45 @@ const REMARKS_DB = [
   ]}
 ];
 
+
+// ═══════════════════════════════════════════════════
+//  GRADING SCALE — follows the school's setting (RTDB /gradingScale {mins:[8]}), so levels here
+//  always match the teachers' portal. The last known scale is kept on the device for offline use.
+// ═══════════════════════════════════════════════════
+const _GS_DEFAULT = GRADE_SCALE.map(g=>g.min);
+const _GS_DESC = ['Exceeding Expectation (Highest)','Exceeding Expectation','Meeting Expectation (Upper)','Meeting Expectation (Lower)','Approaching Expectation (Upper)','Approaching Expectation (Lower)','Below Expectation (Upper)','Below Expectation (Lowest)'];
+const _GS_GRAD = [['#27ae60','#1abc9c'],['#2980b9','#5dade2'],['#f39c12','#f8c543'],['#e67e22','#f39c12'],['#e74c3c','#e67e22'],['#c0392b','#e74c3c'],['#8e44ad','#c39bd3'],['#8e44ad','#8e44ad']];
+const _GS_COL = ['#4dbb77','#5dade2','#e8a91a','#e07826','#e25b4b','#e25b4b','#c39bd3','#c39bd3'];
+let _gsSig = _GS_DEFAULT.join(',');
+function _gsValid(m){
+  if(!Array.isArray(m)||m.length!==8) return false;
+  for(let i=0;i<8;i++){ if(typeof m[i]!=='number'||isNaN(m[i])) return false; if(i&&m[i]>=m[i-1]) return false; }
+  return m[0]<=100&&m[7]>=1&&m[6]>m[7];
+}
+function _gsApply(m){ m.forEach((v,i)=>{ GRADE_SCALE[i].min=v; GRADE_SCALE[i].max=i===0?100:Math.round((m[i-1]-0.1)*10)/10; }); _gsSig=m.join(','); }
+function _gsRenderModal(){
+  const box=document.getElementById('scale-rows'); if(!box) return;
+  box.innerHTML = GRADE_SCALE.map((g,i)=>{
+    const hi = i===0?100:GRADE_SCALE[i-1].min-(Number.isInteger(GRADE_SCALE[i-1].min)?1:0.1);
+    const hiT = Number.isInteger(hi)?hi:hi.toFixed(1);
+    return `<div class="scale-row"><div class="scale-range">${g.min} – ${hiT}</div><div class="scale-lvl" style="color:${_GS_COL[i]}">${g.level}</div><div style="flex:1"><div class="scale-bar"><div class="scale-bar-fill" style="width:${Math.min(100,hi)}%;background:linear-gradient(90deg,${_GS_GRAD[i][0]},${_GS_GRAD[i][1]})"></div></div><div style="font-size:10px;color:var(--text2);margin-top:2px">${_GS_DESC[i]}</div></div><div class="scale-pts">${g.pts}</div></div>`;
+  }).join('');
+  const note=document.getElementById('scale-note'); if(note) note.textContent = _gsSig===_GS_DEFAULT.join(',') ? 'Standard CBC scale.' : 'Cut-offs set by the school.';
+}
+async function loadGradingScale(){
+  try{ const c=JSON.parse(localStorage.getItem('kss_gs')||'null'); if(_gsValid(c)) _gsApply(c); }catch(e){}
+  const before=_gsSig;
+  try{
+    await _ensureAuth();
+    const {ref,get}=window._fb, snap=await get(ref(db,'gradingScale')), d=snap.val();
+    const m=(d&&_gsValid(d.mins))?d.mins:_GS_DEFAULT;
+    _gsApply(m); try{ localStorage.setItem('kss_gs',JSON.stringify(m)); }catch(e){}
+  }catch(e){ console.warn('Grading scale not refreshed:',e&&e.message); }
+  _gsRenderModal();
+  if(_gsSig!==before && allRecs.length && document.getElementById('dashboard').classList.contains('on')) renderDash();
+}
+window.loadGradingScale = loadGradingScale;
+
 // ═══════════════════════════════════════════════════
 //  STATE
 // ═══════════════════════════════════════════════════
@@ -2027,6 +2070,7 @@ window.addEventListener('load', ()=>{
           }
         }catch(e){ console.warn('Anon auth:',e.message); }
         _subscribeDbPhotos(db);
+        loadGradingScale();
       })();
     }catch(e){
       document.getElementById('loader').style.display='none';
@@ -2071,7 +2115,7 @@ function notify(html, type='info', dur=4500){
 function gradeInfo(score){
   const n = parseFloat(score);
   if(isNaN(n)) return {pts:'N/A',level:'N/A',label:'Not Assessed',cls:'na',lc:''};
-  for(const g of GRADE_SCALE) if(n>=g.min && n<=g.max) return g;
+  for(const g of GRADE_SCALE) if(n>=g.min && n<=100) return g;   // cut-offs follow the school's grading scale; no gaps between bands
   return {pts:'N/A',level:'N/A',label:'Invalid',cls:'na',lc:''};
 }
 
@@ -3482,7 +3526,7 @@ window.toggleTips = toggleTips;
 // ═══════════════════════════════════════════════════
 //  GRADE SCALE MODAL
 // ═══════════════════════════════════════════════════
-function openScaleModal(){ document.getElementById('scale-modal').classList.add('on'); }
+function openScaleModal(){ _gsRenderModal(); document.getElementById('scale-modal').classList.add('on'); }
 function closeScaleModal(){ document.getElementById('scale-modal').classList.remove('on'); }
 window.openScaleModal=openScaleModal; window.closeScaleModal=closeScaleModal;
 
@@ -4283,4 +4327,4 @@ setInterval(_rotateAuthTip2, 4500);
 })();
 </script>
 </body>
-</html>
+</html>\

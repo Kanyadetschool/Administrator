@@ -5706,7 +5706,7 @@ setInterval(function(){ if(!document.hidden) _rotateAuthTip(); }, 5000);
                 <span class="settings-tile-icon">💾</span>
                 <span class="settings-tile-body">
                   <span class="settings-tile-title">Data Backup <em class="cc-badge">Advanced</em></span>
-                  <span class="settings-tile-desc">Download all results &amp; staff accounts</span>
+                  <span class="settings-tile-desc">Download every learner’s scores, results &amp; staff accounts</span>
                 </span>
                 <span class="settings-tile-arrow">›</span>
               </button>
@@ -5904,6 +5904,38 @@ setInterval(function(){ if(!document.hidden) _rotateAuthTip(); }, 5000);
                 </span>
                 <span class="settings-tile-arrow">›</span>
               </button>
+              <button class="settings-tile" id="tile-score-progress" style="display:none" data-target="score-progress-section" data-kw="score entry progress exams missing subjects teachers complete remind">
+                <span class="settings-tile-icon">📈</span>
+                <span class="settings-tile-body">
+                  <span class="settings-tile-title">Score Entry Progress <em class="cc-badge">Advanced</em></span>
+                  <span class="settings-tile-desc">Which exams and subjects still need scores</span>
+                </span>
+                <span class="settings-tile-arrow">›</span>
+              </button>
+              <button class="settings-tile" id="tile-teacher-acct" style="display:none" data-target="teacher-acct-section" data-kw="teacher accountability late behind scores remind">
+                <span class="settings-tile-icon">👩‍🏫</span>
+                <span class="settings-tile-body">
+                  <span class="settings-tile-title">Teacher Accountability <em class="cc-badge">Advanced</em></span>
+                  <span class="settings-tile-desc">Who has finished entering scores, who is behind</span>
+                </span>
+                <span class="settings-tile-arrow">›</span>
+              </button>
+              <button class="settings-tile" id="tile-sec-health" style="display:none" data-target="sec-health-section" data-kw="security health score fingerprint shield admins">
+                <span class="settings-tile-icon">🛡️</span>
+                <span class="settings-tile-body">
+                  <span class="settings-tile-title">Security Health <em class="cc-badge">Advanced</em></span>
+                  <span class="settings-tile-desc">One score for fingerprints, shield, logins and admins</span>
+                </span>
+                <span class="settings-tile-arrow">›</span>
+              </button>
+              <button class="settings-tile" id="tile-device-alerts" style="display:none" data-target="device-alerts-section" data-kw="new device alerts sign in staff">
+                <span class="settings-tile-icon">📲</span>
+                <span class="settings-tile-body">
+                  <span class="settings-tile-title">New-Device Alerts <em class="cc-badge">Advanced</em></span>
+                  <span class="settings-tile-desc">Staff who signed in from a new device</span>
+                </span>
+                <span class="settings-tile-arrow">›</span>
+              </button>
               <button class="settings-tile" id="tile-problem-reports" style="display:none" data-target="problem-reports-section" data-kw="problem reports issues help support complaints teachers report" onclick="openSettingsModal('problem-reports-section','📨 Problem reports')">
                 <span class="settings-tile-icon">📨</span>
                 <span class="settings-tile-body">
@@ -5943,6 +5975,11 @@ setInterval(function(){ if(!document.hidden) _rotateAuthTip(); }, 5000);
               <div class="setting-row" style="gap:8px;flex-wrap:wrap;align-items:center"><label for="sp-who" style="font-size:12px;color:var(--text2)">Who</label><select class="cc-in" id="sp-who" style="width:auto" onchange="spCount()"><option value="current">Current learners</option><option value="alumni">Alumni (graduates)</option><option value="left">Left / transferred</option><option value="all">Everyone</option></select><label for="sp-grade" style="font-size:12px;color:var(--text2)">Grade</label><select class="cc-in" id="sp-grade" style="width:auto" onchange="spCount()"></select><span id="sp-count" style="font-size:12px;color:var(--text2)"></span></div>
               <p id="sp-status" style="font-size:12px;color:var(--text2);margin:8px 0;min-height:18px"></p>
               <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-blue btn-sm" id="sp-publish-btn" onclick="spPublish()">🚀 Publish results</button><button class="btn btn-blue btn-sm" onclick="spPdf()">📥 Download slips (PDF)</button><button class="btn btn-outline btn-sm" onclick="spSlips()">🖨️ Print code slips</button><button class="btn btn-outline btn-sm" onclick="spCsv()">📄 Download codes (CSV)</button><button class="btn btn-red btn-sm" onclick="spUnpublishAll()">⛔ Take everything down</button></div>
+            </div></details>
+            <details class="sp-grp" id="rl-grp"><summary>⏰ Scheduled release</summary><div class="sp-body">
+              <p style="font-size:12px;color:var(--text2);margin:0 0 8px">Publishes current learners' results at the time you choose. There is no server, so it runs when an Advanced Admin has the portal open at or after that time; otherwise it runs the next time one opens it.</p>
+              <div class="setting-row" style="gap:8px;flex-wrap:wrap;align-items:center"><select class="cc-in" id="rl-grade" style="width:auto"></select><input class="cc-in" type="datetime-local" id="rl-when" style="width:auto"><button class="btn btn-blue btn-sm" onclick="rlAdd()">Schedule</button></div>
+              <div id="rl-list" style="margin-top:8px"></div>
             </div></details>
             <details class="sp-grp" id="sp-req-grp"><summary>📨 Lost-code requests <span id="sp-req-count" class="sp-badge"></span></summary><div class="sp-body">
               <p style="font-size:12px;color:var(--text2);margin:0 0 8px">Learners who forgot their code ask from the student portal. Nothing is sent online: check who they are, then hand over a new slip.</p>
@@ -5995,6 +6032,29 @@ setInterval(function(){ if(!document.hidden) _rotateAuthTip(); }, 5000);
             <div class="setting-row"><div class="setting-info"><h4 id="ac-summary">Loading…</h4><p>Recorded when a signed-in user who isn’t an Advanced Admin opens the Settings or tries an Advanced-only tool in it, and whenever the database rules refuse one of their reads or writes. Entries can’t be edited or deleted.</p></div><span style="display:flex;gap:6px;align-items:center"><select class="cc-in" id="ac-range" onchange="acRender()" style="width:auto"><option value="24">Last 24 h</option><option value="168">Last 7 days</option><option value="0">All loaded</option></select><button class="btn btn-outline btn-sm" onclick="acLoad()">↻ Refresh</button></span></div>
             <div id="ac-list"></div>
           </div>
+          <div class="settings-section" id="score-progress-section">
+            <h3 class="settings-section-title">Score Entry Progress</h3>
+            <p style="font-size:12px;color:var(--text2);margin:0 0 8px">Uses the results already loaded in the portal, so it costs no extra reads. A subject counts if any exam of that grade has it, or a teacher is assigned to it. Least complete exams first.</p>
+            <div class="setting-row" style="gap:8px;flex-wrap:wrap"><select class="cc-in" id="spg-grade" style="width:auto" onchange="spgRender()"></select><button class="btn btn-outline btn-sm" onclick="spgRender(true)">🔄 Reload</button></div>
+            <div id="spg-list"></div>
+          </div>
+          <div class="settings-section" id="teacher-acct-section">
+            <h3 class="settings-section-title">Teacher Accountability</h3>
+            <p style="font-size:12px;color:var(--text2);margin:0 0 8px">Per teacher, across every exam loaded. A subject shared by two teachers counts for both. Most outstanding first.</p>
+            <div class="setting-row"><button class="btn btn-outline btn-sm" onclick="taccRender(true)">🔄 Reload</button></div>
+            <div id="tacc-list"></div>
+          </div>
+          <div class="settings-section" id="sec-health-section">
+            <h3 class="settings-section-title">Security Health</h3>
+            <div class="setting-row" style="gap:8px"><div class="setting-info"><h4 id="sh-score">Checking…</h4><p>Six checks of how well the portal is protected.</p></div><button class="btn btn-outline btn-sm" onclick="shRender()">🔄 Recheck</button></div>
+            <div id="sh-list"></div>
+          </div>
+          <div class="settings-section" id="device-alerts-section">
+            <h3 class="settings-section-title">New-Device Alerts</h3>
+            <p style="font-size:12px;color:var(--text2);margin:0 0 8px">Recorded when a staff member signs in from a device not seen before. Alerts older than 90 days are removed automatically.</p>
+            <div class="setting-row"><button class="btn btn-outline btn-sm" onclick="daRender()">🔄 Refresh</button></div>
+            <div id="da-list"></div>
+          </div>
           <div class="settings-section" id="sessions-section">
             <h3 class="settings-section-title">Active Sessions</h3>
             <div class="setting-row"><div class="setting-info"><h4 id="se-summary">Loading…</h4><p>Counts a device as signed in if it checked in within the last 3 minutes. Refreshes automatically.</p></div><button class="btn btn-outline btn-sm" onclick="sessLoad()">↻ Refresh</button></div>
@@ -6045,7 +6105,7 @@ setInterval(function(){ if(!document.hidden) _rotateAuthTip(); }, 5000);
           </div>
           <div class="settings-section" id="backup-section">
             <h3 class="settings-section-title">Data Backup</h3>
-            <div class="setting-row"><div class="setting-info"><h4>Download a full backup</h4><p>Student results, enrollment registry, settings &amp; access data and staff profiles in one checksummed JSON file. Store it somewhere safe, off this device too.</p></div><button class="btn btn-blue btn-sm" id="bk-btn" onclick="ccBackupNow()">⬇️ Backup now</button></div>
+            <div class="setting-row"><div class="setting-info"><h4>Download a full backup</h4><p>Every learner’s scores and results, enrollment registry, settings &amp; access data and staff profiles in one checksummed JSON file. Store it somewhere safe, off this device too.</p></div><button class="btn btn-blue btn-sm" id="bk-btn" onclick="ccBackupNow()">⬇️ Backup now</button></div>
             <div class="setting-row"><div class="setting-info"><h4>Last backup from this device</h4><p id="bk-last">Never</p><p id="bk-stale" style="display:none;color:#e67e22"></p></div></div>
             <div class="setting-row"><div class="setting-info"><h4>Automatic backup on this device</h4><p>While an Advanced Admin has the portal open, a backup is made automatically once the last one is older than this. The newest 3 copies also stay in this browser. Fully unattended server-side scheduling needs Firebase Cloud Functions.</p></div><select class="cc-in" id="bk-auto" style="width:auto" onchange="bkSetAuto(this.value)"><option value="off">Off</option><option value="daily">Daily</option><option value="weekly">Weekly</option></select></div>
           </div>
@@ -7433,6 +7493,24 @@ body.lem-on .tr-chip{top:calc(var(--tr-top,calc(env(safe-area-inset-top,0px) + 1
         <div class="form-group form-full">
           <label>MESSAGE</label>
           <textarea id="ann-body-input" placeholder="Announcement body…" style="min-height:120px"></textarea>
+        </div>
+        <div class="form-group form-full">
+          <label>WHO SHOULD GET IT?</label>
+          <div id="ann-grades" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+          <div style="font-size:11px;color:var(--text2);margin-top:5px">Nothing selected = all teachers. Admins always see every notice.</div>
+        </div>
+        <div class="form-group form-full">
+          <label style="display:flex;align-items:center;gap:8px;font-size:12px;text-transform:none;letter-spacing:0;cursor:pointer"><input type="checkbox" id="ann-ack" style="width:auto"> ✔ Ask teachers to confirm they read it (you will see who did)</label>
+        </div>
+        <div class="form-group form-full">
+          <label>ADD A BUTTON THAT OPENS SOMETHING (OPTIONAL)</label>
+          <select id="ann-link-kind" onchange="annLinkKindChanged()">
+            <option value="none">No button</option>
+            <option value="exam">Open an exam for score entry</option>
+            <option value="view">Open a page of the portal</option>
+            <option value="url">Open a web address</option>
+          </select>
+          <div id="ann-link-fields" style="margin-top:8px"></div>
         </div>
       </div>
     </div>
@@ -21152,6 +21230,10 @@ function openSettingsModal(elId, title){
   if(elId==='temp-access-section') txLoad();
   if(elId==='sec-status-section') secLoad();
   if(elId==='sessions-section') sessLoad();
+  if(elId==='score-progress-section') spgRender(true);
+  if(elId==='teacher-acct-section') taccRender(true);
+  if(elId==='sec-health-section') shRender();
+  if(elId==='device-alerts-section') daRender();
   if(elId==='problem-reports-section') prLoad(true);
   if(elId==='privacy-devices-section'){ tdLoad(); if(typeof wsPaint==='function') wsPaint(); }
   if(elId==='access-attempts-section') acLoad();
@@ -21246,7 +21328,7 @@ window.ccRefresh=ccRefresh; window.ccSetChip=ccSetChip; window.ccTrackUse=ccTrac
 ══════════════════════════════════════════ */
 function _ccAdv(){ return typeof isAdvancedAdmin!=='undefined' && isAdvancedAdmin===true; }
 function _ccGateTiles(){
-  ['tile-backup','tile-maint','tile-bulk-perms','tile-term-wizard','tile-term-auto','tile-temp-access','tile-sec-status','tile-sessions','tile-problem-reports','tile-access-attempts','tile-grade-scale','tile-student-publish','tile-restore','nav-teacherperf'].forEach(function(id){
+  ['tile-backup','tile-maint','tile-bulk-perms','tile-term-wizard','tile-term-auto','tile-temp-access','tile-sec-status','tile-sessions','tile-problem-reports','tile-access-attempts','tile-grade-scale','tile-student-publish','tile-restore','tile-score-progress','tile-teacher-acct','tile-sec-health','tile-device-alerts','nav-teacherperf'].forEach(function(id){
     var t=document.getElementById(id); if(!t) return;
     var want=_ccAdv()?'':'none'; if(t.style.display!==want) t.style.display=want;
   });
@@ -21732,7 +21814,7 @@ async function ccBackupNow(kind,scope){
     try{ localStorage.setItem('kps_last_backup',new Date().toLocaleString('en-KE')); localStorage.setItem('kps_last_backup_ts',String(Date.now())); }catch(e){}
     _bkPaintLast();
     var ne=Object.keys(out.nodeErrors||{}).length;
-    notify((kind==='safety'?'Safety copy':'Backup')+' downloaded ('+out.counts.students+' student records, '+out.counts.registry+' registry entries, '+out.counts.users+' staff accounts, '+out.counts.nodes+' settings nodes'+(saved?'; a copy is also kept on this device':'')+').'+(ne?' ⚠️ '+ne+' settings node(s) could not be read.':''),ne?'warn':'success',7000);
+    notify((kind==='safety'?'Safety copy':'Backup')+' downloaded ('+out.counts.students+' student score records, '+out.counts.registry+' registry entries, '+out.counts.users+' staff accounts, '+out.counts.nodes+' settings nodes'+(saved?'; a copy is also kept on this device':'')+').'+(ne?' ⚠️ '+ne+' settings node(s) could not be read.':''),ne?'warn':'success',7000);
     logActivity((kind==='safety'?'Safety backup':'Data backup')+' downloaded','act-blue',currentAdminName,{category:'system'});
     _bkOk=true;
   }catch(e){ notify('Backup failed: '+e.message,'error'); }
@@ -21858,11 +21940,13 @@ function _ccMs(id){ var v=_ccFv(id); return v?new Date(v).getTime():0; }
 function _ccFmt(ms){ return new Date(ms).toLocaleString('en-KE',{dateStyle:'medium',timeStyle:'short'}); }
 async function _ccAutoUpdate(fn){
   var F=window._fb, r=F.doc(firestoreDb,'config','termAutomation'), sn=await F.getDoc(r), d=sn.exists()?sn.data():{};
-  d.reminders=d.reminders||{on:true,daysBefore:2}; d.locks=d.locks||[]; d.nudged=d.nudged||[];
+  d.reminders=d.reminders||{on:true,daysBefore:2}; d.locks=d.locks||[]; d.nudged=d.nudged||[]; d.releases=d.releases||[];
   var _before=JSON.stringify(d); await fn(d); if(JSON.stringify(d)!==_before) await F.setDoc(r,d); return d;
 }
-async function _ccAnnounce(title,body){
-  var F=window._fb; await F.set(F.push(F.ref(db,ANNOUNCEMENTS_PATH)),{title:title,body:body,type:'warn',createdBy:currentAdminName||'Admin',createdByUid:(window._currentUser&&window._currentUser.uid)||'',createdAt:Date.now()});
+async function _ccAnnounce(title,body,extra){
+  var F=window._fb, rec={title:title,body:body,type:'warn',createdBy:currentAdminName||'Admin',createdByUid:(window._currentUser&&window._currentUser.uid)||'',createdAt:Date.now()};
+  if(extra&&extra.link) rec.link=extra.link; if(extra&&extra.grades) rec.grades=extra.grades; if(extra&&extra.uids) rec.uids=extra.uids;
+  await F.set(F.push(F.ref(db,ANNOUNCEMENTS_PATH)),rec);
 }
 /* ── Term Setup Wizard ── */
 function _twCompounds(){
@@ -21916,6 +22000,157 @@ async function taAddLock(){
   await _ccAutoUpdate(function(d){ d.locks=d.locks.filter(function(l){return l.compound!==c;}); d.locks.push({compound:c,lockAt:w,warnDays:wd,warned:false}); });
   notify('Lock scheduled for '+_ccFmt(w)+'.','success'); taRender();
 }
+
+/* ── Scheduled result release (stored in config/termAutomation.releases, run by ccAutoSweep) ── */
+function rlRender(){
+  var sel=document.getElementById('rl-grade'), box=document.getElementById('rl-list'); if(!sel||!box) return;
+  var g=[]; try{ g=getUniqueGrades(); }catch(e){}
+  sel.innerHTML='<option value="all">All grades</option>'+g.map(function(x){ return '<option value="'+_bkEsc(x)+'">'+_bkEsc(x)+'</option>'; }).join('');
+  if(!_ccAdv()||typeof firestoreDb==='undefined'||!firestoreDb) return;
+  window._fb.getDoc(window._fb.doc(firestoreDb,'config','termAutomation')).then(function(sn){
+    var L=((sn.exists()?sn.data():{}).releases||[]).slice().sort(function(a,b){ return a.at-b.at; });
+    box.innerHTML=''; if(!L.length){ box.innerHTML='<p class="cc-empty">Nothing scheduled.</p>'; return; }
+    L.forEach(function(r){ var d=document.createElement('div'); d.className='setting-row';
+      d.innerHTML='<div class="setting-info"><h4></h4><p></p></div><button class="btn btn-outline btn-sm">'+(r.done||r.failed?'Clear':'Cancel')+'</button>';
+      d.querySelector('h4').textContent=(r.grade==='all'?'All grades':r.grade);
+      d.querySelector('p').textContent=r.done?'Published '+_ccFmt(r.doneAt)+' ('+r.count+' learners)':r.failed?'Failed: '+(r.err||'error'):'Publishes '+_ccFmt(r.at);
+      d.querySelector('button').addEventListener('click',function(){ rlCancel(r.id); }); box.appendChild(d); });
+  }).catch(function(){ box.innerHTML='<p class="cc-empty">Could not load.</p>'; });
+}
+async function rlAdd(){
+  if(!_ccAdv()){ notify('⛔ Advanced Admin only.','error'); return; }
+  var g=_ccFv('rl-grade')||'all', at=_ccMs('rl-when');
+  if(!at||at<=Date.now()){ notify('Pick a time in the future.','warn'); return; }
+  await _ccAutoUpdate(function(d){ d.releases.push({id:'r'+Date.now().toString(36),grade:g,at:at,by:currentAdminName||'Admin'}); });
+  logActivity('Result release scheduled: '+(g==='all'?'all grades':g)+' at '+_ccFmt(at),'act-orange',currentAdminName,{category:'system'});
+  notify('Release scheduled for '+_ccFmt(at)+'.','success'); rlRender();
+}
+async function rlCancel(id){ await _ccAutoUpdate(function(d){ d.releases=d.releases.filter(function(x){ return x.id!==id; }); }); rlRender(); }
+window.rlAdd=rlAdd; window.rlRender=rlRender;
+
+/* ── Control Centre features, also available here (Settings): score progress, accountability, security health, device alerts ── */
+var _cpUsers=null,_cpUsersAt=0,_cpSel='';
+async function _cpLoadUsers(force){
+  if(!force&&_cpUsers&&Date.now()-_cpUsersAt<60000) return _cpUsers;
+  var F=window._fb, out=[], sn=await F.getDocs(F.collection(firestoreDb,'users')); sn.forEach(function(d){ var o=d.data(); o.id=d.id; out.push(o); });
+  _cpUsers=out; _cpUsersAt=Date.now(); return out;
+}
+function _cpGrades(u){ var a=Array.isArray(u.assignedGrades)&&u.assignedGrades.length?u.assignedGrades:(u.assignedGrade&&u.assignedGrade!=='__NONE__'?[u.assignedGrade]:[]); return a.map(function(x){ return String(x).toLowerCase().replace(/\s+/g,' ').trim(); }); }
+function _cpIsTeacher(u){ return !u.Advancedadmin&&String(u.role||'').toLowerCase()!=='admin'&&!u.disabled; }
+async function _cpProgress(force){
+  var us=await _cpLoadUsers(force), T=us.filter(_cpIsTeacher), ex={};
+  (typeof allData!=='undefined'?allData:[]).forEach(function(r){
+    if(!r||isEnrollmentOnlyResultRecord(r)) return; var comp=getRecordTerm(r); if(!comp||comp==='Unknown') return;
+    var e=ex[comp]||(ex[comp]={compound:comp,grade:gShort(r['Grade']),n:0,subj:{}}); e.n++;
+    getSubjectsWithAbs(r).forEach(function(f){ e.subj[f]=(e.subj[f]||0)+1; }); });
+  var now=Date.now(), pend=Object.values(typeof _pendingExams!=='undefined'?(_pendingExams||{}):{});
+  var rows=Object.keys(ex).map(function(k){
+    var e=ex[k], g=e.grade.toLowerCase().replace(/\s+/g,' '), subs={};
+    Object.keys(e.subj).forEach(function(x){ subs[x]=1; }); try{ getAllSubjectsForGrade(e.grade).forEach(function(x){ subs[x]=1; }); }catch(_){}
+    var mine=T.filter(function(u){ return _cpGrades(u).indexOf(g)>-1; });
+    mine.forEach(function(u){ var a=u.assignedSubjects&&Array.isArray(u.assignedSubjects[e.grade])?u.assignedSubjects[e.grade]:[]; a.forEach(function(x){ subs[x]=1; }); });
+    var list=Object.keys(subs).map(function(sb){ return {name:sb,filled:e.subj[sb]||0,tu:mine.filter(function(u){ var a=u.assignedSubjects&&Array.isArray(u.assignedSubjects[e.grade])?u.assignedSubjects[e.grade]:null; return a&&a.indexOf(sb)>-1; }).map(function(u){ return {id:u.id,name:u.name||u.email}; })}; }).sort(function(a,b){ return a.filled-b.filled; });
+    var tot=list.reduce(function(a,b){ return a+Math.min(b.filled,e.n); },0), pct=list.length?Math.round(tot/(list.length*e.n)*100):0;
+    var late=pend.some(function(p){ return p&&p.compound===e.compound&&p.deadline&&p.deadline<now; });
+    return {compound:e.compound,grade:e.grade,n:e.n,pct:pct,list:list,late:late};
+  }).sort(function(a,b){ return a.pct-b.pct; });
+  return {rows:rows,T:T};
+}
+function _cpBar(p){ return '<div style="height:10px;border-radius:6px;background:var(--surface2);overflow:hidden;margin:6px 0"><i style="display:block;height:100%;width:'+p+'%;background:'+(p>=95?'#27ae60':p>=60?'#f39c12':'#e74c3c')+'"></i></div>'; }
+function _cpWho(l){ return l.tu.length?l.tu.map(function(t){ return _bkEsc(t.name); }).join(', '):'No teacher assigned'; }
+var _spgRows=[];
+async function spgRender(force){
+  var box=document.getElementById('spg-list'), sel=document.getElementById('spg-grade'); if(!box||!_ccAdv()) return;
+  box.innerHTML='<p class="cc-empty">Loading…</p>';
+  try{ var P=await _cpProgress(force), rows=P.rows; _spgRows=rows;
+    var gs=[]; rows.forEach(function(r){ if(gs.indexOf(r.grade)<0) gs.push(r.grade); }); gs.sort(function(a,b){ return a.localeCompare(b,undefined,{numeric:true}); });
+    var cur=sel.value; sel.innerHTML='<option value="">All grades</option>'+gs.map(function(g){ return '<option>'+_bkEsc(g)+'</option>'; }).join(''); sel.value=gs.indexOf(cur)>-1?cur:'';
+    var shown=rows.filter(function(r){ return !sel.value||r.grade===sel.value; });
+    if(!shown.length){ box.innerHTML='<p class="cc-empty">No exams with scores yet.</p>'; return; }
+    box.innerHTML=shown.slice(0,40).map(function(r){ var idx=rows.indexOf(r), miss=r.list.some(function(l){ return l.filled<r.n; });
+      return '<div class="setting-row" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px"><b style="word-break:break-word">'+_bkEsc(r.compound)+'</b><span class="ann-tag '+(r.pct>=95?'ann-success':r.pct>=60?'ann-warn':'ann-warn')+'">'+r.pct+'% entered</span></div><div style="font-size:11px;color:var(--text2)">'+r.n+' learners · '+_bkEsc(r.grade)+(r.late?' · past deadline':'')+'</div>'+_cpBar(r.pct)+
+        r.list.map(function(l){ var m=r.n-Math.min(l.filled,r.n); return '<div style="font-size:12px;padding:3px 0"><b>'+_bkEsc(l.name)+'</b> — '+(m===0?'complete':l.filled===0?'not started':m+' missing')+' <span style="color:var(--text2)">· '+_cpWho(l)+'</span></div>'; }).join('')+
+        (miss?'<div style="margin-top:8px"><button class="btn btn-blue btn-sm" onclick="spgRemind('+idx+')">Remind '+_bkEsc(r.grade)+' teachers</button></div>':'')+'</div>'; }).join('');
+  }catch(e){ box.innerHTML='<p class="cc-empty">Could not load: '+_bkEsc(e.message)+'</p>'; }
+}
+async function spgRemind(i){
+  var r=_spgRows[i]; if(!r||!_ccAdv()) return;
+  var lines=r.list.filter(function(l){ return l.filled<r.n; }).map(function(l){ return l.name+' ('+(r.n-Math.min(l.filled,r.n))+' missing'+(l.tu.length?' · '+l.tu.map(function(t){ return t.name; }).join(', '):'')+')'; }).join('; ');
+  var body=('Scores are still needed for "'+r.compound+'": '+lines+'. Please complete them as soon as you can.').slice(0,1500);
+  if(!await showConfirm('Remind '+r.grade+' teachers',_bkEsc(body.slice(0,260))+(body.length>260?'…':''),'📣','Send','btn-blue')) return;
+  try{ await _ccAnnounce('Scores needed: '+r.compound.slice(0,60),body,{grades:[r.grade],link:{kind:'exam',compound:r.compound,grade:r.grade,label:'Enter scores'}}); notify('Reminder sent to '+r.grade+' teachers.','success'); }
+  catch(e){ notify('Could not send: '+e.message,'error'); }
+}
+var _taccRows=[];
+async function taccRender(force){
+  var box=document.getElementById('tacc-list'); if(!box||!_ccAdv()) return; box.innerHTML='<p class="cc-empty">Loading…</p>';
+  try{ var P=await _cpProgress(force), m={};
+    P.rows.forEach(function(r){ r.list.forEach(function(l){ l.tu.forEach(function(t){ var a=m[t.id]||(m[t.id]={id:t.id,name:t.name,cells:0,done:0,miss:0,items:[]}); a.cells++; var mi=r.n-Math.min(l.filled,r.n);
+      if(!mi) a.done++; else { a.miss+=mi; a.items.push({compound:r.compound,grade:r.grade,sub:l.name,miss:mi,started:l.filled>0,late:r.late}); } }); }); });
+    _taccRows=Object.keys(m).map(function(k){ return m[k]; }).sort(function(a,b){ return (b.cells-b.done)-(a.cells-a.done)||b.miss-a.miss; });
+    if(!_taccRows.length){ box.innerHTML='<p class="cc-empty">No teachers have subjects assigned for the loaded exams.</p>'; return; }
+    box.innerHTML=_taccRows.map(function(a,i){ var late=a.items.some(function(x){ return x.late; }), st=!a.items.length?'complete':late?'past deadline':a.items.every(function(x){ return !x.started; })?'not started':'in progress';
+      return '<div class="setting-row" style="gap:8px;flex-wrap:wrap"><div class="setting-info"><h4>'+_bkEsc(a.name)+' <span class="ann-tag '+(st==='complete'?'ann-success':'ann-warn')+'">'+st+'</span></h4><p>'+a.done+' of '+a.cells+' subjects done · '+a.miss+' learner score(s) missing'+(a.items.length?' · '+a.items.slice(0,3).map(function(x){ return _bkEsc(x.sub+' ('+x.grade+')'); }).join(', ')+(a.items.length>3?' +'+(a.items.length-3)+' more':''):'')+'</p></div>'+(a.items.length?'<button class="btn btn-blue btn-sm" onclick="taccRemind('+i+')">Remind</button>':'')+'</div>'; }).join('');
+  }catch(e){ box.innerHTML='<p class="cc-empty">Could not load: '+_bkEsc(e.message)+'</p>'; }
+}
+async function taccRemind(i){
+  var a=_taccRows[i]; if(!a||!a.items.length||!_ccAdv()) return;
+  var lines=a.items.slice(0,8).map(function(x){ return x.sub+' ('+x.grade+', '+x.miss+' missing)'; }).join('; ')+(a.items.length>8?' and '+(a.items.length-8)+' more':'');
+  var body=('Hello '+String(a.name).split(' ')[0]+', scores are still needed for: '+lines+'. Please complete them as soon as you can.').slice(0,1500), f=a.items[0];
+  if(!await showConfirm('Remind '+_bkEsc(a.name),_bkEsc(body.slice(0,260))+(body.length>260?'…':''),'📣','Send','btn-blue')) return;
+  try{ await _ccAnnounce('Scores needed from you',body,{uids:[a.id],link:{kind:'exam',compound:f.compound,grade:f.grade,label:'Enter scores'}}); notify('Reminder sent to '+a.name+'.','success'); }
+  catch(e){ notify('Could not send: '+e.message,'error'); }
+}
+async function _cpHealth(){
+  var F=window._fb, us=await _cpLoadUsers(true), act=us.filter(function(u){ return !u.disabled; });
+  var noKey=act.filter(function(u){ return !Object.keys(u.passkeyDevices||{}).length&&!u.passkeyExempt; });
+  var pct=act.length?Math.round((act.length-noKey.length)/act.length*100):100;
+  var dis={}; us.forEach(function(u){ if(u.disabled) dis[u.id]=1; });
+  var live=0; try{ (await F.getDocs(F.collection(firestoreDb,'sessions'))).forEach(function(d){ var s=d.data(); if(dis[s.uid]&&!s.revoked&&Date.now()-(s.lastSeen||0)<864e5) live++; }); }catch(_){}
+  var mode='user',lac=false,mt=false,lacN=0;
+  try{ var a=await F.getDoc(F.doc(firestoreDb,'config','privacyShield')); if(a.exists()&&a.data().mode) mode=a.data().mode; }catch(_){}
+  try{ var b=await F.getDoc(F.doc(firestoreDb,'config','loginAccessControl')); if(b.exists()){ lac=b.data().enabled===true; lacN=(b.data().allowedEmails||[]).length; } }catch(_){}
+  try{ var c=await F.get(F.ref(db,'maintenance')); mt=!!(c.exists()&&c.val()&&c.val().on===true); }catch(_){}
+  var admins=us.filter(function(u){ return u.Advancedadmin&&!u.disabled; }).length;
+  var items=[
+    {ok:pct>=90,t:'Fingerprint cover',d:pct+'% enrolled'+(noKey.length?' · '+noKey.length+' without':''),fix:noKey.length?'fp':null,fl:'Require for '+noKey.length},
+    {ok:mode!=='off',t:'Privacy shield',d:mode==='on'?'Forced on for everyone':mode==='off'?'Revoked for everyone':'Each person decides',fix:mode!=='on'?'shield':null,fl:'Force ON'},
+    {ok:lac,t:'Login access list',d:lac?lacN+' e-mails allowed':'Anyone with an account can sign in',fix:null},
+    {ok:!mt,t:'Maintenance mode',d:mt?'ON: teachers are locked out':'Off',fix:null},
+    {ok:live===0,t:'Disabled accounts',d:live?live+' still signed in':'None signed in',fix:null},
+    {ok:admins>=1&&admins<=3,t:'Advanced admins',d:admins+' account'+(admins===1?'':'s')+(admins>3?' (keep this small)':''),fix:null}];
+  return {items:items,score:Math.round(items.filter(function(i){ return i.ok; }).length/items.length*100),noKey:noKey,mode:mode};
+}
+var _shLast=null;
+async function shRender(){
+  var box=document.getElementById('sh-list'), sc=document.getElementById('sh-score'); if(!box||!_ccAdv()) return; box.innerHTML='<p class="cc-empty">Checking…</p>';
+  try{ var H=await _cpHealth(); _shLast=H; sc.textContent='Security health: '+H.score+'%';
+    box.innerHTML=H.items.map(function(i){ return '<div class="setting-row" style="gap:8px;flex-wrap:wrap"><div class="setting-info"><h4>'+(i.ok?'✅':'⚠️')+' '+_bkEsc(i.t)+'</h4><p>'+_bkEsc(i.d)+'</p></div>'+(i.fix?'<button class="btn btn-blue btn-sm" onclick="shFix(\''+i.fix+'\')">'+_bkEsc(i.fl)+'</button>':'')+'</div>'; }).join('');
+  }catch(e){ box.innerHTML='<p class="cc-empty">Could not check: '+_bkEsc(e.message)+'</p>'; }
+}
+async function shFix(k){
+  if(!_ccAdv()||!_shLast) return; var F=window._fb;
+  try{
+    if(k==='fp'){ var n=_shLast.noKey.length; if(!await showConfirm('Require fingerprint','Make '+n+' account(s) set up a fingerprint, face or PIN at their next sign-in?','🔐','Require','btn-blue')) return;
+      for(var i=0;i<_shLast.noKey.length;i++) await F.updateDoc(F.doc(firestoreDb,'users',_shLast.noKey[i].id),{passkeyRequired:true});
+      logActivity('Fingerprint required for '+n+' account(s)','act-orange',currentAdminName,{category:'security'}); notify('Done: '+n+' account(s).','success'); }
+    if(k==='shield'){ if(!await showConfirm('Force privacy shield ON','Every signed-in user will be asked to unlock with their fingerprint or device PIN after being idle.','🛡️','Force ON','btn-blue')) return;
+      var cur={}; try{ var a=await F.getDoc(F.doc(firestoreDb,'config','privacyShield')); if(a.exists()) cur=a.data(); }catch(_){}
+      await F.setDoc(F.doc(firestoreDb,'config','privacyShield'),{mode:'on',maxIdle:cur.maxIdle||0,updatedBy:currentAdminName||'Admin',updatedAt:Date.now()},{merge:true});
+      logActivity('Privacy shield forced ON for everyone','act-orange',currentAdminName,{category:'security'}); notify('Privacy shield is now ON for everyone.','success'); }
+    shRender();
+  }catch(e){ notify('Could not apply: '+e.message,'error'); }
+}
+async function daRender(){
+  var box=document.getElementById('da-list'); if(!box||!_ccAdv()) return; box.innerHTML='<p class="cc-empty">Loading…</p>';
+  try{ var F=window._fb, rows=[]; (await F.getDocs(F.collection(firestoreDb,'deviceAlerts'))).forEach(function(d){ var o=d.data(); o._id=d.id; rows.push(o); });
+    rows.sort(function(a,b){ return (b.ts||0)-(a.ts||0); });
+    if(!rows.length){ box.innerHTML='<p class="cc-empty">No new-device alerts.</p>'; return; }
+    box.innerHTML=rows.map(function(o){ return '<div class="setting-row" style="gap:8px;flex-wrap:wrap"><div class="setting-info"><h4>'+_bkEsc(o.name||o.email||'Staff member')+'</h4><p>'+_bkEsc(o.device||'Unknown device')+' · '+(o.ts?_ccFmt(o.ts):'')+'</p></div><button class="btn btn-outline btn-sm" data-da="'+_bkEsc(o._id)+'">Dismiss</button></div>'; }).join('');
+    box.querySelectorAll('[data-da]').forEach(function(b){ b.addEventListener('click',async function(){ try{ await F.deleteDoc(F.doc(firestoreDb,'deviceAlerts',b.dataset.da)); daRender(); }catch(e){ notify('Could not dismiss: '+e.message,'error'); } }); });
+  }catch(e){ box.innerHTML='<p class="cc-empty">Could not load: '+_bkEsc(e.message)+'</p>'; }
+}
+window.spgRender=spgRender; window.spgRemind=spgRemind; window.taccRender=taccRender; window.taccRemind=taccRemind; window.shRender=shRender; window.shFix=shFix; window.daRender=daRender;
 var _ccSweeping=false;
 async function ccAutoSweep(manual){
   if(_ccSweeping||!_ccAdv()||typeof firestoreDb==='undefined'||!firestoreDb||!db) return; _ccSweeping=true;
@@ -21926,9 +22161,17 @@ async function ccAutoSweep(manual){
       for(var i=0;i<d.locks.length;i++){ var l=d.locks[i];
         if(l.lockAt<=now){ await F.set(F.ref(db,LOCK_PATH+'/'+_lockKeyFor(l.compound)),{locked:true,label:l.compound,lockedBy:'Scheduled lock',lockedAt:now});
           logActivity('Scheduled lock applied: '+l.compound,'act-orange',currentAdminName,{category:'system'}); acts++; continue; }
-        if(!l.warned&&l.lockAt-now<=(l.warnDays||0)*864e5){ await _ccAnnounce('Term will lock soon','"'+l.compound+'" will be locked on '+_ccFmt(l.lockAt)+'. Please finish and correct all scores before then.'); l.warned=true; acts++; }
+        if(!l.warned&&l.lockAt-now<=(l.warnDays||0)*864e5){ var _lg=(typeof gShort==='function'?gShort(l.compound):''); await _ccAnnounce('Term will lock soon','"'+l.compound+'" will be locked on '+_ccFmt(l.lockAt)+'. Please finish and correct all scores before then.',{link:{kind:'exam',compound:l.compound,grade:_lg,label:'Enter scores'},grades:(_lg&&_lg!=='N/A')?[_lg]:undefined}); l.warned=true; acts++; }
         keep.push(l); }
       d.locks=keep;
+      for(var ri=0;ri<d.releases.length;ri++){ var rl=d.releases[ri];
+        if(rl.done||rl.failed||rl.at>now||typeof window.spPublishGrade!=='function') continue;
+        try{ var rr=await window.spPublishGrade(rl.grade); rl.done=true; rl.doneAt=Date.now(); rl.count=rr.count;
+          logActivity('Scheduled release published: '+(rl.grade==='all'?'all grades':rl.grade)+' ('+rr.count+' learners)','act-orange',currentAdminName,{category:'system'});
+          await _ccAnnounce('Results released','Results for '+(rl.grade==='all'?'all grades':rl.grade)+' were published to the student portal.'); acts++;
+        }catch(er){ rl.failed=true; rl.err=String(er&&er.message||er).slice(0,120); }
+      }
+      d.releases=d.releases.filter(function(x){ return !(x.done||x.failed) || (now-(x.doneAt||x.at))<30*864e5; });
       if(d.reminders.on!==false&&typeof _pendingExams!=='undefined'){ var win=(d.reminders.daysBefore||2)*864e5;
         for(var k in _pendingExams){ var p=_pendingExams[k]; if(!p||!p.deadline||p.deadline<now||p.deadline-now>win||d.nudged.indexOf(k)>-1) continue;
           await _ccAnnounce('Score entry deadline approaching','"'+p.compound+'" is due '+_ccFmt(p.deadline)+'. Please submit any missing scores before the deadline.'); d.nudged.push(k); acts++; } }
@@ -24482,7 +24725,8 @@ function _annWatchAll(){
         _annKnownKeys.set(k, stamp);
         if(a.createdByUid === myUid || a.updatedByUid === myUid) return; // never toast yourself
         if(isNew){
-          notify(`📢 <strong>New announcement:</strong> ${_annEsc(a.title)}`, a.type==='warn'?'warn':(a.type==='success'?'success':'info'), 6000, 'announce');
+          const _lk = _annLinkLabel(a);
+          notify(`📢 <strong>New announcement:</strong> ${_annEsc(a.title)}${_lk?` — <a href="#" style="font-weight:800;text-decoration:underline;color:inherit" onclick="event.preventDefault();annGo('${k}')">${_annEsc(_lk)} ▸</a>`:''}`, a.type==='warn'?'warn':(a.type==='success'?'success':'info'), _lk?12000:6000, 'announce');
         }else if(isChanged){
           notify(`📢 <strong>Announcement updated:</strong> ${_annEsc(a.title)}`, 'info', 5000, 'announce');
         }
@@ -24513,7 +24757,50 @@ let _annNewSet = new Set();      // keys shown with a NEW tag during the current
 let _annExpanded = new Set();    // keys whose long body is expanded
 let _annLastUnread = 0;
 
+/* Clickable notices. a.link = {kind:'exam',compound,grade,label} | {kind:'view',view,label} | {kind:'section',section,title,label} | {kind:'url',url,label}
+   Only these known kinds run, and web links must be https, so a notice can never run script. */
+const _ANN_VIEWS = ['dashboard','students','results','analytics','reports','import','announcements','settings','quickentry','interventions','teacherperf','auditlog'];
+function _annLinkOk(L){
+  if(!L || typeof L !== 'object') return false;
+  if(L.kind==='exam') return typeof L.compound==='string' && L.compound.length>2;
+  if(L.kind==='view') return _ANN_VIEWS.includes(L.view);
+  if(L.kind==='section') return /^[a-z0-9-]+-section$/.test(String(L.section||''));
+  if(L.kind==='url') return /^https:\/\//i.test(String(L.url||''));
+  return false;
+}
+function _annLinkLabel(a){ const L=a&&a.link; if(!_annLinkOk(L)) return ''; return String(L.label || (L.kind==='exam'?'Enter scores':L.kind==='url'?'Open link':'Open')).slice(0,40); }
+function _annNavEl(view){ return document.querySelector(`.nav-item[onclick^="navTo('${view}'"]`); }
+function _annJumpExam(grade, compound){
+  navTo('quickentry', _annNavEl('quickentry'));
+  setTimeout(()=>{
+    const gradeEl = document.getElementById('qe-grade'), termEl = document.getElementById('qe-term');
+    const g = grade || (typeof gShort==='function' ? gShort(compound) : '');
+    if(gradeEl) gradeEl.value = g;
+    if(typeof _populateQuickEntrySelectors === 'function') _populateQuickEntrySelectors();
+    if(gradeEl) gradeEl.value = g;
+    if(termEl){ if([...termEl.options].some(o=>o.value===compound)) termEl.value = compound; else { notify('That exam is not open for entry yet. Pick it from the list.','info',5000); return; } }
+    if(typeof loadQuickEntry === 'function') loadQuickEntry();
+  }, 250);
+}
+function annGo(key){
+  const a = (_announcements||{})[key]; if(!a || !_annLinkOk(a.link)) return;
+  const L = a.link;
+  try{ _annMarkRead([key]); }catch(e){}
+  try{ annCloseBell(); }catch(e){}
+  if(L.kind==='exam') return _annJumpExam(L.grade, L.compound);
+  if(L.kind==='view') return navTo(L.view, _annNavEl(L.view));
+  if(L.kind==='section'){
+    navTo('settings', _annNavEl('settings'));
+    return setTimeout(()=>{ if(document.getElementById(L.section)) openSettingsModal(L.section, L.title||'Settings'); else notify('That setting is not available to you.','info',4000); }, 250);
+  }
+  if(L.kind==='url') return void window.open(L.url, '_blank', 'noopener,noreferrer');
+}
+window.annGo = annGo;
 function _annForMe(a){
+  if(a && Array.isArray(a.uids) && a.uids.length){
+    if(typeof isAdvancedAdmin !== 'undefined' && isAdvancedAdmin) return true;
+    return a.uids.indexOf(_annUid()) > -1;
+  }
   if(!a || !Array.isArray(a.grades) || !a.grades.length) return true;
   if(typeof isAdvancedAdmin !== 'undefined' && isAdvancedAdmin) return true;
   const norm = g => String(g||'').toLowerCase().replace(/\s+/g,' ').trim();
@@ -24588,12 +24875,13 @@ function _annRenderPanel(){
   box.innerHTML = rows.map(([k,a])=>{
     const m = _ANN_META[a.type] || _ANN_META.info;
     const unread = _annIsUnread(k,a,map);
-    return `<div class="ann-pi ${m.t}" style="--ac:${a.type==='warn'?'#e07826':a.type==='success'?'#27ae60':'var(--blue)'}" onclick="annOpenFromBell('${k}')">
+    const _lk = _annLinkLabel(a);
+    return `<div class="ann-pi ${m.t}" style="--ac:${a.type==='warn'?'#e07826':a.type==='success'?'#27ae60':'var(--blue)'}" onclick="${_lk?`annGo('${k}')`:`annOpenFromBell('${k}')`}">
       <div class="ann-pi-ic">${m.icon}</div>
       <div style="min-width:0;flex:1">
         <div class="ann-pi-t">${a.pinned?'📌 ':''}<span>${_annEsc(a.title)}</span>${unread?'<i class="ann-dot"></i>':''}</div>
         <div class="ann-pi-b">${_annEsc(a.body)}</div>
-        <div class="ann-pi-m">${a.createdAt?timeAgo(a.createdAt):''}${a.createdBy?' · '+_annEsc(a.createdBy):''}</div>
+        <div class="ann-pi-m">${a.createdAt?timeAgo(a.createdAt):''}${a.createdBy?' · '+_annEsc(a.createdBy):''}${_lk?` · <b style="color:var(--blue)">${_annEsc(_lk)} ▸</b>`:''}</div>
       </div></div>`;
   }).join('');
 }
@@ -24712,11 +25000,21 @@ function renderAnnouncements(){
           </div>
           <p class="ann-body${long&&!open?' clamp':''}">${_annEsc(a.body)}</p>
           ${long?`<button type="button" class="ann-more" onclick="annToggleExpand('${key}')">${open?'Show less ▲':'Read more ▼'}</button>`:''}
+          ${isAdvancedAdmin?_annAudienceLine(a):''}
+          ${_annLinkLabel(a)?`<div style="margin-top:10px"><button type="button" class="btn btn-blue btn-sm" onclick="annGo('${key}')" style="font-weight:800">${_annEsc(_annLinkLabel(a))} ▸</button></div>`:''}
         </div>
       </div>
     </div>`;
   }).join('');
   _annUpdateBell();
+}
+function _annAudienceLine(a){
+  const g=Array.isArray(a.grades)&&a.grades.length?a.grades:null;
+  const acks=a.acks&&typeof a.acks==='object'?Object.values(a.acks):[];
+  const names=acks.map(x=>x&&x.name).filter(Boolean);
+  const bits=[`<span class="ann-tag ann-info">👥 ${g?_annEsc(g.join(', '))+' teachers':'All teachers'}</span>`];
+  if(a.ack===true) bits.push(`<span class="ann-tag ann-success" title="${_annEsc(names.join(', '))}">✔ Read by ${acks.length}${names.length?': '+_annEsc(names.slice(0,4).join(', '))+(names.length>4?' +'+(names.length-4):''):''}</span>`);
+  return `<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px">${bits.join('')}</div>`;
 }
 async function annTogglePin(id){
   if(!isAdvancedAdmin) return;
@@ -24728,6 +25026,40 @@ async function annTogglePin(id){
 window.renderAnnouncements = renderAnnouncements;
 window.annBellToggle=annBellToggle; window.annOpenFromBell=annOpenFromBell; window.annMarkAllRead=annMarkAllRead;
 window.annSetFilter=annSetFilter; window.annSetQuery=annSetQuery; window.annToggleExpand=annToggleExpand; window.annTogglePin=annTogglePin;
+
+
+/* ── Notice composer: audience, confirm-read and link button ── */
+let _annSel = new Set();
+const _ANN_VIEW_LABELS = {quickentry:'Quick Entry',results:'Results',reports:'Report cards',analytics:'Analytics',students:'Students',announcements:'Announcements',interventions:'Interventions',settings:'Settings'};
+function _annRenderGradeChips(){
+  const box=document.getElementById('ann-grades'); if(!box) return;
+  let gs=[]; try{ gs=getUniqueGrades(); }catch(e){}
+  _annSel.forEach(g=>{ if(!gs.includes(g)) gs.push(g); });
+  box.innerHTML = `<button type="button" class="btn btn-sm ${_annSel.size?'btn-outline':'btn-blue'}" onclick="annPickGrade('*')">All teachers</button>` +
+    gs.map(g=>`<button type="button" class="btn btn-sm ${_annSel.has(g)?'btn-blue':'btn-outline'}" onclick="annPickGrade('${_annEsc(g).replace(/'/g,'&#39;')}')">${_annEsc(g)}</button>`).join('');
+}
+function annPickGrade(g){ if(g==='*') _annSel.clear(); else if(_annSel.has(g)) _annSel.delete(g); else _annSel.add(g); _annRenderGradeChips(); }
+function annLinkKindChanged(prefill){
+  const k=document.getElementById('ann-link-kind').value, box=document.getElementById('ann-link-fields'); if(!box) return;
+  const P=prefill||{};
+  const exams=[...new Set(Object.values(typeof _pendingExams!=='undefined'?(_pendingExams||{}):{}).map(x=>x&&x.compound).filter(Boolean))];
+  const txt=(id,ph,v)=>`<input type="text" id="${id}" placeholder="${ph}" value="${_annEsc(v||'')}" style="width:100%;margin-bottom:6px">`;
+  if(k==='exam') box.innerHTML = `<input type="text" id="ann-link-exam" list="ann-link-exams" placeholder="Pick or type the exam name" value="${_annEsc(P.compound||'')}" style="width:100%;margin-bottom:6px"><datalist id="ann-link-exams">${exams.map(e=>`<option value="${_annEsc(e)}">`).join('')}</datalist>${txt('ann-link-label','Button text','Enter scores'===P.label||!P.label?'Enter scores':P.label)}`;
+  else if(k==='view') box.innerHTML = `<select id="ann-link-view" style="width:100%;margin-bottom:6px">${Object.entries(_ANN_VIEW_LABELS).map(([v,l])=>`<option value="${v}" ${P.view===v?'selected':''}>${l}</option>`).join('')}</select>${txt('ann-link-label','Button text',P.label||'Open')}`;
+  else if(k==='url') box.innerHTML = `${txt('ann-link-url','https://…',P.url)}${txt('ann-link-label','Button text',P.label||'Open link')}`;
+  else box.innerHTML='';
+}
+function _annReadLink(){
+  const k=document.getElementById('ann-link-kind').value; if(k==='none') return null;
+  const label=(document.getElementById('ann-link-label')?.value||'').trim().slice(0,40);
+  let L=null;
+  if(k==='exam'){ const c=(document.getElementById('ann-link-exam')?.value||'').trim(); if(c.length<3) throw new Error('Pick the exam for the button.'); L={kind:'exam',compound:c,grade:gShort(c),label:label||'Enter scores'}; }
+  else if(k==='view'){ L={kind:'view',view:document.getElementById('ann-link-view').value,label:label||'Open'}; }
+  else if(k==='url'){ const u=(document.getElementById('ann-link-url')?.value||'').trim(); if(!/^https:\/\/[^\s]+$/i.test(u)) throw new Error('The web address must start with https://'); L={kind:'url',url:u,label:label||'Open link'}; }
+  if(!_annLinkOk(L)) throw new Error('That button is not valid.');
+  return L;
+}
+window.annPickGrade=annPickGrade; window.annLinkKindChanged=annLinkKindChanged;
 
 /** id omitted → new announcement. id passed → edit mode, prefills the form. */
 function openAnnouncementModal(id){
@@ -24742,6 +25074,11 @@ function openAnnouncementModal(id){
     document.getElementById('ann-body-input').value  = a.body  || '';
     document.getElementById('ann-type').value         = a.type  || 'info';
     document.getElementById('ann-pinned').checked     = !!a.pinned;
+    _annSel = new Set(Array.isArray(a.grades)?a.grades:[]);
+    document.getElementById('ann-ack').checked = a.ack===true;
+    const L=_annLinkOk(a.link)?a.link:null;
+    document.getElementById('ann-link-kind').value = L?L.kind:'none';
+    annLinkKindChanged(L||{});
     if(titleEl) titleEl.textContent = 'Edit Announcement';
     if(saveBtn) saveBtn.textContent = '💾 Save Changes';
   }else{
@@ -24749,9 +25086,14 @@ function openAnnouncementModal(id){
     document.getElementById('ann-body-input').value  = '';
     document.getElementById('ann-type').value         = 'info';
     document.getElementById('ann-pinned').checked     = false;
+    _annSel = new Set();
+    document.getElementById('ann-ack').checked = false;
+    document.getElementById('ann-link-kind').value = 'none';
+    annLinkKindChanged();
     if(titleEl) titleEl.textContent = 'New Announcement';
     if(saveBtn) saveBtn.textContent = '📢 Publish';
   }
+  _annRenderGradeChips();
   document.getElementById('ann-modal').classList.add('on');
 }
 function closeAnnModal(){
@@ -24766,12 +25108,15 @@ async function saveAnnouncement(){
   const type=document.getElementById('ann-type').value;
   const pinned=!!document.getElementById('ann-pinned').checked;
   if(!title||!body){notify('Fill in title and message.','error');return;}
+  let link=null; try{ link=_annReadLink(); }catch(err){ notify('⚠️ '+err.message,'error'); return; }
+  const grades=[..._annSel], ack=!!document.getElementById('ann-ack').checked;
   const { ref: fref, set: fset, push: fpush, update: fupdate, serverTimestamp: fnow } = window._fb || {};
   if(!fref || !db){ notify('⚠️ Not connected — try again in a moment.','error'); return; }
   try{
     if(editId){
       await fupdate(fref(db, `${ANNOUNCEMENTS_PATH}/${editId}`), {
         title, body, type, pinned,
+        grades: grades.length?grades:null, ack: ack?true:null, link: link||null,
         updatedBy: currentAdminName,
         updatedByUid: window._currentUser?.uid || '',
         updatedAt: fnow ? fnow() : Date.now(),
@@ -24782,6 +25127,7 @@ async function saveAnnouncement(){
       const newRef = fpush(fref(db, ANNOUNCEMENTS_PATH));
       await fset(newRef, {
         title, body, type, pinned,
+        ...(grades.length?{grades}:{}), ...(ack?{ack:true}:{}), ...(link?{link}:{}),
         createdBy: currentAdminName,
         createdByUid: window._currentUser?.uid || '',
         createdAt: fnow ? fnow() : Date.now(),
@@ -39957,7 +40303,32 @@ return { ENROLLMENT_NODE, enrollmentAssessmentNo, enrollmentKey, enrollmentMatch
     _learners.forEach(function(l){ if(grades.indexOf(l.grade)<0) grades.push(l.grade); });
     sel.innerHTML='<option value="all">All grades</option>'+grades.map(function(g){ return '<option value="'+_hx(g)+'">'+_hx(g)+'</option>'; }).join('');
     var ky=document.getElementById('sp-keep-year'); if(ky && !ky.value) ky.value=new Date().getFullYear()-1;
-    status(''); spCount(); if(typeof spRequests==='function') spRequests();
+    status(''); spCount(); if(typeof spRequests==='function') spRequests(); try{ rlRender(); }catch(e){}
+  };
+  async function pubCore(list,progress){
+    var F=fb(), tokSnap=await F.get(F.ref(db,'studentTokens')), tokens=tokSnap.val()||{}, taken={}, made=0;
+    Object.keys(tokens).forEach(function(k){ if(tokens[k]&&tokens[k].code) taken[tokens[k].code]=true; });
+    var CH=25, done=0;
+    for(var i=0;i<list.length;i+=CH){
+      var up={};
+      list.slice(i,i+CH).forEach(function(l){
+        var k=key(l.asm), code=tokens[k]&&tokens[k].code;
+        if(!code){ code=newCode(taken); taken[code]=true; made++; }
+        var recs={};
+        l.recs.forEach(function(r){ var c=Object.assign({},r); var id=c.id; delete c.id; recs[id]=c; });
+        up['studentView/'+code]={asm:l.asm, name:l.name, grade:l.grade, publishedAt:Date.now(), records:recs};
+        up['studentTokens/'+k]={code:code, name:l.name, grade:l.grade, asm:l.asm, createdAt:(tokens[k]&&tokens[k].createdAt)||Date.now(), publishedAt:Date.now()};
+      });
+      await F.update(F.ref(db),up);
+      done=Math.min(list.length,i+CH); if(progress) progress(done);
+    }
+    return {made:made,count:list.length};
+  }
+  /* Used by the scheduled release: current learners of one grade (or all), no dialogs */
+  window.spPublishGrade=async function(grade){
+    var list=collect().filter(function(l){ return (grade==='all'||l.grade===grade) && l.status==='current'; });
+    if(!list.length) return {made:0,count:0};
+    return pubCore(list);
   };
   window.spPublish=async function(){
     if(!_ccAdv()){ notify('⛔ Advanced Admin only.','error'); return; }
@@ -39966,22 +40337,7 @@ return { ENROLLMENT_NODE, enrollmentAssessmentNo, enrollmentKey, enrollmentMatch
     if(!ok) return;
     var btn=document.getElementById('sp-publish-btn'); btn.disabled=true;
     try{
-      var F=fb(), tokSnap=await F.get(F.ref(db,'studentTokens')), tokens=tokSnap.val()||{}, taken={}, made=0;
-      Object.keys(tokens).forEach(function(k){ if(tokens[k]&&tokens[k].code) taken[tokens[k].code]=true; });
-      var CH=25, done=0;
-      for(var i=0;i<list.length;i+=CH){
-        var up={};
-        list.slice(i,i+CH).forEach(function(l){
-          var k=key(l.asm), code=tokens[k]&&tokens[k].code;
-          if(!code){ code=newCode(taken); taken[code]=true; made++; }
-          var recs={};
-          l.recs.forEach(function(r){ var c=Object.assign({},r); var id=c.id; delete c.id; recs[id]=c; });
-          up['studentView/'+code]={asm:l.asm, name:l.name, grade:l.grade, publishedAt:Date.now(), records:recs};
-          up['studentTokens/'+k]={code:code, name:l.name, grade:l.grade, asm:l.asm, createdAt:(tokens[k]&&tokens[k].createdAt)||Date.now(), publishedAt:Date.now()};
-        });
-        await F.update(F.ref(db),up);
-        done=Math.min(list.length,i+CH); status('Publishing… '+done+' / '+list.length);
-      }
+      var res=await pubCore(list,function(done){ status('Publishing… '+done+' / '+list.length); }), made=res.made;
       status('✅ Published '+list.length+' learner'+(list.length===1?'':'s')+' ('+made+' new code'+(made===1?'':'s')+'). Use “Print code slips” to hand out codes.');
       notify('✅ Results published to the student portal.','success');
     }catch(e){ status('❌ '+e.message); notify('Publish failed: '+_hx(e.message),'error',8000); }

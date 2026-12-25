@@ -145,6 +145,12 @@ td{padding:10px;border-bottom:1px solid #eef2f7;vertical-align:top}.scroll{overf
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:9000;display:grid;gap:8px;justify-items:center}
 #toast div{background:#14233b;color:#fff;border-radius:999px;padding:11px 20px;font-size:13.5px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.25);max-width:92vw}
 #toast div.err{background:var(--red)}#toast div.ok{background:var(--mintInk)}
+#setm{position:fixed;inset:0;background:rgba(20,35,59,.45);z-index:9400;display:none;place-items:center;padding:16px}#setm.on{display:grid}
+#setm .box{background:#fff;border-radius:20px;padding:22px;max-width:460px;width:100%;max-height:90vh;overflow:auto;box-shadow:0 30px 80px rgba(0,0,0,.35)}
+#setm .hd2{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}#setm h4{margin:0;font-size:18px}
+#setm .row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 0;border-top:1px solid var(--line)}#setm .row b{display:block;font-size:14px}#setm .row small{color:var(--ink2);font-size:12.5px}
+#setm .row select{border:1px solid var(--line);border-radius:10px;padding:7px 10px;background:var(--card);color:var(--ink)}
+body.dark #setm .box{background:var(--card);color:var(--ink)}
 #mod{position:fixed;inset:0;background:rgba(20,35,59,.45);z-index:9500;display:none;place-items:center;padding:16px}
 #mod.on{display:grid}#mod .box{background:#fff;border-radius:20px;padding:24px;max-width:430px;width:100%;box-shadow:0 30px 80px rgba(0,0,0,.35)}
 #mod h4{margin:0 0 6px;font-size:18px}#mod p{margin:0 0 18px;color:var(--ink2);font-size:14px;line-height:1.5}#mod .acts{justify-content:flex-end}
@@ -187,6 +193,7 @@ body.dark .brand{color:#e8eef8}body.dark .lside .brand{color:#fff}
 </head>
 <body>
 <div id="toast"></div>
+<div id="setm"><div class="box" role="dialog" aria-label="Settings"><div class="hd2"><h4>⚙️ Settings</h4><button class="ico" id="setx" aria-label="Close">✕</button></div><div id="setb"></div></div></div>
 <div id="mod"><div class="box"><h4 id="mt"></h4><p id="mp"></p><div class="acts"><button class="btn" id="mn">Cancel</button><button class="btn pri" id="my">Confirm</button></div></div></div>
 <div id="pal"><div class="box"><input id="pin" placeholder="Search staff, pages and actions…  (Esc to close)" autocomplete="off"><div class="res" id="pres"></div></div></div>
 <div id="alert"><b id="alt"></b><p id="alp"></p><div class="acts"><button class="btn red" id="alg">Open reports</button><button class="btn" id="alx">Dismiss</button></div></div>
@@ -265,12 +272,13 @@ const esc=x=>String(x==null?'':x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const ini=n=>String(n||'?').trim().split(/\s+/).slice(0,2).map(w=>w[0]||'').join('').toUpperCase()||'?';
 const ago=t=>{ if(!t) return '—'; const s=Math.max(0,(Date.now()-t)/1000); if(s<60) return 'just now'; if(s<3600) return Math.floor(s/60)+' min ago'; if(s<86400) return Math.floor(s/3600)+' h ago'; return Math.floor(s/86400)+' d ago'; };
 const when=t=>t?new Date(t).toLocaleString('en-KE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hour12:false}):'—';
-const S={me:null,meName:'',tab:'dash',filter:'',users:[],sessions:[],reports:[],audit:[],alerts:[],locks:{},pending:{},maint:{},shield:{},lac:{},contact:{},range:'24h',seenReports:null,unsubs:[],anns:{},prog:{rows:null,loading:false,at:0,err:''},ng:new Set(),nack:false,sel:new Set(),sf:'all',af:'all',attempts:[],auto:{}};
+const S={me:null,meName:'',tab:'dash',filter:'',users:[],sessions:[],reports:[],audit:[],alerts:[],locks:{},pending:{},maint:{},shield:{},lac:{},contact:{},range:'24h',seenReports:null,unsubs:[],anns:{},prog:{rows:null,loading:false,at:0,err:''},ng:new Set(),nack:false,nl:'none',sel:new Set(),sf:'all',af:'all',attempts:[],auto:{}};
 
 /* ---------- helpers ---------- */
 function toast(m,k){ const d=document.createElement('div'); d.textContent=m; if(k) d.className=k; $('toast').appendChild(d); setTimeout(()=>d.remove(),4200); }
 function ask(title,text,okLabel){ return new Promise(res=>{ $('mt').textContent=title; $('mp').textContent=text; $('my').textContent=okLabel||'Confirm'; $('mod').classList.add('on'); const done=v=>{ $('mod').classList.remove('on'); $('my').onclick=$('mn').onclick=null; res(v); }; $('my').onclick=()=>done(true); $('mn').onclick=()=>done(false); }); }
-let actx=null; function beep(){ try{ actx=actx||new (window.AudioContext||window.webkitAudioContext)(); const t=actx.currentTime; [784,988,1319].forEach((f,i)=>{ const o=actx.createOscillator(),g=actx.createGain(); o.frequency.value=f; o.type='sine'; g.gain.setValueAtTime(0,t+i*.14); g.gain.linearRampToValueAtTime(.3,t+i*.14+.02); g.gain.exponentialRampToValueAtTime(.001,t+i*.14+.4); o.connect(g); g.connect(actx.destination); o.start(t+i*.14); o.stop(t+i*.14+.45); }); }catch(e){} }
+let actx=null; function soundOn(){ try{ return localStorage.getItem('cc_sound')!=='off'; }catch(e){ return true; } }
+function beep(force){ if(!force&&!soundOn()) return; try{ actx=actx||new (window.AudioContext||window.webkitAudioContext)(); const t=actx.currentTime; [784,988,1319].forEach((f,i)=>{ const o=actx.createOscillator(),g=actx.createGain(); o.frequency.value=f; o.type='sine'; g.gain.setValueAtTime(0,t+i*.14); g.gain.linearRampToValueAtTime(.3,t+i*.14+.02); g.gain.exponentialRampToValueAtTime(.001,t+i*.14+.4); o.connect(g); g.connect(actx.destination); o.start(t+i*.14); o.stop(t+i*.14+.45); }); }catch(e){} }
 async function audit(text,category,extra){
   const now=Date.now(), u=auth.currentUser||{};
   try{ await push(ref(rtdb,'audit_logs'),{text,iconClass:'act-blue',actor:S.meName,email:u.email||'',time:now,action:text,admin:S.meName,category:category||'system',targetId:'',targetName:(extra&&extra.name)||'',before:null,after:null,extra:'Control Centre'}); }catch(e){}
@@ -345,7 +353,7 @@ function startAll(){
   sub(onSnapshot(doc(fs,'config','termAutomation'),sn=>{ S.auto=sn.exists()?sn.data():{}; paint(); },()=>{}));
   sub(onValue(query(ref(rtdb,'access_attempts'),limitToLast(200)),sn=>{ const a=[]; sn.forEach(c=>{ a.push(c.val()); }); S.attempts=a.reverse(); paint(); },()=>{}));
   rv('announcements','anns');
-  rv('termLocks','locks'); rv('pendingExams','pending'); rv('maintenance','maint');
+  rv('gradingScale','gs'); rv('termLocks','locks'); rv('pendingExams','pending'); rv('maintenance','maint');
   const off=onValue(query(ref(rtdb,'audit_logs'),limitToLast(1500)),sn=>{ const a=[]; sn.forEach(c=>{ a.push({id:c.key,...c.val()}); }); S.audit=a.reverse(); paint(); },()=>{}); sub(off);
 }
 function showAlert(list,sound){
@@ -354,7 +362,7 @@ function showAlert(list,sound){
   $('alert').classList.add('on'); if(sound){ beep(); setTimeout(beep,1400); try{ navigator.vibrate&&navigator.vibrate([200,100,200]); }catch(e){} }
 }
 $('alx').onclick=()=>$('alert').classList.remove('on'); $('alg').onclick=()=>{ $('alert').classList.remove('on'); route('rep'); };
-$('bell').onclick=()=>route('rep'); $('gear').onclick=()=>route('sys');
+$('bell').onclick=()=>route('rep'); $('gear').onclick=()=>openSettings();
 
 /* ---------- navigation ---------- */
 const TITLES={dash:['Control Overview','Your portal, people and security at a glance'],staff:['Staff & Access','Who can sign in, what they can do and on which devices'],sec:['Security Controls','Privacy shield, login access, maintenance and devices'],rep:['Problem Reports','Issues teachers sent straight to you'],prog:['Score Entry Progress','Which exams are complete and which teachers still owe scores'],note:['Notices','Send a message to every teacher'],sys:['System','Term locks, pending exams, backup and restore'],aud:['Audit Trail','Everything that was changed, by whom and when']};
@@ -522,6 +530,10 @@ function vRep(){
    <div class="c4 card"><div class="hd"><h3>WhatsApp contact</h3></div><p class="sub" style="margin-bottom:10px">Shown to teachers in the report pop-up. Digits only, with country code.</p>
      <div class="form"><input id="wa" placeholder="2547XXXXXXXX" value="${esc(S.contact.whatsapp||'')}"><button class="btn pri" id="waSave">Save number</button></div></div></div>`;
 }
+const GS_LV=[['EE1','Exceeding Expectation (highest)'],['EE2','Exceeding Expectation'],['ME1','Meeting Expectation (upper)'],['ME2','Meeting Expectation (lower)'],['AE1','Approaching Expectation'],['AE2','Approaching Expectation'],['BE1','Below Expectation'],['BE2','Below Expectation']], GS_DEF=[90,75,58,41,31,21,11,1];
+function gsValid(m){ if(!Array.isArray(m)||m.length!==8) return false; for(let i=0;i<8;i++){ if(typeof m[i]!=='number'||isNaN(m[i])) return false; if(i&&m[i]>=m[i-1]) return false; } return m[0]<=100&&m[7]>=1&&m[6]>m[7]; }
+function gsMins(){ const m=S.gs&&S.gs.mins; return gsValid(m)?m:GS_DEF; }
+function gsCustom(){ return gsMins().join()!==GS_DEF.join(); }
 function vSys(){
   const locks=Object.entries(S.locks||{}).filter(([k,l])=>l&&match((l.label||k))), pend=Object.entries(S.pending||{}).filter(([k,p])=>p&&match((p.compound||k)+' '+(p.grade||'')));
   return `<div class="grid"><div class="c6 card"><div class="hd"><div><h3>🔒 Locked terms</h3><p class="sub">Locked terms cannot be edited by anyone.</p></div></div>
@@ -533,11 +545,19 @@ function vSys(){
       return `<div class="item" style="margin-bottom:10px"><div class="grow"><b>Warn teachers before a lock</b><small>${rem.on?'Warns '+(rem.daysBefore||2)+' day(s) before':'Reminders are off'}</small></div><select id="adays" style="border:1px solid var(--line);border-radius:10px;padding:6px;background:var(--card)">${[1,2,3,5,7].map(d=>`<option ${d===(rem.daysBefore||2)?'selected':''} value="${d}">${d} day${d>1?'s':''}</option>`).join('')}</select><button class="btn" id="adSave">Save</button><button class="sw ${rem.on?'on':''}" id="adTog" aria-label="Reminders"></button></div>
       <div class="list">${L.map((l,i)=>`<div class="item"><div class="grow"><b>${esc(l.compound)}</b><small>Locks ${when(l.lockAt)}${l.warned?' · teachers warned':''}</small></div><button class="btn red" data-ad="${esc(l.compound)}">Remove</button></div>`).join('')||'<div class="empty">No scheduled locks.</div>'}</div>
       <div class="form" style="margin-top:12px"><label>Exam / term name (exactly as in the portal)<input id="alc" list="aln" placeholder="Grade 7 - Term 1 Opener"><datalist id="aln">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist></label><div class="inl"><label>Lock at<input type="datetime-local" id="alt2"></label><label>Warn (days before)<select id="alw">${[1,2,3,5,7].map(d=>`<option ${d===2?'selected':''}>${d}</option>`).join('')}</select></label></div><button class="btn pri" id="alAdd">Schedule lock</button></div>`; })()}</div>
-   <div class="c6 card"><div class="hd"><div><h3>💾 Settings backup</h3><p class="sub">Downloads every control here as one JSON file: shield, login list, maintenance, term locks, pending exams, automation and contact.</p></div></div>
-     <div class="acts"><button class="btn pri" id="bkNow">Download settings backup</button></div>
-     <p class="sub" style="margin:12px 0">This saves settings only, not learner scores. Keep the file private: it contains staff e-mails.</p>
-     <div class="acts"><button class="btn" id="rsPick">Restore from a backup file…</button></div><input type="file" id="rsFile" accept="application/json,.json" class="hide">
-     <p class="sub" style="margin-top:8px">You see what will change and confirm first. Old lock-all commands are never replayed, and your own e-mail always stays on the login list.</p></div>
+   <div class="c6 card"><div class="hd"><div><h3>💾 Backup &amp; restore</h3><p class="sub">Everything in one checked file: every learner's scores, the enrolment register, staff profiles and all the settings you control here.</p></div></div>
+     <div class="acts"><button class="btn pri" id="lbNow">Download full backup (scores + settings)</button></div>
+     <p class="sub" style="margin:10px 0">Keep the file private: it holds learner and staff details. Scores are restored in the Results portal (Settings → Backup Restore), which shows what will change first, verifies the checksum and keeps a safety copy.</p>
+     <div class="acts"><button class="btn" id="bkNow">Settings only (small file)</button><button class="btn" id="rsPick">Restore settings from a backup file…</button></div><input type="file" id="rsFile" accept="application/json,.json" class="hide">
+     <p class="sub" style="margin-top:8px">Restoring here puts back settings only, from either kind of file. You see what will change and confirm first. Old lock-all commands are never replayed, and your own e-mail always stays on the login list.</p></div>
+   <div class="c6 card"><div class="hd"><div><h3>📐 Grading scale</h3><p class="sub">The lowest mark for each level. Changes learner levels and report-card comments everywhere.</p></div><span class="chip ${gsCustom()?'amber':''}">${gsCustom()?'custom':'standard CBC'}</span></div>
+     <div class="form">${GS_LV.map((l,i)=>`<div class="item" style="padding:8px 12px"><div class="grow"><b>${l[0]}</b><small>${l[1]}</small></div><span class="sub">from</span><input id="gs${i}" type="number" step="0.1" value="${gsMins()[i]}" ${i===7?'disabled':''} style="width:84px;border:1px solid var(--line);border-radius:10px;padding:7px;background:var(--card);color:var(--ink)"><span class="sub">%</span></div>`).join('')}</div>
+     <div class="acts" style="margin-top:12px"><button class="btn pri" id="gsSave">Save scale</button><button class="btn" id="gsReset">Reset to standard</button></div>
+     <p class="sub" style="margin-top:8px">Cut-offs must go from high to low. The teachers' portal picks the change up within seconds. The student and parent portals use it the next time they are opened.</p></div>
+   <div class="c6 card"><div class="hd"><div><h3>🚀 Scheduled result release</h3><p class="sub">Publish current learners' results to the student portal at a set time.</p></div></div>
+     ${(()=>{ const R=((S.auto||{}).releases||[]).slice().sort((a,b)=>a.at-b.at); return `<div class="list">${R.map(r=>`<div class="item"><div class="grow"><b>${r.grade==='all'?'All grades':esc(r.grade)}</b> ${r.done?'<span class="chip">published</span>':r.failed?'<span class="chip red">failed</span>':'<span class="chip amber">waiting</span>'}<small>${r.done?'Published '+when(r.doneAt)+' · '+(r.count||0)+' learners':r.failed?esc(r.err||'error'):'Publishes '+when(r.at)}</small></div><button class="btn ${r.done||r.failed?'':'red'}" data-rl="${esc(r.id)}">${r.done||r.failed?'Clear':'Cancel'}</button></div>`).join('')||'<div class="empty">Nothing scheduled.</div>'}</div>`; })()}
+     <div class="form" style="margin-top:12px"><div class="inl"><label>Grade<select id="rlG"><option value="all">All grades</option>${noticeGrades().map(g=>`<option>${esc(g)}</option>`).join('')}</select></label><label>Publish at<input type="datetime-local" id="rlW"></label></div><button class="btn pri" id="rlAdd">Schedule release</button></div>
+     <p class="sub" style="margin-top:8px">There is no server, so this runs when an Advanced Admin has the Results portal open at or after that time. If nobody does, it runs the next time one opens it.</p></div>
   </div>`;
 }
 function vAud(){
@@ -549,7 +569,8 @@ function vAud(){
 }
 
 /* ---------- actions (event delegation) ---------- */
-$('main').addEventListener('change',e=>{ if(e.target.id==='rsFile'){ const f=e.target.files[0]; e.target.value=''; restoreFile(f); } });
+$('main').addEventListener('change',e=>{ if(e.target.id==='ntL'){ const T=$('ntT').value,B=$('ntB').value,Y=$('ntY').value,A=$('ntA').checked; S.nl=e.target.value; S.nack=A; try{ document.activeElement.blur(); }catch(_){} paint(); $('ntT').value=T; $('ntB').value=B; $('ntY').value=Y; return; }
+  if(e.target.id==='rsFile'){ const f=e.target.files[0]; e.target.value=''; restoreFile(f); } });
 $('main').addEventListener('click',async e=>{
   const t=e.target.closest('button'); if(!t) return;
   try{
@@ -567,6 +588,8 @@ $('main').addEventListener('click',async e=>{
     if(t.dataset.ng){ if(t.dataset.ng==='*') S.ng.clear(); else S.ng.has(t.dataset.ng)?S.ng.delete(t.dataset.ng):S.ng.add(t.dataset.ng); S.nack=!!($('ntA')&&$('ntA').checked); const T=$('ntT').value,B=$('ntB').value,Y=$('ntY').value; paint(); $('ntT').value=T; $('ntB').value=B; $('ntY').value=Y; return; }
     if(t.dataset.nudge) return nudge(t.dataset.nudge);
     if(t.dataset.nd){ if(!await ask('Delete notice','It disappears from every teacher\'s portal.','Delete')) return; await remove(ref(rtdb,'announcements/'+t.dataset.nd)); audit('🗑️ Notice deleted','announcement'); return toast('Deleted','ok'); }
+    if(t.dataset.rl){ return autoEdit(d=>{ d.releases=d.releases.filter(r=>r.id!==t.dataset.rl); },'Scheduled release removed'); }
+    if(t.dataset.tr) return remindTeacher(t.dataset.tr);
     if(t.dataset.ad){ if(!await ask('Remove scheduled lock',t.dataset.ad+' will no longer lock automatically.','Remove')) return; return autoEdit(d=>{ d.locks=d.locks.filter(l=>l.compound!==t.dataset.ad); },'Scheduled lock removed: '+t.dataset.ad); }
     if(t.dataset.u) return userAct(t.dataset.u,t.dataset.id);
     if(t.dataset.r&&t.dataset.id) return repAct(t.dataset.r,t.dataset.id);
@@ -579,9 +602,13 @@ $('main').addEventListener('click',async e=>{
       case 'adSave': return autoEdit(d=>{ d.reminders.daysBefore=+$('adays').value||2; },'Term reminder days changed');
       case 'alAdd': { const c=$('alc').value.trim(), v=$('alt2').value; if(!c||!v) return toast('Enter the name and the lock time','err'); const at=+new Date(v); if(at<=Date.now()) return toast('Lock time must be in the future','err'); const w=+$('alw').value||2; return autoEdit(d=>{ d.locks=d.locks.filter(l=>l.compound!==c); d.locks.push({compound:c,lockAt:at,warnDays:w,warned:false}); },'Scheduled lock for '+c); }
       case 'bkNow': return backup();
+      case 'lbNow': return learnerBackup(t);
+      case 'gsSave': { const m=[]; for(let i=0;i<8;i++) m.push(parseFloat($('gs'+i).value)); if(!gsValid(m)) return toast('Cut-offs must go from high to low, top at most 100, lowest at least 1','err'); if(!await ask('Save grading scale','This changes learner levels and report-card comments for everyone: '+m.join(' / ')+'.','Save')) return; await set(ref(rtdb,'gradingScale'),{mins:m,updatedBy:S.meName,updatedAt:Date.now()}); audit('📐 Grading scale changed to '+m.join(' / '),'system'); return toast('Grading scale saved','ok'); }
+      case 'gsReset': { if(!await ask('Reset grading scale','Go back to the standard CBC cut-offs (90 / 75 / 58 / 41 / 31 / 21 / 11 / 1)?','Reset')) return; await remove(ref(rtdb,'gradingScale')); audit('📐 Grading scale reset to standard','system'); return toast('Reset to standard','ok'); }
+      case 'rlAdd': { const g=$('rlG').value||'all', v=$('rlW').value, at=v?+new Date(v):0; if(!at||at<=Date.now()) return toast('Pick a time in the future','err'); if(!await ask('Schedule release',(g==='all'?'All grades':g)+' results will be published to the student portal at '+when(at)+'.','Schedule')) return; return autoEdit(d=>{ d.releases.push({id:'r'+Date.now().toString(36),grade:g,at:at,by:S.meName}); },'Result release scheduled for '+(g==='all'?'all grades':g)+' at '+when(at)); }
       case 'rsPick': return $('rsFile').click();
       case 'pgLoad': return loadProgress();
-      case 'ntSend': { const t=$('ntT').value.trim(), b=$('ntB').value.trim(); if(t.length<3||b.length<5) return toast('Add a title and a message','err'); if(!await ask(S.ng.size?'Send to '+[...S.ng].join(', ')+' teachers?':'Send to all teachers?','"'+t+'" will appear in '+(S.ng.size?'those teachers\' portals':'every teacher\'s portal')+' straight away.','Send')) return; const g=[...S.ng]; await sendNotice(t,b,$('ntY').value,{grades:g,ack:$('ntA').checked}); $('ntT').value=''; $('ntB').value=''; S.ng.clear(); S.nack=false; paint(); return toast('Sent','ok'); }
+      case 'ntSend': { const t=$('ntT').value.trim(), b=$('ntB').value.trim(); if(t.length<3||b.length<5) return toast('Add a title and a message','err'); if(!await ask(S.ng.size?'Send to '+[...S.ng].join(', ')+' teachers?':'Send to all teachers?','"'+t+'" will appear in '+(S.ng.size?'those teachers\' portals':'every teacher\'s portal')+' straight away.','Send')) return; let L=null; try{ L=readLink(); }catch(e){ return toast(e.message,'err'); } const g=[...S.ng]; await sendNotice(t,b,$('ntY').value,{grades:g,ack:$('ntA').checked,link:L}); $('ntT').value=''; $('ntB').value=''; S.ng.clear(); S.nack=false; S.nl='none'; paint(); return toast('Sent','ok'); }
       case 'shSave': return shield({mode:$('shm').value,maxIdle:+$('shi').value||0});
       case 'shLock': return shieldLock();
       case 'mtTog': return maint(!(S.maint&&S.maint.on));
@@ -626,7 +653,7 @@ async function bulkAct(a,ids){
 }
 async function autoEdit(fn,what){
   const r=doc(fs,'config','termAutomation'), sn=await getDoc(r), d=sn.exists()?sn.data():{};
-  d.reminders=d.reminders||{on:true,daysBefore:2}; d.locks=d.locks||[]; d.nudged=d.nudged||[];
+  d.reminders=d.reminders||{on:true,daysBefore:2}; d.locks=d.locks||[]; d.nudged=d.nudged||[]; d.releases=d.releases||[];
   fn(d); await setDoc(r,d); audit('⏰ '+what,'system'); toast('Saved','ok');
 }
 
@@ -656,9 +683,10 @@ async function loadProgress(){
     const gSubs={}; Object.values(ex).forEach(e=>{ const g=gSubs[e.grade]||(gSubs[e.grade]=new Set()); Object.keys(e.subj).forEach(x=>g.add(x)); });
     const rows=Object.values(ex).map(e=>{
       const subs=new Set(Object.keys(e.subj)); (gSubs[e.grade]||[]).forEach(x=>subs.add(x));
-      const teachersFor=sub=>T.filter(u=>{ const gs=(Array.isArray(u.assignedGrades)&&u.assignedGrades.length?u.assignedGrades:(u.assignedGrade?[u.assignedGrade]:[])).map(x=>String(x).toLowerCase()); if(!gs.includes(e.grade.toLowerCase())) return false; const a=u.assignedSubjects&&Array.isArray(u.assignedSubjects[e.grade])?u.assignedSubjects[e.grade]:null; return a?a.includes(sub):false; }).map(u=>u.name||u.email);
+      const tuFor=sub=>T.filter(u=>{ const gs=(Array.isArray(u.assignedGrades)&&u.assignedGrades.length?u.assignedGrades:(u.assignedGrade?[u.assignedGrade]:[])).map(x=>String(x).toLowerCase()); if(!gs.includes(e.grade.toLowerCase())) return false; const a=u.assignedSubjects&&Array.isArray(u.assignedSubjects[e.grade])?u.assignedSubjects[e.grade]:null; return a?a.includes(sub):false; });
+      const teachersFor=sub=>tuFor(sub).map(u=>u.name||u.email);
       T.forEach(u=>{ const a=u.assignedSubjects&&Array.isArray(u.assignedSubjects[e.grade])?u.assignedSubjects[e.grade]:[]; a.forEach(x=>subs.add(x)); });
-      const list=[...subs].map(sb=>({name:sb,filled:e.subj[sb]||0,teachers:teachersFor(sb)})).sort((a,b)=>a.filled/e.n-b.filled/e.n);
+      const list=[...subs].map(sb=>({name:sb,filled:e.subj[sb]||0,teachers:teachersFor(sb),tu:tuFor(sb).map(u=>({id:u.id,name:u.name||u.email}))})).sort((a,b)=>a.filled/e.n-b.filled/e.n);
       const tot=list.reduce((a,b)=>a+Math.min(b.filled,e.n),0), pct=list.length?Math.round(tot/(list.length*e.n)*100):0;
       return {compound:e.compound,grade:e.grade,n:e.n,pct,list};
     }).sort((a,b)=>a.pct-b.pct);
@@ -671,7 +699,7 @@ function vProg(){
   const head=`<div class="card" style="margin-bottom:18px"><div class="hd"><div><h3>${P.rows?P.rows.length+(P.rows.length===1?' exam':' exams'):'Not loaded yet'}</h3><p class="sub">${P.at?'Loaded '+ago(P.at)+'. ':''}Reads the results once when you tap Load, so it uses some data. Every subject that any exam of the same grade has, or that a teacher is assigned, is counted. Least complete exams come first.</p></div><button class="btn teal" id="pgLoad" ${P.loading?'disabled':''}>${P.loading?'Loading…':(P.rows?'Reload':'Load progress')}</button></div>${P.err?`<div class="empty" style="color:var(--red)">Could not load: ${esc(P.err)}</div>`:''}</div>`;
   if(!P.rows) return head;
   const rows=P.rows.filter(r=>match(r.compound+' '+r.list.map(l=>l.name+' '+l.teachers.join(' ')).join(' ')));
-  return head+`<div class="grid">${rows.slice(0,40).map((r,i)=>{ const miss=r.list.filter(l=>l.filled<r.n);
+  return head+vAcct()+`<div class="grid">${rows.slice(0,40).map((r,i)=>{ const miss=r.list.filter(l=>l.filled<r.n);
     return `<div class="c6 card"><div class="hd"><div><h3 style="word-break:break-word">${esc(r.compound)}</h3><p class="sub">${r.n} learners · ${esc(r.grade)}</p></div><span class="chip ${r.pct>=95?'':r.pct>=60?'amber':'red'}">${r.pct}% entered</span></div>
      <div class="meter" style="height:14px;margin:6px 0 12px"><i style="width:${r.pct}%"></i></div>
      <div class="list">${r.list.map(l=>{ const m=r.n-Math.min(l.filled,r.n); return `<div class="item" style="padding:8px 12px"><div class="grow"><b>${esc(l.name)}</b> <span class="chip ${m===0?'':l.filled===0?'red':'amber'}">${m===0?'complete':l.filled===0?'not started':m+' missing'}</span><small>${l.teachers.length?esc(l.teachers.join(', ')):'No teacher assigned'}</small></div></div>`; }).join('')||'<div class="empty">No subjects found.</div>'}</div>
@@ -683,16 +711,70 @@ async function nudge(compound){
   const lines=miss.map(l=>l.name+' ('+(r.n-Math.min(l.filled,r.n))+' missing'+(l.teachers.length?' · '+l.teachers.join(', '):'')+')').join('; ');
   const body='Scores are still needed for "'+compound+'": '+lines+'. Please complete them as soon as you can.';
   if(!await ask('Send reminder to '+r.grade+' teachers?',body.slice(0,300)+(body.length>300?'…':''),'Send notice')) return;
-  await sendNotice('Scores needed: '+compound.slice(0,60),body.slice(0,1500),'warn',{grades:[r.grade]}); toast('Reminder sent to '+r.grade+' teachers','ok');
+  await sendNotice('Scores needed: '+compound.slice(0,60),body.slice(0,1500),'warn',{grades:[r.grade],link:{kind:'exam',compound:r.compound,grade:r.grade,label:'Enter scores'}}); toast('Reminder sent to '+r.grade+' teachers','ok');
+}
+
+/* Learner data backup: same format as the portal's Data Backup (v2), so the portal's checked restore accepts it */
+const BK_NODES=['gradingScale','termLocks','pendingExams','extraSubjects','learningAreas','announcements','enrollmentProfiles','studentContacts','quickEntrySubjectMarking','quickEntryRosterOverrides','dashboardSettings/targetMean','staff'], BK_SKIP=/pass|cred|secret|mfa|totp|token/i, ENR='__enrollment_registry_v1__';
+function stable(o){ if(o===null||typeof o!=='object') return JSON.stringify(o); if(Array.isArray(o)) return '['+o.map(stable).join(',')+']'; return '{'+Object.keys(o).sort().map(k=>JSON.stringify(k)+':'+stable(o[k])).join(',')+'}'; }
+async function sha256(str){ if(!(window.crypto&&crypto.subtle)) return null; const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(str)); return Array.from(new Uint8Array(b)).map(x=>('0'+x.toString(16)).slice(-2)).join(''); }
+async function learnerBackup(btn){
+  btn.disabled=true; const old=btn.textContent; btn.textContent='Preparing…';
+  try{
+    const sn=await get(ref(rtdb,RES_PATH)), students=sn.exists()?sn.val():{}, nodes={}, nodeErrors={}, users=[];
+    for(const p of BK_NODES){ try{ const x=await get(ref(rtdb,p)); nodes[p]=x.exists()?x.val():null; }catch(e){ nodeErrors[p]=String(e.message||e); } }
+    (await getDocs(collection(fs,'users'))).forEach(d=>{ const o=d.data(), c={uid:d.id}; Object.keys(o).forEach(k=>{ if(BK_SKIP.test(k)) return; try{ const v=JSON.stringify(o[k]); if(v!==undefined) c[k]=JSON.parse(v); }catch(e){} }); users.push(c); });
+    const core=JSON.parse(JSON.stringify({students,nodes,users})), reg=core.students[ENR]&&typeof core.students[ENR]==='object'?core.students[ENR]:{};
+    const out={format:'kanyadet-results-backup',version:2,app:'Kanyadet Results Portal',createdAt:new Date().toISOString(),createdBy:S.meName,dbPath:RES_PATH,
+      counts:{students:Object.keys(core.students).filter(k=>k!==ENR).length,registry:Object.keys(reg).length,users:core.users.length,nodes:Object.keys(core.nodes).length},
+      nodeErrors,checksumAlgo:'SHA-256',checksum:await sha256(stable(core)),students:core.students,nodes:core.nodes,users:core.users};
+    const ss=await settingsSnap(); out.exportedAt=out.createdAt; out.exportedBy=S.meName; out.firestore=ss.firestore; out.realtime=ss.realtime;
+    const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:'application/json'})); a.download='full-backup-scores-and-settings-'+new Date().toISOString().slice(0,10)+'.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+    const ne=Object.keys(nodeErrors).length; audit('🗄️ Full backup downloaded ('+out.counts.students+' student records, scores included)','export');
+    toast('Full backup downloaded: '+out.counts.students+' student score records, '+out.counts.users+' staff'+(ne?' ('+ne+' settings could not be read)':''),ne?'err':'ok');
+  }catch(e){ toast('Backup failed: '+(e.message||e),'err'); }
+  btn.disabled=false; btn.textContent=old;
+}
+
+/* ---------- Teacher accountability ---------- */
+function acctRows(){
+  const m={}, now=Date.now(), over=c=>Object.values(S.pending||{}).some(p=>p&&p.compound===c&&p.deadline&&p.deadline<now);
+  ((S.prog&&S.prog.rows)||[]).forEach(r=>r.list.forEach(l=>(l.tu||[]).forEach(t=>{
+    const a=m[t.id]||(m[t.id]={id:t.id,name:t.name,cells:0,done:0,miss:0,items:[]}); a.cells++; const mi=r.n-Math.min(l.filled,r.n);
+    if(!mi) a.done++; else { a.miss+=mi; a.items.push({compound:r.compound,grade:r.grade,sub:l.name,miss:mi,started:l.filled>0,late:over(r.compound)}); } })));
+  return Object.values(m).sort((a,b)=>(b.cells-b.done)-(a.cells-a.done)||b.miss-a.miss);
+}
+function vAcct(){
+  const R=acctRows().filter(a=>match(a.name)); if(!R.length) return '';
+  return `<div class="card" style="margin-bottom:18px"><div class="hd"><div><h3>👩‍🏫 Teacher accountability</h3><p class="sub">Per teacher, across the loaded exams. A subject shared by two teachers counts for both. Most outstanding first.</p></div></div>
+   <div class="scroll"><table><thead><tr><th>Teacher</th><th>Subjects done</th><th>Learners missing</th><th>Status</th><th>Outstanding</th><th></th></tr></thead><tbody>${R.map(a=>{ const late=a.items.some(i=>i.late), st=!a.items.length?['complete','']:late?['past deadline','red']:a.items.every(i=>!i.started)?['not started','red']:['in progress','amber'];
+    return `<tr><td><b>${esc(a.name)}</b></td><td>${a.done} of ${a.cells}</td><td>${a.miss}</td><td><span class="chip ${st[1]}">${st[0]}</span></td><td>${a.items.slice(0,3).map(i=>esc(i.sub+' · '+i.grade)).join(', ')}${a.items.length>3?' +'+(a.items.length-3)+' more':''}</td><td>${a.items.length?`<button class="btn pri" data-tr="${esc(a.id)}">Remind</button>`:''}</td></tr>`; }).join('')}</tbody></table></div></div>`;
+}
+async function remindTeacher(id){
+  const a=acctRows().find(x=>x.id===id); if(!a||!a.items.length) return;
+  const lines=a.items.slice(0,8).map(i=>i.sub+' ('+i.grade+', '+i.miss+' missing)').join('; ')+(a.items.length>8?' and '+(a.items.length-8)+' more':'');
+  const body=('Hello '+a.name.split(' ')[0]+', scores are still needed for: '+lines+'. Please complete them as soon as you can.').slice(0,1500), f=a.items[0];
+  if(!await ask('Remind '+a.name+'?',body.slice(0,260)+(body.length>260?'…':''),'Send reminder')) return;
+  await sendNotice('Scores needed from you',body,'warn',{uids:[id],link:{kind:'exam',compound:f.compound,grade:f.grade,label:'Enter scores'}}); toast('Reminder sent to '+a.name,'ok');
 }
 
 /* ---------- Notices (broadcast) ---------- */
 async function sendNotice(title,body,type,opts){
   opts=opts||{}; const u=auth.currentUser, rec={title:title,body:body,type:type,createdBy:S.meName,createdByUid:u.uid,createdAt:Date.now()};
+  if(opts.link) rec.link=opts.link;
   if(opts.grades&&opts.grades.length) rec.grades=opts.grades;
   if(opts.ack) rec.ack=true;
+  if(opts.uids&&opts.uids.length) rec.uids=opts.uids;
   await set(push(ref(rtdb,'announcements')),rec);
-  audit('📢 Notice sent to '+(rec.grades?rec.grades.join(', ')+' teachers':'all teachers')+': '+title.slice(0,80),'announcement');
+  audit('📢 Notice sent to '+(rec.uids?rec.uids.length+' teacher(s)':rec.grades?rec.grades.join(', ')+' teachers':'all teachers')+': '+title.slice(0,80),'announcement');
+}
+function examNames(){ const n=new Set(); ((S.prog&&S.prog.rows)||[]).forEach(r=>n.add(r.compound)); Object.values(S.pending||{}).forEach(p=>p&&p.compound&&n.add(p.compound)); Object.values(S.locks||{}).forEach(l=>l&&l.label&&n.add(l.label)); return [...n].sort(); }
+function readLink(){
+  const k=S.nl; if(k==='none') return null; const label=(($('ntLt')||{}).value||'').trim().slice(0,40);
+  if(k==='exam'){ const c=(($('ntLe')||{}).value||'').trim(); if(c.length<3) throw new Error('Pick the exam for the button'); return {kind:'exam',compound:c,grade:examParts(c),label:label||'Enter scores'}; }
+  if(k==='view') return {kind:'view',view:$('ntLv').value,label:label||'Open'};
+  if(k==='url'){ const u=(($('ntLu')||{}).value||'').trim(); if(!/^https:\/\/[^\s]+$/i.test(u)) throw new Error('The web address must start with https://'); return {kind:'url',url:u,label:label||'Open link'}; }
+  return null;
 }
 function noticeGrades(){
   const g=new Set(); S.users.forEach(u=>{ (Array.isArray(u.assignedGrades)?u.assignedGrades:[]).concat(u.assignedGrade?[u.assignedGrade]:[]).forEach(x=>{ if(x) g.add(String(x)); }); });
@@ -710,10 +792,14 @@ function vNote(){
      <label>Message<textarea id="ntB" rows="5" maxlength="1500" placeholder="Write the notice…"></textarea></label>
      <label>Type<select id="ntY"><option value="info">Info</option><option value="warn">Important</option><option value="success">Good news</option></select></label>
      <div><div style="font-size:12.5px;font-weight:700;color:var(--ink2);margin-bottom:6px">Who should get it?</div><div class="fchips" id="ntG"><button type="button" data-ng="*" class="${S.ng.size?'':'on'}">All teachers</button>${noticeGrades().map(g=>`<button type="button" data-ng="${esc(g)}" class="${S.ng.has(g)?'on':''}">${esc(g)}</button>`).join('')}</div></div>
+     <label>Add a button that opens something (optional)<select id="ntL"><option value="none" ${S.nl==='none'?'selected':''}>No button</option><option value="exam" ${S.nl==='exam'?'selected':''}>Open an exam for score entry</option><option value="view" ${S.nl==='view'?'selected':''}>Open a page in the portal</option><option value="url" ${S.nl==='url'?'selected':''}>Open a web link</option></select></label>
+     ${S.nl==='exam'?`<div class="inl"><label>Exam<input id="ntLe" list="ntLn" placeholder="Pick or type the exam name"><datalist id="ntLn">${examNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist></label><label>Button text<input id="ntLt" maxlength="40" value="Enter scores"></label></div>`:''}
+     ${S.nl==='view'?`<div class="inl"><label>Page<select id="ntLv">${[['quickentry','Quick Entry'],['results','Results'],['reports','Report cards'],['analytics','Analytics'],['students','Students'],['announcements','Announcements'],['dashboard','Dashboard']].map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</select></label><label>Button text<input id="ntLt" maxlength="40" value="Open"></label></div>`:''}
+     ${S.nl==='url'?`<div class="inl"><label>Web address (https)<input id="ntLu" placeholder="https://…"></label><label>Button text<input id="ntLt" maxlength="40" value="Open link"></label></div>`:''}
      <label style="grid-auto-flow:column;justify-content:start;align-items:center;gap:10px;font-weight:600"><input type="checkbox" id="ntA" style="width:auto" ${S.nack?'checked':''}> Ask teachers to confirm they read it</label>
      <div class="acts"><button class="btn teal" id="ntSend">${S.ng.size?'Send to '+[...S.ng].join(', ')+' teachers':'Send to all teachers'}</button></div></div></div>
    <div class="c7 card"><div class="hd"><div><h3>${L.length} sent</h3><p class="sub">Newest first. Deleting removes it from everyone's portal.</p></div></div>
-    <div class="list">${L.slice(0,40).map(a=>`<div class="item" style="align-items:flex-start"><div class="grow"><b>${esc(a.title)}</b> <span class="chip ${a.type==='warn'?'amber':a.type==='success'?'':'grey'}">${a.type==='warn'?'Important':a.type==='success'?'Good news':'Info'}</span><div style="margin:5px 0;white-space:pre-wrap;font-size:13.5px">${esc(String(a.body||'').slice(0,400))}</div><small>${esc(a.createdBy||'')} · ${when(a.createdAt)} · ${a.grades&&a.grades.length?esc(a.grades.join(', ')):'All teachers'}</small>
+    <div class="list">${L.slice(0,40).map(a=>`<div class="item" style="align-items:flex-start"><div class="grow"><b>${esc(a.title)}</b> <span class="chip ${a.type==='warn'?'amber':a.type==='success'?'':'grey'}">${a.type==='warn'?'Important':a.type==='success'?'Good news':'Info'}</span><div style="margin:5px 0;white-space:pre-wrap;font-size:13.5px">${esc(String(a.body||'').slice(0,400))}</div><small>${esc(a.createdBy||'')} · ${when(a.createdAt)} · ${a.grades&&a.grades.length?esc(a.grades.join(', ')):'All teachers'}</small>${a.link?` <span class="chip grey" style="margin-left:6px">🔗 ${esc(a.link.label||'Button')}</span>`:''}
      ${a.ack?(()=>{ const aud=audienceOf(a), acks=a.acks||{}, got=aud.filter(u=>acks[u.id]), pend=aud.filter(u=>!acks[u.id]); return `<div style="margin-top:8px"><span class="chip ${pend.length?'amber':''}">Read by ${got.length} of ${aud.length}</span>${pend.length?`<details style="margin-top:6px"><summary style="cursor:pointer;font-size:12px;color:var(--ink2)">Not yet read (${pend.length})</summary><small style="display:block;margin-top:4px">${esc(pend.map(u=>u.name||u.email).join(', '))}</small></details>`:''}</div>`; })():''}</div><button class="btn red" data-nd="${esc(a.k)}">Delete</button></div>`).join('')||'<div class="empty">No notices yet.</div>'}</div></div></div>`;
 }
 
@@ -724,14 +810,15 @@ function cleanFor(path,v){
   if(!isO(v)) throw new Error(path+' is not an object');
   if(path==='config/privacyShield'){ const o={}; if(['user','on','off'].includes(v.mode)) o.mode=v.mode; if([0,60,120,300].includes(v.maxIdle)) o.maxIdle=v.maxIdle; o.updatedBy=S.meName; o.updatedAt=Date.now(); return o; } // lockAt is never restored, so an old lock cannot fire again
   if(path==='config/loginAccessControl'){ if(!Array.isArray(v.allowedEmails)||v.allowedEmails.some(e=>typeof e!=='string'||e.length>120)) throw new Error('login list is not valid'); const l=[...new Set(v.allowedEmails.map(e=>e.toLowerCase()))], my=(auth.currentUser.email||'').toLowerCase(); if(v.enabled===true&&!l.includes(my)) l.push(my); return {enabled:v.enabled===true&&l.length>0,allowedEmails:l,updatedAt:Date.now(),updatedBy:S.meName}; }
-  if(path==='config/termAutomation'){ if(v.locks&&!Array.isArray(v.locks)) throw new Error('automation locks are not valid'); return {reminders:isO(v.reminders)?v.reminders:{on:true,daysBefore:2},locks:(v.locks||[]).filter(l=>l&&typeof l.compound==='string'&&typeof l.lockAt==='number'),nudged:Array.isArray(v.nudged)?v.nudged:[]}; }
+  if(path==='config/termAutomation'){ if(v.locks&&!Array.isArray(v.locks)) throw new Error('automation locks are not valid'); return {reminders:isO(v.reminders)?v.reminders:{on:true,daysBefore:2},locks:(v.locks||[]).filter(l=>l&&typeof l.compound==='string'&&typeof l.lockAt==='number'),nudged:Array.isArray(v.nudged)?v.nudged:[],releases:(Array.isArray(v.releases)?v.releases:[]).filter(r=>r&&typeof r.id==='string'&&typeof r.at==='number'&&typeof r.grade==='string'&&!r.done&&!r.failed&&r.at>Date.now())}; }
   if(path==='publicConfig/reportContact'){ if(!/^[0-9]{10,15}$/.test(String(v.whatsapp||''))) throw new Error('WhatsApp number is not valid'); return {whatsapp:String(v.whatsapp),name:S.meName,updatedAt:Date.now()}; }
   return v;
 }
 async function restoreFile(file){
-  if(!file) return; if(file.size>1e6) return toast('That file is too large to be a settings backup','err');
+  if(!file) return; if(file.size>300e6) return toast('That file is too large','err');
   let J; try{ J=JSON.parse(await file.text()); }catch(e){ return toast('That is not a valid backup file','err'); }
   if(!J||typeof J!=='object'||!J.exportedAt||(!J.firestore&&!J.realtime)) return toast('That does not look like a Control Centre backup','err');
+  if(J.students) toast('This file also holds student scores. This screen restores settings only; restore scores in the Results portal (Settings → Backup Restore).','ok');
   const plan=[]; try{
     for(const p of R_FS){ const v=J.firestore&&J.firestore[p]; if(v===undefined) continue; const [c,i]=p.split('/'); const nv=cleanFor(p,v); const cur=await getDoc(doc(fs,c,i)); plan.push({kind:'fs',p,nv,cur:cur.exists()?cur.data():null}); }
     for(const p of R_RT){ const v=J.realtime&&J.realtime[p]; if(v===undefined) continue; const nv=cleanFor(p,v); const cur=await get(ref(rtdb,p)); plan.push({kind:'rt',p,nv,cur:cur.exists()?cur.val():null}); }
@@ -745,14 +832,45 @@ async function restoreFile(file){
   let ok=0; for(const x of ch){ try{ if(x.kind==='fs'){ const [c,i]=x.p.split('/'); await setDoc(doc(fs,c,i),x.nv); } else await set(ref(rtdb,x.p),x.nv); ok++; }catch(e){ toast('Could not restore '+x.p+': '+(e.message||e),'err'); } }
   audit('♻️ Settings restored from backup ('+ok+' of '+ch.length+': '+names+')','system'); toast(ok+' of '+ch.length+' restored',ok===ch.length?'ok':'err');
 }
-async function backup(){
-  const out={exportedAt:new Date().toISOString(),exportedBy:S.meName,firestore:{},realtime:{}};
+async function settingsSnap(){
+  const out={firestore:{},realtime:{}};
   for(const [c,i] of [['config','privacyShield'],['config','loginAccessControl'],['config','termAutomation'],['publicConfig','reportContact']]){ try{ const sn=await getDoc(doc(fs,c,i)); if(sn.exists()) out.firestore[c+'/'+i]=sn.data(); }catch(e){} }
   for(const p of ['maintenance','termLocks','pendingExams']){ try{ const sn=await get(ref(rtdb,p)); if(sn.exists()) out.realtime[p]=sn.val(); }catch(e){} }
+  return out;
+}
+async function backup(){
+  const out=Object.assign({exportedAt:new Date().toISOString(),exportedBy:S.meName},await settingsSnap());
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:'application/json'})); a.download='kanyadet-settings-backup-'+new Date().toISOString().slice(0,10)+'.json'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
   audit('💾 Settings backup downloaded','export'); toast('Backup downloaded','ok');
 }
 /* dark mode */
+
+/* ---------- Settings panel ---------- */
+function curSize(){ return document.body.classList.contains('large')?'large':document.body.classList.contains('compact')?'compact':''; }
+function setSize(v){ document.body.classList.toggle('compact',v==='compact'); document.body.classList.toggle('large',v==='large'); try{ localStorage.setItem('cc_size',v); }catch(e){} if($('view')) $('view').value=v; }
+function openSettings(){
+  const em=(S.me&&S.me.email)||'', dark=document.body.classList.contains('dark');
+  $('setb').innerHTML=`
+   <div class="row"><div><b>Dark mode</b><small>Easier on the eyes at night</small></div><button class="sw ${dark?'on':''}" data-set="dark" aria-label="Dark mode"></button></div>
+   <div class="row"><div><b>Alert sound</b><small>Plays when a teacher reports a problem</small></div><div style="display:flex;gap:8px;align-items:center"><button class="btn" data-set="test">Test</button><button class="sw ${soundOn()?'on':''}" data-set="sound" aria-label="Alert sound"></button></div></div>
+   <div class="row"><div><b>Text size</b><small>Applies to this device</small></div><select data-set="size"><option value="">Default</option><option value="compact">Compact</option><option value="large">Large</option></select></div>
+   <div class="row"><div><b>Signed in as</b><small>${esc(S.meName||'Admin')}${em?' · '+esc(em):''}</small></div><button class="btn" data-set="out">Sign out</button></div>
+   <div class="row"><div><b>Portal system controls</b><small>Term locks, automation, backup and restore</small></div><button class="btn pri" data-set="sys">Open System</button></div>
+   <p class="sub" style="margin:12px 0 0">Tip: press Ctrl/⌘ + K to search or run any action.</p>`;
+  $('setb').querySelector('select').value=curSize();
+  $('setm').classList.add('on');
+}
+function closeSettings(){ $('setm').classList.remove('on'); }
+$('setx').onclick=closeSettings; $('setm').onclick=e=>{ if(e.target===$('setm')) closeSettings(); };
+$('setb').addEventListener('click',async e=>{ const t=e.target.closest('[data-set]'); if(!t) return; const k=t.dataset.set;
+  if(k==='dark'){ theme(!document.body.classList.contains('dark')); t.classList.toggle('on'); }
+  else if(k==='sound'){ const on=!soundOn(); try{ localStorage.setItem('cc_sound',on?'on':'off'); }catch(_){} t.classList.toggle('on',on); if(on) beep(true); }
+  else if(k==='test'){ beep(true); }
+  else if(k==='sys'){ closeSettings(); route('sys'); }
+  else if(k==='out'){ closeSettings(); if(await ask('Sign out','Sign out of the Control Centre?','Sign out')) signOut(auth); } });
+$('setb').addEventListener('change',e=>{ if(e.target.dataset.set==='size') setSize(e.target.value); });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&$('setm').classList.contains('on')) closeSettings(); });
+try{ const z=localStorage.getItem('cc_size'); if(z) setSize(z); }catch(e){}
 function theme(d){ document.body.classList.toggle('dark',d); try{ localStorage.setItem('cc_theme',d?'dark':'light'); }catch(e){} }
 try{ const t=localStorage.getItem('cc_theme'); theme(t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches); }catch(e){}
 $('moon').onclick=()=>theme(!document.body.classList.contains('dark'));
@@ -761,7 +879,7 @@ let palSel=0, palItems=[];
 function palList(q){
   q=q.toLowerCase().trim(); const L=[];
   [['dash','Dashboard'],['prog','Score Entry Progress'],['note','Send a notice'],['staff','Staff & Access'],['sec','Security Controls'],['rep','Problem Reports'],['sys','System'],['aud','Audit Trail']].forEach(([t,n])=>L.push({k:'Go to',n,run:()=>route(t)}));
-  L.push({k:'Action',n:'Lock all screens now',run:shieldLock},{k:'Action',n:'Force privacy shield ON for everyone',run:()=>shield({mode:'on',maxIdle:(S.shield&&S.shield.maxIdle)||0})},{k:'Action',n:'Download settings backup',run:backup},{k:'Action',n:'Toggle dark mode',run:()=>theme(!document.body.classList.contains('dark'))});
+  L.push({k:'Action',n:'Lock all screens now',run:shieldLock},{k:'Action',n:'Force privacy shield ON for everyone',run:()=>shield({mode:'on',maxIdle:(S.shield&&S.shield.maxIdle)||0})},{k:'Action',n:'Download settings backup',run:backup},{k:'Action',n:'Download full backup (scores + settings)',run:()=>learnerBackup($('lbNow')||document.createElement('button'))},{k:'Action',n:'Toggle dark mode',run:()=>theme(!document.body.classList.contains('dark'))});
   S.users.forEach(u=>L.push({k:'Staff',n:(u.name||u.displayName||u.email)+(u.email&&u.name?' · '+u.email:''),run:()=>{ S.filter=(u.email||u.name||''); $('fin').value=S.filter; $('fbar').classList.add('on'); route('staff'); }}));
   S.reports.filter(r=>r.status!=='resolved').forEach(r=>L.push({k:'Report',n:(r.name||'')+': '+String(r.message||'').slice(0,50),run:()=>route('rep')}));
   return L.filter(i=>!q||i.n.toLowerCase().includes(q)||i.k.toLowerCase().includes(q)).slice(0,12);
