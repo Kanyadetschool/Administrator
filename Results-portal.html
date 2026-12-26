@@ -5981,6 +5981,11 @@ setInterval(function(){ if(!document.hidden) _rotateAuthTip(); }, 5000);
               <div class="setting-row" style="gap:8px;flex-wrap:wrap;align-items:center"><select class="cc-in" id="rl-grade" style="width:auto"></select><input class="cc-in" type="datetime-local" id="rl-when" style="width:auto"><button class="btn btn-blue btn-sm" onclick="rlAdd()">Schedule</button></div>
               <div id="rl-list" style="margin-top:8px"></div>
             </div></details>
+            <details class="sp-grp" id="pv-grp"><summary>👪 Parent portal access</summary><div class="sp-body">
+              <p style="font-size:12px;color:var(--text2);margin:0 0 8px">Parents no longer read the school's results table. Each approved parent gets a private copy holding only their own children's results, refreshed whenever you publish above. A parent who links a child is verified automatically while an Advanced Admin has this portal open; use the button if a link is still waiting.</p>
+              <button class="btn btn-outline btn-sm" id="pv-sync-btn" onclick="pvSync()">🔄 Sync parent access now</button>
+              <span id="pv-status" style="font-size:11px;color:var(--text3);margin-left:8px"></span>
+            </div></details>
             <details class="sp-grp" id="sp-req-grp"><summary>📨 Lost-code requests <span id="sp-req-count" class="sp-badge"></span></summary><div class="sp-body">
               <p style="font-size:12px;color:var(--text2);margin:0 0 8px">Learners who forgot their code ask from the student portal. Nothing is sent online: check who they are, then hand over a new slip.</p>
               <div id="sp-reqs" style="margin:6px 0 8px"></div><button class="btn btn-outline btn-sm" onclick="spRequests()">🔄 Refresh requests</button>
@@ -6594,6 +6599,20 @@ setInterval(function(){ if(!document.hidden) _rotateAuthTip(); }, 5000);
                 </select>
               </div>
               <button class="btn btn-green btn-sm" onclick="_qeUseNewExam()">📤 Create &amp; Publish to Teacher</button>
+            </div>
+            <div style="margin-top:12px;padding-top:10px;border-top:1px dashed rgba(41,128,185,.25)">
+              <div style="font-size:11px;font-weight:700;color:var(--text2);margin-bottom:6px">📅 Results release note <span style="font-weight:400">(optional — parents and learners of this grade will see it)</span></div>
+              <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
+                <div>
+                  <label style="font-size:11px;color:var(--text2);display:block;margin-bottom:4px">Results will be released on</label>
+                  <input type="datetime-local" id="qe-ne-rel" class="sel" style="width:210px">
+                </div>
+                <div style="flex:1;min-width:220px">
+                  <label style="font-size:11px;color:var(--text2);display:block;margin-bottom:4px">Note (max 300 characters)</label>
+                  <input type="text" id="qe-ne-note" class="sel" maxlength="300" style="width:100%" placeholder="e.g. Results and report forms will be available after marking is moderated.">
+                </div>
+              </div>
+              <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:11px;color:var(--text2);cursor:pointer"><input type="checkbox" id="qe-ne-auto" checked> Also release the results automatically at that time (runs while an Advanced Admin has this portal open)</label>
             </div>
             <div style="margin-top:10px;font-size:12px;font-family:'JetBrains Mono',monospace;color:var(--blue-lt)">Preview: <span id="qe-ne-preview">—</span></div>
           </div>
@@ -19694,12 +19713,21 @@ function renderPendingExamsSettings(){
   if(!isAdvancedAdmin) return;
 
   const list=document.getElementById('pending-exams-list');
+  try{ _esStart(); }catch(e){}
   const entries=Object.entries(_pendingExams||{});
+  // Release notes whose exam is no longer pending (scores entered) — still editable until the results are released
+  const _orphans=Object.entries(_esData||{}).filter(([k,e])=>!(_pendingExams||{})[k] && e && !e.releasedAt)
+    .map(([k,e])=>`<div style="padding:12px 14px;background:var(--surface2);border-radius:var(--radius-md);border:1px solid var(--border)">
+        <div style="font-size:12px;font-family:'JetBrains Mono',monospace;color:var(--text)">${_hx(e.compound||decodeURIComponent(k))}</div>
+        <div style="font-size:10px;color:var(--text3);margin-top:4px">Scores entered · waiting for release</div>
+        ${_peRelRow(k)}
+        <button class="btn btn-red btn-sm" style="margin-top:8px" onclick="removeExamRelease('${k}')">🗑️ Remove note</button>
+      </div>`).join('');
   if(!entries.length){
-    list.innerHTML='<p style="font-size:12px;color:var(--text3)">No pending exams — every published exam already has scores entered, or none have been created yet.</p>';
+    list.innerHTML=(_orphans?`<div style="display:grid;gap:10px">${_orphans}</div>`:'<p style="font-size:12px;color:var(--text3)">No pending exams — every published exam already has scores entered, or none have been created yet.</p>');
     return;
   }
-  list.innerHTML=entries
+  list.innerHTML=_orphans+entries
     .sort((a,b)=>(b[1]?.createdAt||0)-(a[1]?.createdAt||0))
     .map(([key,pe])=>{
       const compound = pe?.compound || decodeURIComponent(key);
@@ -19723,6 +19751,7 @@ function renderPendingExamsSettings(){
             ${deadlineMs?`<button class="btn btn-outline btn-sm" onclick="document.getElementById('${deadlineInputId}').value='';savePendingExamDeadline('${key}','${deadlineInputId}')">✖️ Clear</button>`:''}
             <span class="pe-countdown-badge" data-deadline="${deadlineMs||''}" style="font-size:11px;font-weight:700;color:${info?info.color:'var(--text3)'}">${info?info.text:''}</span>
           </div>
+          ${_peRelRow(key)}
         </div>
         <button class="btn btn-green btn-sm" style="flex-shrink:0" onclick="remindPendingExamTeachers('${key}')">📲 Remind Teachers</button>
         <button class="btn btn-blue btn-sm" style="flex-shrink:0" onclick="savePendingExamEdit('${key}','${inputId}')">💾 Save</button>
@@ -19758,6 +19787,11 @@ async function savePendingExamEdit(oldKey, inputId){
   try{
     const { ref, set, remove } = window._fb;
     await remove(ref(db, `${PENDING_EXAMS_PATH}/${oldKey}`));
+    try{ // carry the release note across the rename
+      const _es=_esData[oldKey];
+      if(_es){ await window._esSave(oldKey,_es.compound||oldVal,_es.grade||'',0,'',false);
+        if(!collidesWithRecords) await window._esSave(newKey,newVal,gShort(newVal)||_es.grade||'',_es.releaseAt||0,_es.note||'',!!_es.auto); }
+    }catch(e){ console.warn('[release note]',e); }
     if(!collidesWithRecords){
       await set(ref(db, `${PENDING_EXAMS_PATH}/${newKey}`), {
         ...oldPe,
@@ -19786,6 +19820,7 @@ async function deletePendingExam(key, label){
   try{
     const { ref, remove } = window._fb;
     await remove(ref(db, `${PENDING_EXAMS_PATH}/${key}`));
+    try{ if(_esData[key]) await window._esSave(key,_esData[key].compound||label,_esData[key].grade||'',0,'',false); }catch(e){ console.warn('[release note]',e); }
     notify(`🗑️ "${label}" deleted.`,'success');
     logActivity(`🗑️ Deleted pending exam: "${label}"`,'act-red',currentAdminName,{category:'system'});
   }catch(e){
@@ -22028,6 +22063,76 @@ async function rlAdd(){
 async function rlCancel(id){ await _ccAutoUpdate(function(d){ d.releases=d.releases.filter(function(x){ return x.id!==id; }); }); rlRender(); }
 window.rlAdd=rlAdd; window.rlRender=rlRender;
 
+/* ── Exam release notes ──
+   examSchedule/{encodedCompound} = {compound, grade, releaseAt, note, auto, releasedAt, updatedAt, updatedBy}
+   Holds NO learner data. Parents and learners (any signed-in user) read it to see when results are expected. */
+var _esData={}, _esStarted=false;
+function _esStart(){
+  if(_esStarted||!window._fb||typeof db==='undefined'||!db) return; _esStarted=true;
+  try{ window._fb.onValue(window._fb.ref(db,'examSchedule'),function(sn){
+    _esData=sn.val()||{};
+    var ae=document.activeElement; if(ae&&ae.closest&&ae.closest('#pending-exams-list')) return; // never wipe what the admin is typing
+    try{ renderPendingExamsSettings(); }catch(e){}
+  },function(){ _esStarted=false; }); }catch(e){ _esStarted=false; }
+}
+/* Notify parents of a grade through the parent portal's announcements (Firestore) — shows in their bell */
+window._pnotify=async function(grade,title,message){
+  try{ var F=window._fb; if(!grade||typeof firestoreDb==='undefined'||!firestoreDb) return;
+    await F.setDoc(F.doc(F.collection(firestoreDb,'announcements')),{title:title,message:message,classGrade:grade,createdByName:currentAdminName||'School',createdByUid:(window._currentUser&&window._currentUser.uid)||'',createdAt:Date.now(),source:'results-release'});
+  }catch(e){ console.warn('[parent notice]',e); }
+};
+window._esSave=async function(key,compound,grade,at,note,auto){
+  var F=window._fb, g=(typeof gShort==='function'?gShort(grade||compound):'')||'';
+  if(g==='N/A') g='';
+  var prev=_esData[key]||null;
+  if(!at&&!note){
+    await F.remove(F.ref(db,'examSchedule/'+key));
+  }else{
+    var rec={compound:compound,grade:g||grade||'',note:String(note||'').slice(0,300),auto:!!(auto&&at&&g),updatedAt:Date.now(),updatedBy:currentAdminName||'Admin'};
+    if(at) rec.releaseAt=at;
+    if(prev&&prev.releasedAt&&prev.releaseAt===at) rec.releasedAt=prev.releasedAt;   // same date, already released: keep that fact
+    await F.set(F.ref(db,'examSchedule/'+key),rec);
+    if(g && (!prev || prev.releaseAt!==at || (prev.note||'')!==rec.note)){
+      window._pnotify(g,'📅 Results release: '+compound,(at?'Results are expected on '+new Date(at).toLocaleString('en-KE',{dateStyle:'full',timeStyle:'short'})+'. ':'')+(rec.note||''));
+    }
+    if(auto&&at&&!g) notify('Release note saved, but the grade could not be read from the exam name, so no automatic release was scheduled.','warn',7000);
+  }
+  if(typeof firestoreDb!=='undefined'&&firestoreDb&&(auto||(prev&&prev.auto)||(!at&&!note))){
+    var want=!!(auto&&at&&g&&(!prev||!prev.releasedAt||prev.releaseAt!==at));
+    await _ccAutoUpdate(function(d){
+      d.releases=d.releases.filter(function(x){ return !(x.compound===compound&&!x.done&&!x.failed); });
+      if(want) d.releases.push({id:'r'+Date.now().toString(36),grade:g,at:at,compound:compound,by:currentAdminName||'Admin'});
+    });
+  }
+  logActivity('Release note '+((!at&&!note)?'removed':'saved')+' for "'+compound+'"'+(at?' — '+_ccFmt(at):''),'act-blue',currentAdminName,{category:'system'});
+};
+async function savePendingExamRelease(key){
+  if(!_ccAdv()){ notify('⛔ Advanced Admin only.','error'); return; }
+  var pe=(_pendingExams||{})[key], es=_esData[key], compound=(pe&&pe.compound)||(es&&es.compound)||decodeURIComponent(key);
+  var grade=(pe&&pe.grade)||(es&&es.grade)||'';
+  var at=_ccMs('pe-rel-'+key), note=_ccFv('pe-note-'+key).trim(), auto=!!(document.getElementById('pe-auto-'+key)||{}).checked;
+  if(auto&&at&&at<=Date.now()){ notify('Pick a time in the future, or untick the automatic release.','warn'); return; }
+  try{ await window._esSave(key,compound,grade,at,note,auto); notify((at||note)?'Release note saved — parents and learners can see it.':'Release note removed.','success'); }
+  catch(e){ notify('Could not save: '+e.message,'error'); }
+  try{ renderPendingExamsSettings(); }catch(e){}
+}
+async function removeExamRelease(key){
+  if(!_ccAdv()) return;
+  var es=_esData[key]; if(!es) return;
+  try{ await window._esSave(key,es.compound||decodeURIComponent(key),es.grade||'',0,'',false); notify('Release note removed.','success'); }catch(e){ notify('Could not remove: '+e.message,'error'); }
+}
+window.savePendingExamRelease=savePendingExamRelease; window.removeExamRelease=removeExamRelease;
+function _peRelRow(key){
+  var es=_esData[key]||{}, v=es.releaseAt?new Date(es.releaseAt).toLocaleString('sv-SE').slice(0,16).replace(' ','T'):'';
+  var st=es.releasedAt?'<span style="font-size:11px;font-weight:700;color:var(--green)">✅ Released '+_hx(_ccFmt(es.releasedAt))+'</span>':(es.releaseAt?'<span style="font-size:11px;color:var(--text3)">Shown to parents &amp; learners</span>':'');
+  return '<div style="display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap">'
+    +'<span style="font-size:11px;font-weight:700;color:var(--text2)">📅 Release</span>'
+    +'<input type="datetime-local" id="pe-rel-'+key+'" value="'+v+'" style="padding:6px 8px;border-radius:var(--radius-md);border:1.5px solid var(--border);background:var(--surface);color:var(--text);font-size:11px">'
+    +'<input type="text" id="pe-note-'+key+'" maxlength="300" value="'+_hx(es.note||'')+'" placeholder="Note for parents &amp; learners…" style="flex:1;min-width:160px;padding:6px 8px;border-radius:var(--radius-md);border:1.5px solid var(--border);background:var(--surface);color:var(--text);font-size:11px">'
+    +'<label style="font-size:11px;color:var(--text2);display:flex;align-items:center;gap:4px"><input type="checkbox" id="pe-auto-'+key+'"'+(es.auto?' checked':'')+'> auto-release</label>'
+    +'<button class="btn btn-outline btn-sm" onclick="savePendingExamRelease(\''+key+'\')">💾 Save note</button>'+st+'</div>';
+}
+
 /* ── Control Centre features, also available here (Settings): score progress, accountability, security health, device alerts ── */
 var _cpUsers=null,_cpUsersAt=0,_cpSel='';
 async function _cpLoadUsers(force){
@@ -22156,6 +22261,7 @@ async function ccAutoSweep(manual){
   if(_ccSweeping||!_ccAdv()||typeof firestoreDb==='undefined'||!firestoreDb||!db) return; _ccSweeping=true;
   try{
     var F=window._fb, now=Date.now(), acts=0;
+    try{ if(typeof window.pvListen==='function') window.pvListen(); }catch(e){}
     await _ccAutoUpdate(async function(d){
       var keep=[];
       for(var i=0;i<d.locks.length;i++){ var l=d.locks[i];
@@ -22168,7 +22274,7 @@ async function ccAutoSweep(manual){
         if(rl.done||rl.failed||rl.at>now||typeof window.spPublishGrade!=='function') continue;
         try{ var rr=await window.spPublishGrade(rl.grade); rl.done=true; rl.doneAt=Date.now(); rl.count=rr.count;
           logActivity('Scheduled release published: '+(rl.grade==='all'?'all grades':rl.grade)+' ('+rr.count+' learners)','act-orange',currentAdminName,{category:'system'});
-          await _ccAnnounce('Results released','Results for '+(rl.grade==='all'?'all grades':rl.grade)+' were published to the student portal.'); acts++;
+          await _ccAnnounce('Results released','Results for '+(rl.compound?('"'+rl.compound+'"'):(rl.grade==='all'?'all grades':rl.grade))+' were published to the student and parent portals.'); acts++;
         }catch(er){ rl.failed=true; rl.err=String(er&&er.message||er).slice(0,120); }
       }
       d.releases=d.releases.filter(function(x){ return !(x.done||x.failed) || (now-(x.doneAt||x.at))<30*864e5; });
@@ -27829,6 +27935,21 @@ async function _qeUseNewExam(){
         '⚠️','Publish anyway','btn-green');
       if(!ok){ if(btn){ btn.disabled = false; btn.textContent = '📤 Create & Publish to Teacher'; } return; }
     }
+    // Release note (optional): validate BEFORE anything is written
+    const _relEl = document.getElementById('qe-ne-rel');
+    const _relAt = _relEl && _relEl.value ? new Date(_relEl.value).getTime() : 0;
+    const _relNote = (document.getElementById('qe-ne-note')?.value || '').trim().slice(0,300);
+    const _relAuto = !!document.getElementById('qe-ne-auto')?.checked;
+    if(_relEl && _relEl.value && !(_relAt > 0)){
+      notify('⚠️ The release date is not valid.','warn');
+      if(btn){ btn.disabled = false; btn.textContent = '📤 Create & Publish to Teacher'; }
+      return;
+    }
+    if(_relAt && _relAuto && _relAt <= Date.now()){
+      notify('⚠️ Pick a release time in the future, or untick the automatic release.','warn');
+      if(btn){ btn.disabled = false; btn.textContent = '📤 Create & Publish to Teacher'; }
+      return;
+    }
     const {ref, set} = window._fb;
     await set(ref(db, `${PENDING_EXAMS_PATH}/${encodeURIComponent(compound)}`), {
       compound,
@@ -27837,6 +27958,10 @@ async function _qeUseNewExam(){
       createdByUid: window._currentUser?.uid || '',
       createdAt: Date.now()
     });
+    if(_relAt || _relNote){
+      try{ await window._esSave(encodeURIComponent(compound), compound, gradeVal, _relAt, _relNote, _relAuto); }
+      catch(e){ notify('Exam created, but the release note could not be saved: '+e.message,'warn',8000); }
+    }
     logActivity(`📤 Created exam "${compound}" for ${gradeVal} — pending teacher entry`,'act-blue',currentAdminName,{category:'import'});
     notify(`."${compound}" published — visible to ${gradeVal}'s teacher(s) in Quick Entry` + (_enr ? ` (${_enr.length} enrolled learners).` : '.'),'success',6000);
   }catch(e){
@@ -27847,6 +27972,7 @@ async function _qeUseNewExam(){
   document.getElementById('qe-new-exam-builder').style.display = 'none';
   document.getElementById('qe-new-exam-builder').dataset.opened = '';
   document.getElementById('qe-ne-year').value = new Date().getFullYear();
+  ['qe-ne-rel','qe-ne-note'].forEach(id=>{ const e=document.getElementById(id); if(e) e.value=''; });
   document.getElementById('qe-term').value = '';
 }
 window._qeUseNewExam = _qeUseNewExam;
@@ -40322,13 +40448,124 @@ return { ENROLLMENT_NODE, enrollmentAssessmentNo, enrollmentKey, enrollmentMatch
       await F.update(F.ref(db),up);
       done=Math.min(list.length,i+CH); if(progress) progress(done);
     }
-    return {made:made,count:list.length};
+    var out={made:made,count:list.length};
+    try{ var pv=await pvPublish(list.map(function(l){ return asmK(l.asm); })); out.parents=pv.written; out.unmatched=pv.unmatched; }
+    catch(e){ out.parentError=String(e&&e.message||e); console.warn('[parent views]',e); }
+    return out;
   }
+  /* ── Parent portal: parentView/{parentUid} — each parent can read ONLY their own node ──
+     children[cid] = {cid, asm, name, grade, key, released, publishedAt, records{id:rec}, cls{id:{n,rank,beats,subj{}}}, att{id:{date:status}}}
+     cls holds class AGGREGATES only (no other learner's name or score).  A parent's claim (Assessment No + name typed
+     in the parent portal) is verified here, by the admin's browser, against the real records before anything is published. */
+  var NON_SUBJ={};['id','key','firebaseKey','UPI','Term','Grade','Class','Gender','ULI','Official Student Name','Assessment No','Position','Stream','Year','School','Remarks','Class Teacher','Opening Date','Closing Date','Total','Average','Points','Level'].forEach(function(k){ NON_SUBJ[k]=1; });
+  function asmK(v){ var s=String(v==null?'':v).trim(); return s.toLowerCase().replace(/[^a-z0-9]/g,'')||s.toLowerCase(); }
+  function subEnt(r){ var o=[]; Object.keys(r||{}).forEach(function(k){ var v=r[k]; if(NON_SUBJ[k]||k.charAt(0)==='_'||v===null||v===undefined||v===''||isNaN(parseFloat(v))) return; o.push([k,parseFloat(v)]); }); return o; }
+  function avgOf(r){ var e=subEnt(r); return e.length?parseFloat((e.reduce(function(a,b){return a+b[1];},0)/e.length).toFixed(1)):null; }
+  function pvLearners(){
+    var by={}; collect().forEach(function(l){ var k=asmK(l.asm); if(!by[k]) by[k]=l; else { by[k].recs=by[k].recs.concat(l.recs).sort(function(x,y){return termKey(x).localeCompare(termKey(y));}); } });
+    return by;
+  }
+  function pvCtx(){
+    var groups={}, attCache={};
+    (typeof allData!=='undefined'?allData:[]).forEach(function(r){ if(!r||isEnrollmentOnlyResultRecord(r)) return; var g=r.Grade; (groups[g]=groups[g]||[]).push({id:r.id,avg:avgOf(r),r:r}); });
+    return {
+      cls:function(rec){
+        var mates=groups[rec.Grade]||[], my=avgOf(rec); if(my===null) return null;
+        var withAvg=mates.filter(function(m){return m.avg!==null;}), total=withAvg.length; if(!total) return null;
+        var rank=1+withAvg.filter(function(m){return m.avg>my;}).length, subj={};
+        subEnt(rec).forEach(function(e){ var nums=mates.map(function(m){return parseFloat(m.r[e[0]]);}).filter(function(n){return !isNaN(n);}); if(nums.length) subj[e[0]]=parseFloat((nums.reduce(function(a,b){return a+b;},0)/nums.length).toFixed(2)); });
+        return {n:total,rank:rank,beats:total>1?Math.round(((total-rank)/(total-1))*100):100,subj:subj};
+      },
+      att:async function(rec){
+        var m=String(rec.Grade||'').match(/Grade\s*\d+/i); if(!m) return null; var g=m[0].replace(/\s+/g,' ').trim();
+        if(!(g in attCache)){ try{ attCache[g]=(await fb().get(fb().ref(db,'attendance/'+encodeURIComponent(g)))).val()||{}; }catch(e){ attCache[g]={}; } }
+        var o={}, n=0; Object.keys(attCache[g]).forEach(function(d){ var day=attCache[g][d]||{}; if(day[rec.id]){ o[d]=day[rec.id]; n++; } });
+        return n?o:null;
+      }
+    };
+  }
+  async function pvBuild(l,ctx){
+    var records={}, cls={}, att={};
+    for(var i=0;i<l.recs.length;i++){ var r=l.recs[i], c=Object.assign({},r), id=c.id; delete c.id; records[id]=c;
+      var cs=ctx.cls(r); if(cs) cls[id]=cs; var a=await ctx.att(r); if(a) att[id]=a; }
+    var last=l.recs[l.recs.length-1];
+    return {cid:asmK(l.asm),asm:l.asm,name:l.name,grade:last['Grade']||l.grade,key:last.id,released:true,publishedAt:Date.now(),records:records,cls:cls,att:att};
+  }
+  function pvStub(l){ var last=l.recs[l.recs.length-1]||{}; return {cid:asmK(l.asm),asm:l.asm,name:l.name,grade:last['Grade']||l.grade,key:'',released:false}; }
+  function pvMatch(c,by,recById){
+    var nm=String(c.claimName||c.name||'').trim().toLowerCase(); if(nm.length<4) return null;
+    if(c.asm){ var l=by[asmK(c.asm)]; return (l&&String(l.name).toLowerCase().indexOf(nm)>-1)?l:null; }
+    if(c.key){ var rec=recById[c.key]; if(rec&&String(rec['Official Student Name']||'').trim().toLowerCase()===nm) return by[asmK(rec['Assessment No'])]||null; }  // links made before claims existed
+    return null;
+  }
+  /** refreshCids: asmK set of learners just published (their parents' views are rebuilt); onlyUids: restrict to these parents */
+  async function pvPublish(refreshCids,onlyUids){
+    var F=fb(); if(!(F&&typeof firestoreDb!=='undefined'&&firestoreDb)) throw new Error('Firestore not ready');
+    var refresh={}; (refreshCids||[]).forEach(function(k){ refresh[k]=1; });
+    var ps=await F.getDocs(F.collection(firestoreDb,'parents')), as=await F.getDocs(F.collection(firestoreDb,'authorizedParents')), ok={};
+    as.forEach(function(d){ if((d.data()||{}).status==='approved') ok[d.id]=1; });
+    var parents=[]; ps.forEach(function(d){ if(!onlyUids||onlyUids.indexOf(d.id)>-1) parents.push({uid:d.id,d:d.data()||{}}); });
+    var exist={};
+    if(onlyUids){ for(var u=0;u<onlyUids.length;u++){ var sn=await F.get(F.ref(db,'parentView/'+onlyUids[u])); if(sn.exists()) exist[onlyUids[u]]=sn.val(); } }
+    else exist=(await F.get(F.ref(db,'parentView'))).val()||{};
+    var tokens=(await F.get(F.ref(db,'studentTokens'))).val()||{};
+    var by=pvLearners(), recById={}; (typeof allData!=='undefined'?allData:[]).forEach(function(r){ if(r&&r.id) recById[r.id]=r; });
+    var ctx=pvCtx(), up={}, written=0, unmatched=0, pend=0;
+    for(var i=0;i<parents.length;i++){
+      var P=parents[i], d=P.d, email=String(d.email||'').toLowerCase(), prev=(exist[P.uid]&&exist[P.uid].children)||{}, kids={};
+      var approved=d.status==='approved'&&ok[email];
+      if(approved){
+        var claims=(Array.isArray(d.linkedStudents)?d.linkedStudents:[]).slice(0,8);
+        for(var j=0;j<claims.length;j++){
+          var l=pvMatch(claims[j],by,recById); if(!l){ unmatched++; continue; }
+          var cid=asmK(l.asm), tk=tokens[key(l.asm)], tokenPub=!!(tk&&tk.publishedAt), old=prev[cid];
+          if(l.status!=='current') kids[cid]=pvStub(l);
+          else if(refresh[cid]||((!old||!old.released)&&tokenPub)) kids[cid]=await pvBuild(l,ctx);
+          else if(old) kids[cid]=old;
+          else kids[cid]=pvStub(l);
+        }
+      }
+      var had=!!exist[P.uid], has=Object.keys(kids).length>0;
+      if(!has){ if(had){ up['parentView/'+P.uid]=null; written++; } continue; }
+      if(had&&JSON.stringify(kids)===JSON.stringify(prev)) continue;
+      up['parentView/'+P.uid]={updatedAt:Date.now(),children:kids}; written++;
+      if(Object.keys(up).length>=10){ await F.update(F.ref(db),up); up={}; }
+    }
+    if(Object.keys(up).length) await F.update(F.ref(db),up);
+    return {written:written,unmatched:unmatched,parents:parents.length};
+  }
+  window.pvPublish=pvPublish;
+  window.pvSync=async function(){
+    if(!_ccAdv()){ notify('⛔ Advanced Admin only.','error'); return; }
+    var b=document.getElementById('pv-sync-btn'); if(b) b.disabled=true;
+    try{ var r=await pvPublish(null,null); notify('Parent access synced — '+r.written+' parent view(s) updated'+(r.unmatched?', '+r.unmatched+' link request(s) did not match a learner':'')+'.',r.unmatched?'warn':'success',7000);
+      var st=document.getElementById('pv-status'); if(st) st.textContent='Last sync '+new Date().toLocaleTimeString('en-KE')+': '+r.written+' updated, '+r.unmatched+' unmatched.';
+    }catch(e){ notify('Sync failed: '+e.message,'error',8000); }
+    if(b) b.disabled=false;
+  };
+  /* A parent who links a child writes parentLinkRequests/{uid}; an open Advanced-Admin portal verifies just that parent */
+  var _pvL=false,_pvBusy=false;
+  window.pvListen=function(){
+    var F=fb(); if(_pvL||!F||!_ccAdv()||!db) return; _pvL=true;
+    try{ F.onValue(F.ref(db,'parentLinkRequests'),function(sn){
+      var uids=Object.keys(sn.val()||{}); if(!uids.length||_pvBusy) return; _pvBusy=true;
+      pvPublish(null,uids).then(function(){ var up={}; uids.forEach(function(u){ up['parentLinkRequests/'+u]=null; }); return F.update(F.ref(db),up); })
+        .catch(function(e){ console.warn('[parent link]',e); }).then(function(){ _pvBusy=false; });
+    },function(){ _pvL=false; }); }catch(e){ _pvL=false; }
+  };
   /* Used by the scheduled release: current learners of one grade (or all), no dialogs */
+  /* Publishing a whole grade also marks that grade's release notes as released */
+  async function esMarkReleased(grades){
+    var F=fb(), sn=await F.get(F.ref(db,'examSchedule')), v=sn.val()||{}, up={}, now=Date.now();
+    Object.keys(v).forEach(function(k){ var e=v[k]; if(e&&!e.releasedAt&&(grades==='all'||grades.indexOf(e.grade)>-1)){ up['examSchedule/'+k+'/releasedAt']=now; window._pnotify(e.grade,'✅ Results released: '+e.compound,'The results are now available in the parent portal.'); } });
+    if(Object.keys(up).length) await F.update(F.ref(db),up);
+  }
   window.spPublishGrade=async function(grade){
     var list=collect().filter(function(l){ return (grade==='all'||l.grade===grade) && l.status==='current'; });
     if(!list.length) return {made:0,count:0};
-    return pubCore(list);
+    var r=await pubCore(list);
+    try{ await esMarkReleased(grade==='all'?'all':[grade]); }catch(e){ console.warn('[release note]',e); }
+    return r;
   };
   window.spPublish=async function(){
     if(!_ccAdv()){ notify('⛔ Advanced Admin only.','error'); return; }
@@ -40338,7 +40575,9 @@ return { ENROLLMENT_NODE, enrollmentAssessmentNo, enrollmentKey, enrollmentMatch
     var btn=document.getElementById('sp-publish-btn'); btn.disabled=true;
     try{
       var res=await pubCore(list,function(done){ status('Publishing… '+done+' / '+list.length); }), made=res.made;
-      status('✅ Published '+list.length+' learner'+(list.length===1?'':'s')+' ('+made+' new code'+(made===1?'':'s')+'). Use “Print code slips” to hand out codes.');
+      var _g=document.getElementById('sp-grade').value, _w=document.getElementById('sp-who').value;
+      if(_w==='all'||_w==='current'){ try{ await esMarkReleased(_g==='all'?'all':[_g]); }catch(e){ console.warn('[release note]',e); } }
+      status('✅ Published '+list.length+' learner'+(list.length===1?'':'s')+' ('+made+' new code'+(made===1?'':'s')+'). '+(res.parentError?'⚠️ Parent portal not updated: '+res.parentError+'. ':'Parent portal updated ('+(res.parents||0)+' parent view'+(res.parents===1?'':'s')+(res.unmatched?', '+res.unmatched+' link request(s) did not match a learner':'')+'). ')+'Use “Print code slips” to hand out codes.');
       notify('✅ Results published to the student portal.','success');
     }catch(e){ status('❌ '+e.message); notify('Publish failed: '+_hx(e.message),'error',8000); }
     btn.disabled=false;

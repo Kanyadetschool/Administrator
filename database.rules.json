@@ -619,7 +619,8 @@
       ".read": "(auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')) && (auth == null || !root.child('revocations').child(auth.uid).exists() || auth.token.auth_time == null || auth.token.auth_time >= root.child('revocations').child(auth.uid).val())",
       "$uid": {
         ".read": "(auth != null && auth.uid === $uid) && (auth == null || !root.child('revocations').child(auth.uid).exists() || auth.token.auth_time == null || auth.token.auth_time >= root.child('revocations').child(auth.uid).val())",
-        ".write": "(auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')) && (auth == null || !root.child('revocations').child(auth.uid).exists() || auth.token.auth_time == null || auth.token.auth_time >= root.child('revocations').child(auth.uid).val())"
+        ".write": "(auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')) && (auth == null || !root.child('revocations').child(auth.uid).exists() || auth.token.auth_time == null || auth.token.auth_time >= root.child('revocations').child(auth.uid).val())",
+        ".validate": "newData.hasChildren(['updatedAt','children'])"
       }
     },
     "contactSyncRequests": {
@@ -888,7 +889,7 @@
       }
     },
     "attendance": {
-      ".read": "(auth != null) && (auth == null || !root.child('revocations').child(auth.uid).exists() || auth.token.auth_time == null || auth.token.auth_time >= root.child('revocations').child(auth.uid).val())",
+      ".read": "(auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')) && (auth == null || !root.child('revocations').child(auth.uid).exists() || auth.token.auth_time == null || auth.token.auth_time >= root.child('revocations').child(auth.uid).val())",
       ".write": "((root.child('staff').child(auth.uid).val() === 'admin' || root.child('staff').child(auth.uid).val() === 'staff')) && (auth == null || !root.child('revocations').child(auth.uid).exists() || auth.token.auth_time == null || auth.token.auth_time >= root.child('revocations').child(auth.uid).val())"
     },
     "timetables": {
@@ -1199,6 +1200,53 @@
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
         ".write": "auth != null && auth.uid === $uid && newData.isNumber() && newData.val() === auth.token.auth_time && (!data.exists() || newData.val() >= data.val())"
+      }
+    },
+    "examSchedule": {
+      ".read": "(auth != null) && (auth == null || !root.child('revocations').child(auth.uid).exists() || auth.token.auth_time == null || auth.token.auth_time >= root.child('revocations').child(auth.uid).val())",
+      ".write": "(auth != null && root.child('staff').child(auth.uid).val() === 'admin') && (auth == null || !root.child('revocations').child(auth.uid).exists() || auth.token.auth_time == null || auth.token.auth_time >= root.child('revocations').child(auth.uid).val())",
+      "$key": {
+        ".validate": "newData.hasChildren(['compound','updatedAt'])",
+        "compound": {
+          ".validate": "newData.isString() && newData.val().length <= 200"
+        },
+        "grade": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "releaseAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "releasedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "note": {
+          ".validate": "newData.isString() && newData.val().length <= 300"
+        },
+        "auto": {
+          ".validate": "newData.isBoolean()"
+        },
+        "updatedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "updatedBy": {
+          ".validate": "newData.isString() && newData.val().length <= 120"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "parentLinkRequests": {
+      ".read": "(auth != null && root.child('staff').child(auth.uid).val() === 'admin') && (auth == null || !root.child('revocations').child(auth.uid).exists() || auth.token.auth_time == null || auth.token.auth_time >= root.child('revocations').child(auth.uid).val())",
+      "$uid": {
+        ".write": "(auth != null && (auth.uid === $uid || root.child('staff').child(auth.uid).val() === 'admin')) && (auth == null || !root.child('revocations').child(auth.uid).exists() || auth.token.auth_time == null || auth.token.auth_time >= root.child('revocations').child(auth.uid).val())",
+        ".validate": "newData.hasChildren(['at']) && newData.child('at').isNumber() && newData.child('at').val() <= now + 60000",
+        "at": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": false
+        }
       }
     }
   }

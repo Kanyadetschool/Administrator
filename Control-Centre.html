@@ -353,7 +353,7 @@ function startAll(){
   sub(onSnapshot(doc(fs,'config','termAutomation'),sn=>{ S.auto=sn.exists()?sn.data():{}; paint(); },()=>{}));
   sub(onValue(query(ref(rtdb,'access_attempts'),limitToLast(200)),sn=>{ const a=[]; sn.forEach(c=>{ a.push(c.val()); }); S.attempts=a.reverse(); paint(); },()=>{}));
   rv('announcements','anns');
-  rv('gradingScale','gs'); rv('termLocks','locks'); rv('pendingExams','pending'); rv('maintenance','maint');
+  rv('gradingScale','gs'); rv('termLocks','locks'); rv('pendingExams','pending'); rv('examSchedule','es'); rv('maintenance','maint');
   const off=onValue(query(ref(rtdb,'audit_logs'),limitToLast(1500)),sn=>{ const a=[]; sn.forEach(c=>{ a.push({id:c.key,...c.val()}); }); S.audit=a.reverse(); paint(); },()=>{}); sub(off);
 }
 function showAlert(list,sound){
@@ -539,7 +539,7 @@ function vSys(){
   return `<div class="grid"><div class="c6 card"><div class="hd"><div><h3>🔒 Locked terms</h3><p class="sub">Locked terms cannot be edited by anyone.</p></div></div>
     <div class="list">${locks.map(([k,l])=>`<div class="item"><div class="grow"><b>${esc(l.label||k)}</b> ${l.locked?'<span class="chip red">locked</span>':''}<small>${esc(l.lockedBy||'')} · ${when(l.lockedAt)}</small></div><button class="btn mint" data-ul="${esc(k)}">Unlock</button></div>`).join('')||'<div class="empty">No locked terms.</div>'}</div></div>
    <div class="c6 card"><div class="hd"><div><h3>🕒 Pending exams (Quick Entry)</h3><p class="sub">Exams created and waiting for scores.</p></div></div>
-    <div class="list">${pend.map(([k,p])=>`<div class="item"><div class="grow"><b>${esc(p.compound||k)}</b><small>${esc(p.grade||'')} · ${esc(p.createdBy||'')} · ${when(p.createdAt)}</small></div><button class="btn red" data-pd="${esc(k)}">Delete</button></div>`).join('')||'<div class="empty">None pending.</div>'}</div></div>
+    <div class="list">${pend.map(([k,p])=>`<div class="item"><div class="grow"><b>${esc(p.compound||k)}</b><small>${esc(p.grade||'')} · ${esc(p.createdBy||'')} · ${when(p.createdAt)}${(()=>{ const e=(S.es||{})[k]; return e&&(e.releaseAt||e.note)?' · 📅 '+(e.releasedAt?'Released '+when(e.releasedAt):(e.releaseAt?'Release '+when(e.releaseAt):'Note set'))+(e.auto?' (auto)':''):''; })()}</small></div><button class="btn red" data-pd="${esc(k)}">Delete</button></div>`).join('')||'<div class="empty">None pending.</div>'}</div></div>
    <div class="c6 card"><div class="hd"><div><h3>⏰ Term automation</h3><p class="sub">Reminders and scheduled locks. Run by an open admin session of the portal.</p></div></div>
     ${(()=>{ const A=S.auto||{}, rem=A.reminders||{on:true,daysBefore:2}, L=(A.locks||[]).slice().sort((a,b)=>a.lockAt-b.lockAt), names=[...new Set([...Object.values(S.pending||{}).map(p=>p&&p.compound),...Object.values(S.locks||{}).map(l=>l&&l.label)].filter(Boolean))];
       return `<div class="item" style="margin-bottom:10px"><div class="grow"><b>Warn teachers before a lock</b><small>${rem.on?'Warns '+(rem.daysBefore||2)+' day(s) before':'Reminders are off'}</small></div><select id="adays" style="border:1px solid var(--line);border-radius:10px;padding:6px;background:var(--card)">${[1,2,3,5,7].map(d=>`<option ${d===(rem.daysBefore||2)?'selected':''} value="${d}">${d} day${d>1?'s':''}</option>`).join('')}</select><button class="btn" id="adSave">Save</button><button class="sw ${rem.on?'on':''}" id="adTog" aria-label="Reminders"></button></div>

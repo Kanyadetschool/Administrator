@@ -1,5 +1,6 @@
 // Graduates register: the permanent roll of everyone who has completed, one year at a time.
 import { enrollmentRows, learnerStatus } from './enrollment-core.js';
+import { animateGraduates } from './graduates-animation.js';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const no = v => String(v || '').replace(/[^a-z0-9]/gi, '').toUpperCase();
@@ -246,4 +247,5 @@ export async function renderGraduates(box, root, { db, ref, get, photo }){
   search.addEventListener('input', draw);
   select.addEventListener('change', draw);
   draw();
+  animateGraduates(box);
 }

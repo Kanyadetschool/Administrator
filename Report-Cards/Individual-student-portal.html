@@ -1658,6 +1658,8 @@ body::after{
     </div>
   </div>
 
+  <div id="rel-note"></div>
+
   <!-- Welcome -->
   <div class="welcome-card">
     <div class="w-av" id="w-av">?</div>
@@ -1992,6 +1994,35 @@ async function loadGradingScale(){
   if(_gsSig!==before && allRecs.length && document.getElementById('dashboard').classList.contains('on')) renderDash();
 }
 window.loadGradingScale = loadGradingScale;
+
+/* Exam release notes (examSchedule holds no learner data): show when this grade's results are expected */
+async function loadReleaseNotes(gradeRaw){
+  const box=document.getElementById('rel-note'); if(!box) return;
+  box.innerHTML='';
+  try{
+    const g=String(gradeRaw||'').match(/Grade\s*\d+/i); const grade=g?g[0].replace(/\s+/g,' '):'';
+    await _ensureAuth();
+    const {ref,get}=window._fb, v=(await get(ref(db,'examSchedule'))).val()||{}, now=Date.now(), out=[];
+    Object.keys(v).forEach(k=>{ const e=v[k]; if(!e||e.grade!==grade) return;
+      if(e.releasedAt && now-e.releasedAt>7*864e5) return;       // old news
+      if(!e.releasedAt && e.releaseAt && now-e.releaseAt>30*864e5) return;
+      out.push(e); });
+    out.sort((a,b)=>(a.releaseAt||0)-(b.releaseAt||0));
+    const esc=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    box.innerHTML=out.map(e=>{
+      const when=e.releaseAt?new Date(e.releaseAt).toLocaleString('en-KE',{dateStyle:'full',timeStyle:'short'}):'', done=!!e.releasedAt;
+      const d=(!e.releaseAt||done)?'':(()=>{ const n=Math.ceil((e.releaseAt-now)/864e5); return n>1?`in ${n} days`:n===1?'tomorrow':(e.releaseAt>now?'today':'any moment now'); })();
+      return `<div style="margin:0 0 14px;padding:14px 16px;border-radius:16px;display:flex;gap:12px;align-items:center;border:1px solid ${done?'rgba(39,174,96,.35)':'rgba(41,128,185,.35)'};background:linear-gradient(135deg,${done?'rgba(39,174,96,.14),rgba(39,174,96,.03)':'rgba(41,128,185,.14),rgba(142,68,173,.06)'})">
+        <div style="font-size:30px;line-height:1">${done?'✅':'📅'}</div>
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:800;font-size:14px">${done?'Results released':'Results coming'}${d?` <span style="color:#2980b9">· ${d}</span>`:''}</div>
+          <div style="font-size:11px;opacity:.75;margin-top:1px">${esc(e.compound)}</div>
+          ${when&&!done?`<div style="font-size:13px;margin-top:5px">🗓️ <b>${esc(when)}</b></div>`:''}
+          ${e.note?`<div style="font-size:12px;margin-top:5px;padding:7px 10px;border-radius:10px;background:rgba(0,0,0,.05)">💬 ${esc(e.note)}</div>`:''}
+        </div></div>`; }).join('');
+  }catch(e){ console.warn('Release notes not loaded:',e&&e.message); }
+}
+window.loadReleaseNotes = loadReleaseNotes;
 
 // ═══════════════════════════════════════════════════
 //  STATE
@@ -2469,6 +2500,7 @@ function renderDash(){
     _swAddToHistory(s, img ? img.src : '');
   }, 2000);
 
+  loadReleaseNotes(s['Grade']);
   renderTermTabs();
   renderStats(s, stats);
   renderTable(s, stats);
@@ -4327,4 +4359,4 @@ setInterval(_rotateAuthTip2, 4500);
 })();
 </script>
 </body>
-</html>\
+</html>
