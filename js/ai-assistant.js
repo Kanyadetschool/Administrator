@@ -44,9 +44,10 @@ window.SCHOOL_FACTS = [
   [/(cbc|grading|performance level)|what (is|does) (ee|me|ae|be)/, 'CBC levels are exceeding, meeting, approaching and below expectations.'],
   [/what can you (do|answer)|help me/, 'I can open portal sections, work out percentages, give the time and reopening date, and answer questions about the school.']
 ];
-// Open questions go to Gemini (free tier works on Spark). Paste your reCAPTCHA Enterprise site key to switch it on.
-const RECAPTCHA_SITE_KEY = '';
+// Open questions go to Gemini (free tier works on Spark). Paste your Fraud Defense (reCAPTCHA Enterprise) website key ID below.
+const RECAPTCHA_SITE_KEY = '6LeRXeQtAAAAADeDY79UHOEnUQTLMim9K_VvVWw_';
 const FB = {
+    appId: "1:409708360032:web:a21d63e8cb5fa1ecabee05",
     apiKey:"AIzaSyA_41WpdMjHJOU5s3gQ9aieIayZRvUoRLE",
         authDomain:"kanyadet-school-admin.firebaseapp.com",
               projectId:"kanyadet-school-admin",
@@ -63,27 +64,38 @@ async function askAI(q) {
     check.initializeAppCheck(app, { provider: new check.ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled: true });
     kaiChat = ai.getGenerativeModel(ai.getAI(app, { backend: new ai.GoogleAIBackend() }), {
       model: 'gemini-3.8-flash',
-      systemInstruction: 'You are the Kanyadet assistant, a friendly female-voiced AI helper in the Results Portal of Kanyadet Primary and Junior School, Kenya (CBC). Answer any suitable question, including revision and lesson ideas. Your answer is read aloud: use at most three short sentences and no markdown. You cannot see marks or records. If you do not know something about the school or portal, say so.'
+      systemInstruction: 'You are the Kanyadet assistant, a friendly female-voiced AI helper in the Results Portal of Kanyadet Primary and Junior School, Kenya (CBC). Answer any suitable question, including revision and lesson ideas. Give complete, well organised answers in plain text without markdown, and be brief for simple questions. You can run revision quizzes one question at a time, mark answers, draft CBC lesson plans, schemes of work, exercises and report comments, translate between English and Kiswahili, and explain photos of study material. You cannot see marks or records. If you do not know something about the school or portal, say so.'
     }).startChat();
   }
-  return (await kaiChat.sendMessage(q)).response.text().replace(/[*#_`]/g, '');
+  const image = window.kaiImage;
+  window.kaiImage = null;
+  return (await kaiChat.sendMessage(image ? [q, image] : q)).response.text().replace(/[*#_`]/g, '');
 }
 
 (() => {
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!Speech) return;
   let on = false, rec, talking = false;
   const btn = document.body.appendChild(Object.assign(document.createElement('button'), { type: 'button' }));
   btn.style.cssText = 'position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:15000;width:52px;height:52px;border:0;border-radius:50%;font-size:22px;cursor:pointer;background:linear-gradient(135deg,#0f4c81,#3f8fc5,#ffb84d);box-shadow:0 10px 30px rgba(0,0,0,.3)';
   const esc = t => t.replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
-  const note = (text, ms = 5000) => window.notify ? window.notify(esc(text), 'info', ms, false) : console.log(text);
+  let muted = false, typed = false;
+  const bubble = (text, me) => {
+    const log = document.getElementById('kaiLog');
+    if (!log) return;
+    const d = Object.assign(document.createElement('div'), { className: 'kai-m' + (me ? ' me' : ''), textContent: text });
+    if (!me && text.length > 200) d.append(document.createElement('br'), Object.assign(document.createElement('button'), { type: 'button', textContent: 'Copy', onclick: () => navigator.clipboard.writeText(text) }));
+    log.appendChild(d);
+    // Show the start of long replies
+    log.scrollTop = me ? log.scrollHeight : d.offsetTop - log.offsetTop;
+  };
+  const note = (text, ms = 5000) => document.getElementById('kaiBox')?.hidden === false ? bubble(text) : window.notify ? window.notify(esc(text), 'info', ms, false) : console.log(text);
   const stop = () => { const r = rec; rec = null; r?.abort(); };
   const paint = () => {
     btn.textContent = on ? '🔴' : '🎙️';
     btn.title = btn.ariaLabel = on ? 'Voice assistant is listening. Tap to turn off' : 'Turn on voice assistant';
   };
   const listen = () => {
-    if (!on || rec || talking || document.hidden) return;
+    if (!Speech || !on || rec || talking || document.hidden) return;
     const r = rec = new Speech();
     r.lang = 'en-KE';
     r.continuous = true;
@@ -95,9 +107,16 @@ async function askAI(q) {
     r.start();
   };
   const say = (text, after) => {
+    // A long answer opens the chat window so that all of it can be read
+    if (text.length > 350 && document.getElementById('kaiBox').hidden) toggle(true);
     note(text);
+    if (muted) return after && setTimeout(after, 4000);
     if (!window.speechSynthesis) return after && setTimeout(after, 5000);
     talking = true; stop();
+    // Long answers stay on screen; only the opening is read
+    if (text.length > 350) {
+      text = text.slice(0, 300).replace(/[^.!?\n]*$/, '') + ' The full answer is on your screen.';
+    }
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'en-GB';
     let finished = false;
@@ -200,7 +219,121 @@ async function askAI(q) {
     say(`I found ${found.length} records. Say the number of the one you want.`);
   };
 
+  // ===== Quick Entry by voice or typing =====
+  // Values go into the portal's own boxes, so its validation, permissions, locks and draft saving apply.
+  // Nothing is written without a "yes", and submitting is always left to the teacher.
+  let pending = null;
+  const sheetBoxes = () => [...document.querySelectorAll('#qe-table-card input[data-student][data-subject]')];
+  const titleName = box => box.closest('tr')?.dataset.name.replace(/\b\w/g, c => c.toUpperCase()) || 'this learner';
+  const scoreCommand = q => {
+    const m = q.match(/^(?:please |can you )*(enter|add|set|change|edit|update|correct|put)\b(.*)$/);
+    if (!m || /question|quiz|lesson|exercise|remark|comment/.test(q)) return false;
+    const values = q.match(/\d+(?:\.\d+)?|\babsent\b/g);
+    if (!values) return false;
+    const value = values[values.length - 1], boxes = sheetBoxes();
+    if (!boxes.length) {
+      if (!/score|mark/.test(q)) return false;
+      say('Open Quick Entry and choose the grade and term first.');
+      return true;
+    }
+    const words = m[2].replace(/(’|')s\b/g, '').replace(value, ' ').split(/[^a-z0-9’'.-]+/i).filter(Boolean);
+    // Which subject was named? Accept the full name or the start of one of its words ("math", "science")
+    const subjects = [...new Set(boxes.map(b => b.dataset.subject))];
+    const fits = (word, subject) => word.length >= 3 && subject.toLowerCase().split(/[^a-z]+/).some(part => part && part.startsWith(word.replace(/^maths$/, 'math')));
+    const ranked = subjects.map(x => [x, words.filter(w => fits(w, x)).length + (plain(q).includes(plain(x)) ? 5 : 0)]).sort((a, b) => b[1] - a[1]);
+    if (!ranked[0]?.[1]) { if (!/score|mark/.test(q)) return false; say('Which subject? Say it with the name and the score.'); return true; }
+    if (ranked[1]?.[1] === ranked[0][1]) { say('More than one subject fits. Say the full subject name.'); return true; }
+    const subject = ranked[0][0];
+    const skip = /^(a|an|the|to|for|in|of|on|as|score|scores|mark|marks|learner|student|pupil|out)$/;
+    const name = words.filter(w => !skip.test(w) && !fits(w, subject));
+    const matches = boxes.filter(b => b.dataset.subject === subject && name.length && name.every(w => b.closest('tr')?.dataset.name.includes(w)));
+    if (!matches.length) { say('I cannot find that learner on this sheet. Check the spelling, or search the sheet for the name.'); return true; }
+    if (matches.length > 1) { say(`${matches.length} learners match. Say the fuller name.`); return true; }
+    const box = matches[0];
+    if (box.disabled || box.readOnly) { say(`${subject} is locked for you on this sheet.`); return true; }
+    pending = { box, subject, name: titleName(box), value: value === 'absent' ? 'A' : value };
+    box.scrollIntoView({ block: 'center', inline: 'center' });
+    box.style.outline = '3px solid #ffb84d';
+    say(`${box.value ? `Change ${subject} for ${pending.name} from ${box.value} to` : `Enter ${subject} for ${pending.name} as`} ${value}? Say yes or no.`);
+    return true;
+  };
+  const confirmScore = q => {
+    if (!pending) return false;
+    const yes = /^(yes|yeah|yep|confirm|correct|ndio)\b/.test(q), no = /^(no|cancel|stop|hapana)\b/.test(q);
+    const { box, subject, name, value } = pending;
+    pending = null;
+    box.style.outline = '';
+    if (no) { say('Cancelled. Nothing was changed.'); return true; }
+    if (!yes) return false; // any other request drops the change
+    if (!box.isConnected || box.disabled) { say('The sheet has changed. Please say the score again.'); return true; }
+    box.value = value;
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    say(box.value === value ? `Done. ${subject} for ${name} is ${value === 'A' ? 'absent' : value}. Check it, then submit when you are ready.`
+      : 'The portal did not accept that value. Please check the box.');
+    return true;
+  };
+
+  // ===== Guided entry: one subject, learner by learner, down the sheet =====
+  let run = null, focused = null;
+  document.addEventListener('focusin', e => { if (e.target.matches?.('#qe-table-card input[data-subject]')) focused = e.target; });
+  const SMALL = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+  const column = subject => sheetBoxes().filter(b => b.dataset.subject === subject && !b.disabled && !b.readOnly);
+  const mark = box => { if (run?.box) run.box.style.outline = ''; if (box) { box.style.outline = '3px solid #ffb84d'; box.scrollIntoView({ block: 'center', inline: 'center' }); } };
+  const endRun = text => { mark(null); run = null; say(text); };
+  const prompt = (i, before = '') => {
+    const boxes = column(run.subject);
+    if (i >= boxes.length) return endRun(`${before}That is the last learner. Check the sheet, then submit when you are ready.`);
+    const box = boxes[Math.max(0, i)];
+    mark(box);
+    run.box = box;
+    say(`${before}${titleName(box)}, ${run.subject} score?${box.value ? ` It is now ${box.value}.` : ''}`);
+  };
+  const startRun = q => {
+    if (!/^(please |can you |lets |let's |let us )*(start|begin|continue|enter)\b/.test(q) || !/\b(entry|entering|scores|marks)\b/.test(q) || /\d|quiz|question|lesson|exercise/.test(q)) return false;
+    const boxes = sheetBoxes();
+    if (!boxes.length) { say('Open Quick Entry and choose the grade and term first.'); return true; }
+    const words = q.split(/\s+/).filter(w => w.length >= 3 && !/^(start|enter|the|for|entry|entering|scores|marks|begin|continue)$/.test(w));
+    const named = [...new Set(boxes.map(b => b.dataset.subject))].filter(x => plain(q).includes(plain(x)) || words.some(w => x.toLowerCase().split(/[^a-z]+/).some(part => part.startsWith(w.replace(/^maths$/, 'math')))));
+    const here = focused?.isConnected ? focused : null;
+    const subject = named.length === 1 ? named[0] : !words.length && here?.dataset.subject;
+    if (!subject) { say('Which subject? Say, for example, start entering English. Or click a box first.'); return true; }
+    const list = column(subject);
+    if (!list.length) { say(`${subject} is locked for you on this sheet.`); return true; }
+    pending = null;
+    mark(null);
+    run = { subject, box: null };
+    // Begin at the box you are on, otherwise at the top
+    prompt(Math.max(0, list.indexOf(here)), 'Say each score, or skip, back or stop. ');
+    return true;
+  };
+  const runStep = q => {
+    if (!run) return false;
+    const boxes = column(run.subject), i = boxes.indexOf(run.box);
+    if (/^(stop|finish|done|cancel|exit)\b/.test(q)) { endRun('Stopped. Your entries are kept as a draft.'); return true; }
+    if (i < 0) { endRun('The sheet has changed. Start entering again.'); return true; }
+    if (/^(skip|next|pass)\b/.test(q)) { prompt(i + 1); return true; }
+    if (/^(back|previous|go back|undo)\b/.test(q)) { prompt(i - 1); return true; }
+    if (/^(open|go to)\b/.test(q)) { mark(null); run = null; return false; }
+    const word = q.replace(/^(score |it is |its )/, '');
+    const value = /^(absent|a)$/.test(word) ? 'A' : /^\d+(\.\d+)?$/.test(word) ? word : SMALL.includes(word) ? String(SMALL.indexOf(word)) : null;
+    if (value === null) { say('Say a score, absent, skip, back or stop.'); return true; }
+    const max = Number(run.box.getAttribute('max')) || 100;
+    if (value !== 'A' && Number(value) > max) { say(`${value} is more than ${max}. Say the score again.`); return true; }
+    run.box.value = value;
+    run.box.dispatchEvent(new Event('input', { bubbles: true }));
+    if (run.box.value !== value) { say('The portal did not accept that. Say the score again.'); return true; }
+    prompt(i + 1, `${value === 'A' ? 'Absent' : value}. `);
+    return true;
+  };
+
+  let original = '';
   const act = q => {
+    if (runStep(q) || startRun(q) || confirmScore(q) || scoreCommand(q)) return;
+    if (RECAPTCHA_SITE_KEY && (window.kaiImage || q.split(/\s+/).length > 12)) {
+      note('Thinking…', 3000);
+      stop(); talking = true;
+      return askAI(original).then(say, e => { console.warn('AI:', e); say('I could not answer just now. Please try again.'); });
+    }
     if (choices.length) {
       const word = q.replace(/^(open |select |choose )?(the )?(number |option )?/, '').replace(/ (one|record|please)$/, '');
       const n = /^\d+$/.test(word) ? +word : NUMBERS[word];
@@ -238,10 +371,11 @@ async function askAI(q) {
     }
     const known = window.SCHOOL_FACTS.find(f => f[0].test(q));
     if (known) return say(known[1]);
+    if (!typed && !/^(who|what|when|where|why|how|which|can you|could you|define|explain|tell|give|help|please|translate|start a)\b/.test(q)) return;
     if (RECAPTCHA_SITE_KEY) {
       note('Thinking…', 3000);
       stop(); talking = true;
-      return askAI(q).then(say, e => { console.warn('AI:', e); say('I could not answer just now. Please try again.'); });
+      return askAI(original).then(say, e => { console.warn('AI:', e); say('I could not answer just now. Please try again.'); });
     }
     const topic = q.match(/^(?:what is|what are|define|explain)\s+(?:a |an |the )?(.+)/);
     if (topic && !/\b(our|my|kanyadet|teacher|learner|pupil|student|parent)\b/.test(q)) return lookUp(topic[1]);
@@ -249,32 +383,91 @@ async function askAI(q) {
   };
   const hear = raw => {
     const q = raw.toLowerCase().replace(/[,?!]|\.(?!\d)/g, '').trim().replace(/^(hey|hi|okay|ok) assist\w*\s*/, '');
+    original = raw;
     // Skip long background talk
-    if (q && (q.split(/\s+/).length <= 9 || /^(who|what|when|where|why|how|which|can|could|is|are|do|does|define|explain|tell|give|help|introduce|guide|open|please)\b/.test(q))) act(q);
+    if (q && (typed || q.split(/\s+/).length <= 9 || /^(who|what|when|where|why|how|which|can|could|is|are|do|does|define|explain|tell|give|help|introduce|guide|open|please)\b/.test(q))) act(q);
   };
   const set = value => { on = value; paint(); on ? listen() : stop(); };
-  btn.onclick = () => { if (marked) return endTour(); set(!on); if (on) say('I am listening. Just speak'); };
+  btn.onclick = () => { if (marked) return endTour(); set(!on); try { on ? localStorage.removeItem('kaiMicOff') : localStorage.setItem('kaiMicOff', '1'); } catch (e) {} if (on) say('I am listening. Just speak'); };
   document.addEventListener('visibilitychange', () => document.hidden ? stop() : listen());
   paint();
+  if (!Speech) btn.hidden = true;
 
-  // Introduce herself once per visit. Browsers only allow speech after a tap or key press.
-  const INTRO = 'Hello, I am your Kanyadet assistant. I can open portal pages, answer school questions and work out percentages. Tap the microphone to talk to me.';
-  let met = false;
-  try { met = !!sessionStorage.getItem('kaiMet'); } catch (e) {}
-  if (met) return;
-  setTimeout(() => {
-    window.notify ? window.notify(esc(INTRO) + ' <a href="#" data-kai-tour>Guide me through the portal</a>', 'info', 12000, false) : note(INTRO);
-    const speak = e => {
-      removeEventListener('pointerdown', speak, true);
-      removeEventListener('keydown', speak, true);
-      try { sessionStorage.setItem('kaiMet', '1'); } catch (err) {}
-      if (e.target !== btn && window.speechSynthesis) {
-        const u = new SpeechSynthesisUtterance(INTRO);
-        u.lang = 'en-GB';
-        speechSynthesis.speak(u);
-      }
+  // ===== Chat window: typing, photos, quizzes and lesson help =====
+  document.head.insertAdjacentHTML('beforeend', `<style>
+#kaiOpen{position:fixed;right:16px;bottom:calc(146px + env(safe-area-inset-bottom,0px));z-index:15000;width:52px;height:52px;border:0;border-radius:50%;font-size:22px;cursor:pointer;background:#0f4c81;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+#kaiBox{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:15001;width:min(410px,calc(100vw - 24px));height:min(620px,calc(100dvh - 90px));display:flex;flex-direction:column;overflow:hidden;border-radius:20px;background:#fff;color:#132238;box-shadow:0 24px 60px rgba(0,0,0,.35);font-size:14px}
+#kaiBox[hidden]{display:none}
+#kaiBox header{display:flex;gap:8px;align-items:center;padding:12px 14px;color:#fff;font-weight:800;background:linear-gradient(135deg,#0f4c81,#3f8fc5,#ffb84d)}
+#kaiBox header span{flex:1}
+#kaiBox header button{border:0;border-radius:999px;padding:6px 10px;background:rgba(255,255,255,.22);color:#fff;cursor:pointer}
+#kaiLog{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.kai-m{max-width:88%;align-self:flex-start;padding:10px 13px;border-radius:14px;background:#eef4fa;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+.kai-m.me{align-self:flex-end;background:#0f4c81;color:#fff}
+#kaiChips{display:flex;gap:6px;overflow-x:auto;padding:0 12px 8px;flex-shrink:0}
+#kaiChips button,.kai-m button{white-space:nowrap;border:1px solid #cbd9e8;border-radius:999px;padding:5px 11px;background:#fff;color:#0f4c81;cursor:pointer}
+#kaiForm{display:flex;gap:6px;padding:10px;border-top:1px solid #e3ebf3}
+#kaiForm input[type=text]{flex:1;min-width:0;border:1px solid #cbd9e8;border-radius:12px;padding:10px;font:inherit;background:#fff;color:#132238}
+#kaiForm label,#kaiForm>button{display:grid;place-items:center;border:0;border-radius:12px;padding:0 12px;background:#0f4c81;color:#fff;cursor:pointer}
+@media print{#kaiBox,#kaiOpen{display:none}}
+</style>`);
+  document.body.insertAdjacentHTML('beforeend', `<button type="button" id="kaiOpen" aria-label="Open assistant chat">💬</button>
+<div id="kaiBox" role="dialog" aria-label="Assistant chat" hidden>
+<header><span>Kanyadet Assistant</span><button type="button" id="kaiMute">🔊</button><button type="button" id="kaiNew">New</button><button type="button" id="kaiClose" aria-label="Close">×</button></header>
+<div id="kaiLog" aria-live="polite"></div><div id="kaiChips"></div>
+<form id="kaiForm"><label title="Attach a photo of study material">📷<input type="file" id="kaiFile" accept="image/*" hidden></label><input type="text" id="kaiIn" autocomplete="off" placeholder="Ask or type a command…" aria-label="Your question"><button>Send</button></form></div>`);
+  const $ = id => document.getElementById(id);
+  const toggle = open => { $('kaiBox').hidden = !open; $('kaiOpen').hidden = open; if (open) $('kaiIn').focus(); };
+  const send = text => {
+    bubble(text, true);
+    typed = true;
+    hear(text);
+    typed = false;
+  };
+  $('kaiOpen').onclick = () => toggle(true);
+  $('kaiClose').onclick = () => toggle(false);
+  $('kaiNew').onclick = () => { kaiChat = null; window.kaiImage = null; $('kaiLog').textContent = ''; speechSynthesis?.cancel(); };
+  $('kaiMute').onclick = () => { muted = !muted; if (muted) speechSynthesis?.cancel(); $('kaiMute').textContent = muted ? '🔇' : '🔊'; };
+  $('kaiForm').onsubmit = e => { e.preventDefault(); const text = $('kaiIn').value.trim(); $('kaiIn').value = ''; if (text) send(text); };
+  $('kaiFile').onchange = e => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 4e6) return bubble('That photo is too large. Use one under 4 MB.');
+    const reader = new FileReader();
+    reader.onload = () => {
+      window.kaiImage = { inlineData: { mimeType: file.type, data: reader.result.split(',')[1] } };
+      bubble('Photo attached. Type your question about it. Do not send photos showing learners or their names.');
     };
-    addEventListener('pointerdown', speak, true);
-    addEventListener('keydown', speak, true);
-  }, 2500);
+    reader.readAsDataURL(file);
+  };
+  [['Portal tour', 'guide me through the portal'], ['Revision quiz', 'Start a revision quiz. Ask me the grade and subject, then ask one question at a time and mark my answers.'],
+   ['Lesson plan', 'Help me draft a CBC lesson plan. Ask me for the grade, learning area and strand.'], ['Exercises', 'Create practice exercises with answers. Ask me the grade and topic.'],
+   ['Report comments', 'Write sample teacher remarks for a learner at each of the four CBC performance levels.'], ['Kiswahili', 'Tafadhali zungumza nami kwa Kiswahili.']]
+    .forEach(([label, text]) => $('kaiChips').appendChild(Object.assign(document.createElement('button'), { type: 'button', textContent: label, onclick: () => send(text) })));
+  bubble('Hello! Type or tap the microphone. I can guide you, open sections, find learners, quiz you and draft lesson material. In Quick Entry, try: start entering English.');
+
+  // Greets whoever is signed in to the portal and turns the microphone on.
+  // She knows the person from their sign-in, not from the sound of their voice.
+  let greeted = '';
+  const read = (store, key) => { try { return window[store].getItem(key); } catch (e) { return null; } };
+  const greet = name => {
+    const hour = new Date().getHours();
+    const part = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+    const wantsMic = Speech && !read('localStorage', 'kaiMicOff');
+    const text = `${part}, ${name}. I am your Kanyadet assistant.${wantsMic ? ' Allow the microphone, then just speak.' : ''}`;
+    // The microphone starts after the greeting, so she does not hear herself
+    const start = () => { if (wantsMic && greeted) set(true); };
+    if (navigator.userActivation?.hasBeenActive !== false) return say(text, start);
+    note(text, 9000);
+    start();
+    addEventListener('pointerdown', e => { if (e.target !== btn) say(text); }, { once: true, capture: true });
+  };
+  setInterval(() => {
+    const name = window._currentUser?.name || '';
+    if (name === greeted) return;
+    greeted = name;
+    if (name) greet(name);
+    else set(false); // signed out: stop listening
+  }, 1500);
 })();
