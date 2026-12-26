@@ -165,22 +165,50 @@ async function askAI(q) {
   document.addEventListener('click', e => { if (e.target.closest('[data-kai-tour]')) { e.preventDefault(); startTour(); } });
 
   // Learner questions are answered by the portal's own search, so its access rules apply.
-  // Names and marks are shown on screen only: never spoken, and never sent to Gemini or Wikipedia.
+  // A chosen record is read aloud; it is never sent to Gemini or Wikipedia.
   const LEARNER = /^(?:please |can you )*(?:find|search(?: for)?|look up|(?:what (?:is|are) |show(?: me)? |give me )?(?:the )?(?:marks|results?|details|information|info) (?:for|of|about|on)|(?:student|learner|pupil)(?: named| called)?|who is(?! the | a | an | your ))\s+(.+)/;
+  let choices = [];
+  const NUMBERS = { one: 1, won: 1, first: 1, two: 2, to: 2, too: 2, second: 2, three: 3, third: 3, four: 4, for: 4, fourth: 4, five: 5, fifth: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+  const LEVELS = { EE: 'exceeding expectations', ME: 'meeting expectations', AE: 'approaching expectations', BE: 'below expectations' };
+  const openChoice = item => {
+    const [, info, avg, level] = item.children;
+    const [name, details] = [...info.children].map(c => c.textContent.trim());
+    const band = level?.textContent.trim() || '';
+    choices = [];
+    item.click();
+    say(`${name}. ${details.replace(/·/g, ',')}. Average ${avg.textContent.trim()}. ${LEVELS[band.slice(0, 2)] || band}.`);
+  };
   const findLearner = name => {
+    choices = [];
     if (!window.openSmartSearch) return say('Please sign in first.');
     window.openSmartSearch();
     const box = document.getElementById('smart-search-input'), modal = document.getElementById('search-modal');
     if (!box || !modal?.classList.contains('on')) return say('Learner search is not available on this account.');
     box.value = name.replace(/(’|')s\b/g, '').replace(/^(student|learner|pupil) /, '').trim();
     window.runSmartSearch(box.value);
-    const found = document.querySelectorAll('#search-results .search-result-item').length;
-    say(!found ? 'I found no learner by that name. Check the spelling in the search box.'
-      : found === 1 ? 'I found one record. The details are on your screen.'
-      : 'I found several records. Tap the right one on your screen.');
+    const found = [...document.querySelectorAll('#search-results .search-result-item')];
+    if (!found.length) return say('I found no learner by that name. Check the spelling in the search box.');
+    if (found.length === 1) return openChoice(found[0]);
+    choices = found;
+    found.forEach((item, i) => {
+      const badge = Object.assign(document.createElement('b'), { textContent: i + 1 });
+      badge.style.cssText = 'flex-shrink:0;width:24px;height:24px;border-radius:50%;background:#ffb84d;color:#132238;display:grid;place-items:center';
+      // Added last and moved to the front by order, so the reading positions stay the same
+      badge.style.order = '-1';
+      item.appendChild(badge);
+    });
+    say(`I found ${found.length} records. Say the number of the one you want.`);
   };
 
   const act = q => {
+    if (choices.length) {
+      const word = q.replace(/^(open |select |choose )?(the )?(number |option )?/, '').replace(/ (one|record|please)$/, '');
+      const n = /^\d+$/.test(word) ? +word : NUMBERS[word];
+      // Ignore the list once the search window has been closed
+      if (!document.getElementById('search-modal')?.classList.contains('on') || !choices[0].isConnected) choices = [];
+      else if (/^(cancel|stop)\b/.test(q)) { choices = []; window.closeSmartSearch?.(); return say('Cancelled'); }
+      else if (n) return choices[n - 1] ? openChoice(choices[n - 1]) : say(`Say a number from 1 to ${choices.length}`);
+    }
     const learner = q.match(LEARNER);
     if (learner) return findLearner(learner[1]);
     if (/(guide me|tour|walk me through|show me around|how.*use.*portal)/.test(q)) return startTour();
