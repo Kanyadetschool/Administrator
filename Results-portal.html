@@ -22261,7 +22261,7 @@ async function ccAutoSweep(manual){
   if(_ccSweeping||!_ccAdv()||typeof firestoreDb==='undefined'||!firestoreDb||!db) return; _ccSweeping=true;
   try{
     var F=window._fb, now=Date.now(), acts=0;
-    try{ if(typeof window.pvListen==='function') window.pvListen(); }catch(e){}
+    try{ if(typeof window.pvListen==='function') window.pvListen(); }catch(e){} try{ if(typeof window.crListen==='function') window.crListen(); }catch(e){} try{ if(typeof window.ibListen==='function') window.ibListen(); }catch(e){}
     await _ccAutoUpdate(async function(d){
       var keep=[];
       for(var i=0;i<d.locks.length;i++){ var l=d.locks[i];
@@ -40705,8 +40705,52 @@ return { ENROLLMENT_NODE, enrollmentAssessmentNo, enrollmentKey, enrollmentMatch
     }catch(e){ status('❌ '+e.message); notify('Re-issue failed: '+_hx(e.message),'error',8000); }
   };
 
+  /* ── Inbox alerts: a toast + sound for every kind of incoming request an admin must act on ── */
+  var _ibSeen={};
+  function _ibNote(name,pend,msgFn,first){
+    var seen=_ibSeen[name]; 
+    if(!seen){ _ibSeen[name]={}; Object.keys(pend).forEach(function(k){ _ibSeen[name][k]=1; }); var n=Object.keys(pend).length;
+      if(n) notify('📥 <b>'+n+' '+_hx(first)+'</b> waiting for you.','warn',12000); return; }
+    Object.keys(pend).forEach(function(k){ if(seen[k]) return; seen[k]=1; try{ notify(msgFn(pend[k],k),'warn',20000); }catch(e){}
+      try{ if(window.Notification&&Notification.permission==='granted') new Notification('School portal',{body:String(msgFn(pend[k],k)).replace(/<[^>]+>/g,' ')}); }catch(e){} });
+  }
+  function _ibRt(name,path,pendFn,msgFn,first){
+    var F=fb(); try{ F.onValue(F.ref(db,path),function(sn){ _ibNote(name,pendFn(sn.val()||{}),msgFn,first); },function(){}); }catch(e){}
+  }
+  var _ibL=false;
+  window.ibListen=function(){
+    var F=fb(); if(_ibL||!F||!_ccAdv()||!db) return; _ibL=true;
+    var nest=function(st){ return function(v){ var o={}; Object.keys(v).forEach(function(u){ var c=v[u]||{}; Object.keys(c).forEach(function(k){ var r=c[k]; if(r&&typeof r==='object'&&(!st||r.status===st)) o[u+'/'+k]=r; }); }); return o; }; };
+    _ibRt('contact','contactSubmissions',nest('pending'),function(r){ return '📞 <b>Parent contact update</b><br>'+_hx(r.childName||r.asm||'A parent')+' submitted new contact details to review.'; },'parent contact update(s)');
+    _ibRt('enrol','enrollmentSubmissions',nest('pending'),function(r){ return '📝 <b>Parent profile update</b><br>'+_hx(r.parentName||'A parent')+' sent changes for '+_hx(r.childName||r.asm||'a learner')+'. Review in Enrollment.'; },'parent profile update(s)');
+    _ibRt('admission','admissionRequests',function(v){ var o={}; Object.keys(v).forEach(function(k){ if(v[k]&&v[k].status==='pending') o[k]=v[k]; }); return o; },function(r){ return '🎓 <b>New admission request</b><br>'+_hx(r.childName||'A child')+' · guardian '+_hx(r.guardianName||'')+' '+_hx(r.phone||''); },'admission request(s)');
+    _ibRt('plink','parentLinkRequests',function(v){ return v; },function(r,k){ return '👪 <b>A parent linked a child</b><br>It is being verified now (needs this portal open).'; },'parent link request(s)');
+    try{ var firstSnap=true, pend0={};
+      F.onSnapshot(F.collection(firestoreDb,'authorizedParents'),function(sn){
+        var pend={}; sn.forEach(function(d){ var o=d.data()||{}; if(o.status==='pending') pend[d.id]=o; });
+        _ibNote('parents',pend,function(o,k){ return '🧑‍🧑‍🧒 <b>New parent waiting for approval</b><br>'+_hx(o.name||k)+' ('+_hx(k)+')'+(o.childName?' · child: '+_hx(o.childName):''); },'parent(s) awaiting approval');
+      },function(){});
+    }catch(e){}
+  };
   /* ── Lost-code requests (queued by learners; staff verify identity, then issue by hand) ── */
   var _reqs={};
+  /* Live alert: toast + sound the moment a learner asks for a new code (Advanced Admin, portal open) */
+  var _crL=false, _crSeen=null;
+  window.crListen=function(){
+    var F=fb(); if(_crL||!F||!_ccAdv()||!db) return; _crL=true;
+    try{ F.onValue(F.ref(db,'codeRequests'),function(sn){
+      var v=sn.val()||{}, ks=Object.keys(v), cnt=document.getElementById('sp-req-count');
+      if(cnt) cnt.textContent=ks.length?ks.length+' pending':'';
+      if(_crSeen===null){ _crSeen={}; ks.forEach(function(k){ _crSeen[k]=1; });
+        if(ks.length) notify('🔑 <b>'+ks.length+' learner'+(ks.length===1?'':'s')+' waiting for a new code.</b><br>Settings → Student portal → Lost-code requests.','warn',15000);
+        return; }
+      ks.forEach(function(k){ if(_crSeen[k]) return; _crSeen[k]=1; var q=v[k]||{}, who='';
+        try{ var l=collect().filter(function(x){ return key(x.asm)===k; })[0]; who=l?(l.name+' · '+l.grade):''; }catch(e){}
+        notify('🔑 <b>New lost-code request</b><br>'+_hx(who||q.enteredName||q.asm||'A learner')+' ('+_hx(q.asm||'')+') needs a new student-portal code. Verify who they are before issuing.','warn',20000);
+        try{ if(window.Notification&&Notification.permission==='granted') new Notification('Lost-code request',{body:(who||q.enteredName||q.asm||'A learner')+' needs a new code'}); }catch(e){}
+        try{ var rg=document.getElementById('sp-req-grp'); if(rg) rg.open=true; if(typeof spRequests==='function') spRequests(); }catch(e){} });
+    },function(){ _crL=false; }); }catch(e){ _crL=false; }
+  };
   function nm(v){ return String(v||'').toLowerCase().replace(/[^a-z\s]/g,' ').split(/\s+/).filter(function(t){ return t.length>1; }); }
   function nameMatch(entered, registered){ var e=nm(entered), r=nm(registered); return e.length>0 && e.every(function(t){ return r.indexOf(t)>=0; }); }
   window.spRequests=async function(){
