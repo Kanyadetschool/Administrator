@@ -38,25 +38,44 @@ const CSS = `
 .gr-name:hover,.gr-name:focus-visible{background:var(--sun);color:#1f3142}
 .gr-info{min-width:0;overflow-wrap:anywhere}.gr-info small{display:block;margin-top:3px;font-weight:400;font-size:11px;opacity:.75}
 .gr [data-list]>p{text-align:center;padding-top:20px}
-.gr-dlg{position:fixed;inset:0;margin:auto;width:min(900px,96vw);height:fit-content;min-height:min(600px,66vw);max-height:94vh;overflow:auto;padding:0;border:0;border-radius:8px;background:#fff;color:#14306b;box-shadow:0 34px 80px rgba(0,0,0,.55);font-family:Poppins,Montserrat,system-ui,sans-serif}
-.gr-dlg::backdrop{background:rgba(10,16,30,.72);backdrop-filter:blur(4px)}
-.gr-art{position:absolute;width:31%;pointer-events:none}
-.gr-art.tl{top:0;left:0}.gr-art.br{right:0;bottom:0;transform:rotate(180deg)}
-.gr-body{position:relative;z-index:1;width:min(500px,64%);margin:0 auto;padding:44px 0 30px;text-align:center}
+.gr-dlg{position:fixed;inset:0;margin:auto;width:min(960px,96vw);height:min(660px,94vh);max-height:94vh;overflow:hidden;padding:0;border:0;border-radius:20px;background:#f6f7fb;color:#14306b;box-shadow:0 40px 90px rgba(0,0,0,.6);font-family:Poppins,Montserrat,system-ui,sans-serif}
+.gr-dlg[open]{display:grid;grid-template-columns:310px 1fr}
+.gr-dlg::backdrop{background:rgba(10,16,30,.72);backdrop-filter:blur(6px)}
+.gr-side{position:relative;overflow:auto;padding:38px 24px 24px;text-align:center;color:#fff;background:linear-gradient(165deg,#1d3f86,#0e1f49 70%)}
+.gr-art{position:absolute;top:0;left:0;width:55%;opacity:.55;pointer-events:none}
+.gr-side>:not(.gr-art){position:relative}
 .gr-dots{display:flex;justify-content:center;gap:6px}
-.gr-dots i{width:9px;height:9px;border-radius:50%;background:#f5a623}
-.gr-dlg h4{margin:14px 0 2px;font-size:clamp(24px,4vw,38px);line-height:1.15;color:#14306b;overflow-wrap:anywhere}
-.gr-sub{margin:0;letter-spacing:.3em;text-transform:uppercase;font-size:12px;color:#5b6783}
-.gr-dlg dl{display:flex;flex-wrap:wrap;justify-content:center;gap:12px 30px;margin:22px 0}
-.gr-dlg dt{font-size:11px;color:#7a849c}
-.gr-dlg dd{margin:2px 0 0;font-weight:600;font-size:15px}
-.gr-dlg h5{margin:0 0 8px;font-size:13px;border-bottom:3px solid #f5a623;display:inline-block;padding-bottom:4px}
-.gr-dlg table{width:100%;border-collapse:collapse;font-size:13px}
-.gr-dlg td{padding:6px 2px;border-bottom:1px solid #e4e7ee;text-align:left}
-.gr-dlg td+td{text-align:right;font-weight:600}
-.gr-moe{display:inline-block;text-decoration:none}
-.gr-close{margin-top:18px;padding:10px 38px;border:0;border-radius:99px;background:#14306b;color:#fff;font:inherit;cursor:pointer}
-@media(max-width:640px){.gr-art{width:44%}.gr-body{width:86%;padding:100px 0 110px}}
+.gr-dots i{width:8px;height:8px;border-radius:50%;background:#f5a623}
+.gr-dlg h4{margin:16px 0 4px;font-size:23px;line-height:1.2;color:#fff;overflow-wrap:anywhere}
+.gr-sub{margin:0;color:#ffc53d;letter-spacing:.28em;text-transform:uppercase;font-size:11px}
+.gr-dlg dl{margin:22px 0 0;text-align:left}
+.gr-dlg dl div{padding:9px 14px;margin-top:8px;border-radius:12px;background:rgba(255,255,255,.1)}
+.gr-dlg dt{font-size:10px;letter-spacing:.1em;text-transform:uppercase;opacity:.65}
+.gr-dlg dd{margin:2px 0 0;font-weight:600;font-size:14px;overflow-wrap:anywhere}
+.gr-main{overflow:auto;padding:22px 26px}
+.gr-main form{display:flex;justify-content:flex-end;margin:0 0 6px}
+.gr-x{width:34px;height:34px;border:0;border-radius:50%;background:#fff;color:#14306b;font-size:20px;cursor:pointer;box-shadow:0 2px 8px rgba(20,48,107,.18)}
+.gr-placed{position:relative;padding:18px 20px;margin-bottom:18px;border-radius:16px;color:#3b2200;background:linear-gradient(120deg,#ffc53d,#f28c0f);box-shadow:0 12px 24px rgba(242,140,15,.3)}
+.gr-placed small{display:block;font-size:10px;letter-spacing:.14em;text-transform:uppercase}
+.gr-placed strong{display:block;font-size:26px;line-height:1.25}
+.gr-placed span{display:inline-block;margin-top:6px;padding:2px 12px;border-radius:99px;background:#14306b;color:#fff;font-size:12px;font-weight:600}
+.gr-placed p{margin:8px 0 0;font-size:13px}
+.gr-dlg h5{margin:0 0 10px;font-size:13px;letter-spacing:.06em;text-transform:uppercase}
+.gr-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:14px}
+.gr-stats div{padding:12px;border-radius:14px;background:#fff;text-align:center;box-shadow:0 4px 14px rgba(20,48,107,.08)}
+.gr-stats b{display:block;font-size:28px;line-height:1.1}
+.gr-stats span{font-size:11px;color:#7a849c}
+.gr-subjects{list-style:none;margin:0 0 18px;padding:6px 14px;border-radius:14px;background:#fff;box-shadow:0 4px 14px rgba(20,48,107,.08)}
+.gr-subjects li{display:grid;grid-template-columns:minmax(0,1.3fr) 1fr 40px 22px;align-items:center;gap:10px;padding:8px 0;font-size:12px}
+.gr-subjects li+li{border-top:1px solid #eceff5}
+.gr-subjects i{height:8px;border-radius:9px;background:linear-gradient(90deg,#2f7fc1,#7ec3ee) left/var(--w) 100% no-repeat #e9edf5}
+.gr-subjects em{font-style:normal;font-weight:600;color:#c56a00}
+.gr-subjects b{text-align:right}
+.gr-moe{display:block;padding:12px;border-radius:99px;background:#14306b;color:#fff;text-align:center;text-decoration:none;font-weight:600;font-size:13px}
+.gr-note{margin:8px 0 0;font-size:12px;color:#5b6783;text-align:center}
+@media(prefers-reduced-motion:no-preference){.gr-dlg[open] .gr-subjects i{animation:grBar .9s .35s both}}
+@keyframes grBar{from{background-size:0 100%}}
+@media(max-width:700px){.gr-dlg{height:fit-content}.gr-dlg[open]{display:block;overflow:auto}.gr-side,.gr-main{overflow:visible}.gr-main{padding:16px}.gr-subjects li{grid-template-columns:minmax(0,1.4fr) .8fr 34px 18px;gap:7px}}
 @media(max-width:640px){.gr-wave{width:70%;opacity:.45}.gr-sprig{width:120px}.gr [data-list]{padding:0 14px 20px}}`;
 
 const leaf = (x, y, a, c) => `<path transform="translate(${x} ${y}) rotate(${a})" fill="${c}" d="M0 0Q22-17 52 0Q22 17 0 0Z"/>`;
@@ -80,25 +99,27 @@ const corner = cls => `<svg class="gr-art ${cls}" viewBox="0 0 200 200" aria-hid
 <path d="M0 66A44 44 0 0 1 44 110H0Z" fill="url(#o${cls})"/><circle cx="4" cy="132" r="25" stroke="url(#b${cls})" stroke-width="10"/>
 <circle cx="132" cy="30" r="11" fill="url(#o${cls})"/></g></svg>`;
 
-const record = r => `${corner('tl')}${corner('br')}<div class="gr-body">
-<div class="gr-dots"><i></i><i></i><i></i></div><div class="gr-av">${esc(initials(r))}</div><h4>${esc(nameOf(r))}</h4><p class="gr-sub">Class of ${esc(r.graduatedYear)}</p>
-<dl>${[['Graduated from', r.promotedFrom], ['Assessment No', r['Assessment No']], ['ULI', r.ULI]]
-  .map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v || 'Not recorded')}</dd></div>`).join('')}</dl>
-<h5>National results</h5><div data-exams><p>Loading…</p></div>
-<a class="gr-close gr-moe" href="https://selection-placement.kemis.go.ke/learners" target="_blank" rel="noopener">Copy number and open Learner Portal</a>
-<p>Centre code: <strong data-centre></strong></p>
-<p data-copied role="status"></p>
-<form method="dialog"><button class="gr-close">Close</button></form></div>`;
+const record = r => `<div class="gr-side gr-body">${corner('tl')}
+<div class="gr-dots"><i></i><i></i><i></i></div><div class="gr-av">${esc(initials(r))}</div><h4>${esc(nameOf(r))}</h4>
+<p class="gr-sub">Class of ${esc(r.graduatedYear)}</p>
+<dl>${[['Assessment No', r['Assessment No']], ['ULI', r.ULI], ['Graduated from', r.promotedFrom]]
+  .map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v || 'Not recorded')}</dd></div>`).join('')}</dl></div>
+<div class="gr-main gr-body"><form method="dialog"><button class="gr-x" aria-label="Close">×</button></form>
+<div data-exams></div>
+<a class="gr-moe" href="https://selection-placement.kemis.go.ke/learners" target="_blank" rel="noopener">Copy number and open Learner Portal</a>
+<p class="gr-note">Centre code: <strong data-centre></strong> <span data-copied role="status"></span></p></div>`;
 
 const nameKey = v => String(v || '').toUpperCase().split(/[^A-Z]+/).filter(Boolean).sort().join(' ');
 
 // National results saved by Kjsea-Results.html: 2025 sits in the old node, later years in their own.
 async function loadExams({ db, ref, get }){
   const read = async p => (await get(ref(db, p))).val() || {};
-  const years = Object.keys(await read('adminPortal/assessmentYears'));
-  const sources = [['2025', 'adminPortal/assessments'], ...years.map(y => [y, `adminPortal/assessmentsByYear/${y}`])];
+  const [years, legacy, byYear] = await Promise.all(['adminPortal/assessmentYears', 'adminPortal/assessments', 'adminPortal/assessmentsByYear'].map(read));
+  const nodes = { 'adminPortal/assessments': legacy };
+  Object.keys(years).forEach(y => { nodes[`adminPortal/assessmentsByYear/${y}`] = byYear[y] || {}; });
+  const sources = [['2025', 'adminPortal/assessments'], ...Object.keys(years).map(y => [y, `adminPortal/assessmentsByYear/${y}`])];
   const lists = await Promise.all(sources.map(async ([year, path]) =>
-    Object.values(await read(path)).filter(x => x && typeof x === 'object').map(x => ({ ...x, examYear: x.examYear || year }))));
+    Object.values(nodes[path]).filter(x => x && typeof x === 'object').map(x => ({ ...x, examYear: x.examYear || year }))));
   return lists.flat();
 }
 
@@ -122,40 +143,68 @@ function graduatesFrom(root, exams){
     const known = byNo || (named.length === 1 ? named[0] : {});
     years.add(year);
     sat.set(`${year}|${no(x.assessmentNumber) || nameKey(x.fullName)}`, { ...known, 'Official Student Name': known['Official Student Name'] || x.fullName,
-      'Assessment No': known['Assessment No'] || x.assessmentNumber, graduatedYear: year, promotedFrom: 'Grade 9',
-      _points: Number(x.totalPoints) || Object.values(x.subjects).reduce((sum, v) => sum + (Number(v.points) || 0), 0) });
+      'Assessment No': known['Assessment No'] || x.assessmentNumber, graduatedYear: year, promotedFrom: 'Grade 9' });
   });
   const grads = [...sat.values()];
   rows.forEach(r => {
     const earlier = Array.isArray(r.previousGraduatedYears) ? r.previousGraduatedYears.map(Number) : [];
     new Set([graduationYear(r), ...earlier]).forEach(y => { if(y > 0 && !years.has(y)) grads.push({ ...r, graduatedYear: y }); });
   });
-  // Latest year first, then highest points to lowest. Equal points share a position.
-  grads.sort((a, b) => b.graduatedYear - a.graduatedYear || (b._points ?? -1) - (a._points ?? -1) || nameOf(a).localeCompare(nameOf(b)));
-  let year, place, position, points;
-  grads.forEach(r => {
-    if(r.graduatedYear !== year){ year = r.graduatedYear; place = 0; points = undefined; }
-    place++;
-    if(r._points !== points){ position = place; points = r._points; }
-    r._position = r._points === undefined ? 0 : position;
-  });
+  // Latest year first, then by name: CBE does not rank learners.
+  grads.sort((a, b) => b.graduatedYear - a.graduatedYear || nameOf(a).localeCompare(nameOf(b)));
   return grads;
 }
 
-export async function renderGraduates(box, root, { db, ref, get, photo }){
-  if(!root){
-    box.innerHTML = '<p>Loading learner records…</p>';
-    return;
+// Last good copy, so the page opens at once while fresh data loads. Cleared on sign-out.
+const CACHE_KEY = 'kn_graduates_v2';
+let cache;
+
+export function clearGraduatesCache(){
+  cache = null;
+  try{ localStorage.removeItem(CACHE_KEY); }catch(e){}
+}
+
+// Keep only what the page shows: no guardian or contact details are stored on the device.
+const slim = r => ({ 'Official Student Name': nameOf(r), 'Assessment No': r['Assessment No'] || '', graduatedYear: r.graduatedYear,
+  promotedFrom: r.promotedFrom || r.Grade || '', ULI: r.ULI || '', _repeating: learnerStatus(r) === 'active' });
+
+export async function renderGraduates(box, root, deps){
+  const { db, ref, get } = deps;
+  if(cache === undefined){
+    try{ cache = JSON.parse(localStorage.getItem(CACHE_KEY)); }catch(e){ cache = null; }
   }
+  // Repaint only when something changed, so an open record or a search is not reset for nothing.
+  const show = data => {
+    const sig = JSON.stringify(data);
+    if(box.dataset.sig === sig) return;
+    box.dataset.sig = sig;
+    paint(box, data, deps);
+  };
+  if(cache) show(cache);
+  else if(!box.firstElementChild) box.innerHTML = '<p>Loading graduates…</p>';
+  if(!root && cache) return; // the saved copy is already showing
+
   const run = box.dataset.run = String(Math.random());
-  if(!box.firstElementChild) box.innerHTML = '<p>Loading graduates…</p>';
-  let exams = [], examsFailed = false;
-  try{ exams = await loadExams({ db, ref, get }); }
-  catch(e){ examsFailed = true; console.warn('National results read failed', e); }
-  // Pasted on the KJSEA admin page.
-  const placements = await get(ref(db, 'adminPortal/placements')).then(v => v.val() || {}).catch(() => ({}));
+  let examsFailed = false;
+  const [exams, placements] = await Promise.all([
+    loadExams({ db, ref, get }).catch(e => { examsFailed = true; console.warn('National results read failed', e); return []; }),
+    get(ref(db, 'adminPortal/placements')).then(v => v.val() || {}).catch(() => cache?.placements || {})
+  ]);
   if(box.dataset.run !== run) return; // a newer render has taken over
-  const grads = graduatesFrom(root, exams);
+  if(examsFailed && cache) return; // keep the last good copy
+
+  const data = { grads: graduatesFrom(root || {}, exams).map(slim), placements, examsFailed,
+    exams: exams.map(({ examYear, fullName, assessmentNumber, totalPoints, centreCode, subjects, pathways }) =>
+      ({ examYear, fullName, assessmentNumber, totalPoints, centreCode, subjects, pathways })) };
+  if(!root && !data.grads.length) return; // wait for the registry before saying there are none
+  if(root && !examsFailed){
+    cache = data;
+    try{ localStorage.setItem(CACHE_KEY, JSON.stringify(data)); }catch(e){} // full or blocked storage: memory copy still works
+  }
+  show(data);
+}
+
+function paint(box, { grads, exams, placements, examsFailed }, { db, ref, get, photo }){
   if(!grads.length){
     box.innerHTML = examsFailed
       ? '<p>Could not read national results, and the registry has no graduates yet. Check your access, then reopen this page.</p>'
@@ -190,9 +239,9 @@ export async function renderGraduates(box, root, { db, ref, get, photo }){
     list.innerHTML = years.map(y => {
       const group = shown.filter(r => Number(r.graduatedYear) === y);
       if(!group.length) return '';
-      const repeating = group.filter(r => learnerStatus(r) === 'active').length;
+      const repeating = group.filter(r => r._repeating).length;
       return `<section class="gr-year"><h3>${y}<small>${group.length} graduate${group.length === 1 ? '' : 's'}${repeating ? `, ${repeating} repeating` : ''}</small></h3><div class="gr-roll">${
-        group.map(r => `<button type="button" class="gr-name" data-i="${grads.indexOf(r)}"><span class="gr-av" data-photo="${grads.indexOf(r)}">${esc(initials(r))}</span><span class="gr-info">${esc(nameOf(r))}<small>${r._position ? `Position ${r._position}, ${r._points} points<br>` : ''}${esc(r['Assessment No'])}</small></span></button>`).join('')}</div></section>`;
+        group.map(r => `<button type="button" class="gr-name" data-i="${grads.indexOf(r)}"><span class="gr-av" data-photo="${grads.indexOf(r)}">${esc(initials(r))}</span><span class="gr-info">${esc(nameOf(r))}<small>${esc(r['Assessment No'])}</small></span></button>`).join('')}</div></section>`;
     }).join('') || '<p>No graduate matches that search.</p>';
     seen.disconnect();
     list.querySelectorAll('[data-photo]').forEach(el => seen.observe(el));
@@ -205,9 +254,13 @@ export async function renderGraduates(box, root, { db, ref, get, photo }){
     dlg.innerHTML = record(r);
     fill(dlg.querySelector('.gr-av'), r);
     const mine = exams.filter(x => (no(x.assessmentNumber) && no(x.assessmentNumber) === no(r['Assessment No'])) || nameKey(x.fullName) === nameKey(nameOf(r)));
-    dlg.querySelector('[data-exams]').innerHTML = mine.map(x => `<p>${esc(x.examYear)} national assessment: ${esc(x.totalPoints ?? '—')} points</p><table>${
-      Object.values(x.subjects || {}).map(v => `<tr><td>${esc(v.name || v.code)}</td><td>${esc(v.performanceLevel)} (${esc(v.points ?? '—')})</td></tr>`).join('')}</table>`).join('')
-      || `<p>${examsFailed ? 'Could not read national results. Check your access, then reopen this page.' : 'No national results found for this learner.'}</p>`;
+    // Points are on an 8 point scale per subject.
+    dlg.querySelector('[data-exams]').innerHTML = mine.map(x => {
+      const subjects = Object.values(x.subjects || {});
+      const top = Math.max(8, ...subjects.map(v => Number(v.points) || 0));
+      return `<h5>${esc(x.examYear)} national assessment</h5>${Object.keys(x.pathways || {}).length ? `<div class="gr-stats">${Object.entries(x.pathways).map(([k, v]) => `<div><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join('')}</div>` : ''}
+        <ul class="gr-subjects">${subjects.map(v => `<li><span>${esc(v.name || v.code)}</span><i style="--w:${Math.min(100, (Number(v.points) || 0) / top * 100)}%"></i><em>${esc(v.performanceLevel)}</em><b>${esc(v.points ?? '—')}</b></li>`).join('')}</ul>`;
+    }).join('') || `<p>${examsFailed ? 'Could not read national results. Check your access, then reopen this page.' : 'No national results found for this learner.'}</p>`;
     // The portal needs its own sign-in, so hand over the KNEC number on the clipboard.
     const knec = mine[0]?.assessmentNumber || r['Assessment No'] || '';
     dlg.querySelector('.gr-moe').addEventListener('click', () => {
@@ -222,13 +275,13 @@ export async function renderGraduates(box, root, { db, ref, get, photo }){
     dlg.querySelector('.gr-moe').href += `#kk=${encodeURIComponent(knec)},${encodeURIComponent(centre)}`;
     const placed = placements[String(knec).replace(/[.#$\[\]\/\s]/g, '').toUpperCase()];
     if(placed) dlg.querySelector('[data-exams]').insertAdjacentHTML('beforebegin',
-      `<p><strong>Placed at ${esc(placed.school)}</strong> (Grade 10, ${esc(placed.year)})<br>${esc(placed.pathway)} pathway: ${esc(placed.subjects)}</p>`);
+      `<div class="gr-placed"><small>Senior school placement, Grade 10 ${esc(placed.year)}</small><strong>${esc(placed.school)}</strong><span>${esc(placed.pathway)}</span><p>${esc(placed.subjects)}</p></div>`);
     dlg.showModal();
   });
 
   dl.addEventListener('click', () => {
     const cell = v => `"${String(v ?? '').replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
-    const csv = [['Year', 'Position', 'Name', 'Assessment No', 'Points'], ...shown.map(r => [r.graduatedYear, r._position || '', nameOf(r), r['Assessment No'], r._points ?? ''])]
+    const csv = [['Year', 'Name', 'Assessment No'], ...shown.map(r => [r.graduatedYear, nameOf(r), r['Assessment No']])]
       .map(row => row.map(cell).join(',')).join('\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));

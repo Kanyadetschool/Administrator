@@ -9,9 +9,9 @@ const rise = (el, delay, y = 18) => play(el, [{ opacity: 0, transform: `translat
 const pop = (el, delay) => play(el, [{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'scale(1)' }], 500, delay, 'cubic-bezier(.3,1.6,.5,1)');
 
 function cascade(box){
-  box.querySelectorAll('.gr-year h3').forEach((h, i) => rise(h, 250 + i * 120));
+  box.querySelectorAll('.gr-year h3').forEach((h, i) => rise(h, i * 40));
   // Only the first screenful is staggered, so long lists never feel slow.
-  [...box.querySelectorAll('.gr-name')].slice(0, 40).forEach((c, i) => rise(c, 300 + i * 35));
+  [...box.querySelectorAll('.gr-name')].slice(0, 12).forEach((c, i) => rise(c, i * 20));
 }
 
 export function animateGraduates(box){
