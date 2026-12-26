@@ -5974,7 +5974,20 @@ setInterval(function(){ if(!document.hidden) _rotateAuthTip(); }, 5000);
               <p style="font-size:12px;color:var(--text2);margin:0 0 8px">Publishing copies each learner’s term records to a private page that only their code can open. Press <b>Publish</b> whenever results change; new learners get a code automatically and existing codes never change.</p>
               <div class="setting-row" style="gap:8px;flex-wrap:wrap;align-items:center"><label for="sp-who" style="font-size:12px;color:var(--text2)">Who</label><select class="cc-in" id="sp-who" style="width:auto" onchange="spCount()"><option value="current">Current learners</option><option value="alumni">Alumni (graduates)</option><option value="left">Left / transferred</option><option value="all">Everyone</option></select><label for="sp-grade" style="font-size:12px;color:var(--text2)">Grade</label><select class="cc-in" id="sp-grade" style="width:auto" onchange="spCount()"></select><span id="sp-count" style="font-size:12px;color:var(--text2)"></span></div>
               <p id="sp-status" style="font-size:12px;color:var(--text2);margin:8px 0;min-height:18px"></p>
-              <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-blue btn-sm" id="sp-publish-btn" onclick="spPublish()">🚀 Publish results</button><button class="btn btn-blue btn-sm" onclick="spPdf()">📥 Download slips (PDF)</button><button class="btn btn-outline btn-sm" onclick="spSlips()">🖨️ Print code slips</button><button class="btn btn-outline btn-sm" onclick="spCsv()">📄 Download codes (CSV)</button><button class="btn btn-red btn-sm" onclick="spUnpublishAll()">⛔ Take everything down</button></div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-blue btn-sm" id="sp-publish-btn" onclick="spPublish()">🚀 Publish results</button><button class="btn btn-blue btn-sm" onclick="spPdf()">📥 Download slips (PDF)</button><button class="btn btn-outline btn-sm" onclick="spSlips()">🖨️ Print code slips</button><button class="btn btn-outline btn-sm" onclick="spViewCodes()">👁 View codes</button><button class="btn btn-outline btn-sm" onclick="spCsv()">📄 Download codes (CSV)</button><button class="btn btn-red btn-sm" onclick="spUnpublishAll()">⛔ Take everything down</button></div>
+            </div></details>
+            <div id="sp-view" style="display:none;margin:8px 0">
+              <input class="cc-in" id="sp-view-q" type="search" autocomplete="off" placeholder="Search name or Assessment No" oninput="spViewDraw()" style="width:100%;max-width:320px">
+              <div id="sp-view-list" style="max-height:340px;overflow:auto;margin-top:6px"></div>
+            </div>
+            <details class="sp-grp" ontoggle="if(this.open)cdOpen()"><summary>🤝 Delegate code viewing to teachers</summary><div class="sp-body">
+              <p style="font-size:12px;color:var(--text2)">The teacher sees codes for the ticked grades only, until the end of the chosen day. Saving again replaces their access.</p>
+              <select class="cc-in" id="cd-who" style="max-width:100%"></select>
+              <div id="cd-grades" style="display:flex;flex-wrap:wrap;gap:10px;margin:8px 0;font-size:12px"></div>
+              <label style="font-size:12px">Until <input class="cc-in" type="date" id="cd-until" style="width:auto"></label>
+              <input class="cc-in" id="cd-why" maxlength="120" placeholder="Reason, e.g. class teacher handing out slips" style="width:100%;margin:8px 0">
+              <button class="btn btn-blue btn-sm" onclick="cdSave()">Grant access</button>
+              <div id="cd-list" style="margin-top:8px;font-size:12px"></div>
             </div></details>
             <details class="sp-grp" id="rl-grp"><summary>⏰ Scheduled release</summary><div class="sp-body">
               <p style="font-size:12px;color:var(--text2);margin:0 0 8px">Publishes current learners' results at the time you choose. There is no server, so it runs when an Advanced Admin has the portal open at or after that time; otherwise it runs the next time one opens it.</p>
@@ -8484,6 +8497,23 @@ function _playNotifSound(kind, force){
 window._playNotifSound = _playNotifSound;
 _kssSoundSyncUI();
 
+// Add a line here to send another kind of toast somewhere: [words in the message, label, what to do]
+const _toastPanel = (id, title) => () => openSettingsModal(id, title);
+const _toastEnrol = () => window.open('https://kanyadet-school-admin.web.app/#enrollment', '_blank', 'noopener');
+const _TOAST_ROUTES = [
+  [/new parent|parent\(s\) awaiting/i, 'Authorized Parents', () => window.open('https://kanyadet-school-parents.web.app/authorized-parent-admin.html', '_blank', 'noopener')],
+  [/new teacher|teacher\(s\) awaiting|teacher.{0,30}(waiting|awaiting|pending) (for )?approval/i, 'Authorized Teachers', () => window.open('https://kanyadet-school-portal.web.app/authorized-teachers-admin.html', '_blank', 'noopener')],
+  [/contact update/i, 'Home Contacts', () => { const n = document.getElementById('nav-hc-sub-badge'); if (n) n.parentElement.click(); }],
+  [/profile update/i, 'Enrollment Portal', _toastEnrol],
+  [/admission request/i, 'Enrollment Portal', _toastEnrol],
+  [/parent linked|parent link request|code request|lost.code|student portal/i, 'Student Portal Codes', _toastPanel('student-publish-section', '🎓 Student Portal Codes')],
+  [/problem report/i, 'Problem reports', _toastPanel('problem-reports-section', '📨 Problem reports')]
+];
+function _toastDest(text){
+  if (typeof _ccAdv !== 'function' || !_ccAdv()) return null;
+  return _TOAST_ROUTES.find(r => r[0].test(text)) || null;
+}
+
 function notify(html, type='info', dur=4500, sound){
   const a = document.getElementById('notif-area');
   const d = document.createElement('div');
@@ -8515,6 +8545,20 @@ function notify(html, type='info', dur=4500, sound){
     setTimeout(() => d.remove(), 160);
   };
   closeBtn.onclick = dismiss;
+
+  // Every toast is clickable: open the related panel if there is one, otherwise close it.
+  const dest = _toastDest(content.textContent);
+  d.style.cursor = 'pointer';
+  d.tabIndex = 0;
+  d.title = dest ? 'Open ' + dest[1] : 'Click to close';
+  d.addEventListener('click', e => {
+    if (e.target.closest('a,button,input,select,textarea,label') || String(window.getSelection())) return;
+    dismiss();
+    if (dest) dest[2]();
+  });
+  d.addEventListener('keydown', e => { if (e.target === d && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); d.click(); } });
+  d.addEventListener('mouseenter', () => clearTimeout(timeoutId));
+  d.addEventListener('mouseleave', () => { if (dur > 0 && !dismissed) timeoutId = setTimeout(dismiss, dur); });
 
   a.appendChild(d);
   if (dur > 0) timeoutId = setTimeout(dismiss, dur);
@@ -40422,7 +40466,7 @@ return { ENROLLMENT_NODE, enrollmentAssessmentNo, enrollmentKey, enrollmentMatch
   }
   function chosen(){ var g=document.getElementById('sp-grade').value, w=document.getElementById('sp-who').value; return _learners.filter(function(l){ return (g==='all' || l.grade===g) && (w==='all' || l.status===w); }); }
   function status(t){ var e=document.getElementById('sp-status'); if(e) e.textContent=t||''; }
-  window.spCount=function(){ var e=document.getElementById('sp-count'); if(e) e.textContent=chosen().length+' learner'+(chosen().length===1?'':'s'); };
+  window.spCount=function(){ var e=document.getElementById('sp-count'); if(e) e.textContent=chosen().length+' learner'+(chosen().length===1?'':'s'); if(window.spViewDraw) spViewDraw(); };
   window.spInit=function(){
     _learners=collect();
     var sel=document.getElementById('sp-grade'), grades=[];
@@ -40448,6 +40492,7 @@ return { ENROLLMENT_NODE, enrollmentAssessmentNo, enrollmentKey, enrollmentMatch
       await F.update(F.ref(db),up);
       done=Math.min(list.length,i+CH); if(progress) progress(done);
     }
+    await cvSafe();
     var out={made:made,count:list.length};
     try{ var pv=await pvPublish(list.map(function(l){ return asmK(l.asm); })); out.parents=pv.written; out.unmatched=pv.unmatched; }
     catch(e){ out.parentError=String(e&&e.message||e); console.warn('[parent views]',e); }
@@ -40684,6 +40729,7 @@ return { ENROLLMENT_NODE, enrollmentAssessmentNo, enrollmentKey, enrollmentMatch
     up['studentTokens/'+k]=tok;
     if(meta&&meta.extra) Object.keys(meta.extra).forEach(function(p){ up[p]=meta.extra[p]; });
     await F.update(F.ref(db),up);
+    await cvSafe();
     var photo=await slipPhoto({asm:l.asm,name:l.name});
     buildPdf([{asm:l.asm,name:l.name,grade:l.grade,code:code,photo:photo}],'code-slip-'+String(l.asm).replace(/[^A-Za-z0-9]+/g,'')+'.pdf');
     return code;
@@ -40704,6 +40750,149 @@ return { ENROLLMENT_NODE, enrollmentAssessmentNo, enrollmentKey, enrollmentMatch
       document.getElementById('sp-reissue-asm').value='';
     }catch(e){ status('❌ '+e.message); notify('Re-issue failed: '+_hx(e.message),'error',8000); }
   };
+
+  /* ── On-screen code viewer (Advanced Admin). A code enters the page only while revealed. ── */
+  var _vTok=null, _vShown={}, _vTimer={};
+  function vHide(k){ clearTimeout(_vTimer[k]); delete _vShown[k]; delete _vTimer[k]; }
+  function vReset(){ Object.keys(_vShown).forEach(vHide); }
+  function vLog(what,l){ try{ logActivity('🔑 '+what+' student portal code: '+l.name+' ('+l.asm+')','act-blue',currentAdminName,{targetId:l.asm,targetName:l.name}); }catch(e){ console.warn('[code audit]',e); } }
+  async function vLoad(){ var F=fb(); _vTok=(await F.get(F.ref(db,'studentTokens'))).val()||{}; }
+  window.spViewDraw=function(){
+    var box=document.getElementById('sp-view-list'); if(!box||!_vTok) return;
+    var q=(document.getElementById('sp-view-q').value||'').trim().toLowerCase();
+    var list=chosen().filter(function(l){ return !q || (l.name+' '+l.asm).toLowerCase().indexOf(q)>-1; });
+    var html=list.slice(0,100).map(function(l){
+      var k=key(l.asm), t=_vTok[k], has=!!(t&&t.code), a=' data-k="'+_hx(k)+'"';
+      var btn=function(act,label){ return '<button type="button" class="btn btn-outline btn-sm" data-act="'+act+'"'+a+'>'+label+'</button>'; };
+      return '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:7px 0;border-bottom:1px solid rgba(128,128,128,.25);font-size:12px">'
+        +'<div style="flex:1;min-width:160px"><b>'+_hx(l.name)+'</b><br><span style="color:var(--text2)">'+_hx(l.grade)+' · '+_hx(l.asm)+(has&&t.publishedAt?' · published '+new Date(t.publishedAt).toLocaleDateString('en-KE'):'')+'</span></div>'
+        +(has?'<code style="font-size:14px;min-width:92px">'+(_vShown[k]?_hx(fmt(t.code)):'••••-••••')+'</code>'+btn('show',_vShown[k]?'🙈 Hide':'👁 Show')+btn('copy','📋 Copy')+btn('slip','📄 Slip')+btn('new','🔁 Re-issue')
+             :'<span style="color:var(--text3)">Not published</span>')+'</div>';
+    }).join('');
+    box.innerHTML=(html||'<p style="font-size:12px">No learners match.</p>')+(list.length>100?'<p style="font-size:11px">Showing 100 of '+list.length+'. Search or pick a grade to narrow the list.</p>':'');
+  };
+  window.spViewCodes=async function(){
+    if(!_ccAdv()){ notify('⛔ Advanced Admin only.','error'); return; }
+    var p=document.getElementById('sp-view'); vReset();
+    if(p.style.display!=='none'){ p.style.display='none'; _vTok=null; document.getElementById('sp-view-list').innerHTML=''; return; }
+    try{ await vLoad(); p.style.display='block'; spViewDraw(); }
+    catch(e){ notify('Could not load codes: '+_hx(e.message),'error',8000); }
+  };
+  document.addEventListener('click',async function(ev){
+    var b=ev.target.closest&&ev.target.closest('#sp-view-list button[data-act]'); if(!b||!_ccAdv()) return;
+    var k=b.getAttribute('data-k'), act=b.getAttribute('data-act');
+    var l=_learners.filter(function(x){ return key(x.asm)===k; })[0]; if(!l) return;
+    try{
+      if(act==='new'){ document.getElementById('sp-reissue-asm').value=l.asm; await spReissue(); vHide(k); await vLoad(); spViewDraw(); return; }
+      if(act==='show'&&_vShown[k]){ vHide(k); spViewDraw(); return; }
+      await vLoad(); var t=_vTok[k]; if(!t||!t.code){ spViewDraw(); return; }
+      if(act==='show'){ _vShown[k]=1; _vTimer[k]=setTimeout(function(){ vHide(k); spViewDraw(); },30000); vLog('Viewed',l); spViewDraw(); }
+      else if(act==='copy'){ await navigator.clipboard.writeText(fmt(t.code)); vLog('Copied',l); notify('Code copied.','success'); }
+      else if(act==='slip'){ if(!window.jspdf){ notify('⏳ PDF library loading — try again in a moment.','warn'); return; }
+        var photo=await slipPhoto({asm:l.asm,name:l.name}); buildPdf([{asm:l.asm,name:l.name,grade:l.grade,code:t.code,photo:photo}],'code-slip-'+String(l.asm).replace(/[^A-Za-z0-9]+/g,'')+'.pdf'); vLog('Downloaded slip with',l); }
+    }catch(e){ notify('Could not complete: '+_hx(e.message),'error',8000); }
+  });
+  document.addEventListener('visibilitychange',function(){ if(document.hidden){ vReset(); spViewDraw(); } });
+
+  /* ── Delegated code viewing: codeDelegates/{uid} grants grades until a date; codeView/{grade} holds only that grade ── */
+  async function cvSync(){
+    if(!_ccAdv()||typeof allData==='undefined'||!allData.length) return;
+    var F=fb(), t=(await F.get(F.ref(db,'studentTokens'))).val()||{}, tree={};
+    collect().forEach(function(l){ var k=key(l.asm); if(l.status!=='current'||!t[k]||!t[k].code) return;
+      (tree[key(l.grade)]=tree[key(l.grade)]||{})[k]={code:t[k].code,name:l.name,asm:l.asm}; });
+    await F.update(F.ref(db),{codeView:tree});
+  }
+  function cvSafe(){ return cvSync().catch(function(e){ console.warn('[codeView]',e); notify('Teacher code list not updated: '+_hx(e.message),'warn',8000); }); }
+  setTimeout(function(){ ['spCleanup','spUnpublishAll'].forEach(function(n){ var f=window[n]; if(f) window[n]=async function(){ var r=await f.apply(this,arguments); await cvSafe(); return r; }; }); },0);
+  function day(ms){ return new Date(ms).toLocaleDateString('en-KE'); }
+  function cdAudit(text){ try{ logActivity(text,'act-blue',currentAdminName,{}); }catch(e){ console.warn('[delegation audit]',e); } }
+  window.cdOpen=async function(){
+    if(!_ccAdv()) return;
+    try{
+      var F=fb(), users=[], sn=await F.getDocs(F.collection(firestoreDb,'users'));
+      sn.forEach(function(d){ var u=d.data()||{}; if(/teacher/i.test(u.role||'')&&u.Advancedadmin!==true&&u.disabled!==true) users.push({uid:d.id,name:u.name||u.displayName||u.email||d.id}); });
+      users.sort(function(a,b){ return a.name.localeCompare(b.name); });
+      document.getElementById('cd-who').innerHTML='<option value="">Choose a teacher</option>'+users.map(function(u){ return '<option value="'+_hx(u.uid)+'">'+_hx(u.name)+'</option>'; }).join('');
+      if(!_learners.length) _learners=collect();
+      var gr=[]; _learners.forEach(function(l){ if(l.status==='current'&&gr.indexOf(l.grade)<0) gr.push(l.grade); });
+      document.getElementById('cd-grades').innerHTML=gr.map(function(g){ return '<label><input type="checkbox" value="'+_hx(key(g))+'"> '+_hx(g)+'</label>'; }).join('');
+      var iso=function(n){ var d=new Date(Date.now()+n*864e5); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+      var u=document.getElementById('cd-until'); u.min=iso(0); u.max=iso(100); if(!u.value) u.value=iso(7);
+      await cdList();
+    }catch(e){ notify('Could not load delegation: '+_hx(e.message),'error',8000); }
+  };
+  async function cdList(){
+    var F=fb(), v=(await F.get(F.ref(db,'codeDelegates'))).val()||{};
+    document.getElementById('cd-list').innerHTML=Object.keys(v).map(function(uid){ var d=v[uid];
+      return '<div style="padding:6px 0;border-bottom:1px solid rgba(128,128,128,.25)"><b>'+_hx(d.name||uid)+'</b> · '+_hx(Object.keys(d.grades||{}).join(', '))+' · '+(d.until>Date.now()?'until ':'expired ')+day(d.until)+' · by '+_hx(d.byName||'')+' · '+_hx(d.reason||'')+' <button type="button" class="btn btn-red btn-sm" data-revoke="'+_hx(uid)+'">Revoke</button></div>';
+    }).join('')||'No delegations yet.';
+  }
+  window.cdSave=async function(){
+    if(!_ccAdv()) return;
+    var sel=document.getElementById('cd-who'), uid=sel.value, why=document.getElementById('cd-why').value.trim(), grades={};
+    document.querySelectorAll('#cd-grades input:checked').forEach(function(c){ grades[c.value]=true; });
+    var until=new Date(document.getElementById('cd-until').value+'T23:59:59').getTime();
+    if(!uid||!Object.keys(grades).length||!why||!(until>Date.now())){ notify('Choose a teacher, grade, future date and reason.','warn'); return; }
+    try{
+      var F=fb(), name=sel.selectedOptions[0].textContent;
+      await cvSync();
+      await F.set(F.ref(db,'codeDelegates/'+uid),{grades:grades,until:until,reason:why,name:name,by:auth.currentUser.uid,byName:currentAdminName||'',at:Date.now()});
+      cdAudit('🤝 Delegated code viewing to '+name+' ('+Object.keys(grades).join(', ')+') until '+day(until)+': '+why);
+      notify('Access granted.','success'); await cdList();
+    }catch(e){ notify('Could not grant: '+_hx(e.message),'error',8000); }
+  };
+  document.addEventListener('click',async function(ev){
+    var b=ev.target.closest&&ev.target.closest('[data-revoke]'); if(!b||!_ccAdv()) return;
+    try{ var F=fb(), uid=b.getAttribute('data-revoke'), who=b.parentNode.querySelector('b').textContent;
+      await F.set(F.ref(db,'codeDelegates/'+uid),null); cdAudit('⛔ Revoked code viewing for '+who); await cdList();
+    }catch(e){ notify('Could not revoke: '+_hx(e.message),'error',8000); }
+  });
+  /* Teacher side: a floating button that exists only while a delegation is live */
+  var _tdUid='', _tdOff=null, _td=null;
+  function tdLive(){ return !!(_td&&_td.until>Date.now()&&auth.currentUser&&auth.currentUser.uid===_tdUid); }
+  function tdClose(){ var o=document.getElementById('td-box'); if(o) o.remove(); }
+  function tdButton(){
+    var b=document.getElementById('td-btn');
+    if(!tdLive()||_ccAdv()){ if(b) b.remove(); tdClose(); return; }
+    if(b) return;
+    b=document.createElement('button'); b.id='td-btn'; b.type='button'; b.className='btn btn-blue btn-sm'; b.textContent='🔑 Student codes';
+    b.style.cssText='position:fixed;left:12px;bottom:84px;z-index:9000'; b.onclick=tdOpen; document.body.appendChild(b);
+  }
+  async function tdOpen(){
+    tdClose();
+    try{
+      var F=fb(), rows=[];
+      for(var g of Object.keys(_td.grades||{})){ var v=(await F.get(F.ref(db,'codeView/'+g))).val()||{}; Object.keys(v).forEach(function(k){ rows.push(Object.assign({grade:g},v[k])); }); }
+      rows.sort(function(a,b){ return a.grade.localeCompare(b.grade,undefined,{numeric:true})||a.name.localeCompare(b.name); });
+      var o=document.createElement('div'); o.id='td-box';
+      o.style.cssText='position:fixed;inset:0;z-index:9001;background:var(--surface,#fff);color:var(--text,#111);overflow:auto;padding:16px';
+      o.innerHTML='<button type="button" class="btn btn-outline btn-sm">✖ Close</button><p style="font-size:12px">Access ends '+day(_td.until)+'. Hand each code to its learner only.</p><input class="cc-in" type="search" placeholder="Search name or Assessment No" style="width:100%"><div></div>';
+      var list=o.lastChild;
+      rows.forEach(function(r){
+        var row=document.createElement('div'); row.style.cssText='display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:7px 0;border-bottom:1px solid rgba(128,128,128,.25);font-size:12px';
+        row.innerHTML='<div style="flex:1;min-width:160px"><b>'+_hx(r.name)+'</b><br>'+_hx(r.grade)+' · '+_hx(r.asm)+'</div><code>••••-••••</code><button type="button" class="btn btn-outline btn-sm">👁 Show</button><button type="button" class="btn btn-outline btn-sm">📄 Slip</button>';
+        var c=row.querySelector('code'), bt=row.querySelectorAll('button'), timer;
+        function mask(){ clearTimeout(timer); c.textContent='••••-••••'; }
+        /* re-read on every use, so revocation and re-issue apply at once */
+        async function use(what,fn){ try{ var n=(await F.get(F.ref(db,'codeView/'+r.grade+'/'+key(r.asm)))).val(); if(!tdLive()||!n){ tdClose(); return; } await fn(n.code); cdAudit('🔑 '+what+' student portal code (delegated): '+r.name+' ('+r.asm+')'); }catch(e){ notify('Could not open code: '+_hx(e.message),'error',8000); } }
+        bt[0].onclick=function(){ use('Viewed',function(code){ mask(); c.textContent=fmt(code); timer=setTimeout(mask,30000); }); };
+        bt[1].onclick=function(){ if(!window.jspdf){ notify('PDF library loading, try again.','warn'); return; } use('Downloaded slip with',async function(code){ var ph=await slipPhoto({asm:r.asm,name:r.name}); buildPdf([{asm:r.asm,name:r.name,grade:r.grade,code:code,photo:ph}],'code-slip-'+String(r.asm).replace(/[^A-Za-z0-9]+/g,'')+'.pdf'); }); };
+        list.appendChild(row);
+      });
+      o.querySelector('button').onclick=tdClose;
+      o.querySelector('input').oninput=function(){ var q=this.value.toLowerCase(); Array.from(list.children).forEach(function(x){ x.style.display=x.textContent.toLowerCase().indexOf(q)>-1?'flex':'none'; }); };
+      document.body.appendChild(o);
+    }catch(e){ notify('Could not load codes: '+_hx(e.message),'error',8000); }
+  }
+  setInterval(function(){
+    try{
+      var F=fb(), uid=(typeof auth!=='undefined'&&auth.currentUser&&auth.currentUser.uid)||'';
+      if(uid!==_tdUid&&F&&db){ if(_tdOff) _tdOff(); _tdOff=null; _td=null; _tdUid=uid; tdClose();
+        if(uid) _tdOff=F.onValue(F.ref(db,'codeDelegates/'+uid),function(sn){ _td=sn.val(); tdClose(); tdButton(); },function(){ _tdUid=''; }); }
+      tdButton();
+    }catch(e){ console.warn('[delegate]',e); }
+  },3000);
+  document.addEventListener('visibilitychange',function(){ if(document.hidden) tdClose(); });
 
   /* ── Inbox alerts: a toast + sound for every kind of incoming request an admin must act on ── */
   var _ibSeen={};

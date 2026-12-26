@@ -1,5 +1,20 @@
 {
   "rules": {
+  "codeDelegates": {
+    ".read": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin') && (!root.child('revocations').child(auth.uid).exists() || auth.token.auth_time == null || auth.token.auth_time >= root.child('revocations').child(auth.uid).val())",
+    "$uid": {
+      ".read": "auth != null && ($uid === auth.uid || root.child('staff').child(auth.uid).val() === 'admin') && (!root.child('revocations').child(auth.uid).exists() || auth.token.auth_time == null || auth.token.auth_time >= root.child('revocations').child(auth.uid).val())",
+      ".write": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin') && (!root.child('revocations').child(auth.uid).exists() || auth.token.auth_time == null || auth.token.auth_time >= root.child('revocations').child(auth.uid).val())",
+      ".validate": "newData.hasChildren(['grades','until','by','reason']) && newData.child('until').val() <= now + 8812800000"
+    }
+  },
+  "codeView": {
+    ".read": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin') && (!root.child('revocations').child(auth.uid).exists() || auth.token.auth_time == null || auth.token.auth_time >= root.child('revocations').child(auth.uid).val())",
+    ".write": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin') && (!root.child('revocations').child(auth.uid).exists() || auth.token.auth_time == null || auth.token.auth_time >= root.child('revocations').child(auth.uid).val())",
+    "$grade": {
+      ".read": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || (root.child('codeDelegates').child(auth.uid).child('grades').child($grade).val() === true && root.child('codeDelegates').child(auth.uid).child('until').val() > now)) && (!root.child('revocations').child(auth.uid).exists() || auth.token.auth_time == null || auth.token.auth_time >= root.child('revocations').child(auth.uid).val())"
+    }
+  },
     "staff": {
       ".read": "(auth != null) && (auth == null || !root.child('revocations').child(auth.uid).exists() || auth.token.auth_time == null || auth.token.auth_time >= root.child('revocations').child(auth.uid).val())",
       "$uid": {
