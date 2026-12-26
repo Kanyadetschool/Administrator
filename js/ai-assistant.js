@@ -1,10 +1,11 @@
 // Kanyadet voice assistant for the Results Portal (same style as the home page). No API key.
 // Public information only in this file: anyone can read it.
 window.SCHOOL_FACTS = [
+  [/who are you|your name|introduce (yourself|your self)|about yourself|what are you/, 'I am the Kanyadet assistant, a computer helper for the Results Portal of Kanyadet Primary and Junior School. I can guide you around, open pages and answer your questions.'],
   // Results Portal
   [/quick entry|enter (marks|scores)|score sheet/, 'Use Quick Entry in the Results Portal to enter scores on a score sheet.'],
   [/report card/, 'Report cards are generated and printed from the Results Portal.'],
-  [/import|csv|excel/, 'The Results Portal imports CSV or Excel files. Advanced admins decide which teachers may import.'],
+  [/\bimport(s|ing)?\b|\bcsv\b|\bexcel\b/, 'The Results Portal imports CSV or Excel files. Advanced admins decide which teachers may import.'],
   [/(lock|frozen|read only).*(term|result)|term lock|can.?t edit/, 'An advanced admin can lock a term, which makes its records read only in the Results Portal.'],
   [/missing (marks|scores)/, 'The admin portal has a report completion tracker that lists learners with missing subject scores.'],
   [/live (editing|entry)|who is (entering|typing)/, 'Live Editing shows who is entering scores right now.'],
@@ -20,12 +21,12 @@ window.SCHOOL_FACTS = [
   [/admission/, 'Parents send admission requests through the Parent Portal, and admins review them in the admin portal.'],
   [/welfare|lunch/, 'Lunch contributions are tracked in the Lunch Manager, with a separate Food Budget page.'],
   [/textbook/, 'Textbook issues and returns are tracked in the Textbook Portal.'],
-  [/fine|overdue/, 'Library fines and overdue books are handled in the Library system.'],
+  [/\bfines?\b|overdue/, 'Library fines and overdue books are handled in the Library system.'],
   [/timetable|invigilat/, 'The Exam Timetable Planner handles exam schedules, invigilator duties and learner exam cards.'],
   [/graduat/, 'The Graduation page has the graduands list, roll call and printable lists.'],
-  [/announcement|calendar|event/, 'Admins post announcements and school events in the admin portal.'],
+  [/announcement|calendar|\bevents?\b/, 'Admins post announcements and school events in the admin portal.'],
   [/audit|who changed/, 'The audit trail records admin changes, showing who changed what and when.'],
-  [/duplicate|assessment (no|number)|uli/, 'The Bulk Updater fixes assessment numbers, names, ULIs and duplicate learners, with a preview before saving.'],
+  [/duplicate|assessment (no|number)|\bulis?\b/, 'The Bulk Updater fixes assessment numbers, names, ULIs and duplicate learners, with a preview before saving.'],
   [/(add|create).*teacher/, 'Advanced admins create teacher accounts in the admin portal.'],
 
   [/deputy/, 'The deputy headteacher is Mr Ambrose Ouma.'],
@@ -38,11 +39,36 @@ window.SCHOOL_FACTS = [
   [/what grades|which grades|levels|classes/, 'The school covers pre-primary, lower primary, upper primary and junior school up to Grade 9.'],
   [/(parent|link).*(child|how)|how.*parent/, 'Parents sign in to the parent portal, then enter their child\u2019s name and UPI number.'],
   [/(how|help).*(sign ?in|log ?in)/, 'Sign in with the account the school office set up for you.'],
-  [/library|borrow|book loan/, 'In the library system, learners borrow books for 14 days and teachers for 30 days.'],
+  [/library|\bborrow|book loan/, 'In the library system, learners borrow books for 14 days and teachers for 30 days.'],
   [/(what is|about).*(learner|student) portal/, 'The learner portal looks up a learner by grade and shows their progress card.'],
   [/(cbc|grading|performance level)|what (is|does) (ee|me|ae|be)/, 'CBC levels are exceeding, meeting, approaching and below expectations.'],
   [/what can you (do|answer)|help me/, 'I can open portal sections, work out percentages, give the time and reopening date, and answer questions about the school.']
 ];
+// Open questions go to Gemini (free tier works on Spark). Paste your reCAPTCHA Enterprise site key to switch it on.
+const RECAPTCHA_SITE_KEY = '';
+const FB = {
+    apiKey:"AIzaSyA_41WpdMjHJOU5s3gQ9aieIayZRvUoRLE",
+        authDomain:"kanyadet-school-admin.firebaseapp.com",
+              projectId:"kanyadet-school-admin",
+                      databaseURL:"https://kanyadet-school-admin-default-rtdb.firebaseio.com",
+                                storageBucket:"kanyadet-school-admin.firebasestorage.app",
+                                            messagingSenderId:"409708360032",
+                                                          
+};
+let kaiChat;
+async function askAI(q) {
+  if (!kaiChat) {
+    const [{ initializeApp }, check, ai] = await Promise.all(['app', 'app-check', 'ai'].map(n => import(`https://www.gstatic.com/firebasejs/12.5.0/firebase-${n}.js`)));
+    const app = initializeApp(FB, 'kai');
+    check.initializeAppCheck(app, { provider: new check.ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled: true });
+    kaiChat = ai.getGenerativeModel(ai.getAI(app, { backend: new ai.GoogleAIBackend() }), {
+      model: 'gemini-3.8-flash',
+      systemInstruction: 'You are the Kanyadet assistant, a friendly female-voiced AI helper in the Results Portal of Kanyadet Primary and Junior School, Kenya (CBC). Answer any suitable question, including revision and lesson ideas. Your answer is read aloud: use at most three short sentences and no markdown. You cannot see marks or records. If you do not know something about the school or portal, say so.'
+    }).startChat();
+  }
+  return (await kaiChat.sendMessage(q)).response.text().replace(/[*#_`]/g, '');
+}
+
 (() => {
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!Speech) return;
@@ -74,9 +100,6 @@ window.SCHOOL_FACTS = [
     talking = true; stop();
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'en-GB';
-    // Prefer a woman's voice where the device has one
-    const voice = speechSynthesis.getVoices().find(v => /^en/i.test(v.lang) && /female|zira|hazel|susan|samantha|libby|sonia/i.test(v.name));
-    if (voice) u.voice = voice;
     let finished = false;
     const done = () => { if (finished) return; finished = true; talking = false; listen(); after?.(); };
     u.onend = u.onerror = done;
@@ -88,8 +111,17 @@ window.SCHOOL_FACTS = [
   const LINKS = { 'admin portal': '', 'lunch manager': 'lunch/lunch.html', 'food budget': 'lunch/food.html', 'library': 'Library%20system/library.html',
     'exam timetable': 'timetable-planner.html', 'teachers portal': 'teachers.html', 'student portal': 'Report-Cards/Individual-student-portal.html',
     'student search': 'Report-Cards/Admin-Individual-student-portal.html', 'biodata': 'students-search.html', 'students database': 'Report-Cards/Active-Students-Database.html' };
-  const sections = () => [...document.querySelectorAll('.nav-label')].map(l => ({ name: l.textContent.trim(), el: l.closest('button,a,li,[onclick]') || l.parentElement }))
-    .filter(x => !x.el.closest('[hidden],[style*="display: none"],[style*="display:none"]') && !/log ?out/i.test(x.name));
+  // Every sidebar entry the signed-in person is allowed to see, plus the tools list
+  const sections = () => [...document.querySelectorAll('.nav-item[data-label], #qlinks-toggle-btn')]
+    .map(el => ({ name: el.dataset.label || 'Reports, portals and tools', el }))
+    .filter(x => x.name !== 'Admin Portal' && x.el.style.display !== 'none' && !x.el.closest('[hidden]'));
+  const plain = t => t.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]/g, '');
+  const findSection = spoken => {
+    const q = plain(spoken.replace(/\b(section|page|tab)\b/g, ''));
+    if (q.length < 3) return;
+    const all = sections();
+    return all.find(x => plain(x.name) === q) || all.find(x => plain(x.name).startsWith(q)) || all.find(x => plain(x.name).includes(q));
+  };
   // Only "what is / define / explain" goes to Wikipedia, so people's names are never sent there
   const lookUp = async topic => {
     note('Looking it up… ' + topic, 3000);
@@ -102,6 +134,10 @@ window.SCHOOL_FACTS = [
   };
   // Guided tour: highlights each sidebar section and explains it
   const ABOUT = {
+    'Dashboard': 'gives you the overview.', 'Students': 'holds the student records.', 'Results & Grades': 'is where results and grades are kept.',
+    'Analytics': 'shows charts and trends.', 'Duplicates': 'helps you find duplicate records.', 'Grading System': 'explains the grading scale.',
+    'Report Cards': 'is for report cards.', 'Import Data': 'brings in CSV or Excel files.', 'Quick Entry': 'is for entering scores fast.',
+    'Announcements': 'shows school announcements.', 'My Profile': 'holds your details, signature and password.', 'Settings': 'controls the portal.', 'Audit Log': 'records who changed what.',
     'Home Contacts': 'holds learners’ home contacts.', 'KPSEA Results': 'shows the Grade 6 national assessment results.',
     'KJSEA Results': 'shows the Grade 9 national assessment results.', 'Live Editing': 'shows who is entering scores right now.',
     'Progress Records': 'follows progress over time.', 'Teacher Performance': 'summarises results by teacher.',
@@ -128,11 +164,29 @@ window.SCHOOL_FACTS = [
   addEventListener('keydown', e => { if (e.key === 'Escape' && marked) endTour(); });
   document.addEventListener('click', e => { if (e.target.closest('[data-kai-tour]')) { e.preventDefault(); startTour(); } });
 
+  // Learner questions are answered by the portal's own search, so its access rules apply.
+  // Names and marks are shown on screen only: never spoken, and never sent to Gemini or Wikipedia.
+  const LEARNER = /^(?:please |can you )*(?:find|search(?: for)?|look up|(?:what (?:is|are) |show(?: me)? |give me )?(?:the )?(?:marks|results?|details|information|info) (?:for|of|about|on)|(?:student|learner|pupil)(?: named| called)?|who is(?! the | a | an | your ))\s+(.+)/;
+  const findLearner = name => {
+    if (!window.openSmartSearch) return say('Please sign in first.');
+    window.openSmartSearch();
+    const box = document.getElementById('smart-search-input'), modal = document.getElementById('search-modal');
+    if (!box || !modal?.classList.contains('on')) return say('Learner search is not available on this account.');
+    box.value = name.replace(/(’|')s\b/g, '').replace(/^(student|learner|pupil) /, '').trim();
+    window.runSmartSearch(box.value);
+    const found = document.querySelectorAll('#search-results .search-result-item').length;
+    say(!found ? 'I found no learner by that name. Check the spelling in the search box.'
+      : found === 1 ? 'I found one record. The details are on your screen.'
+      : 'I found several records. Tap the right one on your screen.');
+  };
+
   const act = q => {
-    if (/(guide|tour|walk me|show me around|how.*use.*portal)/.test(q)) return startTour();
+    const learner = q.match(LEARNER);
+    if (learner) return findLearner(learner[1]);
+    if (/(guide me|tour|walk me through|show me around|how.*use.*portal)/.test(q)) return startTour();
     if (/^(stop|cancel)\b/.test(q) && !/listening/.test(q)) return endTour();
     if (/(stop listening|go to sleep|turn off)/.test(q)) { set(false); return say('Goodbye'); }
-    if (/\btime\b/.test(q) && !/table/.test(q)) return say('It is ' + new Date().toLocaleTimeString('en-KE', { hour: 'numeric', minute: '2-digit' }));
+    if (/what(’|'| i)?s? (the )?time\b|what time is it|time now/.test(q)) return say('It is ' + new Date().toLocaleTimeString('en-KE', { hour: 'numeric', minute: '2-digit' }));
     if (/reopen|school open/.test(q)) {
       const days = Math.ceil((new Date(2027, 0, 4) - Date.now()) / 86400000);
       return say(days > 0 ? `Schools reopen in ${days} ${days === 1 ? 'day' : 'days'}` : 'Schools reopened on 4 January 2027');
@@ -141,10 +195,10 @@ window.SCHOOL_FACTS = [
     if (sum && +sum[2] > 0) return say(`That is ${(100 * sum[1] / sum[2]).toFixed(1)} percent`);
     if (/scroll down|go down/.test(q)) return scrollBy({ top: innerHeight * 0.8, behavior: 'smooth' });
     if (/scroll up|go up/.test(q)) return scrollBy({ top: -innerHeight * 0.8, behavior: 'smooth' });
-    const asked = /^(please |can you )*(open|go to|show( me)?|take me to)\s+(the )?/;
+    const asked = /^(please |can you )*(open|go to|switch to|show( me)?|take me to)\s+(the )?/;
     if (asked.test(q)) {
       const name = q.replace(asked, '').trim();
-      const item = name.length > 2 && sections().find(x => x.name.toLowerCase().includes(name));
+      const item = findSection(name);
       if (!item) {
         const page = name.length > 2 && Object.keys(LINKS).find(k => k.includes(name) || name.includes(k));
         if (!page) return say('I could not find that section');
@@ -156,14 +210,19 @@ window.SCHOOL_FACTS = [
     }
     const known = window.SCHOOL_FACTS.find(f => f[0].test(q));
     if (known) return say(known[1]);
+    if (RECAPTCHA_SITE_KEY) {
+      note('Thinking…', 3000);
+      stop(); talking = true;
+      return askAI(q).then(say, e => { console.warn('AI:', e); say('I could not answer just now. Please try again.'); });
+    }
     const topic = q.match(/^(?:what is|what are|define|explain)\s+(?:a |an |the )?(.+)/);
     if (topic && !/\b(our|my|kanyadet|teacher|learner|pupil|student|parent)\b/.test(q)) return lookUp(topic[1]);
-    note('I heard: ' + q + '. Try “open Messages” or “34 out of 50”');
+    say('I cannot answer that yet. My AI answers are not switched on.');
   };
   const hear = raw => {
     const q = raw.toLowerCase().replace(/[,?!]|\.(?!\d)/g, '').trim().replace(/^(hey|hi|okay|ok) assist\w*\s*/, '');
     // Skip long background talk
-    if (q && (q.split(/\s+/).length <= 9 || /^(who|what|how|define|explain|open|please)\b/.test(q))) act(q);
+    if (q && (q.split(/\s+/).length <= 9 || /^(who|what|when|where|why|how|which|can|could|is|are|do|does|define|explain|tell|give|help|introduce|guide|open|please)\b/.test(q))) act(q);
   };
   const set = value => { on = value; paint(); on ? listen() : stop(); };
   btn.onclick = () => { if (marked) return endTour(); set(!on); if (on) say('I am listening. Just speak'); };
@@ -184,8 +243,6 @@ window.SCHOOL_FACTS = [
       if (e.target !== btn && window.speechSynthesis) {
         const u = new SpeechSynthesisUtterance(INTRO);
         u.lang = 'en-GB';
-        const voice = speechSynthesis.getVoices().find(v => /^en/i.test(v.lang) && /female|zira|hazel|susan|samantha|libby|sonia/i.test(v.name));
-        if (voice) u.voice = voice;
         speechSynthesis.speak(u);
       }
     };
