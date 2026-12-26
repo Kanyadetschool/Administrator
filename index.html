@@ -13971,5 +13971,202 @@ populateUliGradeSelect();
 
 
 <script src="./js/ui-animation.js"></script>
+<!-- Results Portal notifications -->
+<script type="module">
+import { getApps } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import { getAuth, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import { getDatabase, ref, onValue, get, query, orderByChild, limitToLast } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+import { getFirestore, collection, doc, getDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+const app = getApps()[0], auth = getAuth(app), db = getDatabase(app), fst = getFirestore(app);
+const RESULTS = 'https://kanyadet-school-admin.web.app/Results-portal.html';
+const PARENTS = 'https://kanyadet-school-parents.web.app/authorized-parent-admin.html';
+const ENROL = 'https://kanyadet-school-admin.web.app/#enrollment';
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+let offs = [], audio = null;
+
+const style = document.createElement('style');
+style.textContent = `#kn-area{position:fixed;top:74px;right:16px;z-index:100000;display:flex;flex-direction:column;gap:8px;max-width:320px;width:calc(100vw - 32px);pointer-events:none}
+.kn{position:relative;pointer-events:auto;cursor:pointer;background:var(--surface,#fff);border:1px solid var(--border,#ddd);border-radius:10px;padding:11px 32px 11px 12px;display:flex;align-items:flex-start;gap:9px;font-size:13px;font-weight:500;line-height:1.45;color:var(--text,#111);box-shadow:0 2px 10px rgba(0,0,0,.1),0 0 0 1px rgba(0,0,0,.03);animation:knIn .2s ease-out}
+.kn.out{animation:knOut .16s ease-in forwards}.kn-ic{flex-shrink:0;width:16px;height:16px;margin-top:1px;color:var(--orange,#e67e22)}.kn.info .kn-ic{color:var(--blue,#2980b9)}.kn-ic svg{width:16px;height:16px;display:block}.kn-body{flex:1;min-width:0;word-break:break-word}
+.kn-x{position:absolute;top:9px;right:9px;width:18px;height:18px;border:0;background:transparent;color:var(--text3,#888);font-size:11px;cursor:pointer;border-radius:5px;opacity:0;transition:opacity .15s}.kn:hover .kn-x,.kn-x:focus{opacity:1}
+@keyframes knIn{from{transform:translateY(-4px);opacity:0}to{transform:translateY(0);opacity:1}}@keyframes knOut{to{opacity:0;transform:translateY(-4px)}}`;
+document.head.appendChild(style);
+const area = document.createElement('div'); area.id = 'kn-area'; area.setAttribute('aria-live','polite'); document.body.appendChild(area);
+
+/* Browsers allow sound and notification permission only after a tap */
+addEventListener('pointerdown', () => {
+  try { audio = audio || new AudioContext(); audio.resume(); } catch (e) {}
+  if (window.Notification && Notification.permission === 'default') Notification.requestPermission();
+}, { once: true });
+
+function beep(kind) {
+  if (!audio) return;
+  const tones = { announce:[784,988,1319], info:[880,1100], warn:[700,520] }[kind];
+  const t = audio.currentTime, step = kind === 'announce' ? .14 : .11, g = audio.createGain(); g.connect(audio.destination);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(kind === 'announce' ? .4 : .3, t + .01);
+  g.gain.exponentialRampToValueAtTime(.001, t + step * tones.length + .35);
+  tones.forEach((f, i) => { const o = audio.createOscillator(); o.type = 'sine'; o.frequency.value = f; o.connect(g); o.start(t + i * step); o.stop(t + i * step + .3); });
+}
+const ICONS = {
+  info: '<svg viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.4"/><path d="M8 7.3v4M8 5v.01" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
+  warn: '<svg viewBox="0 0 16 16" fill="none"><path d="M8 1.7l7 12.1H1L8 1.7z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M8 6.5v3M8 11.5v.01" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>'
+};
+function toast(html, url, ms = 20000, system, type = 'warn', sound = type) {
+  const d = document.createElement('div'); d.className = 'kn ' + type; d.tabIndex = 0; d.title = 'Open';
+  d.innerHTML = `<div class="kn-ic">${ICONS[type]}</div><div class="kn-body">${html}</div><button type="button" class="kn-x" aria-label="Dismiss">✕</button>`;
+  const dismiss = () => { clearTimeout(timer); d.classList.add('out'); setTimeout(() => d.remove(), 160); };
+  let timer = setTimeout(dismiss, ms);
+  const go = () => { dismiss(); window.open(url, '_blank', 'noopener'); };
+  d.onclick = e => { if (e.target.closest('.kn-x')) dismiss(); else go(); };
+  d.onkeydown = e => { if (e.target === d && e.key === 'Enter') go(); };
+  d.onmouseenter = () => clearTimeout(timer); d.onmouseleave = () => { timer = setTimeout(dismiss, ms); };
+  area.appendChild(d); beep(sound);
+  if (system && window.Notification && Notification.permission === 'granted') {
+    try { new Notification('School portal', { body: d.querySelector('.kn-body').textContent }); } catch (e) {}
+  }
+}
+
+/* First snapshot gives one summary; after that each new item is announced */
+function inbox(subscribe, pick, message, label, url) {
+  let seen = null;
+  offs.push(subscribe(value => {
+    const items = pick(value), keys = Object.keys(items);
+    if (!seen) { seen = new Set(keys); if (keys.length) toast(`📥 <b>${keys.length} ${label}</b> waiting for you.`, url, 12000); return; }
+    keys.forEach(k => { if (!seen.has(k)) { seen.add(k); toast(message(items[k], k), url, 20000, true); } });
+  }));
+}
+const rt = path => cb => onValue(ref(db, path), s => cb(s.val() || {}), e => console.warn('[alerts]', path, e.message));
+const pending = v => Object.fromEntries(Object.entries(v).filter(([, r]) => r && r.status === 'pending'));
+const nested = v => pending(Object.fromEntries(Object.entries(v).flatMap(([u, c]) => Object.entries(c || {}).map(([k, r]) => [u + '/' + k, r]))));
+
+function start(uid) {
+  inbox(rt('contactSubmissions'), nested, r => `📞 <b>Parent contact update</b><br>${esc(r.childName || r.asm || 'A parent')} submitted new contact details.`, 'parent contact update(s)', RESULTS);
+  inbox(rt('enrollmentSubmissions'), nested, r => `📝 <b>Parent profile update</b><br>${esc(r.parentName || 'A parent')} sent changes for ${esc(r.childName || r.asm || 'a learner')}.`, 'parent profile update(s)', ENROL);
+  inbox(rt('admissionRequests'), pending, r => `🎓 <b>New admission request</b><br>${esc(r.childName || 'A child')} · guardian ${esc(r.guardianName)} ${esc(r.phone)}`, 'admission request(s)', ENROL);
+  inbox(rt('parentLinkRequests'), v => v, () => '👪 <b>A parent linked a child</b><br>Open the Results Portal so it can be verified.', 'parent link request(s)', RESULTS);
+  inbox(rt('codeRequests'), v => v, r => `🔑 <b>New lost-code request</b><br>${esc(r.enteredName || r.asm || 'A learner')} (${esc(r.asm)}) needs a new code. Verify identity first.`, 'learner(s) asking for a new code', RESULTS);
+  inbox(rt('quickEntryRosterRequests'), v => Object.fromEntries(Object.entries(nested(v)).filter(([, r]) => r.requestedByUid !== uid)),
+    r => `📨 <b>${esc(r.requestedByName)}</b> asks to ${r.type === 'add' ? 'ADD' : 'REMOVE'} <b>${esc(r.learnerName)}</b> (${esc(r.grade)})`, 'learner add/remove request(s)', RESULTS);
+  inbox(cb => onSnapshot(collection(fst, 'authorizedParents'), s => cb(Object.fromEntries(s.docs.map(d => [d.id, d.data()]))), e => console.warn('[alerts] parents', e.message)),
+    pending, (o, k) => `🧑‍🧑‍🧒 <b>New parent waiting for approval</b><br>${esc(o.name || k)} (${esc(k)})${o.childName ? ' · child: ' + esc(o.childName) : ''}`, 'parent(s) awaiting approval', PARENTS);
+
+  let known = null;
+  offs.push(rt('announcements')(v => {
+    const next = new Map(Object.entries(v).map(([k, a]) => [k, a.updatedAt || a.createdAt || 0]));
+    if (known) next.forEach((stamp, k) => {
+      const a = v[k];
+      if (known.get(k) === stamp || a.createdByUid === uid || a.updatedByUid === uid) return;
+      toast(`📢 <b>${known.has(k) ? 'Announcement updated' : 'New announcement'}:</b> ${esc(a.title)}`, RESULTS, 5000, false, 'info', 'announce');
+    });
+    known = next;
+  }));
+  /* Another account signing in on a new device */
+  let devices = null;
+  offs.push(onSnapshot(collection(fst, 'deviceAlerts'), snap => {
+    if (devices) snap.docs.forEach(d => {
+      const o = d.data();
+      if (!devices.has(d.id) && o.uid !== uid) toast(`🔐 <b>New-device sign-in</b><br>${esc(o.name)} on ${esc(o.device)}. Check that it was them (Audit Log).`, RESULTS, 10000, true);
+    });
+    devices = devices || new Set();
+    snap.docs.forEach(d => devices.add(d.id));
+  }, e => console.warn('[alerts] devices', e.message)));
+
+  /* Answers to add/remove learner requests that this admin made */
+  let asked = null;
+  offs.push(rt('quickEntryRosterRequests')(v => {
+    const next = {};
+    Object.values(v).forEach(group => Object.entries(group || {}).forEach(([id, r]) => {
+      if (!r || r.requestedByUid !== uid) return;
+      next[id] = r.status;
+      if (asked && asked[id] === 'pending' && r.status !== 'pending') {
+        const ok = r.status === 'approved';
+        toast(`${ok ? '✅' : '❌'} Your request to ${r.type === 'add' ? 'add' : 'remove'} <b>${esc(r.learnerName)}</b> was <b>${ok ? 'approved' : 'declined'}</b>.`, RESULTS, 10000);
+      }
+    }));
+    asked = next;
+  }));
+
+  /* Learners joining, becoming inactive or returning (school-wide) */
+  import('./js/enrollment-core.js').catch(() => import('https://kanyadet-school-admin.web.app/js/enrollment-core.js')).then(core => {
+    if (auth.currentUser?.uid !== uid) return;
+    const node = '__enrollment_registry_v1__';
+    let prev = null;
+    offs.push(onValue(ref(db, 'Results/default-app-id/students/' + node), snap => {
+      const now = new Map();
+      core.enrollmentRows({ [node]: snap.val() || {} }).rows.forEach(r => {
+        const id = r['Assessment No'];
+        if (id) now.set(String(id), { st: core.learnerStatus(r), name: r['Official Student Name'] || 'A learner', grade: core.shortGrade(r.Grade || r.Class) || '' });
+      });
+      if (prev) {
+        const changes = [...now].filter(([id, n]) => !prev.has(id) || prev.get(id).st !== n.st);
+        changes.slice(0, 4).forEach(([id, n]) => toast(`👥 <b>${esc(n.name)}</b> (${esc(n.grade)}) ${prev.has(id) ? 'is now ' + esc(n.st) : 'was added'}.`, ENROL, 12000));
+        if (changes.length > 4) toast(`👥 ${changes.length - 4} more learner changes.`, ENROL, 12000);
+      }
+      prev = now;
+    }, e => console.warn('[alerts] learners', e.message)));
+  }).catch(e => console.warn('[alerts] learner alerts unavailable', e.message));
+
+  /* Marking scheme changes and learners removed from mark sheets */
+  const plain = k => { try { return decodeURIComponent(k); } catch (e) { return k; } };
+  const watchChanges = (path, flatten, announce) => {
+    let prev = null;
+    offs.push(rt(path)(v => {
+      const now = new Map(flatten(v));
+      if (prev) [...now].filter(([k, x]) => prev.get(k) !== x).slice(0, 4).forEach(([k]) => announce(k.split('|').map(plain)));
+      prev = now;
+    }));
+  };
+  watchChanges('quickEntrySubjectMarking',
+    v => Object.entries(v).flatMap(([exam, subs]) => Object.entries(subs || {}).map(([sub, x]) => [exam + '|' + sub, JSON.stringify(x)])),
+    ([exam, sub]) => toast(`⚠️ <b>Marking scheme changed</b><br>${esc(sub)} · ${esc(exam)}`, RESULTS, 12000));
+  watchChanges('quickEntryRosterOverrides',
+    v => Object.entries(v).flatMap(([sheet, o]) => Object.keys(o?.removed || {}).map(k => [sheet + '|' + k, '1'])),
+    ([sheet, learner]) => toast(`🗑️ <b>Learner removed from a mark sheet</b><br>${esc(learner)} · ${esc(sheet)}`, RESULTS, 12000));
+
+  /* This admin account being disabled */
+  offs.push(onSnapshot(doc(fst, 'users', uid), snap => {
+    if (snap.data()?.disabled === true) toast('🚫 <b>Your account has been disabled by an administrator.</b>', RESULTS, 30000, true);
+  }, e => console.warn('[alerts] account', e.message)));
+
+  /* Chat messages: the same unread/ and messages/ paths the Results Portal writes */
+  let unread = null;
+  offs.push(rt('unread/' + uid)(async v => {
+    const first = !unread, before = unread || {}; unread = v;
+    for (const [peer, n] of Object.entries(v)) {
+      if (!(n > (before[peer] || 0))) continue;
+      let name = 'a colleague', text = '';
+      try { name = (await getDoc(doc(fst, 'users', peer))).data()?.name || name; } catch (e) {}
+      try {
+        const last = await get(query(ref(db, 'messages/' + [uid, peer].sort().join('_')), orderByChild('ts'), limitToLast(1)));
+        const m = Object.values(last.val() || {})[0];
+        if (m && m.senderUid === peer) text = String(m.text || '').slice(0, 140);
+      } catch (e) { console.warn('[alerts] message', e.message); }
+      toast(`💬 <b>${esc(name)}</b>${first ? ` · ${Number(n)} unread` : ''}<br>${esc(text || 'Sent you a message')}`, RESULTS, first ? 12000 : 8000, !first, 'info');
+    }
+  }));
+
+  /* Problem reports sent to the admin from the sign-in page or app (Firestore) */
+  let reports = null;
+  offs.push(onSnapshot(collection(fst, 'problemReports'), snap => {
+    const fresh = snap.docs.filter(d => d.data().status === 'new');
+    const added = fresh.filter(d => !reports || !reports.has(d.id));
+    const first = !reports; reports = reports || new Set();
+    fresh.forEach(d => reports.add(d.id));
+    if (!added.length) return;
+    if (first) toast(`📨 <b>${fresh.length} problem report(s)</b> waiting for you.`, RESULTS, 12000);
+    else added.forEach(d => { const r = d.data(); toast(`📨 <b>New problem report</b><br><b>${esc(r.name || 'A teacher')}</b>: ${esc(String(r.message || '').slice(0, 140))}`, RESULTS, 30000, true, 'warn', 'announce'); });
+  }, e => console.warn('[alerts] reports', e.message)));
+}
+
+onAuthStateChanged(auth, async user => {
+  offs.forEach(off => off()); offs = []; area.textContent = '';
+  if (!user) return;
+  try {
+    const me = await getDoc(doc(fst, 'users', user.uid));
+    if (me.data()?.Advancedadmin === true && auth.currentUser?.uid === user.uid) start(user.uid);
+  } catch (e) { console.warn('[alerts]', e.message); }
+});
+</script>
 </body>
 </html>
