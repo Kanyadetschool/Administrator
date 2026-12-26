@@ -7268,7 +7268,7 @@ setInterval(function(){ if(!document.hidden) _rotateAuthTip(); }, 5000);
                background:var(--surface2);color:var(--text2);font-size:12px;
                display:flex;align-items:center;justify-content:center;transition:var(--transition)"
         onmouseenter="this.style.background='rgba(231,76,60,.15)';this.style.color='var(--red)'"
-        onmouseleave="this.style.background='var(--surface2)';this.style.color='var(--text2)'">✕</button>
+        onmouseleave="this.style.background='var(--surface2)';this.style.color='var(--text2)'">✕<svg viewBox="0 0 42 42" aria-hidden="true"><circle cx="21" cy="21" r="19" pathLength="100"/></svg></button>
     </div>
     <div style="height:3px;background:var(--surface2)">
       <div id="esa-broadcast-bar" style="height:100%;width:100%;background:linear-gradient(90deg,var(--orange),var(--gold))"></div>
@@ -7276,6 +7276,37 @@ setInterval(function(){ if(!document.hidden) _rotateAuthTip(); }, 5000);
   </div>
 </div>
 <style>
+/* ── One design for every toast ── */
+#notif-area{top:calc(14px + env(safe-area-inset-top,0px))!important;left:50%!important;right:auto!important;transform:translateX(-50%);width:max-content!important;max-width:calc(100vw - 24px)!important;align-items:center;z-index:20000!important}
+#notif-area .notif,#esa-broadcast-card{background:linear-gradient(135deg,#0f4c81,#3f8fc5,#ffb84d)!important;color:#fff!important;border:0!important;border-radius:18px!important;box-shadow:0 16px 40px rgba(0,0,0,.3)!important}
+#notif-area .notif{--ring:#ffd66b;max-width:min(440px,calc(100vw - 24px));align-items:center;pointer-events:auto;animation:kDrop .6s cubic-bezier(.2,.9,.3,1.2)!important}
+#notif-area .notif.success{--ring:#6ee7a0}#notif-area .notif.error{--ring:#ff8a80}#notif-area .notif.warn,#notif-area .notif.warning{--ring:#ffb020}
+#notif-area .notif-content,#notif-area .notif-content *:not(button),#notif-area .notif-icon,#esa-broadcast-card div{color:#fff!important}
+#notif-area .notif-close{position:relative;flex-shrink:0;width:30px;height:30px;border:0;border-radius:50%;background:rgba(255,255,255,.18)!important;color:#fff!important;opacity:1;cursor:pointer}
+#notif-area .notif-close svg{position:absolute;inset:-6px;width:42px;height:42px;transform:rotate(-90deg);pointer-events:none}
+#notif-area .notif-close circle{fill:none;stroke:var(--ring);stroke-width:3;stroke-linecap:round;stroke-dasharray:100;animation:kRing var(--dur) linear forwards}
+#notif-area .notif:hover circle{animation:none}
+#esa-broadcast-modal{top:14px!important;right:auto!important;left:50%!important;transform:translateX(-50%)}
+#esa-broadcast-bar{background:#ffd66b!important}
+@keyframes kDrop{from{opacity:0;transform:translateY(-120%)}}
+@keyframes kRing{to{stroke-dashoffset:100}}
+@media (prefers-reduced-motion:reduce){#notif-area .notif{animation:none!important}}
+/* exact replica of the countdown toast */
+#notif-area .notif{display:flex!important;gap:14px!important;padding:14px 16px 14px 20px!important;width:max-content;min-width:0;text-align:center;line-height:1.35!important;font-family:'Plus Jakarta Sans',sans-serif!important}
+#notif-area .notif::before,#notif-area .notif::after{content:none!important}
+#notif-area .notif-icon{display:none!important}
+#notif-area .notif-content{font-size:16px!important;font-weight:700}
+#notif-area .notif-content::before{display:block;content:'ℹ️ NOTICE';font-size:11px;font-weight:800;letter-spacing:.1em}
+#notif-area .success .notif-content::before{content:'✅ SUCCESS'}
+#notif-area .error .notif-content::before{content:'⛔ ERROR'}
+#notif-area .warn .notif-content::before,#notif-area .warning .notif-content::before{content:'⚠️ WARNING'}
+#notif-area .notif-content span.kt-sub{display:block;font-size:13px;font-weight:400;opacity:.9}
+#notif-area .notif{--ring:#ffd66b!important}
+#esa-broadcast-card>div:first-child{align-items:center!important;gap:14px!important;padding:14px 16px 14px 20px!important;text-align:center}
+#esa-broadcast-card>div:first-child>div:first-child,#esa-broadcast-card>div:last-child{display:none!important}
+#esa-broadcast-card button{position:relative;width:30px!important;height:30px!important;background:rgba(255,255,255,.18)!important;color:#fff!important}
+#esa-broadcast-card button svg{position:absolute;inset:-6px;width:42px;height:42px;transform:rotate(-90deg);pointer-events:none}
+#esa-broadcast-card circle{fill:none;stroke:#ffd66b;stroke-width:3;stroke-linecap:round;stroke-dasharray:100;animation:kRing 6s linear forwards}
 @keyframes esaToastIn{from{opacity:0;transform:translateY(-12px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes esaBarShrink{from{width:100%}to{width:0%}}
 </style>
@@ -8527,6 +8558,9 @@ function notify(html, type='info', dur=4500, sound){
   const content = document.createElement('div');
   content.className = 'notif-content';
   content.innerHTML = html;
+  // Plain messages: first sentence is the headline, the rest is the smaller line
+  const parts = !content.children.length && content.textContent.match(/^(.+?(?:\.(?=\s)| — |!(?=\s)))\s*(.+)$/s);
+  if (parts) content.replaceChildren(parts[1].replace(/ — $/, ''), Object.assign(document.createElement('span'), { className: 'kt-sub', textContent: parts[2] }));
   d.appendChild(content);
 
   const closeBtn = document.createElement('button');
@@ -8534,6 +8568,10 @@ function notify(html, type='info', dur=4500, sound){
   closeBtn.setAttribute('aria-label', 'Dismiss');
   closeBtn.textContent = '✕';
   d.appendChild(closeBtn);
+  if (dur > 0) {
+    d.style.setProperty('--dur', dur + 'ms');
+    closeBtn.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 42 42" aria-hidden="true"><circle cx="21" cy="21" r="19" pathLength="100"/></svg>');
+  }
 
   let dismissed = false;
   let timeoutId = null;
@@ -8541,8 +8579,14 @@ function notify(html, type='info', dur=4500, sound){
     if (dismissed) return;
     dismissed = true;
     if (timeoutId) clearTimeout(timeoutId);
-    d.classList.add('notif-out');
-    setTimeout(() => d.remove(), 160);
+    if (!d.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return d.remove();
+    const { width, height } = d.getBoundingClientRect(), size = Math.min(height, 56);
+    [...d.children].forEach(c => c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: 'forwards' }));
+    d.style.overflow = 'hidden';
+    d.style.minWidth = '0';
+    const dot = (scale, glow, opacity, offset) => ({ width: size + 'px', height: size + 'px', padding: '0px', borderRadius: '999px', transform: `scale(${scale})`, boxShadow: `0 0 0 ${glow}px rgba(255,214,107,${glow ? 0 : .9})`, opacity, offset });
+    d.animate([{ width: width + 'px', height: height + 'px', offset: 0 }, dot(1, 0, 1, .45), dot(1.15, 4, 1, .65), dot(0, 26, 0, 1)],
+      { duration: 800, easing: 'cubic-bezier(.65,0,.35,1)', fill: 'forwards' }).onfinish = () => d.remove();
   };
   closeBtn.onclick = dismiss;
 

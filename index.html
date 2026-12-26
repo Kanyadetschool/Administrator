@@ -11,6 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="./js/kanyadet-toast.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -4242,21 +4243,11 @@
     /* ── Utils ── */
     function $(id){ return document.getElementById(id); }
     function toast(msg, type='info'){
-      const host = $('toastHost');
-      const el = document.createElement('div');
-      el.className = `toast ${type}`;
-      el.textContent = msg;
-      host.appendChild(el);
-      // Stay long enough to read: scales with message length (errors linger longer).
-      // Hover pauses it; click dismisses it.
-      const ms = Math.min(20000, Math.max(3500, 2500 + String(msg || '').length * 70)) * (type === 'err' ? 1.6 : 1);
-      let timer = setTimeout(() => el.remove(), ms);
-      el.title = 'Click to dismiss';
-      el.style.cursor = 'pointer';
-      el.addEventListener('mouseenter', () => clearTimeout(timer));
-      el.addEventListener('mouseleave', () => { timer = setTimeout(() => el.remove(), 2500); });
-      el.addEventListener('click', () => { clearTimeout(timer); el.remove(); });
-    }
+  const m = String(msg ?? '');
+  const kind = { success:'success', ok:'success', error:'error', err:'error', warning:'warn', warn:'warn' }[type] || 'info';
+  const duration = Math.min(20000, Math.max(4000, 2500 + m.length * 70)) * (kind === 'error' ? 1.6 : 1);
+  window.kToast?.({ type: kind, [m.length > 60 ? 'text' : 'title']: m, duration });
+}
     // Safety net — if any click handler's promise rejects without being
     // caught (or throws before reaching its own try/catch), surface it as
     // a toast instead of failing silently. Without this, a user clicking
@@ -4277,25 +4268,10 @@
     function errorToast(title, err){
       const errText = (err && err.stack) ? err.stack : (err?.message || String(err));
       console.error(`[${title}]`, err);
-      const host = $('toastHost');
-      const el = document.createElement('div');
-      el.className = 'toast-action err';
-      el.innerHTML = `
-        <div class="ta-title">⚠️ ${escapeHtml(title)}</div>
-        <div class="ta-msg">${escapeHtml(errText.split('\n')[0])}</div>
-        <textarea class="ta-err-box" readonly>${escapeHtml(errText)}</textarea>
-        <div class="ta-row">
-          <button class="ta-btn cancel" type="button">Close</button>
-          <button class="ta-btn confirm danger" type="button">📋 Copy error</button>
-        </div>`;
-      host.appendChild(el);
-      el.querySelector('.cancel').addEventListener('click', () => el.remove());
-      el.querySelector('.confirm').addEventListener('click', () => {
-        const text = el.querySelector('.ta-err-box')?.value || errText;
-        (navigator.clipboard?.writeText(text) || Promise.reject())
+      window.kToast?.({ type:'error', title, text: errText.split('\n')[0] + ' (tap to copy)', duration: 0,
+        onClick: () => (navigator.clipboard?.writeText(errText) || Promise.reject())
           .then(() => toast('Error copied to clipboard', 'ok'))
-          .catch(() => toast('Could not copy — select the text and copy manually.', 'err'));
-      });
+          .catch(() => toast('Could not copy. The full error is in the console.', 'err')) });
     }
     // Toast-style confirmation card — replaces blocking Swal popups for
     // "are you sure?" style prompts. Resolves { confirmed, note } once the
@@ -7184,25 +7160,15 @@
       try{ return t ? teacherAvatarHtml(t, 'tch-av') : '📝'; }catch(e){ return '📝'; }
     }
     function qeRow(k, v, cls){ return v ? `<dt>${k}</dt><dd${cls ? ` class="${cls}"` : ''}>${escapeHtml(String(v))}</dd>` : ''; }
+    const liveToasts = new Map();
     function showLiveToast(key, o){
-      const host = $('toastHost'); if(!host) return;
-      let el = host.querySelector(`.toast-live[data-key="${CSS.escape(key)}"]`);
-      const fresh = !el;
-      if(fresh){
-        el = document.createElement('div'); el.dataset.key = key;
-        const live = host.querySelectorAll('.toast-live'); if(live.length >= 3) live[0].remove();
-      }
-      el.className = `toast-live ${o.tone}`;
-      el.innerHTML = `<div class="tl-top"><div class="tl-av">${o.avatar}</div><div class="tl-head"><div class="tl-title">${o.title}</div><div class="tl-sub"><i></i>${o.tag}</div></div><button class="tl-x" type="button" aria-label="Dismiss">✕</button></div>
-        <dl class="tl-rows">${o.rows}</dl>
-        <div class="tl-foot"><button class="tl-go" type="button">📡 Watch live</button><span class="tl-time">${new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'})}</span></div><i class="tl-bar"></i>`;
-      const close = () => { clearTimeout(el._t); el.remove(); };
-      const arm = () => { clearTimeout(el._t); el._t = setTimeout(close, QE_TOAST_MS); };
-      el.querySelector('.tl-x').onclick = close;
-      el.querySelector('.tl-go').onclick = () => { close(); navTo('liveview'); };
-      el.onmouseenter = () => clearTimeout(el._t); el.onmouseleave = arm;
-      if(fresh) host.appendChild(el);
-      arm();
+      const box = document.createElement('div');
+      const plain = html => { box.innerHTML = html; return box.textContent.trim(); };
+      box.innerHTML = o.rows;
+      const rows = [...box.querySelectorAll('dt')].map(dt => `${dt.textContent}: ${dt.nextElementSibling?.textContent || ''}`).join(', ');
+      liveToasts.get(key)?.();
+      liveToasts.set(key, window.kToast?.({ type: o.tone === 'end' ? 'success' : 'info', label: o.tag,
+        title: plain(o.title), text: rows || plain(o.rows), duration: QE_TOAST_MS, onClick: () => navTo('liveview') }));
     }
     function showQeToast(kind, s){
       const name = escapeHtml(s.name || 'A teacher'), cell = s.cell || {};
@@ -10861,12 +10827,11 @@ function closeNav() {
 function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function ts(){ return new Date().toLocaleTimeString('en-GB',{hour12:false}); }
 
-window.notify = (msg, type='') => {
-  const el = document.createElement('div');
-  el.className = 'u-notif-item ' + type;
-  el.textContent = msg;
-  document.getElementById('upd-notif').appendChild(el);
-  setTimeout(() => el.remove(), 4500);
+window.notify = (msg, type='') =>{
+  const m = String(msg ?? '');
+  const kind = { success:'success', ok:'success', error:'error', err:'error', warning:'warn', warn:'warn' }[type] || 'info';
+  const duration = Math.min(20000, Math.max(4000, 2500 + m.length * 70)) * (kind === 'error' ? 1.6 : 1);
+  window.kToast?.({ type: kind, [m.length > 60 ? 'text' : 'title']: m, duration });
 };
 
 function addLog(logId, msg, type='info') {
@@ -14013,17 +13978,14 @@ const ICONS = {
   warn: '<svg viewBox="0 0 16 16" fill="none"><path d="M8 1.7l7 12.1H1L8 1.7z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M8 6.5v3M8 11.5v.01" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>'
 };
 function toast(html, url, ms = 20000, system, type = 'warn', sound = type) {
-  const d = document.createElement('div'); d.className = 'kn ' + type; d.tabIndex = 0; d.title = 'Open';
-  d.innerHTML = `<div class="kn-ic">${ICONS[type]}</div><div class="kn-body">${html}</div><button type="button" class="kn-x" aria-label="Dismiss">✕</button>`;
-  const dismiss = () => { clearTimeout(timer); d.classList.add('out'); setTimeout(() => d.remove(), 160); };
-  let timer = setTimeout(dismiss, ms);
-  const go = () => { dismiss(); window.open(url, '_blank', 'noopener'); };
-  d.onclick = e => { if (e.target.closest('.kn-x')) dismiss(); else go(); };
-  d.onkeydown = e => { if (e.target === d && e.key === 'Enter') go(); };
-  d.onmouseenter = () => clearTimeout(timer); d.onmouseleave = () => { timer = setTimeout(dismiss, ms); };
-  area.appendChild(d); beep(sound);
+  const box = document.createElement('div');
+  box.innerHTML = html.replace(/<br\s*\/?>/gi, ' ');
+  const text = box.textContent.trim();
+  window.kToast?.({ type, label: 'School portal', [text.length > 60 ? 'text' : 'title']: text, duration: ms,
+    onClick: () => window.open(url, '_blank', 'noopener') });
+  beep(sound);
   if (system && window.Notification && Notification.permission === 'granted') {
-    try { new Notification('School portal', { body: d.querySelector('.kn-body').textContent }); } catch (e) {}
+    try { new Notification('School portal', { body: text }); } catch (e) {}
   }
 }
 

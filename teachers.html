@@ -7,6 +7,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="./js/kanyadet-toast.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -129,7 +130,7 @@ async function installPwaApp() {
   if (window.Swal) {
     Swal.fire({ icon: 'info', title: 'Install App', text: msg, confirmButtonColor: '#2980b9' });
   } else {
-    alert(msg);
+    window.kToast?.({ title: 'Install App', text: msg, duration: 9000 });
   }
 }
 window.installPwaApp = installPwaApp;
@@ -1278,12 +1279,10 @@ window._KTP = { app, auth, fs, rtdb, ref, onValue, push, rtSet, rtUpdate, rtRemo
    TOAST / MODAL HELPERS
 ══════════════════════════════════════════ */
 function toast(msg, type='info'){
-  const stack = document.getElementById('toast-stack');
-  const el = document.createElement('div');
-  el.className = 'toast ' + (type==='success'?'success':type==='error'?'error':type==='warning'?'warning':'');
-  el.innerHTML = msg;
-  stack.appendChild(el);
-  setTimeout(()=>{ el.style.transition='opacity .3s,transform .3s'; el.style.opacity='0'; el.style.transform='translateX(30px)'; setTimeout(()=>el.remove(),300); }, 3800);
+  const m = String(msg ?? '');
+  const kind = { success:'success', ok:'success', error:'error', err:'error', warning:'warn', warn:'warn' }[type] || 'info';
+  const duration = Math.min(20000, Math.max(4000, 2500 + m.length * 70)) * (kind === 'error' ? 1.6 : 1);
+  window.kToast?.({ type: kind, [m.length > 60 ? 'text' : 'title']: m, duration });
 }
 window.toast = toast;
 
@@ -1650,13 +1649,20 @@ function _photoRegister(name, asm){
   if(prev===undefined) _photoByName.set(nk, a);
   else if(prev!==null && _photoAsmKey(prev)!==_photoAsmKey(a)) _photoByName.set(nk, null);
 }
-function _photoFileNames(asm){
-  const a=String(asm||'').trim();
-  if(!a) return [];
-  const safe=a.replace(/[\\/:*?"<>|]+/g,'-').replace(/\s+/g,' ').trim();   // 2025/001 -> 2025-001
-  const compact=a.replace(/[^A-Za-z0-9]+/g,'');                              // 2025001
-  return [...new Set([safe,compact].filter(Boolean))];
-}
+function _photoFileNames(asm){
+
+  const a=String(asm||'').trim();
+
+  if(!a) return [];
+
+  const safe=a.replace(/[\\/:*?"<>|]+/g,'-').replace(/\s+/g,' ').trim();   // 2025/001 -> 2025-001
+
+  const compact=a.replace(/[^A-Za-z0-9]+/g,'');                              // 2025001
+
+  return [...new Set([safe,compact].filter(Boolean))];
+
+}
+
 function _stuPhotoPaths(name, asm){
   let a=String(asm||'').trim();
   const nk=_photoNameKey(name);
