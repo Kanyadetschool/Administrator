@@ -5898,5 +5898,39 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 })();
 </script>
 
+<script>
+// Grade 10 placements (saved from the KJSEA admin page), shown on each learner's card.
+(function(){
+    const list = document.getElementById('recordsContent');
+    let placed = {};
+    const keyOf = v => String(v || '').replace(/[.#$\[\]\/\s]/g, '').toUpperCase();
+    function show(){
+        list.querySelectorAll('.record-card').forEach(card => {
+            const chip = card.querySelector('.rc-chip:not(.rc-rank)');
+            const p = chip && placed[keyOf(chip.textContent)];
+            const value = p ? `Placed at ${p.school} (Grade 10, ${p.year}) · ${p.pathway}: ${p.subjects}` : '';
+            let line = card.querySelector('.kj-placement');
+            if ((line ? line.textContent : '') === value) return; // nothing to change, so no observer loop
+            if (!value) { line.remove(); return; }
+            if (!line) {
+                line = document.createElement('div');
+                line.className = 'kj-placement';
+                line.style.cssText = 'margin:10px 0;padding:10px 14px;border-left:4px solid #16a34a;border-radius:8px;background:rgba(22,163,74,.12);font-weight:600;font-size:13px';
+                const head = card.querySelector('.record-header');
+                if (head) head.after(line); else card.append(line);
+            }
+            line.textContent = value;
+        });
+    }
+    new MutationObserver(show).observe(list, { childList: true, subtree: true });
+    firebase.auth().onAuthStateChanged(u => {
+        const ref = firebase.database().ref('adminPortal/placements');
+        ref.off();
+        if (!u) { placed = {}; show(); return; }
+        ref.on('value', snap => { placed = snap.val() || {}; show(); },
+            e => console.warn('Placements could not be read:', e.message));
+    });
+})();
+</script>
 </body>
 </html>

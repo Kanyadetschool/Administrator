@@ -416,6 +416,22 @@ Centre Name: Test Centre
             <div id="status" class="status"></div>
         </div>
 
+        <div class="upload-section" id="placementSection">
+            <h2>🏫 Grade 10 Placement Records</h2>
+            <div class="input-group">
+                <label for="plAsm">1. Learner's assessment number</label>
+                <input type="text" id="plAsm" placeholder="e.g. A001150876" autocomplete="off">
+            </div>
+            <p id="plLearner" role="status"></p>
+            <div id="plStep2" hidden>
+                <label for="plText">2. Paste the placement message</label>
+                <textarea id="plText" placeholder="Congratulations, ... You have been placed at ... for Grade 10 in 2027 ..."></textarea>
+                <p id="plPreview" role="status"></p>
+                <div class="button-group"><button class="btn-primary" id="plSave" disabled>💾 Save placement</button></div>
+            </div>
+            <p id="plSaved"></p>
+        </div>
+
         <div class="controls">
             <div class="control-group">
                 <label>🔍 Search</label>
@@ -1633,6 +1649,78 @@ window.kkGuard=function(o){
 };
 })();
 
+</script>
+<script>
+function parsePlacement(text){
+    const t = text.replace(/\s+/g, ' ');
+    const get = re => ((t.match(re) || [])[1] || '').trim();
+    return {
+        name: get(/Congratulations,\s*([^.!]+)/i),
+        school: get(/placed at (.+?) for Grade 10/i),
+        year: get(/for Grade 10 in (\d{4})/i),
+        pathway: get(/pursue the (.+?) pathway/i),
+        subjects: get(/pathway taking (.+?)\./i)
+    };
+}
+(function(){
+    const $ = id => document.getElementById(id);
+    const asmBox = $('plAsm'), info = $('plLearner'), step2 = $('plStep2'), text = $('plText'), preview = $('plPreview'), save = $('plSave');
+    const keyOf = asm => String(asm || '').replace(/[.#$\[\]\/\s]/g, '').toUpperCase();
+    let saved = {}, learner = null, timer, run = 0;
+
+    // Records are stored under the assessment number, so look it up in every exam year, newest first.
+    async function find(){
+        const key = keyOf(asmBox.value), mine = ++run;
+        learner = null; step2.hidden = true; text.value = ''; check();
+        if (key.length < 5) { info.textContent = ''; return; }
+        info.textContent = 'Searching…';
+        const years = [...new Set([...knownYears, LEGACY_YEAR])].sort().reverse();
+        try {
+            for (const y of years) {
+                const rec = (await firebase.database().ref(yearPath(y) + '/' + key).once('value')).val();
+                if (mine !== run) return; // the number changed while searching
+                if (rec) { learner = { ...rec, key, examYear: rec.examYear || y }; break; }
+            }
+        } catch (e) { info.textContent = 'Could not search: ' + e.message; return; }
+        if (!learner) { info.textContent = 'No learner found with that assessment number.'; return; }
+        const b = document.createElement('strong');
+        b.textContent = learner.fullName;
+        info.replaceChildren(b, ` — ${learner.gender || ''}, ${learner.centreName || ''}, ${learner.examYear}, ${learner.totalPoints ?? '—'} points.` +
+            (saved[key] ? ` Already placed at ${saved[key].school}.` : ''));
+        step2.hidden = false;
+    }
+    function check(){
+        const p = parsePlacement(text.value), ok = p.school && p.year;
+        preview.textContent = !text.value.trim() ? '' : ok
+            ? `${p.school}, Grade 10 ${p.year}. Pathway: ${p.pathway || 'not found'}. Subjects: ${p.subjects || 'not found'}.`
+            : 'Could not find the school and year. Paste the whole message.';
+        save.disabled = !(ok && learner);
+    }
+    asmBox.addEventListener('input', () => { run++; learner = null; step2.hidden = true; clearTimeout(timer); timer = setTimeout(find, 500); });
+    text.addEventListener('input', check);
+    save.addEventListener('click', async () => {
+        const { key, fullName } = learner, { name, ...p } = parsePlacement(text.value);
+        const words = name.toUpperCase().split(/\s+/);
+        if (!words.every(w => String(fullName).toUpperCase().includes(w)) && !confirm(`The message greets ${name}, but this is ${fullName}. Save anyway?`)) return;
+        if (saved[key] && !confirm(`${fullName} already has a placement at ${saved[key].school}. Replace it?`)) return;
+        save.disabled = true;
+        try {
+            await firebase.database().ref('adminPortal/placements/' + key).set({ ...p, fullName, assessmentNumber: learner.assessmentNumber || key, savedAt: Date.now() });
+            asmBox.value = ''; find(); asmBox.focus();
+            info.textContent = `Saved placement for ${fullName}.`;
+        } catch (e) {
+            preview.textContent = 'Not saved: ' + e.message;
+            save.disabled = false;
+        }
+    });
+    firebase.auth().onAuthStateChanged(u => {
+        if (!u) return;
+        firebase.database().ref('adminPortal/placements').on('value', snap => {
+            saved = snap.val() || {};
+            $('plSaved').textContent = `${Object.keys(saved).length} placement records saved.`;
+        }, () => { $('plSaved').textContent = 'Could not read placement records with this account.'; });
+    });
+})();
 </script>
 </body>
 </html>

@@ -1635,6 +1635,7 @@
         <div class="nav-item active" data-view="dashboard"><span class="nav-icon">📊</span>Dashboard <span class="nav-badge" id="nav-pending">0</span></div>
         <div class="nav-item" data-view="students"><span class="nav-icon">🎓</span>Students <span class="nav-badge" id="nav-students">—</span></div>
         <div class="nav-item" data-view="enrollment" data-title="Enrollment" data-crumb="Manage student enrollment and departures"><span class="nav-icon">🗂️</span>Enrollment</div>
+        <div class="nav-item" data-view="graduates" data-title="Graduates" data-crumb="Roll of honour by year"><span class="nav-icon">🎓</span>Graduates</div>
         <div class="nav-item" data-view="updater" data-title="Bulk Updater" data-crumb="Bulk-edit student records across the database"><span class="nav-icon">🛠️</span>Bulk Updater</div>
         <div class="nav-item" data-view="homecontacts"><span class="nav-icon">🏠</span>Home Contacts</div>
         <div class="nav-item" data-view="admissions"><span class="nav-icon">📝</span>Admissions <span class="nav-badge orange" id="nav-admissions">0</span></div>
@@ -1946,6 +1947,7 @@
           </div>
         </section>
 
+        <section class="view" id="graduates"><div id="graduatesRegister"></div></section>
         <section class="view" id="enrollment">
           <div id="enrollment-manager"></div>
         </section>
@@ -3993,6 +3995,7 @@
     import { SessionManager } from './js/session-manager.js';
     import { mountHomeContacts } from './js/home-contacts-view.js?v=20261207-2';
     import { renderEnrollmentManager } from './js/enrollment-manager.js';
+    import { renderGraduates } from './js/graduates-register.js';
     import { downloadReportPdf, collectFilterInfo } from './js/report-pdf.js';
     import { summarizeLearners, enrollmentRows as coreEnrollmentRows, learnerStatus, enrollmentMatchKey as coreMatchKey } from './js/enrollment-core.js';
     // import { SessionManager } from 'https://kanyadet-school-admin.web.app/js/session-manager.js';
@@ -4093,6 +4096,7 @@
     const VIEW_META = {
       dashboard: ['Dashboard', 'School command center / overview'],
       students: ['Students', 'Active enrollment registry'],
+      graduates: ['Graduates', 'Roll of honour by year'],
       enrollment: ['Enrollment', 'Manage student enrollment and departures'],
       homecontacts: ['Home Contacts', 'Learner and parent contact details'],
       admissions: ['Admissions', 'Review and decide on new admission requests'],
@@ -5342,6 +5346,7 @@
       if(view === 'calendar') renderCalendar();
       if(view === 'homecontacts') renderHomeContacts();
       if(view === 'enrollment') renderEnrollmentPage();
+      if(view === 'graduates') renderGraduates($('graduatesRegister'), state.enrollmentRoot, { db, ref, get, photo: loadStudentPhoto });
       if(view === 'studentsearch'){ const f = $('studentSearchFrame'); if(f && f.getAttribute('src') === 'about:blank') f.src = f.dataset.src; }
       if(view === 'studentbiodata'){ const f = $('studentBiodataFrame'); if(f && f.getAttribute('src') === 'about:blank') f.src = f.dataset.src; }
       if(view === 'graduation'){ const fr = $('graduationFrame'); if(fr && fr.getAttribute('src') === 'about:blank') fr.src = fr.dataset.src; }
@@ -5740,6 +5745,7 @@
     }
     function computeResults(data){
       state.enrollmentRoot = data;
+      if($('graduates').classList.contains('active')) renderGraduates($('graduatesRegister'), data, { db, ref, get, photo: loadStudentPhoto });
       state.results = Object.entries(data)
         .filter(([id, record]) => id !== STUDENT_ENROLLMENT_NODE && !isEnrollmentOnlyResultRecord(record))
         .map(([id, v]) => ({ id, ...v }));
