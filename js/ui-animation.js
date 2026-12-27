@@ -8,7 +8,7 @@
 
   const style = document.createElement('style');
   style.textContent = `.kpi-card,.quick-tile,.link-card{transition:translate .2s,box-shadow .2s}
-@media(hover:hover){.kpi-card:hover,.quick-tile:hover,.link-card:hover{translate:0 -4px}}
+@media(hover:hover){.kpi-card[role="button"]:hover,.kpi-card[data-goto]:hover,.quick-tile:hover,.link-card:hover{translate:0 -4px}}
 .btn:active,.nav-item:active,.quick-tile:active{scale:.96}
 .gx-ripple{position:fixed;width:12px;height:12px;margin:-6px;border-radius:50%;background:currentColor;pointer-events:none;z-index:99999}`;
   document.head.append(style);
