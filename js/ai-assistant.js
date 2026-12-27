@@ -288,15 +288,31 @@ async function askAI(q) {
     run.box = box;
     say(`${before}${titleName(box)}, ${run.subject} score?${box.value ? ` It is now ${box.value}.` : ''}`);
   };
+  let asking = false;
   const startRun = q => {
-    if (!/^(please |can you |lets |let's |let us )*(start|begin|continue|enter)\b/.test(q) || !/\b(entry|entering|scores|marks)\b/.test(q) || /\d|quiz|question|lesson|exercise/.test(q)) return false;
+    const wanted = /\b(enter|entering|start|begin|continue|record|input|fill)\b/.test(q) && /\b(score|scores|mark|marks|entry|entering)\b/.test(q)
+      && !/\d|^(how|what|where|why)\b|quiz|question|lesson|exercise/.test(q);
+    const answering = asking;
+    asking = false;
+    if (!wanted && !answering) return false;
     const boxes = sheetBoxes();
-    if (!boxes.length) { say('Open Quick Entry and choose the grade and term first.'); return true; }
-    const words = q.split(/\s+/).filter(w => w.length >= 3 && !/^(start|enter|the|for|entry|entering|scores|marks|begin|continue)$/.test(w));
-    const named = [...new Set(boxes.map(b => b.dataset.subject))].filter(x => plain(q).includes(plain(x)) || words.some(w => x.toLowerCase().split(/[^a-z]+/).some(part => part.startsWith(w.replace(/^maths$/, 'math')))));
+    if (!boxes.length) {
+      findSection('quick entry')?.el.click();
+      say('Choose the grade and term, wait for the sheet, then say enter scores again.');
+      return true;
+    }
+    const all = [...new Set(boxes.map(b => b.dataset.subject))];
+    const words = q.split(/\s+/).filter(w => w.length >= 3 && !/^(start|enter|the|for|quick|entry|entering|score|scores|mark|marks|begin|continue|record|input|fill|please)$/.test(w));
+    const named = all.filter(x => plain(q).includes(plain(x)) || words.some(w => x.toLowerCase().split(/[^a-z]+/).some(part => part.startsWith(w.replace(/^maths$/, 'math')))));
     const here = focused?.isConnected ? focused : null;
     const subject = named.length === 1 ? named[0] : !words.length && here?.dataset.subject;
-    if (!subject) { say('Which subject? Say, for example, start entering English. Or click a box first.'); return true; }
+    if (!subject) {
+      // An unrelated reply to "which subject" is handled as a normal request
+      if (answering && !wanted) return false;
+      asking = true;
+      say(`Which subject? ${all.join(', ')}.`);
+      return true;
+    }
     const list = column(subject);
     if (!list.length) { say(`${subject} is locked for you on this sheet.`); return true; }
     pending = null;
@@ -307,7 +323,12 @@ async function askAI(q) {
     return true;
   };
   const runStep = q => {
-    if (!run) return false;
+    if (!run) {
+      // A score box is already selected: a bare number (or "absent") goes straight into it
+      const bare = /^(\d+(\.\d+)?|absent)$/.test(q) || SMALL.includes(q);
+      if (!bare || pending || choices.length || !focused?.isConnected || focused.disabled || focused.readOnly) return false;
+      run = { subject: focused.dataset.subject, box: focused };
+    }
     const boxes = column(run.subject), i = boxes.indexOf(run.box);
     if (/^(stop|finish|done|cancel|exit)\b/.test(q)) { endRun('Stopped. Your entries are kept as a draft.'); return true; }
     if (i < 0) { endRun('The sheet has changed. Start entering again.'); return true; }
@@ -327,12 +348,27 @@ async function askAI(q) {
   };
 
   let original = '';
+  // Say why the AI failed, and show the technical message in the chat for troubleshooting
+  const aiFailed = e => {
+    console.warn('AI:', e);
+    const detail = String(e?.message || e);
+    const why = /429|quota|exhausted|rate.?limit/i.test(detail) ? 'The free AI limit is used up for now. Wait a minute, or try tomorrow.'
+      : /app.?check|recaptcha|401|403|permission|unauthori/i.test(detail) ? 'The security check refused the request. Check the App Check setup and the domain on the key.'
+      : /404|not found|not supported/i.test(detail) ? 'The AI model was not found.'
+      : /503|500|overload|unavailable/i.test(detail) ? 'The AI service is busy. Try again shortly.'
+      : /fetch|network|offline|import/i.test(detail) ? 'I could not reach the AI service. Check your internet.'
+      : 'I could not answer just now.';
+    talking = false;
+    say(why);
+    toggle(true);
+    bubble('Technical detail: ' + detail.slice(0, 400));
+  };
   const act = q => {
     if (runStep(q) || startRun(q) || confirmScore(q) || scoreCommand(q)) return;
     if (RECAPTCHA_SITE_KEY && (window.kaiImage || q.split(/\s+/).length > 12)) {
       note('Thinking…', 3000);
       stop(); talking = true;
-      return askAI(original).then(say, e => { console.warn('AI:', e); say('I could not answer just now. Please try again.'); });
+      return askAI(original).then(say, aiFailed);
     }
     if (choices.length) {
       const word = q.replace(/^(open |select |choose )?(the )?(number |option )?/, '').replace(/ (one|record|please)$/, '');
@@ -375,7 +411,7 @@ async function askAI(q) {
     if (RECAPTCHA_SITE_KEY) {
       note('Thinking…', 3000);
       stop(); talking = true;
-      return askAI(original).then(say, e => { console.warn('AI:', e); say('I could not answer just now. Please try again.'); });
+      return askAI(original).then(say, aiFailed);
     }
     const topic = q.match(/^(?:what is|what are|define|explain)\s+(?:a |an |the )?(.+)/);
     if (topic && !/\b(our|my|kanyadet|teacher|learner|pupil|student|parent)\b/.test(q)) return lookUp(topic[1]);
@@ -384,6 +420,8 @@ async function askAI(q) {
   const hear = raw => {
     const q = raw.toLowerCase().replace(/[,?!]|\.(?!\d)/g, '').trim().replace(/^(hey|hi|okay|ok) assist\w*\s*/, '');
     original = raw;
+    // Show what was heard, so a misheard word is easy to spot
+    if (!typed && q && document.getElementById('kaiBox')?.hidden === false) bubble(q, true);
     // Skip long background talk
     if (q && (typed || q.split(/\s+/).length <= 9 || /^(who|what|when|where|why|how|which|can|could|is|are|do|does|define|explain|tell|give|help|introduce|guide|open|please)\b/.test(q))) act(q);
   };
