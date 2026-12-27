@@ -17,7 +17,7 @@ function renderTopReaderAvatarsWhenReady(topReaders, container, attemptsLeft = 2
         const row = container.querySelector(`tr[data-student-id="${studentId}"]`);
         const imageContainer = row?.querySelector('.student-image-container');
         if (!imageContainer) return;
-        StudentImageManager.renderStudentImage(student?.name || student?.fullName || 'Unknown', student?.grade, imageContainer);
+        StudentImageManager.renderStudentImage(student || 'Unknown', student?.grade, imageContainer);
     });
 }
 

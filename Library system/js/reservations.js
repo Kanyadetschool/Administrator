@@ -82,11 +82,8 @@ class ReservationManager {
     }
 
     async reserveBookForStudent(bookId, studentId) {
-        // Was reading the un-scoped `students/{id}` path, which isn't where
-        // records live (STUDENTS_PATH is `artifacts/{appId}/students`), so the
-        // fallback always came back null → "Student not found". getStudentCached()
-        // checks the synced cache first and only then hits the correct path,
-        // and normalizes the raw "Official Student Name"/"Grade" keys for us.
+        // Resolve through the Enrollment-backed cache, including its legacy
+        // ID aliases for reservations created before the roster migration.
         const student = await getStudentCached(studentId);
         if (!student) throw new Error('Student not found');
 
@@ -249,7 +246,7 @@ class ReservationManager {
                         const student = StudentsCache.get(id);
                         if (!student) return;
                         photo.style.display = 'block';
-                        StudentImageManager.renderStudentImage(student.name, student.grade, photo);
+                        StudentImageManager.renderStudentImage(student, student.grade, photo);
                     });
                 });
             },
@@ -335,7 +332,12 @@ class ReservationManager {
                     <ul class="list-group list-group-flush">
                         ${entries.map((e, i) => {
                             const photoId = `resPhoto-${bookId}-${e.id}`;
-                            photoTargets.push({ photoId, name: e.studentName, grade: e.grade });
+                            photoTargets.push({
+                                photoId,
+                                student: StudentsCache.get(e.studentId),
+                                name: e.studentName,
+                                grade: e.grade
+                            });
                             return `
                             <li class="list-group-item d-flex justify-content-between align-items-center">
                                 <span class="d-flex align-items-center" style="gap:10px;">
@@ -356,9 +358,9 @@ class ReservationManager {
         container.innerHTML = html || '<p class="text-muted">No active reservations.</p>';
 
         if (typeof StudentImageManager !== 'undefined') {
-            photoTargets.forEach(({ photoId, name, grade }) => {
+            photoTargets.forEach(({ photoId, student, name, grade }) => {
                 const el = document.getElementById(photoId);
-                if (el) StudentImageManager.renderStudentImage(name, grade, el);
+                if (el) StudentImageManager.renderStudentImage(student || name, grade, el);
             });
         }
     }

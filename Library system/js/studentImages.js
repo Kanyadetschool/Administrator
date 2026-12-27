@@ -1,9 +1,6 @@
 /**
- * Student photo loading — same approach as index.html / teachers.html.
- * Looks for photos on disk at Report-Cards/student_images/{Grade}/{Name}.jpg
- * (with a few encoding/casing variants), then falls back to default.jpg.
- *
- * Library system pages live one directory below repo root, so paths use ../
+ * Student photos resolve from Enrollment photoPath, assessment-number files,
+ * then the legacy grade/name folders. Library pages are one level below root.
  */
 
 const IMG_CACHE = {};
@@ -41,18 +38,50 @@ function resolveStudentFields(nameOrStudent, grade) {
         const s = nameOrStudent;
         return {
             name: (s.name || s.fullName || s['Official Student Name'] || '').trim(),
-            grade: (s.grade || s['Grade'] || '').trim()
+            grade: (s.grade || s['Grade'] || '').trim(),
+            assessmentNo: (s.assessmentNo || s.AssessmentNo || s['Assessment No'] || '').toString().trim(),
+            photoPath: (s.photoPath || s.photoUrl || '').toString().trim()
         };
     }
     return {
         name: (nameOrStudent || '').trim(),
-        grade: (grade || '').trim()
+        grade: (grade || '').trim(),
+        assessmentNo: '',
+        photoPath: ''
     };
 }
 
-async function loadStudentPhoto(name, grade) {
-    const g = (grade || '').match(/Grade\s*\d+/i)?.[0] || grade || '';
-    const cleanName = (name || '').trim();
+function resolvePhotoPath(path) {
+    if (/^(?:[a-z][a-z\d+.-]*:|\/\/|\/)/i.test(path)) return path;
+    if (path.startsWith('../')) return new URL(path, document.baseURI).href;
+    return new URL(path.replace(/^(?:\.\/)+/, ''), new URL('../', document.baseURI)).href;
+}
+
+function assessmentPhotoNames(assessmentNo) {
+    const value = (assessmentNo || '').trim();
+    if (!value) return [];
+    return [...new Set([
+        value.replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim(),
+        value.replace(/[^A-Za-z0-9]+/g, '')
+    ].filter(Boolean))];
+}
+
+async function loadStudentPhoto(nameOrStudent, grade) {
+    const fields = resolveStudentFields(nameOrStudent, grade);
+    const { name: cleanName, grade: studentGrade, assessmentNo, photoPath } = fields;
+    const g = (studentGrade || '').match(/Grade\s*\d+/i)?.[0] || studentGrade || '';
+    if (photoPath) {
+        const explicitPhoto = await loadImg(resolvePhotoPath(photoPath));
+        if (explicitPhoto) return explicitPhoto;
+    }
+
+    for (const fileName of assessmentPhotoNames(assessmentNo)) {
+        for (const base of PHOTO_BASES) {
+            const src = await loadImg(`${base}/${encodeURIComponent(fileName)}.jpg`);
+            if (src) return src;
+        }
+    }
+
     if (!cleanName) {
         const def = await loadImg('../Report-Cards/student_images/default.jpg');
         return def || DEFAULT_STUDENT_IMAGE;
@@ -118,20 +147,19 @@ function photoLightboxEscHandler(e) {
 }
 
 class StudentImageManager {
-    static loadStudentPhoto(name, grade) {
-        const { name: resolvedName, grade: resolvedGrade } = resolveStudentFields(name, grade);
-        return loadStudentPhoto(resolvedName, resolvedGrade);
+    static loadStudentPhoto(nameOrStudent, grade) {
+        return loadStudentPhoto(nameOrStudent, grade);
     }
 
     /** @deprecated Use loadStudentPhoto(name, grade) — kept for call-site compatibility */
-    static getStudentImage(name, grade) {
-        return this.loadStudentPhoto(name, grade);
+    static getStudentImage(nameOrStudent, grade) {
+        return this.loadStudentPhoto(nameOrStudent, grade);
     }
 
-    static renderStudentImage(name, grade, element, status = '') {
+    static renderStudentImage(nameOrStudent, grade, element, status = '') {
         if (!element) return null;
 
-        const { name: resolvedName, grade: resolvedGrade } = resolveStudentFields(name, grade);
+        const { name: resolvedName, grade: resolvedGrade } = resolveStudentFields(nameOrStudent, grade);
 
         element.innerHTML = '';
 
@@ -153,7 +181,7 @@ class StudentImageManager {
             element.appendChild(statusElement);
         }
 
-        loadStudentPhoto(resolvedName, resolvedGrade).then(src => {
+        loadStudentPhoto(nameOrStudent, grade).then(src => {
             if (src && element.isConnected) {
                 img.src = src;
                 img.classList.add('has-photo');

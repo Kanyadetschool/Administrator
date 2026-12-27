@@ -47,13 +47,12 @@ class EmailNotificationService {
             loadingManager.show('Sending notification...');
 
             // Get student, book, and issuance details
-            const [studentSnap, bookSnap, issuanceSnap] = await Promise.all([
-                this.db.ref(`students/${studentId}`).once('value'),
+            const [student, bookSnap, issuanceSnap] = await Promise.all([
+                getStudentCached(studentId),
                 this.db.ref(`books/${bookId}`).once('value'),
                 this.db.ref(`issuance/${issuanceId}`).once('value')
             ]);
 
-            const student = studentSnap.val();
             const book = bookSnap.val();
             const issuance = issuanceSnap.val();
 
@@ -181,13 +180,13 @@ class EmailNotificationService {
         try {
             loadingManager.show('Sending return reminder...');
 
-            const [studentSnap, issuanceSnap] = await Promise.all([
-                this.db.ref(`students/${studentId}`).once('value'),
+            const [student, issuanceSnap] = await Promise.all([
+                getStudentCached(studentId),
                 this.db.ref(`issuance/${issuanceId}`).once('value')
             ]);
 
-            const student = studentSnap.val();
             const issuance = issuanceSnap.val();
+            if (!student || !issuance) throw new Error('Missing student or issuance data for notification');
 
             const notificationData = {
                 type: 'RETURN_REMINDER',
@@ -216,13 +215,13 @@ class EmailNotificationService {
      */
     async sendLostBookNotification(issuanceId, studentId) {
         try {
-            const [studentSnap, issuanceSnap] = await Promise.all([
-                this.db.ref(`students/${studentId}`).once('value'),
+            const [student, issuanceSnap] = await Promise.all([
+                getStudentCached(studentId),
                 this.db.ref(`issuance/${issuanceId}`).once('value')
             ]);
 
-            const student = studentSnap.val();
             const issuance = issuanceSnap.val();
+            if (!student || !issuance) throw new Error('Missing student or issuance data for notification');
 
             const notificationData = {
                 type: 'LOST_BOOK',

@@ -1,5 +1,10 @@
+import { ENROLLMENT_NODE, enrollmentRows, enrollmentMatchKey, learnerStatus } from '../../js/enrollment-core.js';
+
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
+const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+const enrollmentPath = `Results/${appId}/students/${ENROLLMENT_NODE}`;
+const legacyStudentsPath = `artifacts/${appId.replace(/\./g, '_')}/students`;
 
 class StudentPortal {
     constructor() {
@@ -261,7 +266,7 @@ class StudentPortal {
 
         if (elements.studentAvatar) {
             elements.studentAvatar.innerHTML = '';
-            StudentImageManager.renderStudentImage(studentName, studentGrade, elements.studentAvatar);
+            StudentImageManager.renderStudentImage(this.studentData, studentGrade, elements.studentAvatar);
 
             const hoverCard = document.createElement('div');
             hoverCard.className = 'student-hover-card';
@@ -360,21 +365,60 @@ class StudentPortal {
 
 async handleLogin(e) {
     e.preventDefault();
-    const assessmentNo = document.getElementById('assessmentNo').value;
+    const assessmentNo = document.getElementById('assessmentNo').value.trim();
 
     try {
         this.removeRealtimeListeners();
-        
-        const snapshot = await this.db.ref('students')
-            .orderByChild('assessmentNo')
-            .equalTo(assessmentNo)
-            .once('value');
+        const [registrySnapshot, legacySnapshot] = await Promise.all([
+            this.db.ref(enrollmentPath).once('value'),
+            this.db.ref(legacyStudentsPath).once('value').catch(error => {
+                console.warn('Legacy library student IDs are unavailable', error);
+                return null;
+            })
+        ]);
+        const rows = enrollmentRows({
+            [ENROLLMENT_NODE]: registrySnapshot.val() || {}
+        }).rows;
+        const match = enrollmentMatchKey(assessmentNo);
+        const student = rows.find(row =>
+            learnerStatus(row) === 'active' &&
+            enrollmentMatchKey(row['Assessment No'] || row.assessmentNo) === match
+        );
 
-        if (snapshot.exists()) {
-            const studentData = Object.values(snapshot.val())[0];
-            const studentId = Object.keys(snapshot.val())[0];
-            
-            this.studentData = { ...studentData, id: studentId };
+        if (student) {
+            const legacyIds = new Map();
+            const duplicateIds = new Set();
+            if (legacySnapshot) {
+                legacySnapshot.forEach(child => {
+                    const legacyAssessmentNo = child.val()?.assessmentNo
+                        || child.val()?.AssessmentNo
+                        || child.val()?.['Assessment No'];
+                    const legacyMatch = enrollmentMatchKey(legacyAssessmentNo);
+                    if (!legacyMatch) return;
+                    if (legacyIds.has(legacyMatch)) duplicateIds.add(legacyMatch);
+                    else legacyIds.set(legacyMatch, child.key);
+                });
+            }
+            duplicateIds.forEach(key => legacyIds.delete(key));
+
+            const studentId = legacyIds.get(match) || student.key;
+            const name = student.name || student.fullName || student['Official Student Name'] || '';
+            const grade = student.grade || student.Grade || student.Class || '';
+            const studentFields = Object.fromEntries(
+                Object.entries(student).filter(([key]) => !key.startsWith('_'))
+            );
+            this.studentData = {
+                ...studentFields,
+                id: studentId,
+                enrollmentId: student.key,
+                name,
+                fullName: student.fullName || name,
+                grade,
+                assessmentNo: student['Assessment No'] || student.assessmentNo || '',
+                upiNo: student.upiNo || student.UPI || student.ULI || '',
+                email: student.email || student.Email || '',
+                photoPath: student.photoPath || student.photoUrl || ''
+            };
             this.setupMessageListener();
             this.setupRealtimeListeners();
             this.showDashboard();

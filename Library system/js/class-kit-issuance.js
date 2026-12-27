@@ -769,12 +769,7 @@ class ClassKitManager {
     // -------------------------------------------------------------------------
 
     async printSingleCertificate(studentId) {
-        const student = (typeof StudentsCache !== 'undefined') ? StudentsCache.get(studentId) : null;
-        let sData = student;
-        if (!sData) {
-            const snap = await this.db.ref(`students/${studentId}`).once('value');
-            sData = snap.val();
-        }
+        const sData = await getStudentCached(studentId);
 
         if (!sData) {
             Swal.fire({ icon: 'error', title: 'Error', text: 'Student not found.' });
@@ -782,26 +777,14 @@ class ClassKitManager {
         }
 
         // 1. Resolve student photo
-        let photoSrc = sData.photoUrl || sData.imageUrl || sData.photo || null;
-        if (!photoSrc) {
-            const g = (sData.grade || '').trim();
-            const n = (sData.name || '').trim();
-            // Candidate paths relative to Library system/
-            const candidatePaths = [
-                `../Report-Cards/student_images/${g}/${n}.jpg`,
-                `../Report-Cards/student_images/${encodeURIComponent(g)}/${encodeURIComponent(n)}.jpg`,
-                `../student_images/${g}/${n}.jpg`,
-                `./images/default-student.png`,
-                `../images/default-student.png`
-            ];
-            photoSrc = candidatePaths[0];
-        }
+        const photoSrc = await StudentImageManager.loadStudentPhoto(sData);
 
         // 2. Check active loans
         const issSnap = await this.db.ref('issuance').orderByChild('studentId').equalTo(studentId).once('value');
         const activeLoans = [];
         if (issSnap.exists()) {
             issSnap.forEach(c => {
+                const iss = c.val();
                 const isOutstanding = iss.status === 'active' || (iss.status === 'lost' && !iss.recoveryStatus);
                 if (isOutstanding) activeLoans.push(iss);
             });
@@ -1408,23 +1391,18 @@ class ClassKitManager {
 
     async _getStudentsByGrade(grade) {
         if (typeof StudentsCache !== 'undefined') {
+            await StudentsCache.whenReady();
+            const status = StudentsCache.getStatus();
+            if (status.error) throw status.error;
             const map = StudentsCache.getAll();
             const list = [];
             map.forEach((s, id) => {
                 if (s.grade === grade) list.push({ id, ...s });
             });
-            if (list.length > 0) return list.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+            return list.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
         }
 
-        // Fallback directly to Firebase
-        const snap = await this.db.ref('students').orderByChild('grade').equalTo(grade).once('value');
-        const list = [];
-        if (snap.exists()) {
-            snap.forEach(c => {
-                list.push({ id: c.key, ...c.val() });
-            });
-        }
-        return list.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+        throw new Error('Enrollment student roster is unavailable.');
     }
 }
 

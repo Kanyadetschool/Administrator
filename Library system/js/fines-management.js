@@ -496,6 +496,17 @@ class FinesManager {
         `;
     }
 
+    getStudentForFinePhoto(fine) {
+        const cached = typeof StudentsCache !== 'undefined' && fine.studentId
+            ? StudentsCache.get(fine.studentId)
+            : null;
+        return cached || {
+            name: fine.studentName,
+            grade: fine.studentGrade,
+            assessmentNo: fine.studentAssessmentNo
+        };
+    }
+
     // Fills in the student photo (always) and book cover (when this fine
     // is tied to a book) placeholders left by renderFineCard(). Done as a
     // separate pass after the innerHTML join, the same two-step pattern
@@ -510,7 +521,7 @@ class FinesManager {
 
             const imageContainer = card.querySelector('.student-image-container');
             if (imageContainer && typeof StudentImageManager !== 'undefined') {
-                StudentImageManager.renderStudentImage(fine.studentName, fine.studentGrade, imageContainer, fine.status);
+                StudentImageManager.renderStudentImage(this.getStudentForFinePhoto(fine), fine.studentGrade, imageContainer, fine.status);
             }
 
             const coverContainer = card.querySelector('.book-cover-container');
@@ -605,7 +616,7 @@ class FinesManager {
         // the container only exists in the DOM from this line onward.
         if (typeof StudentImageManager !== 'undefined') {
             const img = document.getElementById('paymentModalStudentImage');
-            if (img) StudentImageManager.renderStudentImage(fine.studentName, fine.studentGrade, img, fine.status);
+            if (img) StudentImageManager.renderStudentImage(this.getStudentForFinePhoto(fine), fine.studentGrade, img, fine.status);
         }
         document.getElementById('paymentAmount').value = fine.amountOutstanding.toFixed(2);
         document.getElementById('paymentMethod').value = '';
@@ -746,7 +757,7 @@ class FinesManager {
         document.getElementById('waiveFineDetails').innerHTML = detailsHtml;
         if (typeof StudentImageManager !== 'undefined') {
             const img = document.getElementById('waiveModalStudentImage');
-            if (img) StudentImageManager.renderStudentImage(fine.studentName, fine.studentGrade, img, fine.status);
+            if (img) StudentImageManager.renderStudentImage(this.getStudentForFinePhoto(fine), fine.studentGrade, img, fine.status);
         }
         document.getElementById('waiveReason').value = '';
         document.getElementById('waiveAuthorizedBy').value = firebase.auth().currentUser?.displayName || '';
@@ -957,7 +968,7 @@ class FinesManager {
             didOpen: async () => {
                 if (typeof StudentImageManager !== 'undefined') {
                     const img = document.getElementById('viewFineStudentImage');
-                    if (img) StudentImageManager.renderStudentImage(fine.studentName, fine.studentGrade, img, fine.status);
+                    if (img) StudentImageManager.renderStudentImage(this.getStudentForFinePhoto(fine), fine.studentGrade, img, fine.status);
                 }
                 const coverEl = document.getElementById('viewFineBookCover');
                 if (coverEl && typeof BookCoverManager !== 'undefined') {

@@ -135,7 +135,7 @@ class StudentPortalManager {
     renderPortalPhoto(student) {
         if (typeof StudentImageManager === 'undefined') return;
         const photoEl = this.ensurePortalPhotoContainer();
-        if (photoEl) StudentImageManager.renderStudentImage(student.name, student.grade, photoEl);
+        if (photoEl) StudentImageManager.renderStudentImage(student, student.grade, photoEl);
     }
 
     hideStudentSections() {
@@ -672,7 +672,7 @@ class StudentPortalManager {
                 didOpen: () => {
                     const photoEl = document.getElementById('libraryCardPhoto');
                     if (photoEl && typeof StudentImageManager !== 'undefined') {
-                        StudentImageManager.renderStudentImage(student.name, student.grade, photoEl);
+                        StudentImageManager.renderStudentImage(student, student.grade, photoEl);
                     }
                 }
             });

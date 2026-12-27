@@ -1,101 +1,45 @@
 const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
 const sanitizedAppId = appId.replace(/\./g, '_');
 
-// Real DB records store fields like "Official Student Name", "Grade",
-// "Assessment No", "ULI", "Home phone" (see actual students/{id} sample).
-// This maps them onto the lowerCamelCase fields the UI code reads,
-// without dropping the original raw fields.
+// Enrollment records can use fields like "Official Student Name", "Grade",
+// "Assessment No", "ULI", and "Home phone"; normalize them for Library views.
 function normalizeStudent(raw) {
     if (!raw) return raw;
     return {
         ...raw,
         name: raw.name || raw.fullName || raw['Official Student Name'] || 'Unknown',
         fullName: raw.fullName || raw['Official Student Name'] || raw.name || 'Unknown',
-        assessmentNo: (raw.assessmentNo || raw['Assessment No'] || '').toString().trim(),
-        grade: raw.grade || raw['Grade'] || '',
+        assessmentNo: (raw.assessmentNo || raw.AssessmentNo || raw['Assessment No'] || '').toString().trim(),
+        grade: raw.grade || raw['Grade'] || raw.Class || raw._enrolledGrade || '',
         ULI: raw.ULI || raw.ULINo || raw['ULI'] || '',
-        phoneNumber: raw.phoneNumber || raw['Home phone'] || ''
+        phoneNumber: raw.phoneNumber || raw['Home phone'] || raw.FathersPhoneNumber || '',
+        photoPath: raw.photoPath || raw.photoUrl || ''
     };
 }
 
-const STUDENTS_PATH = `artifacts/${sanitizedAppId}/students`;
-// A small denormalized counter, kept in sync via transactions whenever a
-// student is added/removed. Reading this one value is a single tiny fetch —
-// far cheaper than downloading every student record just to get its count.
-const STUDENT_COUNT_PATH = `artifacts/${sanitizedAppId}/counters/studentCount`;
-// Tiny sync-control node: { rev, epoch }. `rev` is a server timestamp bumped on
-// every student write; `epoch` only moves on a destructive reset (delete-all),
-// which forces every device to throw its local mirror away and refetch.
-// Reading these two numbers costs a few bytes — the whole point is that a page
-// load asks "did anything change?" instead of downloading 400 student records
-// to find out that nothing did.
-const STUDENTS_META_PATH = `artifacts/${sanitizedAppId}/meta/students`;
-// Deletes can't be discovered by an "updatedAt newer than X" query (the record
-// is gone), so each delete leaves a dated marker here for other devices to pick
-// up on their next delta sync. Pruned automatically after TOMBSTONE_TTL.
-const STUDENT_TOMBSTONES_PATH = `artifacts/${sanitizedAppId}/studentTombstones`;
-
-// Shared students cache: an IndexedDB-backed local mirror of the roster that
-// syncs by REVISION rather than by re-reading the node.
-//
-// Why the change: the previous version kept the same IndexedDB mirror but still
-// attached child_added/child_changed/child_removed listeners to the whole
-// students node. The Firebase web SDK has no disk persistence, so those
-// listeners start cold on every page load and re-download all ~400 records
-// before firing a single event — the local cache was saving render time but
-// none of the free tier's 360 MB/day bandwidth.
-//
-// The flow now is:
-//   1. Paint instantly from IndexedDB (zero network).
-//   2. Read the tiny meta node (two numbers) to learn the server's current
-//      revision, and keep one cheap listener on it for the rest of the session.
-//   3. If that revision is one we've already folded in, STOP. No student
-//      record is fetched at all — the common case, since the roster changes a
-//      few times a week, not a few times a minute.
-//   4. If it moved, fetch only the records whose `updatedAt` is newer than our
-//      watermark, plus any new tombstones. Editing one student costs one
-//      student-sized download instead of four hundred.
-//
-// Every writer must go through StudentsCache.markChanged/markDeleted (or at
-// minimum call StudentsCache.stamp() + touch()) so `updatedAt` and `rev` stay
-// truthful — a write that skips them is invisible to other devices until their
-// cache next expires.
-//
-// Required database rules for the two queries below:
-//   "students":         { ".indexOn": ["updatedAt"] }
-//   "studentTombstones":{ ".indexOn": ["deletedAt"] }
-//
-// Any part of the app (this file or functions.js) can read StudentsCache.getAll()
-// instead of doing its own studentsRef.once('value') / .on('value') read.
+const ENROLLMENT_NODE = '__enrollment_registry_v1__';
+const STUDENTS_PATH = `Results/${appId}/students/${ENROLLMENT_NODE}`;
+const LEGACY_STUDENTS_PATH = `artifacts/${sanitizedAppId}/students`;
+// The Library displays active learners from Enrollment. The legacy roster is
+// consulted only to preserve IDs referenced by existing issuance records.
 const StudentsCache = (() => {
     const DB_NAME = 'kanyadet_library_cache';
     const DB_VERSION = 1;
     const STORE_NAME = 'kv';
-    // v2 = stores sync metadata alongside the records. The version bump makes
-    // every device do exactly one full fetch after this deploy, which also
-    // backfills records that predate `updatedAt`.
-    const CACHE_KEY = 'students_cache_v2';
-    // Delta queries reach slightly further back than our watermark. `updatedAt`
-    // and `rev` are both server timestamps so they can't really drift, but a
-    // few seconds of overlap costs a couple of duplicate records and removes a
-    // whole class of "the edit never showed up" bug.
-    const SKEW_MS = 5 * 60 * 1000;
-    // Older than this and we stop trusting incremental sync (tombstones we
-    // needed may already have been pruned) and do one clean full fetch.
-    const MAX_CACHE_AGE_MS = 30 * 24 * 60 * 60 * 1000;
-    const TOMBSTONE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
-
+    const CACHE_KEY = 'enrollment_students_cache_v1';
     const listeners = new Set();
     const store = new Map(); // studentId -> normalized student
+    let aliases = new Map();
+    let assessmentAliases = new Map();
+    let enrollmentCore = null;
     let initialized = false;
     let persistTimer = null;
-    let syncedRev = 0;   // highest meta.rev already folded into `store`
-    let epoch = 0;       // last destructive-reset marker we honoured
-    let cachedAt = 0;    // when the mirror was last reconciled with the server
+    let rosterLoaded = false;
+    let rosterError = null;
+    let resolveReady;
+    const ready = new Promise(resolve => { resolveReady = resolve; });
+    let cachedAt = 0;
     let studentsRef = null;
-    let metaRef = null;
-    let tombstonesRef = null;
-    let syncChain = Promise.resolve();
 
     function openDb() {
         return new Promise((resolve, reject) => {
@@ -124,8 +68,6 @@ const StudentsCache = (() => {
                 Object.entries(cached.students).forEach(([id, student]) => {
                     store.set(id, student);
                 });
-                syncedRev = cached.syncedRev || 0;
-                epoch = cached.epoch || 0;
                 cachedAt = cached.updatedAt || 0;
             }
         } catch (e) {
@@ -147,8 +89,6 @@ const StudentsCache = (() => {
                     const tx = db.transaction(STORE_NAME, 'readwrite');
                     tx.objectStore(STORE_NAME).put({
                         students,
-                        syncedRev,
-                        epoch,
                         updatedAt: cachedAt || Date.now()
                     }, CACHE_KEY);
                     tx.oncomplete = resolve;
@@ -166,79 +106,95 @@ const StudentsCache = (() => {
         });
     }
 
-    async function fullSync(meta) {
-        const snap = await studentsRef.once('value');
+    function legacyIdsByAssessment(snapshot, enrollmentCore) {
+        const ids = new Map();
+        const duplicates = new Set();
+        snapshot.forEach(child => {
+            const student = normalizeStudent(child.val());
+            if (!student.assessmentNo) return;
+            const match = enrollmentCore.enrollmentMatchKey(student.assessmentNo);
+            if (!match || ids.has(match)) duplicates.add(match);
+            else ids.set(match, child.key);
+        });
+        duplicates.forEach(match => ids.delete(match));
+        return ids;
+    }
+
+    function syncEnrollment(snapshot, core, legacyIds) {
+        const root = { [core.ENROLLMENT_NODE]: snapshot.val() || {} };
+        const rows = core.enrollmentRows(root).rows
+            .filter(row => core.learnerStatus(row) === 'active');
+        const nextStore = new Map();
+        const nextAliases = new Map();
+        const nextAssessmentAliases = new Map();
+
+        rows.forEach(row => {
+            const enrollmentId = row.key;
+            const assessmentNo = row['Assessment No'] || row.assessmentNo || '';
+            const match = core.enrollmentMatchKey(assessmentNo);
+            const studentId = (match && legacyIds.get(match)) || enrollmentId;
+            const student = normalizeStudent({
+                ...row,
+                id: studentId,
+                enrollmentId,
+                photoPath: row.photoPath || row.photoUrl || ''
+            });
+            nextStore.set(studentId, student);
+            nextAliases.set(enrollmentId, studentId);
+            if (row._storageKey) nextAliases.set(row._storageKey, studentId);
+            if (match) nextAssessmentAliases.set(match, studentId);
+        });
+
         store.clear();
-        snap.forEach(child => { store.set(child.key, normalizeStudent(child.val())); });
-        syncedRev = meta.rev || Date.now();
-        epoch = meta.epoch || 0;
+        nextStore.forEach((student, id) => store.set(id, student));
+        aliases = nextAliases;
+        assessmentAliases = nextAssessmentAliases;
+        rosterLoaded = true;
+        rosterError = null;
         cachedAt = Date.now();
         schedulePersist();
         notify('synced', null);
-        pruneTombstones();
+        resolveReady();
     }
 
-    async function deltaSync(meta) {
-        const from = Math.max(0, syncedRev - SKEW_MS);
-        const [changed, removed] = await Promise.all([
-            studentsRef.orderByChild('updatedAt').startAt(from).once('value'),
-            tombstonesRef.orderByChild('deletedAt').startAt(from).once('value')
-        ]);
-        changed.forEach(child => { store.set(child.key, normalizeStudent(child.val())); });
-        removed.forEach(child => { store.delete(child.key); });
-        syncedRev = meta.rev || syncedRev;
-        cachedAt = Date.now();
-        schedulePersist();
-        notify('synced', null);
-    }
-
-    function reconcile(metaVal) {
-        const meta = metaVal || {};
-        const needsFull = store.size === 0
-            || (meta.epoch || 0) !== epoch
-            || (Date.now() - cachedAt) > MAX_CACHE_AGE_MS;
-
-        // The hot path: local mirror is already at or past the server's
-        // revision, so we return without touching a single student record.
-        if (!needsFull && (meta.rev || 0) <= syncedRev) {
-            notify('up-to-date', null);
-            return;
-        }
-
-        // Serialised so a burst of rev bumps can't run overlapping fetches.
-        syncChain = syncChain
-            .then(() => (needsFull ? fullSync(meta) : deltaSync(meta)))
-            .catch(e => console.error('StudentsCache: sync failed', e));
-    }
-
-    // Housekeeping so the tombstone list can't grow forever. Cheap and rare:
-    // only runs after a full sync, and only touches markers past their TTL.
-    async function pruneTombstones() {
-        try {
-            const cutoff = Date.now() - TOMBSTONE_TTL_MS;
-            const old = await tombstonesRef.orderByChild('deletedAt').endAt(cutoff).once('value');
-            const updates = {};
-            old.forEach(child => { updates[child.key] = null; });
-            if (Object.keys(updates).length) await tombstonesRef.update(updates);
-        } catch (e) {
-            console.warn('StudentsCache: tombstone prune skipped', e);
-        }
+    function failRosterLoad(error) {
+        rosterLoaded = true;
+        rosterError = error;
+        console.error('StudentsCache: failed to load the Enrollment roster', error);
+        notify('error', null);
+        resolveReady();
     }
 
     function init(ref) {
         if (initialized) return;
         initialized = true;
         studentsRef = ref || db.ref(STUDENTS_PATH);
-        metaRef = db.ref(STUDENTS_META_PATH);
-        tombstonesRef = db.ref(STUDENT_TOMBSTONES_PATH);
 
         loadFromLocalCache().then(() => {
             notify('ready-from-cache', null);
-            // The only standing listener. It carries two numbers, fires once
-            // now with the current revision and again on every later write —
-            // including our own, which is how a local edit reaches the UI.
-            metaRef.on('value', snap => reconcile(snap.val()));
-        });
+            return import('../../js/enrollment-core.js');
+        }).then(core => {
+            enrollmentCore = core;
+            return db.ref(LEGACY_STUDENTS_PATH).once('value')
+                .then(snapshot => legacyIdsByAssessment(snapshot, core))
+                .catch(error => {
+                    console.warn('StudentsCache: legacy issuance ID mapping unavailable', error);
+                    return new Map();
+                })
+                .then(legacyIds => {
+                    studentsRef.on(
+                        'value',
+                        snapshot => {
+                            try {
+                                syncEnrollment(snapshot, core, legacyIds);
+                            } catch (error) {
+                                failRosterLoad(error);
+                            }
+                        },
+                        failRosterLoad
+                    );
+                });
+        }).catch(failRosterLoad);
     }
 
     // Don't fetch anything until something actually asks for student data.
@@ -248,111 +204,64 @@ const StudentsCache = (() => {
         if (!initialized) init(db.ref(STUDENTS_PATH));
     }
 
-    // Marks the roster dirty for every device (including this one). Awaiting it
-    // is optional — the UI already has the local copy applied below.
-    function touch() {
-        return db.ref(`${STUDENTS_META_PATH}/rev`)
-            .set(firebase.database.ServerValue.TIMESTAMP)
-            .catch(e => console.warn('StudentsCache: rev bump failed', e));
+    function readOnlyRosterError() {
+        return new Error('Students are managed in Enrollment and cannot be changed in the Library.');
     }
 
     return {
         init,
         getAll: () => { ensureStarted(); return store; },
-        get: (id) => { ensureStarted(); return store.get(id); },
-        // Fires once immediately with whatever's cached ('ready-from-cache'),
-        // then 'up-to-date' when the server confirms nothing changed, or
-        // 'synced' after a delta/full fetch has been folded in.
+        get: (id) => {
+            ensureStarted();
+            return store.get(id) || store.get(aliases.get(id));
+        },
+        getByAssessmentNo: (value) => {
+            ensureStarted();
+            if (!value || !enrollmentCore) return null;
+            const match = enrollmentCore.enrollmentMatchKey(value);
+            return store.get(assessmentAliases.get(match)) || null;
+        },
+        getStatus: () => ({
+            loading: !rosterLoaded && store.size === 0,
+            error: rosterError
+        }),
+        whenReady: () => { ensureStarted(); return ready; },
+        // Fires once with the cached roster and again when Enrollment syncs.
         onChange: (cb) => { ensureStarted(); listeners.add(cb); return () => listeners.delete(cb); },
 
-        // ---- write-side helpers: every student write should use these ----
+        stamp: () => { throw readOnlyRosterError(); },
+        touch: () => Promise.reject(readOnlyRosterError()),
 
-        // Spread into any student create/update payload. The server stamps the
-        // time, so the watermark comparison never depends on a device clock.
-        stamp: () => ({ updatedAt: firebase.database.ServerValue.TIMESTAMP }),
-        touch,
-
-        // Fold a just-written record into the local mirror for instant UI,
-        // WITHOUT bumping the shared revision. Use this when writing several
-        // students in one pass, then call touch() once at the end — calling
-        // markChanged in a loop would bump `rev` per record and kick off a
-        // separate delta sync for each one.
         applyLocal(id, data) {
             ensureStarted();
             if (!id || !data) return;
-            const clean = { ...data };
-            // firebase.database.ServerValue.TIMESTAMP is a {".sv":"timestamp"}
-            // placeholder until the server resolves it. Letting that object into
-            // the mirror would put a non-numeric `updatedAt` in IndexedDB; the
-            // real value arrives with the next sync anyway.
-            if (clean.updatedAt && typeof clean.updatedAt === 'object') delete clean.updatedAt;
-            store.set(id, normalizeStudent({ ...(store.get(id) || {}), ...clean }));
+            const studentId = aliases.get(id) || id;
+            const student = store.get(studentId);
+            if (!student) return;
+            store.set(studentId, normalizeStudent({ ...student, ...data }));
             cachedAt = Date.now();
             schedulePersist();
             notify('changed', id);
         },
 
-        // Single-record convenience: apply locally, then tell the other devices
-        // there's something to fetch.
-        markChanged(id, data) {
-            this.applyLocal(id, data);
-            return touch();
-        },
-
-        // Same, for a delete: drop it locally and leave a dated marker so other
-        // devices learn about it on their next delta sync.
-        markDeleted(id) {
-            ensureStarted();
-            store.delete(id);
-            cachedAt = Date.now();
-            schedulePersist();
-            notify('removed', id);
-            return db.ref(`${STUDENT_TOMBSTONES_PATH}/${id}`)
-                .set({ deletedAt: firebase.database.ServerValue.TIMESTAMP })
-                .then(touch)
-                .catch(e => console.warn('StudentsCache: tombstone write failed', e));
-        },
-
-        // Destructive reset (delete-all). Bumping `epoch` is what makes every
-        // other device discard its mirror instead of trying to reconcile 400
-        // tombstones.
-        markResetAll() {
-            ensureStarted();
-            store.clear();
-            cachedAt = Date.now();
-            schedulePersist();
-            notify('removed', null);
-            return db.ref(STUDENTS_META_PATH).set({
-                rev: firebase.database.ServerValue.TIMESTAMP,
-                epoch: firebase.database.ServerValue.TIMESTAMP
-            }).catch(e => console.warn('StudentsCache: reset marker failed', e));
-        }
+        markChanged: () => Promise.reject(readOnlyRosterError()),
+        markDeleted: () => Promise.reject(readOnlyRosterError()),
+        markResetAll: () => Promise.reject(readOnlyRosterError())
     };
 })();
 
-// Fast, single-student lookup: check the already-synced cache first (an
-// in-memory Map read — no network round trip) instead of the ~13 places in
-// this file that were doing their own `db.ref('students/{id}').once('value')`
-// per lookup. That pattern was also using the wrong un-scoped 'students/'
-// path instead of STUDENTS_PATH, so those reads may not even have been
-// hitting the record they thought they were. Falls back to a correctly-
-// scoped direct fetch only when the cache genuinely hasn't seen this student
-// yet (e.g. the very first lookup of a session, before the initial sync).
+// Fast lookup against the active Enrollment roster, waiting for its first sync
+// only when a caller asks for a record before the cache has loaded.
 async function getStudentCached(studentId) {
     if (!studentId) return null;
-    const cached = StudentsCache.get(studentId);
+    let cached = StudentsCache.get(studentId) || StudentsCache.getByAssessmentNo(studentId);
     if (cached) return cached;
-    const snapshot = await db.ref(`${STUDENTS_PATH}/${studentId}`).once('value');
-    return normalizeStudent(snapshot.val());
+    await StudentsCache.whenReady();
+    cached = StudentsCache.get(studentId) || StudentsCache.getByAssessmentNo(studentId);
+    return cached || null;
 }
 window.getStudentCached = getStudentCached;
-// StudentsCache is declared with `const`, which in a classic script lands in
-// script scope, NOT on `window`. Files loaded after this one can still say
-// `StudentsCache` bare, but any `window.StudentsCache` / `if (window.StudentsCache)`
-// check reads undefined — which is why reservations.js's grade dropdown bailed
-// out before ever listing a student. Exporting it explicitly makes both forms work.
 window.StudentsCache = StudentsCache;
-window.STUDENTS_PATH = STUDENTS_PATH;
 
 // Same idea, for books: a small always-synced mirror of the 'books' node so
 // read-only lookups (rendering a title in a card, a report row, a dropdown
@@ -560,10 +469,8 @@ if (logoutBtn) {
 
 // Modal Elements
 const bookModal = document.getElementById('bookModal');
-const studentModal = document.getElementById('studentModal');
 const issuanceModal = document.getElementById('issuanceModal');
 const addBookBtn = document.getElementById('addBookBtn');
-const addStudentBtn = document.getElementById('addStudentBtn');
 const newIssuanceBtn = document.getElementById('newIssuanceBtn');
 
 // Filter Elements
@@ -657,12 +564,7 @@ class DashboardManager {
             this.updateBookStats();
         });
 
-        // The student count now lives in its own tiny counter node, so the
-        // dashboard only ever fetches/listens to that one value instead of
-        // the whole roster.
-        db.ref(STUDENT_COUNT_PATH).on('value', () => {
-            this.updateStudentStats();
-        });
+        StudentsCache.onChange(() => this.updateStudentStats());
 
         db.ref('issuance').on('value', () => {
             this.updateIssuanceStats();
@@ -722,22 +624,13 @@ class DashboardManager {
     }
 
     async updateStudentStats() {
-        try {
-            const snapshot = await db.ref(STUDENT_COUNT_PATH).once('value');
-            let totalStudents = snapshot.val();
-            if (totalStudents === null) {
-                // First run after this change — the counter doesn't exist
-                // yet. Seed it once from the current roster; every add/
-                // delete after this keeps it accurate without ever
-                // re-reading the full students node again.
-                totalStudents = StudentsCache.getAll().size;
-                await db.ref(STUDENT_COUNT_PATH).set(totalStudents);
-            }
-            document.getElementById('totalStudents').textContent = totalStudents;
-        } catch (error) {
-            console.error('Error updating student stats:', error);
-            document.getElementById('totalStudents').textContent = '0';
+        const status = StudentsCache.getStatus();
+        const count = document.getElementById('totalStudents');
+        if (status.error) {
+            count.textContent = '—';
+            return;
         }
+        count.textContent = status.loading ? '…' : String(StudentsCache.getAll().size);
     }
 
     async updateIssuanceStats() {
@@ -1396,9 +1289,7 @@ class BookManager {
 // Students Management
 class StudentManager {
     constructor() {
-        this.studentsRef = db.ref(STUDENTS_PATH);
         this.studentsList = document.getElementById('studentsList');
-        this.studentForm = document.getElementById('studentForm');
         this.pageSize = 30;
         this.renderedCount = 0;
         this.currentFilteredList = [];
@@ -1406,24 +1297,24 @@ class StudentManager {
         this.setupLoadMoreButton();
         this.setupListeners();
         this.setupFilterListeners();
-        // NOTE: no data is fetched here. The full roster (via StudentsCache)
-        // is only pulled once ensureLoaded() runs — see below — which fires
-        // when the Students page is actually opened (see showPage()), not
-        // on every page load regardless of which page the user lands on.
+        // The cache begins its Enrollment sync when dashboard stats request it.
         const studentsPageEl = document.getElementById('students');
         if (studentsPageEl && studentsPageEl.classList.contains('active')) {
             this.ensureLoaded();
         }
     }
 
-    // Starts the (expensive, full-roster) cache sync the first time it's
-    // actually needed. Safe to call repeatedly — no-ops after the first call.
+    // Attach roster and status listeners the first time the Students page opens.
     ensureLoaded() {
         if (this.cacheStarted) return;
         this.cacheStarted = true;
         this.setupStatusListener();
         this.applyFilters();
-        StudentsCache.onChange(() => this.applyFilters());
+        StudentsCache.onChange(type => {
+            if (type === 'changed') return;
+            if (type === 'synced') this.updateAllStudentStatuses();
+            this.applyFilters();
+        });
     }
 
     // Kept for compatibility with any code that expects a Map of
@@ -1472,56 +1363,19 @@ class StudentManager {
             }
         });
 
-        // Update each student's status (student IDs come from the cache —
-        // no need to re-read the whole students node just for the key list).
-        // Only students whose flag actually FLIPS are written. This used to
-        // rewrite all ~400 records on every call, which under revision-gated
-        // sync would stamp a fresh `updatedAt` on the entire roster and make
-        // every device re-download it — the exact cost this cache exists to
-        // avoid. Typically this now writes zero or one or two records.
-        const updates = {};
-        const touched = [];
+        let changed = false;
         StudentsCache.getAll().forEach((student, studentId) => {
             const next = (activeIssuances.get(studentId) || 0) > 0;
             if (Boolean(student.hasActiveBooks) === next) return;
-            updates[`${studentId}/hasActiveBooks`] = next;
-            updates[`${studentId}/updatedAt`] = firebase.database.ServerValue.TIMESTAMP;
-            touched.push([studentId, next]);
+            StudentsCache.applyLocal(studentId, { hasActiveBooks: next });
+            changed = true;
         });
-
-        if (touched.length > 0) {
-            await this.studentsRef.update(updates);
-            // One multi-path write above, so one revision bump below. Bumping
-            // per student would make every device run a delta sync per record.
-            touched.forEach(([studentId, next]) => {
-                StudentsCache.applyLocal(studentId, { hasActiveBooks: next });
-            });
-            await StudentsCache.touch();
+        if (changed && document.getElementById('students')?.classList.contains('active')) {
+            this.applyFilters();
         }
     }
     
-    async deleteAllStudents() {
-        if (confirm('Are you sure you want to delete ALL students? This action cannot be undone.')) {
-            try {
-                await this.studentsRef.remove();
-                await db.ref(STUDENT_COUNT_PATH).set(0);
-                await db.ref(STUDENT_TOMBSTONES_PATH).remove();
-                this.studentsList.innerHTML = ''; // Clear the displayed list
-                // Bumps the sync `epoch`, which is the signal every other
-                // device checks on load to discard its local mirror outright
-                // rather than trying to reconcile 400 individual deletions.
-                await StudentsCache.markResetAll();
-                alert('All students have been deleted successfully.');
-            } catch (error) {
-                console.error('Error deleting all students:', error);
-                alert('Failed to delete students. Please try again.');
-            }
-        }
-    }
-
     setupListeners() {
-        addStudentBtn.addEventListener('click', () => this.showStudentModal());
-        this.studentForm.addEventListener('submit', (e) => this.handleStudentSubmit(e));
         gradeFilter.addEventListener('change', () => this.applyFilters());
         searchInput.addEventListener('input', () => this.handleSearch());
     }
@@ -1577,6 +1431,16 @@ class StudentManager {
         this.renderedCount = 0;
         this.currentFilteredList = [];
 
+        const rosterStatus = StudentsCache.getStatus();
+        if (rosterStatus.error) {
+            this.studentsList.textContent = `Could not load Enrollment students: ${rosterStatus.error.message || rosterStatus.error}`;
+            return;
+        }
+        if (rosterStatus.loading) {
+            this.studentsList.textContent = 'Loading students from Enrollment…';
+            return;
+        }
+
         try {
             const students = StudentsCache.getAll();
 
@@ -1622,6 +1486,12 @@ class StudentManager {
                 if (showStudent) {
                     this.currentFilteredList.push([studentId, student]);
                 }
+            }
+
+            if (this.currentFilteredList.length === 0) {
+                this.studentsList.textContent = students.size
+                    ? 'No learners match the selected filters.'
+                    : 'No active learners are currently listed in Enrollment.';
             }
 
             // Render only the first page — the rest render on "Load more"
@@ -1681,62 +1551,6 @@ class StudentManager {
         return hasOverdue;
     }
 
-    async showStudentModal(studentId = null) {
-        const modal = document.getElementById('studentModal');
-        if (studentId) {
-            // Prefer the cache (instant, no network round-trip); fall back
-            // to a live read only if this student somehow isn't cached yet.
-            let studentData = StudentsCache.get(studentId);
-            if (!studentData) {
-                const snapshot = await this.studentsRef.child(studentId).once('value');
-                studentData = normalizeStudent(snapshot.val());
-            }
-            if (studentData) {
-                document.getElementById('studentName').value = studentData.fullName || studentData.name || '';
-                document.getElementById('Assessment No').value = studentData.assessmentNo || '';
-                document.getElementById('ULI').value = studentData.ULI || '';
-                document.getElementById('phoneNumber').value = studentData.phoneNumber || '';
-                document.getElementById('grade').value = studentData.grade || '';
-                this.studentForm.setAttribute('data-edit-id', studentId);
-            }
-        } else {
-            this.studentForm.reset();
-            this.studentForm.removeAttribute('data-edit-id');
-        }
-        modal.classList.add('active');
-    }
-
-    async handleStudentSubmit(e) {
-        e.preventDefault();
-        const studentData = {
-            fullName: document.getElementById('studentName').value,
-            name: document.getElementById('studentName').value,
-            assessmentNo: document.getElementById('Assessment No').value,
-            ULI: document.getElementById('ULI').value,
-            phoneNumber: document.getElementById('phoneNumber').value,
-            grade: document.getElementById('grade').value,
-            timestamp: Date.now(),
-            // Server-stamped: this is what the delta query filters on, so it
-            // must not come from the device clock.
-            ...StudentsCache.stamp()
-        };
-
-        const editId = this.studentForm.getAttribute('data-edit-id');
-        if (editId) {
-            await this.studentsRef.child(editId).update(studentData);
-            // Applies the edit to the local mirror immediately and bumps the
-            // shared revision so other devices fetch just this one record.
-            await StudentsCache.markChanged(editId, studentData);
-        } else {
-            const newRef = await this.studentsRef.push(studentData);
-            await db.ref(STUDENT_COUNT_PATH).transaction(current => (current || 0) + 1);
-            await StudentsCache.markChanged(newRef.key, studentData);
-        }
-
-        studentModal.classList.remove('active');
-        this.studentForm.reset();
-    }
-
     async updateStudentIssuanceStatus(studentId) {
         const issuanceSnapshot = await db.ref('issuance').orderByChild('studentId').equalTo(studentId).once('value');
         let activeIssuances = 0;
@@ -1748,17 +1562,15 @@ class StudentManager {
             }
         });
 
-        // Skip the write when the number hasn't moved — an unchanged value
-        // would still bump `updatedAt` and pull this record down onto every
-        // other device for nothing.
         const cached = StudentsCache.get(studentId);
         if (cached && (cached.activeIssuances || 0) === activeIssuances) return;
-
-        await this.studentsRef.child(studentId).update({
-            activeIssuances: activeIssuances,
-            updatedAt: firebase.database.ServerValue.TIMESTAMP
+        StudentsCache.applyLocal(studentId, {
+            activeIssuances,
+            hasActiveBooks: activeIssuances > 0
         });
-        await StudentsCache.markChanged(studentId, { activeIssuances });
+        if (document.getElementById('students')?.classList.contains('active')) {
+            this.applyFilters();
+        }
     }
 
     renderStudentCard(student, studentId) {
@@ -1786,10 +1598,6 @@ class StudentManager {
                     ${student.hasActiveBooks ? 'Has Active Books' : 'No Active Books'}
                 </span>
             </div>
-            <div class="card-actions">
-                <button onclick="studentManager.showStudentModal('${studentId}')"><i class="bi bi-pencil-square"></i> Edit</button>
-                <button onclick="studentManager.deleteStudent('${studentId}')"><i class="bi bi-trash3"></i> Delete</button>
-            </div>
         </div>
         `;
         
@@ -1801,7 +1609,7 @@ class StudentManager {
      // Add student image with grade as status
         const imageContainer = card.querySelector('.student-image-container');
         const status = student.grade ? `${student.grade.toLowerCase().replace(/\s+/g, ' -')}` : 'no-grade';
-        StudentImageManager.renderStudentImage(student.fullName || student.name, student.grade, imageContainer, status);
+        StudentImageManager.renderStudentImage(student, student.grade, imageContainer, status);
 
          // Add student image with gender as status
         // const imageContainer = card.querySelector('.student-image-container');
@@ -1811,15 +1619,6 @@ class StudentManager {
         this.studentsList.appendChild(card);
     }
 
-    async deleteStudent(studentId) {
-        if (confirm('Are you sure you want to delete this student?')) {
-            await this.studentsRef.child(studentId).remove();
-            await db.ref(STUDENT_COUNT_PATH).transaction(current => Math.max(0, (current || 0) - 1));
-            // Leaves the dated tombstone the delta sync needs — without it the
-            // student stays visible on every other device until its cache ages out.
-            await StudentsCache.markDeleted(studentId);
-        }
-    }
 }
 
 // Issuance Management
@@ -1904,7 +1703,12 @@ class IssuanceManager {
         const candidates = [];
         for (const [issuanceId, issuance] of this.allIssuances) {
             if (issuance.status !== 'active' && issuance.status !== 'overdue') continue;
-            const student = StudentsCache.get(issuance.studentId);
+            const student = StudentsCache.get(issuance.studentId) || {
+                name: issuance.studentName || 'Former student',
+                fullName: issuance.studentName || 'Former student',
+                assessmentNo: issuance.assessmentNo || '',
+                grade: issuance.grade || issuance.studentGrade || ''
+            };
             if (student && student.grade === grade) {
                 candidates.push({ issuanceId, bookId: issuance.bookId, studentId: issuance.studentId });
             }
@@ -2018,7 +1822,12 @@ class IssuanceManager {
         for (const [issuanceId, issuance] of this.allIssuances) {
             let showIssuance = true;
 
-            const student = StudentsCache.get(issuance.studentId);
+            const student = StudentsCache.get(issuance.studentId) || {
+                name: issuance.studentName || 'Former student',
+                fullName: issuance.studentName || 'Former student',
+                assessmentNo: issuance.assessmentNo || '',
+                grade: issuance.grade || issuance.studentGrade || ''
+            };
             const book = window.bookManager ? window.bookManager.allBooks.get(issuance.bookId) : undefined;
 
             if (status) {
@@ -2026,6 +1835,9 @@ class IssuanceManager {
                 const isOverdue = returnDate < currentDate && issuance.status === 'active' && !issuance.recoveryStatus;
 
                 switch (status) {
+                    case 'onloan':
+                        showIssuance = issuance.status === 'active';
+                        break;
                     case 'active':
                         showIssuance = issuance.status === 'active' && !isOverdue && !issuance.recoveryStatus;
                         break;
@@ -2477,7 +2289,7 @@ class IssuanceManager {
  // Add student Gender below image
         const imageContainer = card.querySelector('.student-image-container');
         const status = student.Gender ? `${student.Gender.toLowerCase().replace(/\s+/g, ' -')}` : 'no-gender';
-        StudentImageManager.renderStudentImage(student.name || student.fullName, student.grade, imageContainer, status);
+        StudentImageManager.renderStudentImage(student, student.grade, imageContainer, status);
 
             const coverContainer = card.querySelector('.book-cover-container');
             BookCoverManager.renderBookCover(issuance.bookId, coverContainer);
@@ -4546,7 +4358,7 @@ getStartDateFromDatabase() {
 
         let tableRows = [];
         let rowNumber = 1;
-        for (const [studentId, data] of Object.entries(studentActivity)) {
+        for (const [, data] of Object.entries(studentActivity)) {
             tableRows.push(`
                 <tr>
                     <td class="number-cell">${rowNumber++}</td>
@@ -4556,9 +4368,6 @@ getStartDateFromDatabase() {
                     <td>${data.active}</td>
                     <td>${data.returned}</td>
                     <td class="${data.lost > 0 ? 'warning' : ''}">${data.lost}</td>
-                    <td>
-                        <button onclick="deleteStudent('${studentId}')" class="delete-btn">Delete</button>
-                    </td>
                 </tr>
             `);
         }
@@ -4572,7 +4381,6 @@ getStartDateFromDatabase() {
                 <td>${totalActive}</td>
                 <td>${totalReturned}</td>
                 <td>${totalLost}</td>
-                <td></td>
             </tr>
         `;
 
@@ -4585,7 +4393,6 @@ getStartDateFromDatabase() {
                 <td>${totalStudents ? (totalActive / totalStudents).toFixed(2) : 0}</td>
                 <td>${totalStudents ? (totalReturned / totalStudents).toFixed(2) : 0}</td>
                 <td>${totalStudents ? (totalLost / totalStudents).toFixed(2) : 0}</td>
-                <td></td>
             </tr>
         `;
 
@@ -4613,7 +4420,6 @@ getStartDateFromDatabase() {
                             <th>Active</th>
                             <th>Returned</th>
                             <th>Lost</th>
-                            <th>Action</th>
                         </tr>
                     </thead>
                     <tbody>${tableRows}</tbody>
@@ -4622,30 +4428,6 @@ getStartDateFromDatabase() {
             </div>
         `;
 
-        window.deleteStudent = async (studentId) => {
-            if (confirm('Are you sure you want to delete this student and all their issuance records?')) {
-                try {
-                    // Was deleting from the un-scoped 'students/{id}' path,
-                    // which isn't where the real record lives (STUDENTS_PATH
-                    // is 'artifacts/{appId}/students') — so this silently
-                    // never actually removed the student. Also keep the
-                    // denormalized student counter in sync, same as
-                    // StudentManager.deleteStudent does.
-                    await db.ref(`${STUDENTS_PATH}/${studentId}`).remove();
-                    await db.ref(STUDENT_COUNT_PATH).transaction(current => Math.max(0, (current || 0) - 1));
-                    await StudentsCache.markDeleted(studentId);
-                    const issuanceIds = studentActivity[studentId].issuanceIds;
-                    for (const issuanceId of issuanceIds) {
-                        await db.ref(`issuance/${issuanceId}`).remove();
-                    }
-                    alert('Student and related issuances deleted successfully');
-                    this.generateStudentActivityReport(start, end);
-                } catch (error) {
-                    console.error('Error deleting student:', error);
-                    alert('Failed to delete student record');
-                }
-            }
-        };
     }
 
     async exportToCSV() {

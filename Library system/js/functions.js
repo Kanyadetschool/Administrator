@@ -1,10 +1,8 @@
 class DashboardFunctions {
     constructor() {
         this.db = firebase.database();
-        // Same students collection app.js's StudentManager reads/writes —
-        // real records there use fields like "Official Student Name", "Grade",
-        // "Assessment No", "UPI" rather than lowerCamelCase. Reuse app.js's
-        // normalizeStudent() if it's already loaded; define a fallback otherwise.
+        // Enrollment records use fields like "Official Student Name", "Grade",
+        // and "Assessment No". Reuse app.js's normalizer when available.
         if (typeof normalizeStudent !== 'function') {
             window.normalizeStudent = function(raw) {
                 if (!raw) return raw;
@@ -12,10 +10,11 @@ class DashboardFunctions {
                     ...raw,
                     name: raw.name || raw.fullName || raw['Official Student Name'] || 'Unknown',
                     fullName: raw.fullName || raw['Official Student Name'] || raw.name || 'Unknown',
-                    assessmentNo: (raw.assessmentNo || raw['Assessment No'] || '').toString().trim(),
-                    grade: raw.grade || raw['Grade'] || '',
+                    assessmentNo: (raw.assessmentNo || raw.AssessmentNo || raw['Assessment No'] || '').toString().trim(),
+                    grade: raw.grade || raw['Grade'] || raw.Class || raw._enrolledGrade || '',
                     upi: raw.upi || raw.upiNo || raw['UPI'] || '',
-                    phoneNumber: raw.phoneNumber || raw['Home phone'] || ''
+                    phoneNumber: raw.phoneNumber || raw['Home phone'] || raw.FathersPhoneNumber || '',
+                    photoPath: raw.photoPath || raw.photoUrl || ''
                 };
             };
         }
@@ -57,9 +56,9 @@ class DashboardFunctions {
                 return snapshot.val();
             };
         }
-        this.studentsPath = (typeof sanitizedAppId !== 'undefined')
-            ? `artifacts/${sanitizedAppId}/students`
-            : 'students';
+        this.studentsPath = typeof STUDENTS_PATH !== 'undefined'
+            ? STUDENTS_PATH
+            : 'Results/default-app-id/students/__enrollment_registry_v1__';
         this.chartListeners = []; // Move this line up before any method calls
         this.initGlobalModal();
         this.setupEventListeners();
@@ -2024,21 +2023,9 @@ async processCSV(data) {
         const studentIds = new Set();
         let successCount = 0;
         let errorMessages = [];
-        let newStudentsCount = 0;
 
         for (const issuance of issuances) {
             try {
-                // Check for duplicate student IDs
-                if (studentIds.has(issuance.studentId)) {
-                    await Swal.fire({
-                        icon: 'error',
-                        title: 'Duplicate Student ID',
-                        text: `Student ID ${issuance.studentId} found multiple times. Each student ID must be unique.`
-                    });
-                    continue;
-                }
-                studentIds.add(issuance.studentId);
-
                 // Verify custom identifier format (e.g., ENG001)
                 // if (!/^[A-Z]{3}[0-9]{3}$/.test(issuance.isbn)) {
                 //     errorMessages.push(`Invalid book identifier format for Student ID ${issuance.studentId}. Expected format: ABC123`);
@@ -2064,53 +2051,36 @@ async processCSV(data) {
                     continue;
                 }
 
-                // Check if student exists, if not, create new student
-                const studentSnapshot = await this.db.ref(`${this.studentsPath}/${issuance.studentId}`).once('value');
-                let student = studentSnapshot.val();
-                
+                const student = await getStudentCached(issuance.studentId);
                 if (!student) {
-                    // Written with the real schema's field names (as used by
-                    // app.js's StudentManager: "Official Student Name", "Grade", etc.)
-                    student = {
-                        'Official Student Name': issuance.studentName,
-                        'Grade': issuance.grade,
-                        'UPI': issuance.upi,
-                        'Assessment No': issuance.studentId,
-                        'Gender': issuance.gender,
-                        createdAt: Date.now(),
-                        status: 'active'
-                    };
+                    errorMessages.push(`Student ${issuance.studentId} is not an active learner in Enrollment`);
+                    continue;
+                }
 
-                    if (!student['Official Student Name'] || !student['Grade'] || !student['UPI'] || !student['Gender']) {
-                        errorMessages.push(`Missing required student information for ID ${issuance.studentId}`);
-                        continue;
+                const resolvedStudentId = student.id || issuance.studentId;
+                if (studentIds.has(resolvedStudentId)) {
+                    errorMessages.push(`Student ID ${issuance.studentId} appears more than once in this import`);
+                    continue;
+                }
+                studentIds.add(resolvedStudentId);
+
+                // Verify student isn't already issued this book
+                const existingIssuance = await this.db.ref('issuance')
+                    .orderByChild('studentId')
+                    .equalTo(resolvedStudentId)
+                    .once('value');
+
+                let hasActiveIssuance = false;
+                existingIssuance.forEach(child => {
+                    const issue = child.val();
+                    if (issue.status === 'active' && issue.bookId === issuance.bookId) {
+                        hasActiveIssuance = true;
                     }
+                });
 
-                    batch.push(
-                        this.db.ref(`${this.studentsPath}/${issuance.studentId}`).set(student)
-                    );
-                    newStudentsCount++;
-                    student = normalizeStudent(student);
-                } else {
-                    student = normalizeStudent(student);
-                    // Verify student isn't already issued this book
-                    const existingIssuance = await this.db.ref('issuance')
-                        .orderByChild('studentId')
-                        .equalTo(issuance.studentId)
-                        .once('value');
-                        
-                    let hasActiveIssuance = false;
-                    existingIssuance.forEach(child => {
-                        const issue = child.val();
-                        if (issue.status === 'active' && issue.bookId === issuance.bookId) {
-                            hasActiveIssuance = true;
-                        }
-                    });
-
-                    if (hasActiveIssuance) {
-                        errorMessages.push(`Student ${student.name} already has an active issuance for this book`);
-                        continue;
-                    }
+                if (hasActiveIssuance) {
+                    errorMessages.push(`Student ${student.name} already has an active issuance for this book`);
+                    continue;
                 }
 
                 // Track which books this batch touches so we can recompute
@@ -2121,7 +2091,7 @@ async processCSV(data) {
                 
                 // Create issuance record with ISBN
                 const verifiedIssuance = {
-                    studentId: issuance.studentId,
+                    studentId: resolvedStudentId,
                     studentName: student.name,
                     grade: student.grade,
                     upi: student.upi,
@@ -2158,25 +2128,15 @@ async processCSV(data) {
             await Promise.all([...touchedBookIds].map(bookId => recalculateBookAvailability(bookId)));
 
             // Create activity record
-            await this.createActivity('bulk-issue', 
-                `Bulk issued ${successCount} books${newStudentsCount > 0 ? ` and added ${newStudentsCount} new students` : ''}`
-            );
+            await this.createActivity('bulk-issue', `Bulk issued ${successCount} books`);
         }
 
         // Show results with SweetAlert2
-        if (successCount > 0 || newStudentsCount > 0) {
-            let html = '';
-            if (successCount > 0) {
-                html += `<p>Successfully processed ${successCount} issuances</p>`;
-            }
-            if (newStudentsCount > 0) {
-                html += `<p>Added ${newStudentsCount} new students</p>`;
-            }
-
+        if (successCount > 0) {
             await Swal.fire({
                 icon: 'success',
                 title: 'Success',
-                html: html
+                html: `<p>Successfully processed ${successCount} issuances</p>`
             });
         }
 
