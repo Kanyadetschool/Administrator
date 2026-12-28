@@ -185,17 +185,51 @@ async function askAI(q) {
 
   // Learner questions are answered by the portal's own search, so its access rules apply.
   // A chosen record is read aloud; it is never sent to Gemini or Wikipedia.
-  const LEARNER = /^(?:please |can you )*(?:find|search(?: for)?|look up|(?:what (?:is|are) |show(?: me)? |give me )?(?:the )?(?:marks|results?|details|information|info) (?:for|of|about|on)|(?:student|learner|pupil)(?: named| called)?|who is(?! the | a | an | your ))\s+(.+)/;
+  const LEARNER = /^(?:please |can you |could you )*(?:find|search(?: for)?|look up|(?:what (?:is|are) |show(?: me)? |give me )?(?:the )?(?:marks|results?|details|information|info) (?:for|of|about|on)|(?:student|learner|pupil)(?: named| called)?|who is(?! the | a | an | your | (?:deputy|senior teacher|head|headteacher|principal|in charge)\b))\s+(.+)/;
   let choices = [];
   const NUMBERS = { one: 1, won: 1, first: 1, two: 2, to: 2, too: 2, second: 2, three: 3, third: 3, four: 4, for: 4, fourth: 4, five: 5, fifth: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
   const LEVELS = { EE: 'exceeding expectations', ME: 'meeting expectations', AE: 'approaching expectations', BE: 'below expectations' };
+  // Explains a learner's results with plain rules, using the portal's own functions and teacher scope. No AI.
+  const explain = id => {
+    if (typeof _getScopedData !== 'function') return '';
+    const data = _getScopedData(), found = data.find(r => r.id === id);
+    if (!found) return '';
+    const key = r => String(r['Assessment No'] || r['Official Student Name'] || '').trim().toLowerCase();
+    const order = r => _qeCompoundOrderKey(getRecordTerm(r));
+    const all = data.filter(r => key(r) === key(found)).sort((a, b) => order(a).localeCompare(order(b)));
+    const rec = all[all.length - 1], term = getRecordTerm(rec), st = calcStats(rec);
+    const before = all.filter(r => getRecordTerm(r) !== term).pop();
+    const scores = r => getSubjectsWithAbs(r).filter(x => !isAbsSubject(r, x) && !isNaN(parseFloat(r[x]))).map(x => [x, parseFloat(r[x])]);
+    const list = a => a.map(([x, v]) => `${x} ${v}`).join(', ');
+    const now = scores(rec).sort((a, b) => b[1] - a[1]);
+    if (!now.length) return `${rec['Official Student Name']}, ${term}. No scores are recorded yet.`;
+    const n = Math.min(2, Math.floor(now.length / 2));
+    const out = [`${rec['Official Student Name']}, ${term}. Average ${st.avg} percent, ${st.label}.`];
+    if (n) out.push(`Strongest: ${list(now.slice(0, n))}.`, `Needs most support: ${list(now.slice(-n).reverse())}.`);
+    else out.push(`Score: ${list(now)}.`);
+    const low = now.filter(([, v]) => gradeInfo(v).level.startsWith('BE')).map(([x]) => x);
+    if (low.length) out.push(`Below expectations in ${low.join(', ')}.`);
+    const missed = getSubjectsWithAbs(rec).filter(x => isAbsSubject(rec, x) === 'ABS');
+    if (missed.length) out.push(`Absent for ${missed.join(', ')}.`);
+    if (before) {
+      const old = new Map(scores(before));
+      const moves = now.filter(([x]) => old.has(x)).map(([x, v]) => [x, Math.round(v - old.get(x))]).sort((a, b) => b[1] - a[1]);
+      const diff = Math.round(st.avg - calcStats(before).avg);
+      out.push(`Compared with ${getRecordTerm(before)}, the average ${diff ? `went ${diff > 0 ? 'up' : 'down'} by ${Math.abs(diff)}` : 'stayed the same'}.`);
+      if (moves[0]?.[1] > 0) out.push(`Biggest gain: ${moves[0][0]}, up ${moves[0][1]}.`);
+      const last = moves[moves.length - 1];
+      if (last?.[1] < 0) out.push(`Biggest drop: ${last[0]}, down ${-last[1]}.`);
+    }
+    return out.join(' ');
+  };
   const openChoice = item => {
     const [, info, avg, level] = item.children;
     const [name, details] = [...info.children].map(c => c.textContent.trim());
     const band = level?.textContent.trim() || '';
     choices = [];
+    const report = explain(item.dataset.id);
     item.click();
-    say(`${name}. ${details.replace(/·/g, ',')}. Average ${avg.textContent.trim()}. ${LEVELS[band.slice(0, 2)] || band}.`);
+    say(report || `${name}. ${details.replace(/·/g, ',')}. Average ${avg.textContent.trim()}. ${LEVELS[band.slice(0, 2)] || band}.`);
   };
   const findLearner = name => {
     choices = [];
@@ -203,7 +237,7 @@ async function askAI(q) {
     window.openSmartSearch();
     const box = document.getElementById('smart-search-input'), modal = document.getElementById('search-modal');
     if (!box || !modal?.classList.contains('on')) return say('Learner search is not available on this account.');
-    box.value = name.replace(/(’|')s\b/g, '').replace(/^(student|learner|pupil) /, '').trim();
+    box.value = name.replace(/(’|')s\b/g, '').replace(/^(the )?(marks|results?|details|information|info) (for|of|about|on) /, '').replace(/ (in|for) (grade|class|term|this|last)\b.*$/, '').replace(/^(student|learner|pupil) /, '').trim();
     window.runSmartSearch(box.value);
     const found = [...document.querySelectorAll('#search-results .search-result-item')];
     if (!found.length) return say('I found no learner by that name. Check the spelling in the search box.');
@@ -251,7 +285,7 @@ async function askAI(q) {
     if (matches.length > 1) { say(`${matches.length} learners match. Say the fuller name.`); return true; }
     const box = matches[0];
     if (box.disabled || box.readOnly) { say(`${subject} is locked for you on this sheet.`); return true; }
-    pending = { box, subject, name: titleName(box), value: value === 'absent' ? 'A' : value };
+    pending = { box, subject, name: titleName(box), value: value === 'absent' ? 'ABS' : value };
     box.scrollIntoView({ block: 'center', inline: 'center' });
     box.style.outline = '3px solid #ffb84d';
     say(`${box.value ? `Change ${subject} for ${pending.name} from ${box.value} to` : `Enter ${subject} for ${pending.name} as`} ${value}? Say yes or no.`);
@@ -268,7 +302,7 @@ async function askAI(q) {
     if (!box.isConnected || box.disabled) { say('The sheet has changed. Please say the score again.'); return true; }
     box.value = value;
     box.dispatchEvent(new Event('input', { bubbles: true }));
-    say(box.value === value ? `Done. ${subject} for ${name} is ${value === 'A' ? 'absent' : value}. Check it, then submit when you are ready.`
+    say(box.value === value ? `Done. ${subject} for ${name} is ${value === 'ABS' ? 'absent' : value}. Check it, then submit when you are ready.`
       : 'The portal did not accept that value. Please check the box.');
     return true;
   };
@@ -282,11 +316,13 @@ async function askAI(q) {
   const endRun = text => { mark(null); run = null; say(text); };
   const prompt = (i, before = '') => {
     const boxes = column(run.subject);
-    if (i >= boxes.length) return endRun(`${before}That is the last learner. Check the sheet, then submit when you are ready.`);
+    if (i >= boxes.length) return endRun(`${before}That is the last learner. ${left(boxes)} Check the sheet, then submit when you are ready.`);
     const box = boxes[Math.max(0, i)];
     mark(box);
     run.box = box;
-    say(`${before}${titleName(box)}, ${run.subject} score?${box.value ? ` It is now ${box.value}.` : ''}`);
+    // The subject is named once; after that only the learner, so entry stays quick
+    say(`${before}${titleName(box)}${run.asked ? '' : `, ${run.subject} score`}?${box.value ? ` It is now ${box.value}.` : ''}`);
+    run.asked = true;
   };
   let asking = false;
   const startRun = q => {
@@ -318,32 +354,84 @@ async function askAI(q) {
     pending = null;
     mark(null);
     run = { subject, box: null };
-    // Begin at the box you are on, otherwise at the top
-    prompt(Math.max(0, list.indexOf(here)), 'Say each score, or skip, back or stop. ');
+    // Begin at the box you are on, otherwise at the first blank one
+    const from = list.indexOf(here);
+    prompt(from >= 0 ? from : Math.max(0, list.findIndex(b => b.value === '')), 'Say each score, or skip, back, undo or stop. ');
     return true;
   };
+  // Turns speech such as "forty five, 67, absent" into scores; null if any word is not a score
+  const UNITS = [...SMALL, 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+  const TENS = ['twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+  const toValues = text => {
+    const words = text.replace(/^(score |it is |its )/, '').split(/[\s-]+/).filter(w => w && w !== 'and');
+    const out = [];
+    for (let k = 0; k < words.length; k++) {
+      const w = words[k], ten = TENS.indexOf(w), unit = UNITS.indexOf(w);
+      if (/^\d+(\.\d+)?$/.test(w)) out.push(w);
+      else if (w === 'absent' || (w === 'a' && words.length === 1)) out.push('ABS');
+      else if (w === 'exempt') out.push('EXC');
+      else if ((w === 'a' || w === 'one') && words[k + 1] === 'hundred') { out.push('100'); k++; }
+      else if (w === 'hundred') out.push('100');
+      else if (ten >= 0) {
+        const next = UNITS.indexOf(words[k + 1]);
+        out.push(String((ten + 2) * 10 + (next > 0 && next < 10 ? (k++, next) : 0)));
+      } else if (unit >= 0) out.push(String(unit));
+      else return null;
+    }
+    return out.length ? out : null;
+  };
+  const write = (box, value) => {
+    box.value = value;
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    return box.value === value;
+  };
+  const left = boxes => { const n = boxes.filter(b => b.value === '').length; return n ? `${n} still blank.` : 'No blanks left.'; };
   const runStep = q => {
     if (!run) {
       // A score box is already selected: a bare number (or "absent") goes straight into it
-      const bare = /^(\d+(\.\d+)?|absent)$/.test(q) || SMALL.includes(q);
+      const bare = q !== 'a' && toValues(q)?.length === 1;
       if (!bare || pending || choices.length || !focused?.isConnected || focused.disabled || focused.readOnly) return false;
       run = { subject: focused.dataset.subject, box: focused };
     }
     const boxes = column(run.subject), i = boxes.indexOf(run.box);
-    if (/^(stop|finish|done|cancel|exit)\b/.test(q)) { endRun('Stopped. Your entries are kept as a draft.'); return true; }
+    if (/^(stop|finish|done|cancel|exit)\b/.test(q)) { endRun(`Stopped. ${left(boxes)} Your entries are kept as a draft.`); return true; }
     if (i < 0) { endRun('The sheet has changed. Start entering again.'); return true; }
     if (/^(skip|next|pass)\b/.test(q)) { prompt(i + 1); return true; }
-    if (/^(back|previous|go back|undo)\b/.test(q)) { prompt(i - 1); return true; }
+    if (/^(back|previous|go back)\b/.test(q)) { prompt(i - 1); return true; }
+    if (/^(repeat|again|who)\b/.test(q)) { prompt(i); return true; }
+    if (/^(how many|what is left)\b/.test(q)) { say(left(boxes)); return true; }
+    if (/^undo\b/.test(q)) {
+      const last = run.history?.pop();
+      if (!last) { say('Nothing to undo.'); return true; }
+      last.forEach(([box, old]) => { if (box.isConnected && !box.disabled) write(box, old); });
+      prompt(boxes.indexOf(last[0][0]), 'Undone. ');
+      return true;
+    }
+    const jump = q.match(/^jump to (.+)/);
+    if (jump) {
+      const words = jump[1].split(/\s+/);
+      const found = boxes.filter(b => words.every(w => b.closest('tr')?.dataset.name.includes(w)));
+      if (found.length === 1) prompt(boxes.indexOf(found[0]));
+      else say(found.length ? 'More than one learner matches. Say the fuller name.' : 'I cannot find that learner on this sheet.');
+      return true;
+    }
     if (/^(open|go to)\b/.test(q)) { mark(null); run = null; return false; }
-    const word = q.replace(/^(score |it is |its )/, '');
-    const value = /^(absent|a)$/.test(word) ? 'A' : /^\d+(\.\d+)?$/.test(word) ? word : SMALL.includes(word) ? String(SMALL.indexOf(word)) : null;
-    if (value === null) { say('Say a score, absent, skip, back or stop.'); return true; }
-    const max = Number(run.box.getAttribute('max')) || 100;
-    if (value !== 'A' && Number(value) > max) { say(`${value} is more than ${max}. Say the score again.`); return true; }
-    run.box.value = value;
-    run.box.dispatchEvent(new Event('input', { bubbles: true }));
-    if (run.box.value !== value) { say('The portal did not accept that. Say the score again.'); return true; }
-    prompt(i + 1, `${value === 'A' ? 'Absent' : value}. `);
+    const values = toValues(q);
+    if (!values) { say('Say a score, absent, exempt, skip, back, undo or stop.'); return true; }
+    if (values.length > boxes.length - i) { say(`Only ${boxes.length - i} learners are left. Say the scores again.`); return true; }
+    // Check them all before writing any, so one wrong score does not shift the rest
+    const bad = values.findIndex((v, k) => Number(v) > (Number(boxes[i + k].getAttribute('max')) || 100));
+    if (bad >= 0) { say(`${values[bad]} is more than ${Number(boxes[i + bad].getAttribute('max')) || 100}. Nothing entered. Say it again.`); return true; }
+    const done = [];
+    for (const [k, value] of values.entries()) {
+      const box = boxes[i + k], old = box.value;
+      if (!write(box, value)) break;
+      done.push([box, old]);
+    }
+    if (done.length) (run.history ||= []).push(done);
+    if (done.length < values.length) { prompt(i + done.length, 'The portal did not accept that. '); return true; }
+    const spoken = values.map(v => v === 'ABS' ? 'Absent' : v === 'EXC' ? 'Exempt' : v).join(', ');
+    prompt(i + values.length, `${spoken}. `);
     return true;
   };
 
@@ -365,6 +453,9 @@ async function askAI(q) {
   };
   const act = q => {
     if (runStep(q) || startRun(q) || confirmScore(q) || scoreCommand(q)) return;
+    // Learner requests come before the AI, so a long one never sends a name to Gemini
+    const learner = !window.kaiImage && !/\b(quiz|lesson|exercises?|questions?|activit(y|ies)|scheme)\b/.test(q) && (q.match(/^(?:how is|how has|explain|tell me about) (?!(?:the|our|my|a|an|this) )(.+?)(?:'s|’s)? (?:doing|performing|performed|performance)\b/) || q.match(LEARNER));
+    if (learner) return findLearner(learner[1]);
     if (RECAPTCHA_SITE_KEY && (window.kaiImage || q.split(/\s+/).length > 12)) {
       note('Thinking…', 3000);
       stop(); talking = true;
@@ -378,8 +469,6 @@ async function askAI(q) {
       else if (/^(cancel|stop)\b/.test(q)) { choices = []; window.closeSmartSearch?.(); return say('Cancelled'); }
       else if (n) return choices[n - 1] ? openChoice(choices[n - 1]) : say(`Say a number from 1 to ${choices.length}`);
     }
-    const learner = q.match(LEARNER);
-    if (learner) return findLearner(learner[1]);
     if (/(guide me|tour|walk me through|show me around|how.*use.*portal)/.test(q)) return startTour();
     if (/^(stop|cancel)\b/.test(q) && !/listening/.test(q)) return endTour();
     if (/(stop listening|go to sleep|turn off)/.test(q)) { set(false); return say('Goodbye'); }
@@ -423,7 +512,7 @@ async function askAI(q) {
     // Show what was heard, so a misheard word is easy to spot
     if (!typed && q && document.getElementById('kaiBox')?.hidden === false) bubble(q, true);
     // Skip long background talk
-    if (q && (typed || q.split(/\s+/).length <= 9 || /^(who|what|when|where|why|how|which|can|could|is|are|do|does|define|explain|tell|give|help|introduce|guide|open|please)\b/.test(q))) act(q);
+    if (q && (typed || (run && toValues(q)) || q.split(/\s+/).length <= 9 || /^(who|what|when|where|why|how|which|can|could|is|are|do|does|define|explain|tell|give|help|introduce|guide|open|please)\b/.test(q))) act(q);
   };
   const set = value => { on = value; paint(); on ? listen() : stop(); };
   btn.onclick = () => { if (marked) return endTour(); set(!on); try { on ? localStorage.removeItem('kaiMicOff') : localStorage.setItem('kaiMicOff', '1'); } catch (e) {} if (on) say('I am listening. Just speak'); };
@@ -493,13 +582,31 @@ async function askAI(q) {
     const hour = new Date().getHours();
     const part = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
     const wantsMic = Speech && !read('localStorage', 'kaiMicOff');
-    const text = `${part}, ${name}. I am your Kanyadet assistant.${wantsMic ? ' Allow the microphone, then just speak.' : ''}`;
-    // The microphone starts after the greeting, so she does not hear herself
+    const text = `${part}, ${name}. I am your Kanyadet assistant.${wantsMic ? ' Just speak.' : ''}`;
+    // The microphone starts listening after the greeting, so she does not hear herself
     const start = () => { if (wantsMic && greeted) set(true); };
-    if (navigator.userActivation?.hasBeenActive !== false) return say(text, start);
-    note(text, 9000);
-    start();
-    addEventListener('pointerdown', e => { if (e.target !== btn) say(text); }, { once: true, capture: true });
+    const begin = () => {
+      if (!wantsMic) return say(text);
+      // Unlocks audio inside the click (needed on iPhone)
+      window.speechSynthesis?.speak(new SpeechSynthesisUtterance(''));
+      // Ask for the microphone first, then introduce
+      Promise.resolve(navigator.mediaDevices?.getUserMedia({ audio: true }))
+        .then(s => s?.getTracks().forEach(t => t.stop()))
+        .catch(() => {})
+        .finally(() => { if (greeted === name) say(text, start); });
+    };
+    if (navigator.userActivation?.hasBeenActive) return begin();
+    // Nothing is shown or heard until the first click on the screen
+    const first = e => {
+      removeEventListener('click', first, true);
+      if (greeted !== name) return;
+      if (e.target === btn) {
+        if (!wantsMic) return; // the button turns the mic on itself
+        e.stopPropagation(); // do not toggle it as well
+      }
+      begin();
+    };
+    addEventListener('click', first, true);
   };
   setInterval(() => {
     const name = window._currentUser?.name || '';

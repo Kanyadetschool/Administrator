@@ -13,13 +13,13 @@
 // precached file, or returning users will keep seeing the old version.
 // ══════════════════════════════════════════════════════════════
 
-const CACHE_VERSION = '00.00.01'; // flat student_images/{Name}.jpg photo paths (purges old grade-folder photo cache), precache default.jpg
+const CACHE_VERSION = '00.00.03'; // flat student_images/{Name}.jpg photo paths (purges old grade-folder photo cache), precache default.jpg
 const SHELL_CACHE = `kanyadet-shell-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `kanyadet-runtime-${CACHE_VERSION}`;
 
 // On a weak connection a plain fetch can hang for a very long time. After this many ms we serve the cached copy
 // (if there is one) and let the network request finish in the background to refresh it.
-const NETWORK_TIMEOUT_MS = 4000;
+const NETWORK_TIMEOUT_MS = 10000;
 // Student photos etc. are cached at runtime; keep only the newest N so phone storage is never exhausted
 // (a full disk makes the browser wipe ALL site data, including these caches).
 const RUNTIME_MAX_ENTRIES = 300;
@@ -98,7 +98,7 @@ self.addEventListener('install', (event) => {
       // block the whole install.
       Promise.allSettled(
         PRECACHE_URLS.map((url) =>
-          cache.add(url).catch((err) => console.warn('[SW] precache skipped:', url, err.message))
+          cache.add(new Request(url, { cache: 'reload' })).catch((err) => console.warn('[SW] precache skipped:', url, err.message))
         )
       )
     ).then(() => self.skipWaiting())
@@ -115,8 +115,8 @@ self.addEventListener('activate', (event) => {
           .map((k) => caches.delete(k))
       )
     ).then(async () => {
-      // Navigation preload: start the page request while the SW boots (saves ~50-200 ms per page load).
-      try { if (self.registration.navigationPreload) await self.registration.navigationPreload.enable(); } catch (e) {}
+      // Preload is off: it can answer from the browser's HTTP cache and hand back an old page.
+      try { if (self.registration.navigationPreload) await self.registration.navigationPreload.disable(); } catch (e) {}
       return self.clients.claim();
     })
   );
@@ -165,8 +165,8 @@ async function networkFirst(event) {
   const key = new URL(request.url); key.search = ''; key.hash = '';
 
   const networkPromise = (async () => {
-    const preloaded = event.preloadResponse ? await event.preloadResponse : null;
-    const fresh = preloaded || await fetch(request);
+    // no-cache: always revalidate with the server, never trust the browser's saved copy
+    const fresh = await fetch(request, { cache: 'no-cache' });
     if (fresh && fresh.ok && fresh.type !== 'opaque') {
       const copy = fresh.clone();
       // waitUntil keeps the worker alive until the cache write finishes
