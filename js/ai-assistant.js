@@ -76,14 +76,15 @@ async function askAI(q) {
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
   let on = false, rec, talking = false;
   const btn = document.body.appendChild(Object.assign(document.createElement('button'), { type: 'button' }));
-  btn.style.cssText = 'position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:15000;width:52px;height:52px;border:0;border-radius:50%;font-size:22px;cursor:pointer;background:linear-gradient(135deg,#0f4c81,#3f8fc5,#ffb84d);box-shadow:0 10px 30px rgba(0,0,0,.3)';
   const esc = t => t.replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
   let muted = false, typed = false;
   const bubble = (text, me) => {
     const log = document.getElementById('kaiLog');
     if (!log) return;
+    log.querySelector('.wait')?.remove();
     const d = Object.assign(document.createElement('div'), { className: 'kai-m' + (me ? ' me' : ''), textContent: text });
     if (!me && text.length > 200) d.append(document.createElement('br'), Object.assign(document.createElement('button'), { type: 'button', textContent: 'Copy', onclick: () => navigator.clipboard.writeText(text) }));
+    if (/^(Thinking|Looking it up)…/.test(text)) d.classList.add('wait');
     log.appendChild(d);
     // Show the start of long replies
     log.scrollTop = me ? log.scrollHeight : d.offsetTop - log.offsetTop;
@@ -91,8 +92,12 @@ async function askAI(q) {
   const note = (text, ms = 5000) => document.getElementById('kaiBox')?.hidden === false ? bubble(text) : window.notify ? window.notify(esc(text), 'info', ms, false) : console.log(text);
   const stop = () => { const r = rec; rec = null; r?.abort(); };
   const paint = () => {
-    btn.textContent = on ? '🔴' : '🎙️';
-    btn.title = btn.ariaLabel = on ? 'Voice assistant is listening. Tap to turn off' : 'Turn on voice assistant';
+    btn.textContent = !Speech ? '💬' : on ? '🔴' : '🎙️';
+    btn.title = btn.ariaLabel = on ? 'Kanyadet Assistant is listening. Tap to open' : 'Open Kanyadet Assistant';
+    btn.setAttribute('aria-pressed', on);
+    document.getElementById('kaiMic')?.setAttribute('aria-pressed', on);
+    const state = document.getElementById('kaiState');
+    if (state) state.textContent = on ? 'Listening…' : 'Type or tap the mic';
   };
   const listen = () => {
     if (!Speech || !on || rec || talking || document.hidden) return;
@@ -107,6 +112,7 @@ async function askAI(q) {
     r.start();
   };
   const say = (text, after) => {
+    if (aiOff()) return;
     // A long answer opens the chat window so that all of it can be read
     if (text.length > 350 && document.getElementById('kaiBox').hidden) toggle(true);
     note(text);
@@ -181,7 +187,7 @@ async function askAI(q) {
     say('Here is your tour. Open the sidebar to follow along, and press Escape to stop.', () => step(0));
   };
   addEventListener('keydown', e => { if (e.key === 'Escape' && marked) endTour(); });
-  document.addEventListener('click', e => { if (e.target.closest('[data-kai-tour]')) { e.preventDefault(); startTour(); } });
+  document.addEventListener('click', e => { if (e.target.closest('[data-kai-tour]') && !aiOff()) { e.preventDefault(); startTour(); } });
 
   // Learner questions are answered by the portal's own search, so its access rules apply.
   // A chosen record is read aloud; it is never sent to Gemini or Wikipedia.
@@ -518,31 +524,57 @@ async function askAI(q) {
   btn.onclick = () => { if (marked) return endTour(); set(!on); try { on ? localStorage.removeItem('kaiMicOff') : localStorage.setItem('kaiMicOff', '1'); } catch (e) {} if (on) say('I am listening. Just speak'); };
   document.addEventListener('visibilitychange', () => document.hidden ? stop() : listen());
   paint();
-  if (!Speech) btn.hidden = true;
 
   // ===== Chat window: typing, photos, quizzes and lesson help =====
   document.head.insertAdjacentHTML('beforeend', `<style>
-#kaiOpen{position:fixed;right:16px;bottom:calc(146px + env(safe-area-inset-bottom,0px));z-index:15000;width:52px;height:52px;border:0;border-radius:50%;font-size:22px;cursor:pointer;background:#0f4c81;box-shadow:0 10px 30px rgba(0,0,0,.3)}
-#kaiBox{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:15001;width:min(410px,calc(100vw - 24px));height:min(620px,calc(100dvh - 90px));display:flex;flex-direction:column;overflow:hidden;border-radius:20px;background:#fff;color:#132238;box-shadow:0 24px 60px rgba(0,0,0,.35);font-size:14px}
-#kaiBox[hidden]{display:none}
-#kaiBox header{display:flex;gap:8px;align-items:center;padding:12px 14px;color:#fff;font-weight:800;background:linear-gradient(135deg,#0f4c81,#3f8fc5,#ffb84d)}
-#kaiBox header span{flex:1}
-#kaiBox header button{border:0;border-radius:999px;padding:6px 10px;background:rgba(255,255,255,.22);color:#fff;cursor:pointer}
-#kaiLog{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
-.kai-m{max-width:88%;align-self:flex-start;padding:10px 13px;border-radius:14px;background:#eef4fa;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
-.kai-m.me{align-self:flex-end;background:#0f4c81;color:#fff}
-#kaiChips{display:flex;gap:6px;overflow-x:auto;padding:0 12px 8px;flex-shrink:0}
-#kaiChips button,.kai-m button{white-space:nowrap;border:1px solid #cbd9e8;border-radius:999px;padding:5px 11px;background:#fff;color:#0f4c81;cursor:pointer}
-#kaiForm{display:flex;gap:6px;padding:10px;border-top:1px solid #e3ebf3}
-#kaiForm input[type=text]{flex:1;min-width:0;border:1px solid #cbd9e8;border-radius:12px;padding:10px;font:inherit;background:#fff;color:#132238}
-#kaiForm label,#kaiForm>button{display:grid;place-items:center;border:0;border-radius:12px;padding:0 12px;background:#0f4c81;color:#fff;cursor:pointer}
-@media print{#kaiBox,#kaiOpen{display:none}}
+#kaiOpen{position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:15000;width:56px;height:56px;border:0;border-radius:50%;font-size:24px;cursor:pointer;background:#0f4c81;box-shadow:0 10px 28px rgba(0,0,0,.3)}
+.kai-mic{position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:15000;width:56px;height:56px;border:0;border-radius:50%;font-size:24px;cursor:pointer;background:#0f4c81;box-shadow:0 10px 28px rgba(0,0,0,.3)}
+.kai-mic[aria-pressed=true]{background:#e5484d;animation:kaiPulse 1.6s ease-in-out infinite}
+@keyframes kaiPulse{50%{box-shadow:0 0 0 9px rgba(229,72,77,.25)}}
+#kaiBox{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:15001;width:min(400px,calc(100vw - 32px));height:min(640px,calc(100dvh - 90px));display:flex;flex-direction:column;overflow:hidden;border-radius:18px;border:1px solid var(--border,#dbe5ef);background:var(--surface,#fff);color:var(--text,#132238);box-shadow:0 24px 60px rgba(0,0,0,.3);font-size:14px}
+#kaiOpen{display:none!important}
+#kaiBox[hidden],#kaiBox [hidden],#kaiOpen[hidden]{display:none!important}
+#kaiBox header{display:flex;gap:10px;align-items:center;padding:12px 14px;background:#0f4c81;color:#fff;border-bottom:3px solid #ffb84d}
+.kai-av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:#fff;color:#0f4c81;font-weight:800;font-size:17px}
+.kai-t{flex:1;min-width:0;line-height:1.3}.kai-t b{display:block}.kai-t small{opacity:.8}
+#kaiBox header button{width:34px;height:34px;border:0;border-radius:10px;background:transparent;color:#fff;font-size:17px;cursor:pointer}
+#kaiBox header button:hover{background:rgba(255,255,255,.18)}
+#kaiLog{flex:1;overflow-y:auto;padding:16px 14px;display:flex;flex-direction:column;gap:10px;background:var(--surface2,#f4f8fc)}
+.kai-m{max-width:86%;align-self:flex-start;padding:10px 13px;border-radius:4px 16px 16px 16px;background:var(--surface,#fff);border:1px solid var(--border,#dbe5ef);white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
+.kai-m.me{align-self:flex-end;border-radius:16px 4px 16px 16px;background:#0f4c81;border-color:#0f4c81;color:#fff}
+.kai-m.wait{opacity:.65;font-style:italic}
+#kaiChips{display:flex;gap:6px;overflow-x:auto;padding:10px 12px 2px;flex-shrink:0;scrollbar-width:none}
+#kaiChips button,.kai-m button{white-space:nowrap;border:1px solid var(--border,#cbd9e8);border-radius:999px;padding:6px 12px;background:transparent;color:inherit;font-size:12px;cursor:pointer}
+#kaiForm{display:flex;gap:8px;align-items:center;padding:10px 12px 12px}
+#kaiForm input[type=text]{flex:1;min-width:0;height:42px;border:1px solid var(--border,#cbd9e8);border-radius:21px;padding:0 16px;font:inherit;font-size:16px;background:var(--surface2,#f4f8fc);color:inherit}
+#kaiForm label,#kaiForm button{flex-shrink:0;width:42px;height:42px;display:grid;place-items:center;border:0;border-radius:50%;background:var(--surface2,#eef4fa);color:inherit;font-size:18px;cursor:pointer}
+#kaiForm #kaiMic[aria-pressed=true]{background:#e5484d}
+#kaiForm button.kai-send{background:#0f4c81;color:#fff}
+#kaiBox :focus-visible,#kaiOpen:focus-visible{outline:2px solid #ffb84d;outline-offset:2px}
+@media (max-width:520px){#kaiBox{inset:0;width:auto;height:100dvh;border:0;border-radius:0;padding-bottom:env(safe-area-inset-bottom,0px)}}
+@media (prefers-reduced-motion:reduce){.kai-mic{animation:none!important}}
+@media print{#kaiBox,#kaiOpen,.kai-mic{display:none!important}}
 </style>`);
-  document.body.insertAdjacentHTML('beforeend', `<button type="button" id="kaiOpen" aria-label="Open assistant chat">💬</button>
+  document.body.insertAdjacentHTML('beforeend', `<button type="button" id="kaiOpen" aria-label="Open assistant chat" title="Kanyadet Assistant">💬</button>
 <div id="kaiBox" role="dialog" aria-label="Assistant chat" hidden>
-<header><span>Kanyadet Assistant</span><button type="button" id="kaiMute">🔊</button><button type="button" id="kaiNew">New</button><button type="button" id="kaiClose" aria-label="Close">×</button></header>
+<header><span class="kai-av" aria-hidden="true">K</span><span class="kai-t"><b>Kanyadet Assistant</b><small id="kaiState">Type or tap the mic</small></span><button type="button" id="kaiMute" aria-label="Mute or unmute voice" title="Voice">🔊</button><button type="button" id="kaiNew" aria-label="New chat" title="New chat">⟳</button><button type="button" id="kaiClose" aria-label="Close" title="Close">✕</button></header>
 <div id="kaiLog" aria-live="polite"></div><div id="kaiChips"></div>
-<form id="kaiForm"><label title="Attach a photo of study material">📷<input type="file" id="kaiFile" accept="image/*" hidden></label><input type="text" id="kaiIn" autocomplete="off" placeholder="Ask or type a command…" aria-label="Your question"><button>Send</button></form></div>`);
+<form id="kaiForm"><label title="Attach a photo of study material">📷<input type="file" id="kaiFile" accept="image/*" hidden></label><input type="text" id="kaiIn" autocomplete="off" placeholder="Message the assistant" aria-label="Your question"><button type="button" id="kaiMic" aria-label="Voice on or off">🎙️</button><button class="kai-send" aria-label="Send">➤</button></form></div>`);
+  // The chat covers the floating mic, so it has its own that does the same
+  document.getElementById('kaiMic').hidden = !Speech;
+  const flip = btn.onclick; // turns the microphone on or off
+  document.getElementById('kaiMic').onclick = flip;
+  // The floating mic opens the chat and starts listening
+  btn.onclick = () => {
+    if (marked) return endTour();
+    toggle(true);
+    if (!Speech) return;
+    document.getElementById('kaiIn').blur(); // keeps the phone keyboard down while speaking
+    if (!on) flip();
+  };
+  btn.className = 'kai-mic';
+  paint();
+  document.getElementById('kaiBox').addEventListener('keydown', e => { if (e.key === 'Escape') toggle(false); });
   const $ = id => document.getElementById(id);
   const toggle = open => { $('kaiBox').hidden = !open; $('kaiOpen').hidden = open; if (open) $('kaiIn').focus(); };
   const send = text => {
@@ -584,8 +616,9 @@ async function askAI(q) {
     const wantsMic = Speech && !read('localStorage', 'kaiMicOff');
     const text = `${part}, ${name}. I am your Kanyadet assistant.${wantsMic ? ' Just speak.' : ''}`;
     // The microphone starts listening after the greeting, so she does not hear herself
-    const start = () => { if (wantsMic && greeted) set(true); };
+    const start = () => { if (wantsMic && greeted && !aiOff()) set(true); };
     const begin = () => {
+      if (aiOff()) return;
       if (!wantsMic) return say(text);
       // Unlocks audio inside the click (needed on iPhone)
       window.speechSynthesis?.speak(new SpeechSynthesisUtterance(''));
@@ -599,20 +632,60 @@ async function askAI(q) {
     // Nothing is shown or heard until the first click on the screen
     const first = e => {
       removeEventListener('click', first, true);
-      if (greeted !== name) return;
-      if (e.target === btn) {
-        if (!wantsMic) return; // the button turns the mic on itself
-        e.stopPropagation(); // do not toggle it as well
-      }
+      if (greeted !== name || aiOff()) return;
+      if (e.target === btn) return; // the button opens the chat and turns the mic on itself
       begin();
     };
     addEventListener('click', first, true);
   };
+  // ===== On / off switch (Settings), remembered for each user on this device =====
+  btn.className = 'kai-mic';
+  document.head.insertAdjacentHTML('beforeend', '<style>.kai-off .kai-mic,.kai-off #kaiOpen,.kai-off #kaiBox,.kai-off [data-kai-tour]{display:none!important}</style>');
+  // Hidden until the person switches it on
+  const onKey = () => 'kaiOn_' + (window._currentUser?.uid || '');
+  const seenKey = () => 'kaiSeen_' + (window._currentUser?.uid || '');
+  document.documentElement.classList.add('kai-off');
+  // A function declaration, so that say() and the other code above can use it
+  function aiOff() { return document.documentElement.classList.contains('kai-off'); }
+  const showState = off => {
+    const was = aiOff();
+    document.documentElement.classList.toggle('kai-off', off);
+    $('toggle-ai')?.classList.toggle('on', !off);
+    if (!off || was) return;
+    // Just switched off: stop the microphone, the voice and anything half done
+    set(false); endTour(); mark(null); run = pending = null; asking = false; choices = [];
+    toggle(false); kaiChat = null; window.kaiImage = null;
+  };
+  window.kaiSetEnabled = enabled => {
+    try { enabled ? localStorage.setItem(onKey(), '1') : localStorage.removeItem(onKey()); } catch (e) {}
+    showState(!enabled);
+  };
+
+  // Shown once, so that a new user learns the assistant exists
+  const welcome = () => {
+    if ($('kaiHello') || !aiOff() || read('localStorage', seenKey())) return;
+    document.body.insertAdjacentHTML('beforeend', `<div id="kaiHello" role="dialog" aria-label="New: Kanyadet Assistant" style="position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:15001;width:min(340px,calc(100vw - 24px));padding:16px;border-radius:16px;background:#fff;color:#132238;box-shadow:0 18px 45px rgba(0,0,0,.35);font-size:14px;line-height:1.5">
+<b>Meet your Kanyadet Assistant</b>
+<p style="margin:6px 0 12px">Ask questions, find learners, enter scores by voice and draft lesson material. You can switch it on or off in Settings &gt; AI Assistant.</p>
+<button type="button" data-on="1" style="border:0;border-radius:10px;padding:9px 16px;background:#0f4c81;color:#fff;cursor:pointer">Try it</button>
+<button type="button" style="border:1px solid #cbd9e8;border-radius:10px;padding:8px 16px;margin-left:6px;background:#fff;color:#0f4c81;cursor:pointer">Not now</button></div>`);
+    $('kaiHello').onclick = e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      try { localStorage.setItem(seenKey(), '1'); } catch (err) {}
+      $('kaiHello').remove();
+      if (b.dataset.on) { window.kaiSetEnabled(true); toggle(true); }
+    };
+  };
+
   setInterval(() => {
     const name = window._currentUser?.name || '';
+    showState(read('localStorage', onKey()) !== '1');
+    if (!name || !aiOff()) $('kaiHello')?.remove();
+    if (name) welcome();
     if (name === greeted) return;
     greeted = name;
-    if (name) greet(name);
+    if (name) { if (!aiOff()) greet(name); }
     else set(false); // signed out: stop listening
   }, 1500);
 })();
