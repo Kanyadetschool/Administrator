@@ -1950,7 +1950,22 @@
           </div>
         </section>
 
-        <section class="view" id="graduates"><div id="graduatesRegister"></div></section>
+        <section class="view" id="graduates">
+          <div class="panel" id="gradClear" style="padding:18px;margin-bottom:16px;background:var(--surface);border-radius:18px">
+            <h3>Graduation clearance</h3>
+            <p>Tick what each learner has cleared, then save. Learners see the result on the checker.</p>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;margin:10px 0">
+              <input id="gcLink" class="field-input" readonly style="flex:1;min-width:220px" aria-label="Graduation checker link">
+              <button type="button" class="btn btn-outline btn-sm" id="gcCopy">Copy link</button>
+              <a class="btn btn-outline btn-sm" id="gcOpen" target="_blank" rel="noopener">Open checker</a>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+              <select id="gcGrade" class="sel" aria-label="Graduation year"></select>
+              <button type="button" class="btn btn-blue btn-sm" id="gcSave" disabled>Save and publish</button>
+            </div>
+            <div style="max-height:420px;overflow:auto"><table style="width:100%;border-collapse:collapse" id="gcTable"></table></div>
+          </div>
+          <div id="graduatesRegister"></div></section>
         <section class="view" id="enrollment">
           <div id="enrollment-manager"></div>
         </section>
@@ -3998,7 +4013,7 @@
     import { SessionManager } from './js/session-manager.js';
     import { mountHomeContacts } from './js/home-contacts-view.js?v=20261207-2';
     import { renderEnrollmentManager } from './js/enrollment-manager.js';
-    import { renderGraduates } from './js/graduates-register.js';
+    import { renderGraduates, loadGraduates } from './js/graduates-register.js?v=20261230';
     import { downloadReportPdf, collectFilterInfo } from './js/report-pdf.js';
     import { summarizeLearners, enrollmentRows as coreEnrollmentRows, learnerStatus, enrollmentMatchKey as coreMatchKey } from './js/enrollment-core.js';
     // import { SessionManager } from 'https://kanyadet-school-admin.web.app/js/session-manager.js';
@@ -5324,7 +5339,7 @@
       if(view === 'calendar') renderCalendar();
       if(view === 'homecontacts') renderHomeContacts();
       if(view === 'enrollment') renderEnrollmentPage();
-      if(view === 'graduates') renderGraduates($('graduatesRegister'), state.enrollmentRoot, { db, ref, get, photo: loadStudentPhoto });
+      if(view === 'graduates'){ renderGraduates($('graduatesRegister'), state.enrollmentRoot, { db, ref, get, photo: loadStudentPhoto }); renderClearance(); }
       if(view === 'studentsearch'){ const f = $('studentSearchFrame'); if(f && f.getAttribute('src') === 'about:blank') f.src = f.dataset.src; }
       if(view === 'studentbiodata'){ const f = $('studentBiodataFrame'); if(f && f.getAttribute('src') === 'about:blank') f.src = f.dataset.src; }
       if(view === 'graduation'){ const fr = $('graduationFrame'); if(fr && fr.getAttribute('src') === 'about:blank') fr.src = fr.dataset.src; }
@@ -5721,9 +5736,81 @@
       const s = enrolledSummary();
       return s ? s.active : state.students.length;
     }
+    // ── Graduation clearance (read by graduation-check.html) ──
+    const GC_ITEMS = ['Fees', 'Library books', 'Assessment'];
+    const gcClean = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    let gcSaved = {}, gcDirty = false, gcRequest = 0;
+
+    let gcList = [];
+
+    async function renderClearance(){
+      if(gcDirty || !state.enrollmentRoot) return;   // never discard unsaved ticks
+      const request = ++gcRequest, sel = $('gcGrade'), table = $('gcTable');
+      $('gcLink').value = $('gcOpen').href = 'https://kanyadet-school-admin.web.app/graduation-check.html';
+      $('gcSave').disabled = true;
+      let grads;
+      try{
+        const [list, saved] = await Promise.all([loadGraduates(state.enrollmentRoot, { db, ref, get }), get(ref(db, 'graduationClearance'))]);
+        grads = list; gcSaved = saved.val() || {};
+      }catch(e){ console.warn('renderClearance', e); table.textContent = 'Could not load graduates or clearance records. Check that you are signed in as admin and the new database rules are published.'; return; }
+      if(request !== gcRequest || gcDirty) return;
+      const years = [...new Set(grads.map(g => String(g.graduatedYear)))];   // newest first
+      const year = years.includes(sel.value) ? sel.value : (years[0] || '');
+      sel.replaceChildren(...years.map(y => new Option(`Graduates ${y}`, y, false, y === year)));
+      const inYear = grads.filter(g => String(g.graduatedYear) === year);
+      gcList = inYear.map(g => ({ asm: gcClean(g['Assessment No']), name: String(g['Official Student Name'] || g.Name || '').trim(), year: Number(year), grade: `Class of ${year}` }))
+        .filter(l => l.asm && !l.asm.startsWith('PENDING') && l.name);
+      if(!gcList.length){ table.textContent = 'No graduates with assessment numbers found.'; return; }
+      const missing = inYear.length - gcList.length;
+      const head = '<tr><th style="text-align:left">Learner' + (missing ? `<br><small>${missing} without an assessment number not listed</small>` : '') + '</th>' +
+        GC_ITEMS.map(i => `<th>${i}<br><input type="checkbox" data-all="${i}" aria-label="Tick all: ${i}"></th>`).join('') + '</tr>';
+      table.innerHTML = head + gcList.map(l => `<tr data-asm="${l.asm}" style="border-top:1px solid var(--border)"><td style="padding:6px 0">${escapeHtml(l.name)}<br><small>${l.asm}</small></td>` +
+        GC_ITEMS.map(i => `<td style="text-align:center"><input type="checkbox" data-item="${i}" aria-label="${i}" ${gcSaved[l.asm]?.[i] ? 'checked' : ''}></td>`).join('') + '</tr>').join('');
+      $('gcSave').disabled = false;
+    }
+
+    async function saveClearance(){
+      const year = $('gcGrade').value, byAsm = new Map(gcList.map(l => [l.asm, l])), changes = {};
+      let count = 0;
+      $('gcTable').querySelectorAll('tr[data-asm]').forEach(tr => {
+        const l = byAsm.get(tr.dataset.asm);
+        if(!l) return;
+        const reqs = Object.fromEntries([...tr.querySelectorAll('[data-item]')].map(c => [c.dataset.item, c.checked]));
+        const keys = [...new Set(l.name.split(/\s+/).map(gcClean).filter(Boolean))].map(part => `${l.asm}_${part}`);
+        (gcSaved[l.asm]?.keys || []).forEach(k => { if(!keys.includes(k)) changes[`graduationList/${k}`] = null; });
+        keys.forEach(k => changes[`graduationList/${k}`] = { name: l.name, grade: l.grade, year: l.year, reqs });
+        changes[`graduationClearance/${l.asm}`] = { ...reqs, keys };
+        count++;
+      });
+      if(!count) return;
+      $('gcSave').disabled = true;
+      try{
+        await update(ref(db), changes);
+        gcDirty = false;
+        toast(`Published ${count} graduates of ${year}`, 'ok');
+        renderClearance();
+      }catch(e){
+        console.warn('saveClearance', e);
+        toast('Not saved. Only an admin can publish clearance.', 'err');
+        $('gcSave').disabled = false;
+      }
+    }
+
+    $('gcTable').addEventListener('change', e => {
+      const all = e.target.dataset.all;
+      if(all) $('gcTable').querySelectorAll(`[data-item="${all}"]`).forEach(c => c.checked = e.target.checked);
+      gcDirty = true;
+    });
+    $('gcGrade').addEventListener('change', () => { gcDirty = false; renderClearance(); });
+    $('gcSave').addEventListener('click', saveClearance);
+    $('gcCopy').addEventListener('click', async () => {
+      try{ await navigator.clipboard.writeText($('gcLink').value); toast('Link copied', 'ok'); }
+      catch(e){ $('gcLink').select(); }
+    });
+
     function computeResults(data){
       state.enrollmentRoot = data;
-      if($('graduates').classList.contains('active')) renderGraduates($('graduatesRegister'), data, { db, ref, get, photo: loadStudentPhoto });
+      if($('graduates').classList.contains('active')){ renderGraduates($('graduatesRegister'), data, { db, ref, get, photo: loadStudentPhoto }); renderClearance(); }
       state.results = Object.entries(data)
         .filter(([id, record]) => id !== STUDENT_ENROLLMENT_NODE && !isEnrollmentOnlyResultRecord(record))
         .map(([id, v]) => ({ id, ...v }));

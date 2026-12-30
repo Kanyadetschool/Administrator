@@ -168,6 +168,11 @@ export function clearGraduatesCache(){
 const slim = r => ({ 'Official Student Name': nameOf(r), 'Assessment No': r['Assessment No'] || '', graduatedYear: r.graduatedYear,
   promotedFrom: r.promotedFrom || r.Grade || '', ULI: r.ULI || '', _repeating: learnerStatus(r) === 'active' });
 
+// Same list as the page below, for graduation clearance.
+export async function loadGraduates(root, deps){
+  return graduatesFrom(root, await loadExams(deps));
+}
+
 export async function renderGraduates(box, root, deps){
   const { db, ref, get } = deps;
   if(cache === undefined){
