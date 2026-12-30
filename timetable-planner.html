@@ -556,9 +556,13 @@ table.anT{width:100%;border-collapse:collapse;font-size:12.5px}
   .pill.alert{display:none}
   .cell.empty{border-color:#cbbfe0}
 }
+
+/* Locked until a staff member signs in: only the sign-in screen is shown (and nothing prints) */
+body.locked > *:not(#gate){display:none !important}
+.gate.checking #gGoogle,.gate.checking .or,.gate.checking form{display:none}
 </style>
 </head>
-<body>
+<body class="locked">
 <div class="app" id="app">
   <aside class="side">
     <div class="profile">
@@ -760,11 +764,11 @@ table.anT{width:100%;border-collapse:collapse;font-size:12.5px}
   </main>
 </div>
 
-<div class="gate" id="gate" hidden>
+<div class="gate checking" id="gate">
   <div class="card gate-card">
     <div class="avatar" aria-hidden="true">🏫</div>
     <h2>Sign in to the examination timetable</h2>
-    <p class="muted">Use your school staff account.</p>
+    <p class="muted" id="gMsg">Checking sign-in…</p>
     <button class="btn primary" id="gGoogle" type="button">Continue with Google</button>
     <div class="or">or use email</div>
     <form id="gForm" novalidate>
@@ -2966,8 +2970,22 @@ async function loadLearners(){
   } catch(e){ console.warn('students', e); }
 }
 
+/* ---------- Lock: nothing is visible until sign-in is confirmed ---------- */
+function lockPage(msg, checking){
+  document.querySelectorAll('dialog[open]').forEach(d => d.close());
+  document.body.classList.add('locked');
+  $('#gate').hidden = false;
+  $('#gate').classList.toggle('checking', !!checking);
+  $('#gMsg').textContent = msg;
+}
+function unlockPage(){
+  document.body.classList.remove('locked');
+  $('#gate').hidden = true; $('#gErr').textContent = ''; $('#gPass').value = '';
+}
+
 async function onAuth(user){
-  if (!user){ S.user = null; S.canEdit = false; dropPeers(); $('#gate').hidden = false; renderUser(); setSync('off','Signed out'); return; }
+  if (!user){ S.user = null; S.canEdit = false; dropPeers(); lockPage('Use your school staff account.'); renderUser(); setSync('off','Signed out'); return; }
+  lockPage('Checking your staff account…', true);
   try {
     const {F} = fb, snap = await F.getDoc(F.doc(fb.fs, P.users, user.uid));
     if (!snap.exists()){
@@ -2982,7 +3000,7 @@ async function onAuth(user){
     $('#gErr').textContent = 'Could not check your staff profile: '+(e && e.message || e);
     await fb.Au.signOut(fb.auth); return;
   }
-  $('#gate').hidden = true; $('#gErr').textContent = '';
+  unlockPage();
   S.mode = 'live'; setNotice('');
   $('#tipText').textContent = S.canEdit ? 'Tap any exam slot to change it. Changes reach every device straight away.' : 'You can view the examination timetable. Ask an Advanced Admin to change it.';
   setSync('off','Syncing');
@@ -3008,14 +3026,13 @@ async function boot(){
   else { S.weeks = {}; }
   render();
   try { await initFirebase(); } catch(e){ console.warn('Firebase failed to load', e); fb = null; }
-  if (!fb){
-    S.mode = 'offline'; S.canEdit = true; S.role = 'This device only';
-    setSync('off','Offline, saved on this device');
-    setNotice(/^PASTE/i.test(CONFIG.firebase.apiKey || '')
-      ? 'Not connected to the school database yet. Paste your firebaseConfig into js/config.js. Until then, changes are saved on this device only.'
-      : 'Could not load Firebase. Check your connection. Changes are saved on this device only.');
-    $('#tipText').textContent = 'Tap any exam slot to change it. Changes are saved on this device only.';
-    render(); return;
+  if (!fb){                                   // sign-in is impossible, so the page stays locked
+    S.mode = 'offline'; S.canEdit = false;
+    lockPage('Sign-in is unavailable.', true);
+    $('#gErr').textContent = /^PASTE/i.test(CONFIG.firebase.apiKey || '')
+      ? 'Not connected to the school database yet. Paste your firebaseConfig into js/config.js.'
+      : 'Could not load Firebase. Check your connection, then reload the page.';
+    return;
   }
   S.weeks = {}; render();
   fb.Au.onAuthStateChanged(fb.auth, onAuth);
@@ -3365,6 +3382,7 @@ function updateNotifyBtn(){
     : 'Get a notification when an exam starts';
 }
 function checkLiveNotifications(){
+  if (document.body.classList.contains('locked')) return;
   if (!S.notify || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
   const wkKey = iso(baseMonday()), wk = S.weeks[wkKey]; if (!wk) return;
   const dow = (S.now.getDay()+6)%7;
@@ -3390,6 +3408,7 @@ $('#notifyBtn').addEventListener('click', async () => {
 
 /* ---------- Keyboard shortcuts: ← → change week, T = this week, / focuses search ---------- */
 document.addEventListener('keydown', e => {
+  if (document.body.classList.contains('locked')) return;
   if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
   const tag = (document.activeElement && document.activeElement.tagName) || '';
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag) || document.querySelector('dialog[open]')) return;
