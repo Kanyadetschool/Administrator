@@ -6011,7 +6011,10 @@ setInterval(function(){ if(!document.hidden) _rotateAuthTip(); }, 5000);
               <p style="font-size:12px;color:var(--text2);margin:0 0 8px">Learners who forgot their code ask from the student portal. Nothing is sent online: check who they are, then hand over a new slip.</p>
               <div id="sp-reqs" style="margin:6px 0 8px"></div><button class="btn btn-outline btn-sm" onclick="spRequests()">🔄 Refresh requests</button>
             </div></details>
-            <details class="sp-grp"><summary>🔁 Re-issue a leaked or lost code</summary><div class="sp-body">
+            <details class="sp-grp" id="sp-preq-grp"><summary>👪 Parent code requests <span id="sp-preq-count" class="sp-badge"></span></summary><div class="sp-body">
+<p style="font-size:12px;color:var(--text2);margin:0 0 8px">Approved parents asking for their child’s code. Sending puts it in that parent’s portal account only.</p>
+<div id="sp-preqs" style="margin:6px 0 8px"></div></div></details>
+<details class="sp-grp"><summary>🔁 Re-issue a leaked or lost code</summary><div class="sp-body">
               <div class="setting-row" style="gap:8px;flex-wrap:wrap;align-items:center"><div class="setting-info"><p>Enter the learner’s Assessment Number. The old code stops working at once and a new slip (PDF) is made.</p></div><input class="cc-in" id="sp-reissue-asm" placeholder="Assessment No" autocomplete="off" style="width:170px"><button class="btn btn-red btn-sm" onclick="spReissue()">🔁 Re-issue code</button></div>
             </div></details>
             <details class="sp-grp"><summary>🧹 Retire old access</summary><div class="sp-body">
@@ -40976,6 +40979,7 @@ return { ENROLLMENT_NODE, enrollmentAssessmentNo, enrollmentKey, enrollmentMatch
     _ibRt('contact','contactSubmissions',nest('pending'),function(r){ return '📞 <b>Parent contact update</b><br>'+_hx(r.childName||r.asm||'A parent')+' submitted new contact details to review.'; },'parent contact update(s)');
     _ibRt('enrol','enrollmentSubmissions',nest('pending'),function(r){ return '📝 <b>Parent profile update</b><br>'+_hx(r.parentName||'A parent')+' sent changes for '+_hx(r.childName||r.asm||'a learner')+'. Review in Enrollment.'; },'parent profile update(s)');
     _ibRt('admission','admissionRequests',function(v){ var o={}; Object.keys(v).forEach(function(k){ if(v[k]&&v[k].status==='pending') o[k]=v[k]; }); return o; },function(r){ return '🎓 <b>New admission request</b><br>'+_hx(r.childName||'A child')+' · guardian '+_hx(r.guardianName||'')+' '+_hx(r.phone||''); },'admission request(s)');
+    _ibRt('pcode','parentCodeRequests',function(v){ var o={}; Object.keys(v).forEach(function(u){ Object.keys(v[u]||{}).forEach(function(c){ var r=v[u][c]; if(r&&r.status==='pending') o[u+'/'+c+'/'+r.at]={cid:c}; }); }); return o; },function(r){ var l=null; try{ l=pvLearners()[r.cid]; }catch(e){} return '🔑 <b>Parent code request</b><br>'+_hx(l?l.name+' · '+l.grade:r.cid)+': the parent is asking for the student portal code.'; },'parent code request(s)');
     _ibRt('plink','parentLinkRequests',function(v){ return v; },function(r,k){ return '👪 <b>A parent linked a child</b><br>It is being verified now (needs this portal open).'; },'parent link request(s)');
     try{ var firstSnap=true, pend0={};
       F.onSnapshot(F.collection(firestoreDb,'authorizedParents'),function(sn){
@@ -41005,7 +41009,45 @@ return { ENROLLMENT_NODE, enrollmentAssessmentNo, enrollmentKey, enrollmentMatch
   };
   function nm(v){ return String(v||'').toLowerCase().replace(/[^a-z\s]/g,' ').split(/\s+/).filter(function(t){ return t.length>1; }); }
   function nameMatch(entered, registered){ var e=nm(entered), r=nm(registered); return e.length>0 && e.every(function(t){ return r.indexOf(t)>=0; }); }
-  window.spRequests=async function(){
+  /* ── Parent code requests: verified, approved parents only ── */
+var _preqs={}, _preqOn=false, _preqSeen=-1;
+function preqDraw(){
+var box=document.getElementById('sp-preqs'); if(!box) return;
+var by=pvLearners(), rows=[];
+Object.keys(_preqs).forEach(function(u){ Object.keys(_preqs[u]||{}).forEach(function(cid){ var l=by[cid]; rows.push({u:u,cid:cid,at:_preqs[u][cid].at,l:l}); }); });
+rows.sort(function(a,b){ return a.at-b.at; });
+var n=document.getElementById('sp-preq-count'); if(n) n.textContent=rows.length?rows.length+' pending':'';
+box.innerHTML=rows.map(function(r){
+var d=' data-u="'+_hx(r.u)+'" data-c="'+_hx(r.cid)+'"';
+return '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:7px 0;font-size:12px"><span style="flex:1;min-width:160px">'+_hx(r.l?r.l.name+' · '+r.l.grade+' ('+r.l.asm+')':r.cid)+'<br><small data-who="'+_hx(r.u)+'">Loading parent…</small></span><button type="button" class="btn btn-outline btn-sm" data-preq="send"'+d+'>Send code</button><button type="button" class="btn btn-outline btn-sm" data-preq="no"'+d+'>Dismiss</button></div>';
+}).join('')||'<small>No pending requests.</small>';
+box.querySelectorAll('[data-who]').forEach(async function(el){ try{ var F=fb(), p=await F.getDoc(F.doc(firestoreDb,'parents',el.dataset.who)); var o=p.exists()?p.data():{}; el.textContent=[o.name,o.email].filter(Boolean).join(' · ')||el.dataset.who; }catch(e){ el.textContent=el.dataset.who; } });
+box.querySelectorAll('[data-preq]').forEach(function(b){ b.onclick=function(){ preqAct(b); }; });
+}
+async function preqAct(b){
+var F=fb(), u=b.dataset.u, cid=b.dataset.c, up={}; b.disabled=true;
+try{
+if(b.dataset.preq==='send'){
+var l=pvLearners()[cid]; if(!l) throw new Error('Learner not found. Load the student records first.');
+var kid=(await F.get(F.ref(db,'parentView/'+u+'/children/'+cid))).val();
+if(!kid||!kid.released) throw new Error('This parent is no longer approved for this learner.');
+var t=(await F.get(F.ref(db,'studentTokens/'+key(l.asm)))).val();
+if(!t||!t.code) throw new Error('No code yet. Publish this learner’s results first.');
+up['parentCodes/'+u+'/'+cid]={code:t.code,sentAt:Date.now()};
+}
+up['parentCodeRequests/'+u+'/'+cid]=null;
+await F.update(F.ref(db),up);
+if(l){ vLog('Sent to parent',l); notify('✅ Code sent to the parent’s portal.','success'); }
+}catch(e){ b.disabled=false; notify(_hx(e.message),'error',8000); }
+}
+var _crOld=window.crListen;
+window.crListen=function(){
+_crOld();
+var F=fb(); if(_preqOn||!F||!_ccAdv()||!db) return; _preqOn=true;
+F.onValue(F.ref(db,'parentCodeRequests'),function(sn){ _preqs=sn.val()||{}; preqDraw(); },function(){ _preqOn=false; });
+var g=document.getElementById('sp-preq-grp'); if(g) g.addEventListener('toggle',preqDraw);
+};
+window.spRequests=async function(){
     var box=document.getElementById('sp-reqs'); if(!box) return;
     if(!_learners.length) _learners=collect();
     try{

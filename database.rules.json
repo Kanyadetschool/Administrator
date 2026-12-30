@@ -1,5 +1,24 @@
 {
   "rules": {
+    "parentCodeRequests": {
+      ".read": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin') && (!root.child('revocations').child(auth.uid).exists() || auth.token.auth_time == null || auth.token.auth_time >= root.child('revocations').child(auth.uid).val())",
+      "$uid": {
+        "$cid": {
+          ".read": "auth != null && (auth.uid === $uid || root.child('staff').child(auth.uid).val() === 'admin') && (!root.child('revocations').child(auth.uid).exists() || auth.token.auth_time == null || auth.token.auth_time >= root.child('revocations').child(auth.uid).val())",
+          ".write": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || (auth.uid === $uid && newData.exists() && !data.exists() && root.child('parentView').child($uid).child('children').child($cid).child('released').val() === true)) && (!root.child('revocations').child(auth.uid).exists() || auth.token.auth_time == null || auth.token.auth_time >= root.child('revocations').child(auth.uid).val())",
+          ".validate": "newData.hasChildren(['asm','at','status']) && newData.child('asm').val() === $cid && newData.child('at').isNumber() && newData.child('status').val() === 'pending'"
+        }
+      }
+    },
+    "parentCodes": {
+      "$uid": {
+        "$cid": {
+          ".read": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin' || (auth.uid === $uid && root.child('parentView').child($uid).child('children').child($cid).child('released').val() === true)) && (!root.child('revocations').child(auth.uid).exists() || auth.token.auth_time == null || auth.token.auth_time >= root.child('revocations').child(auth.uid).val())",
+          ".write": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin') && (!root.child('revocations').child(auth.uid).exists() || auth.token.auth_time == null || auth.token.auth_time >= root.child('revocations').child(auth.uid).val())",
+          ".validate": "newData.hasChildren(['code','sentAt'])"
+        }
+      }
+    },
   "codeDelegates": {
     ".read": "auth != null && (root.child('staff').child(auth.uid).val() === 'admin') && (!root.child('revocations').child(auth.uid).exists() || auth.token.auth_time == null || auth.token.auth_time >= root.child('revocations').child(auth.uid).val())",
     "$uid": {

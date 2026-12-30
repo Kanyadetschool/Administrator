@@ -2324,6 +2324,15 @@ let _googleUser = null;
   const a = (p.get('a')||'').trim();
   const n = (p.get('n')||'').trim();
   if(a) window._qrParams = {a};
+
+  // Parent portal link: #code=…&asm=… (a hash is never sent to the server)
+  const h = new URLSearchParams(window.location.hash.slice(1));
+  const c = (h.get('code')||'').replace(/[^A-Z0-9]/gi,'').toUpperCase();
+  if(c.length === 8){
+    window._qrParams = { a:(h.get('asm')||'').trim().slice(0,40), c };
+    history.replaceState(null, '', location.pathname + location.search);  // keep the code out of history
+    try{ sessionStorage.removeItem('kss_recs'); }catch(e){}              // don't show another learner's session
+  }
 })();
 
 // ── Step rail updater ──
@@ -2366,7 +2375,13 @@ async function _ensureAuth(){
 function _initLogin(){
   verifiedLearnerName = '';
   _setLoginStep(1);
-  if(window._qrParams && window._qrParams.a){
+  if(window._qrParams && window._qrParams.c){
+    const { a, c } = window._qrParams;
+    document.getElementById('inp-asm').value = a;
+    document.getElementById('inp-name').value = c.slice(0,4) + '-' + c.slice(4);
+    notify(a ? '🔗 Details filled in. Check them, then tap View My Results.' : '🔗 Access code filled in. Enter the assessment number.','info',6000);
+    if(!a) setTimeout(()=>document.getElementById('inp-asm').focus(),100);
+  } else if(window._qrParams && window._qrParams.a){
     document.getElementById('inp-asm').value = window._qrParams.a;
     notify('🔗 Assessment number filled in. Enter your access code to continue.','info',4500);
     setTimeout(()=>document.getElementById('inp-name').focus(),100);
