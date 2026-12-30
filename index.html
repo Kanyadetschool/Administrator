@@ -1952,21 +1952,51 @@
         </section>
 
         <section class="view" id="graduates">
-          <div class="panel" id="gradClear" style="padding:18px;margin-bottom:16px;background:var(--surface);border-radius:18px">
-            <h3>Graduation clearance</h3>
-            <p>Tick what each learner has cleared, then save. Learners see the result on the checker.</p>
-            <div style="display:flex;flex-wrap:wrap;gap:8px;margin:10px 0">
-              <input id="gcLink" class="field-input" readonly style="flex:1;min-width:220px" aria-label="Graduation checker link">
+<style>
+#gradClear{padding:22px;margin-bottom:16px;background:var(--surface);border:1px solid var(--border);border-radius:20px;box-shadow:var(--card-shadow)}
+#gradClear h3{margin:0;font-size:20px}#gradClear p{margin:2px 0 0;color:var(--text2)}
+.gc-top,.gc-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.gc-top{justify-content:space-between}
+.gc-tools{margin:12px 0}.gc-tools #gcSearch,.gc-tools #gcLink{flex:1;min-width:190px}
+.gc-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0 8px}
+.gc-stats button{padding:12px 14px;border-radius:14px;background:var(--surface2);border:2px solid var(--border);font:inherit;font-size:12px;color:var(--text2);text-align:left;cursor:pointer}
+.gc-stats button:hover{border-color:var(--border-strong)}.gc-stats button[aria-pressed="true"]{border-color:var(--blue);background:var(--surface3)}
+.gc-stats b{display:block;font-size:28px;line-height:1.15;color:var(--text)}.gc-stats button:nth-child(2) b{color:var(--green)}.gc-stats button:nth-child(3) b{color:var(--orange)}
+.gc-bar{height:10px;border-radius:99px;background:var(--surface3);overflow:hidden}.gc-bar i{display:block;height:100%;width:0;background:var(--green);transition:width .35s}
+.gc-scroll{max-height:460px;overflow:auto;border:1px solid var(--border);border-radius:14px}
+#gcTable{width:100%;border-collapse:collapse}#gcTable th{position:sticky;top:0;z-index:1;background:var(--surface2);padding:10px;font-size:12px}
+#gcTable td{padding:10px;border-top:1px solid var(--border);text-align:center}#gcTable td:first-child,#gcTable th:first-child{text-align:left}
+#gcTable tr[data-asm]:hover{background:var(--surface2)}#gcTable small{color:var(--text2)}
+#gcTable input{appearance:none;width:38px;height:22px;margin:4px 0 0;border-radius:99px;background:var(--surface3);border:1px solid var(--border-strong);position:relative;cursor:pointer;vertical-align:middle}
+#gcTable input::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0005;transition:left .2s}
+#gcTable input:checked{background:var(--green);border-color:var(--green)}#gcTable input:checked::after{left:18px}
+#gcTable input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.gc-badge{display:inline-block;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700;color:#fff;background:var(--orange-dk)}.gc-badge.ok{background:var(--green-dk)}
+#gcDirty{color:var(--orange);font-weight:700}
+@media(max-width:600px){.gc-stats b{font-size:22px}#gradClear{padding:14px}#gcTable td,#gcTable th{padding:8px 5px}}
+</style>
+          <div id="gradClear">
+            <div class="gc-top">
+              <div><h3>Graduation clearance</h3><p>Switch on what each graduate has cleared, then save and publish.</p></div>
+              <select id="gcGrade" class="sel" aria-label="Graduation year"></select>
+            </div>
+            <div class="gc-stats"><button type="button" data-show=""><b id="gcTotal">0</b>Graduates</button><button type="button" data-show="ok"><b id="gcDone">0</b>Fully cleared</button><button type="button" data-show="no"><b id="gcWait">0</b>Pending</button></div>
+            <div class="gc-bar"><i id="gcProgress"></i></div>
+            <div class="gc-tools">
+              <input id="gcSearch" type="search" class="field-input" placeholder="Search name or assessment number" aria-label="Search graduates">
+              <select id="gcShow" class="sel" aria-label="Filter by status"><option value="">All graduates</option><option value="ok">Cleared</option><option value="no" selected>Pending</option></select>
+            </div>
+            <div class="gc-scroll"><table id="gcTable"></table><p id="gcNone" hidden style="padding:16px;text-align:center">No graduates match this view.</p></div>
+            <div class="gc-tools">
+              <button type="button" class="btn btn-blue" id="gcSave" disabled>Save and publish</button>
+              <button type="button" class="btn btn-outline" id="gcBook" disabled>Booklet and certificates (PDF)</button>
+              <label><input type="checkbox" id="gcClearedOnly" checked> Certificates for cleared graduates only</label>
+              <span id="gcDirty" role="status"></span>
+            </div>
+            <div class="gc-tools">
+              <input id="gcLink" class="field-input" readonly aria-label="Graduation checker link">
               <button type="button" class="btn btn-outline btn-sm" id="gcCopy">Copy link</button>
               <a class="btn btn-outline btn-sm" id="gcOpen" target="_blank" rel="noopener">Open checker</a>
             </div>
-            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px">
-              <select id="gcGrade" class="sel" aria-label="Graduation year"></select>
-              <button type="button" class="btn btn-blue btn-sm" id="gcSave" disabled>Save and publish</button>
-              <button type="button" class="btn btn-outline btn-sm" id="gcBook" disabled>Booklet and certificates (PDF)</button>
-              <label><input type="checkbox" id="gcClearedOnly" checked> Certificates for cleared graduates only</label>
-            </div>
-            <div style="max-height:420px;overflow:auto"><table style="width:100%;border-collapse:collapse" id="gcTable"></table></div>
           </div>
           <div id="graduatesRegister"></div></section>
         <section class="view" id="enrollment">
@@ -5841,7 +5871,7 @@
       try{
         const [list, saved] = await Promise.all([loadGraduates(state.enrollmentRoot, { db, ref, get }), get(ref(db, 'graduationClearance'))]);
         grads = list; gcSaved = saved.val() || {};
-      }catch(e){ console.warn('renderClearance', e); table.textContent = 'Could not load graduates or clearance records. Check that you are signed in as admin and the new database rules are published.'; return; }
+      }catch(e){ console.warn('renderClearance', e); table.textContent = 'Could not load graduates or clearance records. Check that you are signed in as admin and the new database rules are published.'; gcRefresh(false); return; }
       if(request !== gcRequest || gcDirty) return;
       const years = [...new Set(grads.map(g => String(g.graduatedYear)))];   // newest first
       const year = years.includes(sel.value) ? sel.value : (years[0] || '');
@@ -5850,14 +5880,38 @@
       gcYearList = inYear; $('gcBook').disabled = !inYear.length;
       gcList = inYear.map(g => ({ asm: gcClean(g['Assessment No']), name: String(g['Official Student Name'] || g.Name || '').trim(), year: Number(year), grade: `Class of ${year}` }))
         .filter(l => l.asm && !l.asm.startsWith('PENDING') && l.name);
-      if(!gcList.length){ table.textContent = 'No graduates with assessment numbers found.'; return; }
+      if(!gcList.length){ table.textContent = 'No graduates with assessment numbers found.'; gcRefresh(false); return; }
       const missing = inYear.length - gcList.length;
       const head = '<tr><th style="text-align:left">Learner' + (missing ? `<br><small>${missing} without an assessment number not listed</small>` : '') + '</th>' +
         GC_ITEMS.map(i => `<th>${i}<br><input type="checkbox" data-all="${i}" aria-label="Tick all: ${i}"></th>`).join('') + '</tr>';
-      table.innerHTML = head + gcList.map(l => `<tr data-asm="${l.asm}" style="border-top:1px solid var(--border)"><td style="padding:6px 0">${escapeHtml(l.name)}<br><small>${l.asm}</small></td>` +
-        GC_ITEMS.map(i => `<td style="text-align:center"><input type="checkbox" data-item="${i}" aria-label="${i}" ${gcSaved[l.asm]?.[i] ? 'checked' : ''}></td>`).join('') + '</tr>').join('');
+      table.innerHTML = head.replace('</tr>', '<th>Status</th></tr>') + gcList.map(l => `<tr data-asm="${l.asm}"><td><strong>${escapeHtml(l.name)}</strong><br><small>${l.asm}</small></td>` +
+        GC_ITEMS.map(i => `<td style="text-align:center"><input type="checkbox" data-item="${i}" aria-label="${i}" ${gcSaved[l.asm]?.[i] ? 'checked' : ''}></td>`).join('') + '<td><span class="gc-badge"></span></td></tr>').join('');
       $('gcSave').disabled = false;
+      gcRefresh(true);
     }
+
+    // Badges and totals follow the switches; rows are re-filtered only when asked, so none vanish mid-edit.
+    function gcRefresh(refilter){
+      const rows = [...$('gcTable').querySelectorAll('tr[data-asm]')], q = $('gcSearch').value.trim().toLowerCase(), want = $('gcShow').value;
+      let done = 0;
+      rows.forEach(tr => {
+        const left = tr.querySelectorAll('[data-item]:not(:checked)').length, badge = tr.querySelector('.gc-badge');
+        badge.textContent = left ? `${left} pending` : 'Cleared';
+        badge.classList.toggle('ok', !left);
+        if(!left) done++;
+        if(refilter) tr.hidden = !tr.cells[0].textContent.toLowerCase().includes(q) || (want === 'ok' && !!left) || (want === 'no' && !left);
+      });
+      document.querySelectorAll('.gc-stats button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.show === want)));
+      $('gcNone').hidden = !rows.length || rows.some(tr => !tr.hidden);
+      $('gcTotal').textContent = rows.length;
+      $('gcDone').textContent = done;
+      $('gcWait').textContent = rows.length - done;
+      $('gcProgress').style.width = `${rows.length ? done / rows.length * 100 : 0}%`;
+      $('gcDirty').textContent = gcDirty ? 'Unsaved changes' : '';
+    }
+    $('gcSearch').addEventListener('input', () => gcRefresh(true));
+    $('gcShow').addEventListener('change', () => gcRefresh(true));
+    document.querySelectorAll('.gc-stats button').forEach(b => b.addEventListener('click', () => { $('gcShow').value = b.dataset.show; gcRefresh(true); }));
 
     async function saveClearance(){
       const year = $('gcGrade').value, byAsm = new Map(gcList.map(l => [l.asm, l])), changes = {};
@@ -5894,8 +5948,10 @@
 
     $('gcTable').addEventListener('change', e => {
       const all = e.target.dataset.all;
-      if(all) $('gcTable').querySelectorAll(`[data-item="${all}"]`).forEach(c => c.checked = e.target.checked);
+      // "Tick all" changes only the rows the search and filter are showing.
+      if(all) $('gcTable').querySelectorAll(`tr[data-asm]:not([hidden]) [data-item="${all}"]`).forEach(c => c.checked = e.target.checked);
       gcDirty = true;
+      gcRefresh(false);
     });
     $('gcGrade').addEventListener('change', () => { gcDirty = false; renderClearance(); });
     $('gcSave').addEventListener('click', saveClearance);
