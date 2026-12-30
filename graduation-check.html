@@ -3,216 +3,686 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Fraunces:wght@700&display=swap" rel="stylesheet">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="only light">
+<meta name="theme-color" content="#fdfaf3">
+<title>Kanyadet Graduation Check</title>
+<link rel="icon" href="./images/logo.png">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<title>Kanyadet Graduation Check</title>
 <style>
-:root{color-scheme:light;--bg:#eef2f7;--card:#fff;--ink:#0c1e33;--mute:#52657a;--line:#d5dfea;--blue:#1a5276;--on:#fff;--gold:#f39c12;--ok:#18864b;--no:#c0462f}
-@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#090f1a;--card:#111d2e;--ink:#ddeeff;--mute:#8fb4cc;--line:#24405c;--blue:#5dade2;--on:#06121f;--ok:#4fd08a;--no:#ff8a70}}
+:root{color-scheme:only light;--page:#fdfaf3;--ink:#10254a;--mute:#4c5a75;--gold:#8a5d0c;--gold2:#e8b84b;--line:#10254a1f;--glass:#ffffffb8;--ok:#126b3a;--no:#b03a20;--wait:#8a5600;--serif:"Cormorant Garamond",Georgia,serif}
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Figtree",system-ui,sans-serif}
-header{background:linear-gradient(160deg,#0a1f38,#1a5276);color:#fff;text-align:center;padding:36px 16px 88px;border-bottom:5px solid var(--gold)}
-h1,h2{font-family:"Fraunces",Georgia,serif;line-height:1.15;margin:0 0 6px}
-header svg{width:64px;fill:none;stroke:var(--gold);stroke-width:2.5;stroke-linejoin:round}
-h1{font-size:clamp(1.6rem,6vw,2.3rem)}header p{margin:0;color:#c9dcee}
-main{max-width:560px;margin:-56px auto 0;padding:0 16px 40px}
-p{margin:0 0 14px;color:var(--mute)}
-.card{background:var(--card);border-radius:18px;padding:24px;margin-bottom:18px;box-shadow:0 14px 34px #08192d26}
-label{display:block;font-weight:600;margin-bottom:14px}
-input{display:block;width:100%;margin-top:6px;padding:13px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px}
-button{width:100%;padding:14px;font:700 16px "Figtree",system-ui,sans-serif;border:0;border-radius:10px;background:var(--blue);color:var(--on);cursor:pointer}
-button.plain{background:none;color:var(--blue);margin-top:6px;padding:8px}
-:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-#result{text-align:center}#verdict{font-size:1.6rem}.ok{color:var(--ok)}.no{color:var(--no)}
-#ring{display:block;width:min(260px,100%);margin:0 auto 12px}#ring text{fill:var(--ink);font-family:"Fraunces",Georgia,serif}
-ul{list-style:none;padding:0;text-align:left}
-li{display:flex;justify-content:space-between;gap:12px;padding:11px 14px;margin-bottom:8px;border:1px solid var(--line);border-radius:10px}
-@media print{header{background:none;color:#000;padding:0}header p{color:#000}main{margin:16px auto}form,#print,#sample{display:none}.card{box-shadow:none}}
-#stamp{margin:6px 0 18px;padding:16px;border:3px double var(--gold);border-radius:14px}
-#qr{width:172px;margin:0 auto 10px;padding:10px;background:#fff}#qr img,#qr canvas{width:152px;height:152px}
-#stamp p{margin:0;font-size:.85rem;overflow-wrap:anywhere}#stamp strong{color:var(--ink)}
-#placed{margin:0 0 18px;padding:16px;text-align:left;border:1px solid var(--line);border-left:5px solid var(--gold);border-radius:10px}
-#placed p{margin:4px 0 0}#placed strong{display:block;color:var(--ink);font-size:1.15rem}
+body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.55 "Outfit",system-ui,sans-serif;background:radial-gradient(90% 60% at 10% 0,#d9eaff 0,transparent 60%),radial-gradient(70% 55% at 100% 20%,#ffe6b3 0,transparent 65%),var(--page) fixed}
+h1,h2,h3{font-family:var(--serif);line-height:1.05;margin:0}p{margin:0}
+#sky,#party{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}#sky{z-index:0}#party{z-index:4}
+.skip{position:absolute;left:8px;top:-80px;background:#fff;color:#000;padding:10px 14px;border-radius:8px;z-index:6}.skip:focus{top:8px}
+.wrap{position:relative;z-index:1;max-width:1120px;margin:auto;padding:0 20px}
+header{display:flex;align-items:center;gap:12px;padding-top:20px;font-weight:600}
+header svg{width:40px;fill:none;stroke:var(--gold);stroke-width:2.5;stroke-linejoin:round}
+.hero{display:grid;grid-template-columns:1.15fr .85fr;gap:48px;align-items:center;min-height:min(680px,calc(100vh - 100px));padding:40px 0}
+.kicker{color:var(--gold);letter-spacing:.22em;text-transform:uppercase;font-size:.78rem;font-weight:600}
+h1{font-size:clamp(3rem,8vw,5.8rem);margin:14px 0 20px;letter-spacing:-.01em}
+h1 em{display:block;background:linear-gradient(100deg,#8a5d0c 20%,#c8901f 40%,#8a5d0c 65%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 6s linear infinite;padding-bottom:.08em}
+@keyframes shine{to{background-position:-220% 0}}
+.lead{color:var(--mute);font-size:1.12rem;font-weight:300;max-width:34ch}
+.points{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px;padding:0;list-style:none}
+.points li{border:1px solid var(--line);background:var(--glass);border-radius:99px;padding:6px 14px;font-size:.85rem;color:var(--mute)}
+.glass{background:var(--glass);border:1px solid var(--line);border-radius:28px;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 30px 70px -35px #10254a59}
+form{padding:clamp(22px,4vw,36px)}h2{font-size:2rem}
+.hint{color:var(--mute);font-size:.875rem}
+label{display:block;margin-top:18px;font-weight:500}
+input{display:block;width:100%;min-height:54px;margin-top:6px;padding:14px 16px;font:500 1.05rem "Outfit",system-ui,sans-serif;color:var(--ink);background:#fff;border:1.5px solid #6f7f9d;border-radius:14px}
+input[aria-invalid="true"]{border-color:var(--no)}
+.err{color:var(--no);font-size:.875rem;margin-top:4px}
+button{font:600 1rem "Outfit",system-ui,sans-serif;min-height:52px;padding:12px 22px;border-radius:14px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer;transition:transform .15s}
+button:hover{transform:translateY(-2px)}button:disabled{opacity:.6;cursor:wait}
+button.gold{border:0;color:#1d1400;background:linear-gradient(120deg,#e8b84b,#fbe3a6,#e8b84b);box-shadow:0 12px 26px -12px #b7801b}
+button.link{border:0;background:none;color:var(--gold);text-decoration:underline}
+.wide{width:100%;margin-top:18px}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+#result{padding:20px 0 60px;scroll-margin-top:10px}
+.status{text-align:center;max-width:720px;margin:0 auto 28px}
+#verdict{font-size:clamp(2.2rem,6vw,3.6rem)}
+.status.ok #verdict{color:var(--ok)}.status.wait #verdict{color:var(--wait)}.status.no #verdict{color:var(--no)}
+#next{color:var(--mute);margin-top:10px}
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);gap:28px;align-items:start}
+#slipBox{border-radius:8px;overflow:hidden;box-shadow:0 35px 70px -35px #10254a80;background:#fff;transition:transform .25s ease-out}
+#slip{display:block;width:100%;height:auto}
+.side{display:grid;gap:18px}.panel{padding:22px}
+h3{font-size:1.5rem;margin-bottom:12px}
+#orbit{display:block;width:100%;max-width:300px;margin:0 auto 8px}
+#reqs{list-style:none;margin:0;padding:0}
+#reqs li{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+#reqs .ok{color:var(--ok)}#reqs .no{color:var(--no)}#reqs span:last-child{white-space:nowrap;font-weight:600}
+.actions{display:grid;gap:10px}
+.loader{width:56px;height:56px;margin:30px auto;border-radius:50%;border:4px solid var(--line);border-top-color:var(--gold);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+#staff{padding:24px;margin-bottom:30px}
+#badge{width:52px;height:52px;object-fit:contain}
+#photo{display:block;width:100%;max-height:260px;object-fit:cover;border-radius:22px;margin-top:28px;box-shadow:0 30px 60px -35px #10254a80}
+#day{margin-top:28px;text-align:center}
+#count{display:flex;justify-content:center;gap:clamp(8px,3vw,22px);margin:18px 0}#count svg{width:96px;max-width:30%;height:auto}
+#programme{list-style:none;padding:0;max-width:440px;margin:0 auto 18px;text-align:left}
+#programme li{display:flex;gap:16px;padding:10px 0;border-top:1px solid var(--line)}#programme b{min-width:84px;color:var(--gold)}
+#viewer{border:0;border-radius:20px;padding:14px;max-width:min(440px,92vw)}#viewer::backdrop{background:#10254ab3}
+#viewer form{padding:0;display:grid;gap:12px}#big{width:100%;max-height:70vh;object-fit:contain;border-radius:12px}
+footer{color:var(--mute);font-size:.82rem;text-align:center;padding:30px 0}
+@media(max-width:860px){.hero,.grid{grid-template-columns:minmax(0,1fr)}.hero{gap:30px;min-height:0;padding:36px 0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}h1 em{background-position:0 0}}
+@page{size:A4 portrait;margin:8mm}
+@media print{
+body{background:#fff;min-height:0}
+#sky,#party,header,.hero,.status,.side,#clear,#day,#staff,footer,.skip{display:none!important}
+.wrap{padding:0;max-width:none}#result{padding:0}.grid{display:block}
+#slipBox{box-shadow:none;border-radius:0;transform:none!important;width:100%;max-width:188mm;margin:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
 </style>
 </head>
 <body>
+<a class="skip" href="#adm">Skip to the checker</a>
+<canvas id="sky" aria-hidden="true"></canvas>
+<svg id="party" aria-hidden="true"></svg>
+<div class="wrap">
 <header>
-<svg viewBox="0 0 64 44" aria-hidden="true"><path d="M2 14 32 3l30 11-30 11ZM15 20v13c9 8 25 8 34 0V20M56 17v18"/></svg>
-<h1>Kanyadet Primary &amp; Junior School</h1>
-<p>Check whether you are on the graduation list</p>
+  <img id="badge" alt="School badge" hidden>
+  <svg id="cap" viewBox="0 0 64 44" aria-hidden="true"><path d="M2 14 32 3l30 11-30 11ZM15 20v13c9 8 25 8 34 0V20M56 17v18"/></svg>
+  <span>Kanyadet Primary &amp; Junior School</span>
 </header>
 <main>
-
-<form id="check" class="card">
-  <label>Assessment number<input id="adm" required autocomplete="off"></label>
-  <label>One of your names<input id="name" required autocomplete="off"></label>
-  <button>Check my status</button>
-  <button id="sample" type="button" class="plain">See an example result</button>
-</form>
-
-<section id="result" class="card" hidden aria-live="polite">
-  <svg id="ring" viewBox="-130 -130 260 260" role="img" aria-label="Clearance progress"></svg>
-  <h2 id="verdict"></h2>
-  <p id="who"></p>
-  <ul id="reqs"></ul>
-  <div id="placed" hidden>
-    <p id="placedLabel"></p>
-    <strong id="placedSchool"></strong>
-    <p id="placedStudy"></p>
-    <p id="placedSubjects"></p>
+<noscript><p class="glass panel">Please turn on JavaScript to use this checker.</p></noscript>
+<div class="hero">
+  <div>
+    <p class="kicker">Graduation portal</p>
+    <h1>Your moment <em>starts here.</em></h1>
+    <p class="lead">Check your graduation status, see what is left to clear and carry a slip the school can verify.</p>
+    <ul class="points"><li>Live school record</li><li>QR verification</li><li>A4 slip and image download</li></ul>
+    <img id="photo" alt="Kanyadet school" hidden>
   </div>
-  <p id="next"></p>
-  <div id="stamp" hidden>
-    <div id="qr"></div>
-    <p><strong>School verification stamp</strong></p>
-    <p id="stampInfo"></p>
-    <p>Staff: scan the code. It is genuine only if it opens <strong id="site"></strong> and the details match.</p>
+  <form id="check" class="glass" novalidate>
+    <h2>Find your record</h2>
+    <p class="hint">Use the details as the school has them.</p>
+    <label for="adm">Assessment number</label>
+    <input id="adm" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="admErr">
+    <p id="admErr" class="err" hidden>Enter your assessment number.</p>
+    <label for="name">One of your names</label>
+    <input id="name" autocomplete="off" spellcheck="false" aria-describedby="nameErr">
+    <p id="nameErr" class="err" hidden>Enter one of your names.</p>
+    <button id="go" class="gold wide">Check my status</button>
+    <button id="sample" type="button" class="link wide">See an example result</button>
+  </form>
+</div>
+
+<section id="result" hidden aria-labelledby="verdict">
+  <div id="status" class="status"><h2 id="verdict" tabindex="-1"></h2><p id="next" role="status"></p></div>
+  <div id="loading" class="loader" hidden></div>
+  <div id="record" class="grid" hidden>
+    <div id="slipBox"><svg id="slip" viewBox="0 0 744 1053" role="img"></svg></div>
+    <div class="side">
+      <div class="glass panel">
+        <h3>Clearance</h3>
+        <svg id="orbit" viewBox="-150 -150 300 300" aria-hidden="true"></svg>
+        <ul id="reqs"></ul>
+      </div>
+      <div class="actions">
+        <button id="save" type="button" class="gold">Download slip as image</button>
+        <button id="share" type="button" hidden>Share slip</button>
+        <button id="print" type="button">Print or save as PDF</button>
+      </div>
+    </div>
   </div>
-  <button id="print" type="button">Print this slip</button>
+  <div id="day" class="glass panel" hidden>
+    <p class="kicker" id="dayNote">The big day</p>
+    <h3 id="when"></h3>
+    <p id="where" class="hint"></p>
+    <div id="count" aria-hidden="true"></div>
+    <ol id="programme"></ol>
+    <button id="calendar" type="button">Add to my calendar</button>
+  </div>
+  <button id="clear" type="button" class="link wide">Clear and check another</button>
 </section>
 
-<section id="staff" class="card" hidden>
+<section id="staff" class="glass" hidden>
   <h2>Staff: prepare the list</h2>
-  <p>Choose a CSV with the columns Assessment No, Name, Grade, then one column per requirement (for example Fees, Library, Assessment). Write Yes where cleared.</p>
-  <label>CSV file<input id="csv" type="file" accept=".csv"></label>
-  <p id="msg"></p>
+  <p class="hint">CSV columns: Assessment No, Name, Grade, then one column per requirement (write Yes where cleared). Columns named School, Pathway, Subjects or Year are read as senior school placement. Importing replaces the whole list.</p>
+  <label for="csv">CSV file</label>
+  <input id="csv" type="file" accept=".csv">
+  <p id="msg" role="status"></p>
 </section>
 </main>
+<footer>Your details are used only to find your record. Press Clear on a shared phone or computer. For corrections, see the school office.</footer>
+</div>
+
+<dialog id="viewer" aria-label="Learner photo"><form method="dialog"><img id="big" alt=""><button>Close</button></form></dialog>
+
 <script>
+/* ===== SCHOOL SETTINGS: edit these ===== */
+const BADGE = "data:image/png;base64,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"; // school badge
+const PHOTO = "school.jpg";       // optional school or graduation photo
+const CEREMONY = {
+  start: "",                      // e.g. "YYYY-MM-DDT09:00:00+03:00"; leave empty to hide
+  venue: "",
+  programme: []                   // e.g. [["9:00 AM","Arrival"], ["10:00 AM","Awards"]]
+};
+/* ======================================= */
 const DB = "https://kanyadet-school-admin-default-rtdb.firebaseio.com/graduationList";
 const SITE = "https://kanyadet-school-admin.web.app/graduation-check.html";
 const $ = id => document.getElementById(id);
 const clean = s => String(s).toUpperCase().replace(/[^A-Z0-9]/g, "");
-const keyFor = (adm, name) => clean(adm) + "_" + clean(name);
-
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const stampTime = () => new Intl.DateTimeFormat("en-GB", {day:"numeric", month:"long", year:"numeric", hour:"2-digit", minute:"2-digit", timeZone:"Africa/Nairobi"}).format(new Date()) + " EAT";
+const SERIF = "Georgia, 'Times New Roman', serif", SANS = "Helvetica, Arial, sans-serif";
+let request = 0, fileName = "graduation-slip";
 
-function drawRing(reqs){
-  const node = $("ring");
-  node.style.display = reqs.length && window.d3 ? "" : "none";
-  if(!window.d3) return;
-  const svg = d3.select(node);
-  svg.interrupt().selectAll("*").interrupt().remove();
-  if(!reqs.length) return;
-  const done = reqs.filter(r => r[1]).length, ms = still ? 0 : 900;
-  const arc = d3.arc().innerRadius(82).outerRadius(108).cornerRadius(8);
-  const slices = d3.pie().value(1).sort(null).padAngle(reqs.length > 1 ? .05 : 0)(reqs);
-  svg.append("g").selectAll("path").data(slices).join("path").attr("d", arc).style("fill", "var(--line)");
-  svg.append("g").selectAll("path").data(slices).join("path")
-    .style("fill", d => d.data[1] ? "var(--ok)" : "var(--no)")
-    .call(p => p.append("title").text(d => `${d.data[0]}: ${d.data[1] ? "cleared" : "pending"}`))
-    .transition().duration(ms).delay((d, i) => still ? 0 : i * 180)
-    .attrTween("d", d => { const end = d3.interpolate(d.startAngle, d.endAngle); return t => arc({...d, endAngle: end(t)}); });
-  const mid = svg.append("text").attr("text-anchor", "middle").attr("y", 8).attr("font-size", 46);
-  mid.transition().duration(ms + (still ? 0 : 400)).textTween(() => t => `${Math.round(t * done)}/${reqs.length}`);
-  svg.append("text").attr("text-anchor", "middle").attr("y", 38).attr("font-size", 15).text("cleared");
-  if(done === reqs.length && !still){
-    const colors = ["#f39c12", "#2980b9", "#27ae60"];
-    svg.append("g").selectAll("circle").data(d3.range(36)).join("circle")
-      .attr("r", 4).attr("fill", i => colors[i % 3])
-      .attr("cx", i => 90 * Math.cos(i)).attr("cy", i => 90 * Math.sin(i))
-      .transition().delay(900).duration(900).ease(d3.easeCubicOut)
-      .attr("cx", i => (125 + i % 3 * 12) * Math.cos(i)).attr("cy", i => (125 + i % 3 * 12) * Math.sin(i))
-      .style("opacity", 0).remove();
-  }
+function el(tag, text, cls){
+  const node = document.createElement(tag);
+  if(text !== undefined) node.textContent = text;
+  if(cls) node.className = cls;
+  return node;
 }
 
-function show(title, cls, who, reqs, next){
-  $("result").hidden = false;
-  $("stamp").hidden = true;
-  $("placed").hidden = true;
-  drawRing(reqs);
-  $("verdict").textContent = title;
-  $("verdict").className = cls;
-  $("who").textContent = who;
-  $("next").textContent = next;
-  $("print").hidden = !reqs.length;
-  $("reqs").replaceChildren(...reqs.map(([label, done]) => {
-    const li = document.createElement("li"), a = document.createElement("span"), b = document.createElement("strong");
-    a.textContent = label;
-    b.textContent = done ? "Cleared" : "Pending";
-    b.className = done ? "ok" : "no";
-    li.append(a, b);
+/* Drifting gold dust behind the page */
+function sky(){
+  if(!window.d3) return;
+  const canvas = $("sky"), ctx = canvas.getContext("2d");
+  let w, h, dots;
+  const size = () => {
+    w = canvas.width = innerWidth; h = canvas.height = innerHeight;
+    dots = d3.range(Math.min(90, Math.round(w / 14))).map(() => ({x:Math.random()*w, y:Math.random()*h, r:Math.random()*1.7+.4, v:Math.random()*.25+.05}));
+    draw();
+  };
+  const draw = () => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = "#c8901f";
+    for(const d of dots){ ctx.globalAlpha = d.r / 3.2; ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, 7); ctx.fill(); }
+  };
+  size();
+  addEventListener("resize", size);
+  if(!still) d3.timer(() => { for(const d of dots){ d.y -= d.v; if(d.y < 0) d.y = h; } draw(); });
+}
+
+/* Mortarboards and ribbons thrown up when a learner is fully cleared */
+function celebrate(){
+  if(!window.d3 || still) return;
+  const svg = d3.select("#party"), w = innerWidth, h = innerHeight;
+  svg.selectAll("*").interrupt().remove();
+  const bits = d3.range(70).map(i => ({cap:i % 5 === 0, x:Math.random()*w, peak:h*(.08+Math.random()*.5), dx:(Math.random()-.5)*260, spin:(Math.random()-.5)*900, c:["#c8901f","#e8b84b","#1f9d5c","#2f6fd0","#e0603f"][i % 5]}));
+  const g = svg.selectAll("g").data(bits).join("g");
+  g.filter(d => d.cap).append("path").attr("d", "M-20 0 0-9 20 0 0 9ZM-10 5v8q10 8 20 0V5").attr("fill", "#10254a").attr("stroke", "#e8b84b");
+  g.filter(d => !d.cap).append("rect").attr("width", 7).attr("height", 13).attr("rx", 2).attr("fill", d => d.c);
+  g.attr("transform", d => `translate(${d.x},${h + 30})`)
+    .transition().delay((d, i) => i * 9).duration(2600).ease(d3.easeLinear)
+    .attrTween("transform", d => t => `translate(${d.x + d.dx*t},${h + 30 - (h + 30 - d.peak) * 4 * t * (1 - t)}) rotate(${d.spin*t})`)
+    .remove();
+}
+
+/* Shrink SVG text until it fits */
+function fit(text, max){
+  const node = text.node(), length = node.getComputedTextLength();
+  if(length > max) text.attr("font-size", Math.floor(parseFloat(text.attr("font-size")) * max / length));
+  return text;
+}
+
+function qrData(url){
+  if(!window.QRCode) return null;
+  const box = document.createElement("div");
+  new QRCode(box, {text: url, width: 360, height: 360, correctLevel: QRCode.CorrectLevel.M});
+  const canvas = box.querySelector("canvas");
+  return canvas ? canvas.toDataURL("image/png") : null;
+}
+
+let badgeData = null;
+
+/* Short reference printed on the slip; the QR code is what proves it */
+function reference(key){
+  let h = 2166136261;
+  for(const c of key || "SAMPLE") h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return (h >>> 0).toString(36).toUpperCase().padStart(7, "0");
+}
+
+/* Badge and photo appear only if the files exist */
+function artwork(){
+  const badge = new Image();
+  badge.onload = () => {
+    $("badge").src = BADGE; $("badge").hidden = false; $("cap").style.display = "none";
+    try{
+      const c = document.createElement("canvas"), k = 264 / Math.max(badge.width, badge.height);
+      c.width = c.height = 264;
+      c.getContext("2d").drawImage(badge, (264 - badge.width*k)/2, (264 - badge.height*k)/2, badge.width*k, badge.height*k);
+      badgeData = c.toDataURL("image/png");
+    }catch(err){ badgeData = null; }
+  };
+  badge.src = BADGE;
+  const photo = new Image();
+  photo.onload = () => { $("photo").src = PHOTO; $("photo").hidden = false; };
+  photo.src = PHOTO;
+}
+
+let ceremony = CEREMONY, ticker;
+function showDay(sample){
+  clearInterval(ticker);
+  ceremony = sample ? {start: new Date(Date.now() + 21*864e5).toISOString(), venue:"Example venue", programme:[["9:00 AM","Arrival and seating"],["10:00 AM","Procession"],["11:00 AM","Awards"]]} : CEREMONY;
+  const start = new Date(ceremony.start);
+  $("day").hidden = !ceremony.start || isNaN(start) || start < Date.now() - 864e5;
+  if($("day").hidden) return;
+  $("dayNote").textContent = sample ? "Example only: not a real date" : "The big day";
+  $("calendar").hidden = sample;
+  $("when").textContent = new Intl.DateTimeFormat("en-GB", {dateStyle:"full", timeStyle:"short", timeZone:"Africa/Nairobi"}).format(start);
+  $("where").textContent = ceremony.venue || "";
+  $("programme").replaceChildren(...(ceremony.programme || []).map(([time, what]) => {
+    const li = el("li");
+    li.append(el("b", time), el("span", what));
     return li;
   }));
+  const tick = () => {
+    if(!window.d3) return;
+    const left = Math.max(0, start - Date.now());
+    const parts = [["days", Math.floor(left/864e5), Math.min(1, left/864e5/100)], ["hours", Math.floor(left/36e5) % 24, (left/36e5 % 24)/24], ["minutes", Math.floor(left/6e4) % 60, (left/6e4 % 60)/60]];
+    const dial = d3.select("#count").selectAll("svg").data(parts).join(enter => {
+      const svg = enter.append("svg").attr("viewBox", "-50 -50 100 100");
+      svg.append("circle").attr("r", 44).attr("fill", "#fff").attr("stroke", "#10254a14").attr("stroke-width", 7);
+      svg.append("path").attr("fill", "#c8901f");
+      svg.append("text").attr("class", "n").attr("text-anchor", "middle").attr("y", 5).attr("font-size", 28).attr("font-weight", 600).attr("fill", "#10254a");
+      svg.append("text").attr("class", "u").attr("text-anchor", "middle").attr("y", 22).attr("font-size", 11).attr("fill", "#4c5a75");
+      return svg;
+    });
+    dial.select("path").attr("d", d => d3.arc()({innerRadius:40.5, outerRadius:47.5, startAngle:0, endAngle:d[2]*2*Math.PI}));
+    dial.select(".n").text(d => d[1]);
+    dial.select(".u").text(d => d[0]);
+  };
+  tick();
+  ticker = setInterval(tick, 30000);
 }
 
-function showPlacement(p){
-  $("placedLabel").textContent = p && p.year ? `Senior school placement, Grade 10 ${p.year}` : "Senior school placement";
-  $("placedSchool").textContent = (p && p.school) || "Not yet recorded";
-  $("placedStudy").textContent = p && p.pathway ? `Pathway: ${p.pathway}` : "";
-  $("placedSubjects").textContent = p && p.subjects ? `Subjects: ${p.subjects}` : "";
-  $("placed").hidden = false;
+function slipImage(){
+  return new Promise((resolve, reject) => {
+    const copy = $("slip").cloneNode(true);
+    copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    copy.setAttribute("width", 1600);
+    copy.setAttribute("height", 2264);
+    const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)], {type:"image/svg+xml;charset=utf-8"}));
+    const img = new Image();
+    img.onerror = reject;
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1600; canvas.height = 2264;
+      canvas.getContext("2d").drawImage(img, 0, 0, 1600, 2264);
+      URL.revokeObjectURL(url);
+      canvas.toBlob(blob => blob ? resolve(blob) : reject(), "image/png");
+    };
+    img.src = url;
+  });
 }
 
-function stamp(key){
-  if(!window.QRCode) return;
-  $("qr").replaceChildren();
-  new QRCode($("qr"), {text: `${SITE}?v=${key}`, width: 152, height: 152});
-  $("stampInfo").textContent = `Assessment No ${key.split("_")[0]}. Checked ${new Date().toLocaleString("en-GB")}`;
-  $("site").textContent = new URL(SITE).host;
-  $("stamp").hidden = false;
+/* Learner photos: same folders and file names as index.html.
+   {Assessment No}.jpg, with characters such as / saved as "-", or with them removed.
+   index.html's name-based fallback is left out: this page cannot tell if two learners share a name. */
+const PHOTO_DIRS = ["./Report-Cards/student_images/", "./student_images/"];
+let drawing = 0;
+
+function photoNames(asm){
+  const a = String(asm || "").trim();
+  return [...new Set([a.replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim(), a.replace(/[^A-Za-z0-9]+/g, "")].filter(Boolean))];
+}
+
+/* Loads an image and returns a square data URL, so it survives the PNG download */
+function loadSquare(src){
+  return new Promise(resolve => {
+    const img = new Image(), timer = setTimeout(() => resolve(null), 6000);
+    img.onerror = () => { clearTimeout(timer); resolve(null); };
+    img.onload = () => {
+      clearTimeout(timer);
+      try{
+        const c = document.createElement("canvas"), side = Math.min(img.width, img.height);
+        c.width = c.height = 360;
+        c.getContext("2d").drawImage(img, (img.width - side)/2, (img.height - side)*.25, side, side, 0, 0, 360, 360);
+        resolve({square: c.toDataURL("image/jpeg", .9), src});
+      }catch(err){ resolve(null); }
+    };
+    img.src = src;
+  });
+}
+
+async function learnerPhoto(asm){
+  for(const file of photoNames(asm)) for(const dir of PHOTO_DIRS){
+    const found = await loadSquare(dir + encodeURIComponent(file) + ".jpg");
+    if(found) return found;
+  }
+  return loadSquare(PHOTO_DIRS[0] + "default.jpg");
+}
+
+/* Puts the learner in the slip's hexagon: initials first, photo when it arrives */
+async function placePhoto(s, asm, sample){
+  const mine = ++drawing, svg = d3.select("#slip"), hex = "M641 73L657.5 43H693.5L710 73L693.5 103H657.5Z";
+  const initials = String(s.name || "?").trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("").toUpperCase();
+  const g = svg.append("g");
+  g.append("text").attr("x", 675.5).attr("y", 81).attr("text-anchor", "middle").attr("font-family", SANS).attr("font-size", 22).attr("font-weight", 700).attr("fill", "#0e3f5f").text(initials);
+  if(sample) return;
+  const found = await learnerPhoto(asm);
+  if(!found || mine !== drawing) return;
+  g.append("clipPath").attr("id", "face").append("path").attr("d", hex);
+  g.append("image").attr("href", found.square).attr("x", 641).attr("y", 38.5).attr("width", 69).attr("height", 69)
+    .attr("clip-path", "url(#face)").style("cursor", "zoom-in")
+    .on("click", () => { $("big").src = found.src; $("big").alt = s.name || ""; $("viewer").showModal(); });
+}
+
+/* The slip: laid out like the school's admission receipt (A4, 744 x 1053) */
+function drawSlip(s, key, reqs, sample){
+  const svg = d3.select("#slip");
+  svg.selectAll("*").remove();
+  const done = reqs.filter(r => r[1]).length, pass = reqs.length > 0 && done === reqs.length;
+  const navy = "#0e3f5f", teal = "#0d9488", amber = "#f5b216", orange = "#ee7b22", grey = "#e8ebee", panel = "#f0f0f0";
+  const tone = pass ? "#178a52" : "#e74c3c";
+  const state = !reqs.length ? "NOT RECORDED" : pass ? "CLEARED" : "PENDING";
+  const ref = "GRD-" + reference(key);
+  const day = new Intl.DateTimeFormat("en-GB", {timeZone:"Africa/Nairobi"}).format(new Date());
+  const box = (x, y, w, h, fill) => svg.append("rect").attr("x", x).attr("y", y).attr("width", w).attr("height", h).attr("fill", fill);
+  const shape = (d, fill, stroke, width = 1.6) => svg.append("path").attr("d", d).attr("fill", fill).attr("stroke", stroke || "none").attr("stroke-width", width);
+  const text = (x, y, content, size, opts = {}) => svg.append("text").attr("x", x).attr("y", y)
+    .attr("font-family", SANS).attr("font-size", size).attr("text-anchor", opts.anchor || "start")
+    .attr("font-weight", opts.bold ? 700 : 400).attr("font-style", opts.italic ? "italic" : "normal")
+    .attr("fill", opts.fill || "#1c1c1c").text(content);
+  const field = (x, y, label, value, width) => {
+    const t = text(x, y, label + ": ", 11.5, {fill:"#444"});
+    t.append("tspan").attr("font-weight", 700).attr("fill", "#111").text(value);
+    fit(t, width);
+  };
+
+  box(0, 0, 744, 1053, "#fff");
+
+  // Side decorations
+  box(0, 0, 32, 36, navy); box(354, 4, 10, 10, orange); shape("M425 0H610L594 16H441Z", navy);
+  svg.append("circle").attr("cx", 622).attr("cy", 24).attr("r", 3).attr("fill", navy);
+  for(const [x, y, cols, rows] of [[9,56,4,4],[705,628,4,4],[10,837,4,1]])
+    for(let i = 0; i < cols * rows; i++) svg.append("circle").attr("cx", x + i % cols * 8).attr("cy", y + Math.floor(i / cols) * 8).attr("r", 1).attr("fill", navy);
+  shape("M7 148L38 109", "none", amber); shape("M0 176H22L39 232L22 290H0Z", navy);
+  svg.append("circle").attr("cx", 22).attr("cy", 348).attr("r", 13).attr("fill", amber);
+  svg.append("circle").attr("cx", 37).attr("cy", 407).attr("r", 5.5).attr("fill", orange);
+  const bits = Array.from(reference(key + "bars").repeat(5)).slice(0, 26);
+  bits.forEach((c, i) => box(18, 427 + i * 7.4, 9 + parseInt(c, 36) % 4 * 5, i % 3 ? 3.4 : 5, "#000"));
+  shape("M0 655L36 701L0 749Z", grey); box(0, 784, 36, 36, amber);
+  shape("M0 868L42 916L0 1006Z", teal); box(0, 1016, 32, 37, navy);
+  shape("M39 1025H83V1046H39Z", "none", amber); svg.append("circle").attr("cx", 95).attr("cy", 1039).attr("r", 4).attr("fill", teal);
+  shape("M744 80L699 119V186L744 219Z", grey); box(719, 165, 25, 23, navy); box(706, 219, 38, 39, amber);
+  svg.append("circle").attr("cx", 726).attr("cy", 298).attr("r", 6.5).attr("fill", amber);
+  shape("M704 439L741 403", "none", amber); shape("M744 470L699 531L744 594", "none", navy, 2);
+  shape("M704 765H743V791H704Z", "none", amber); shape("M700 876L744 826", "none", amber);
+  box(722, 892, 22, 23, navy); box(704, 918, 11, 11, orange); shape("M632 1053L744 1005V1053Z", teal);
+
+  // Letterhead
+  if(badgeData) svg.append("image").attr("href", badgeData).attr("x", 56).attr("y", 24).attr("width", 82).attr("height", 82);
+  text(373, 38, "KANYADET PRI & JUNIOR SCHOOL", 20.5, {anchor:"middle", bold:true, fill:navy});
+  text(373, 60, "P O BOX 45 40139 AKALA, KENYA", 11, {anchor:"middle", fill:"#555"});
+  text(373, 82, "GRADUATION CLEARANCE SLIP", 15.5, {anchor:"middle", bold:true, fill:teal});
+  text(373, 104, "| Generated: " + day, 10, {anchor:"middle", fill:"#666"});
+  shape("M638 73L656 40H695L713 73L695 106H656Z", "none", teal);
+  box(53, 115, 142, 4, navy); box(195, 116.5, 496, 1, navy);
+
+  // Information panel
+  const p = s.placement || {};
+  box(53, 159, 638, 142, panel);
+  text(71, 187, "LEARNER INFORMATION", 12.5, {bold:true});
+  field(71, 214, "Student name", s.name || "Not recorded", 300);
+  field(71, 236, "Grade", s.grade || "Not recorded", 300);
+  field(71, 257, "Assessment No", sample ? "SAMPLE" : s.asm || key.split("_")[0], 300);
+  field(71, 279, "Requirements cleared", reqs.length ? `${done} of ${reqs.length}` : "Not recorded", 300);
+  field(390, 214, "Reference", ref, 290);
+  field(390, 236, p.year ? `Senior school (${p.year})` : "Senior school", p.school || "Not yet recorded", 290);
+  field(390, 257, "Pathway", p.pathway || "Not yet recorded", 290);
+  field(390, 279, "Subjects", p.subjects || "Not yet recorded", 290);
+
+  // Requirements table
+  text(71, 341, "CLEARANCE PROGRESS", 13, {bold:true});
+  text(691, 341, "STATUS: " + state, 10.5, {anchor:"end", bold:true, fill:tone});
+  box(53, 354, 638, 37, navy);
+  [[62, "Requirement"], [300, "Status"], [430, "Note"]].forEach(([x, label]) => text(x, 376, label, 11, {bold:true, fill:"#fff"}));
+  const row = Math.min(35, 330 / Math.max(1, reqs.length)), size = Math.min(10.8, row * .55);
+  reqs.forEach(([label, ok], i) => {
+    const top = 391 + i * row, y = top + row / 2 + size * .36;
+    if(i % 2 === 0) box(53, top, 638, row, panel);
+    fit(text(62, y, label, size, {fill:"#555"}), 225);
+    text(300, y, ok ? "✓ Cleared" : "! Pending", size, {bold:true, fill: ok ? "#178a52" : "#e74c3c"});
+    text(430, y, ok ? "No action needed." : "See your class teacher.", size, {fill:"#555"});
+  });
+
+  // Status summary
+  const top = 391 + Math.max(1, reqs.length) * row + 30;
+  box(53, top, 638, 106, "#eef5fc").attr("stroke", navy);
+  box(53, top, 5, 106, tone);
+  text(74, top + 24, "CURRENT STATUS SUMMARY", 12, {bold:true, fill:navy});
+  box(596, top + 15, 76, 24, tone).attr("rx", 12);
+  text(634, top + 31, !reqs.length ? "Unknown" : pass ? "Cleared" : "Pending", 10.5, {anchor:"middle", bold:true, fill:"#fff"});
+  [["Current stage:", pass ? "Cleared to graduate" : "Clearance in progress", true], ["Checked:", stampTime(), true],
+   ["School note:", !reqs.length ? "No requirements recorded yet." : pass ? "All requirements cleared." : "Pending: " + reqs.filter(r => !r[1]).map(r => r[0]).join(", "), false]]
+    .forEach(([label, value, bold], i) => {
+      text(74, top + 49 + i * 23, label, 11.5, {fill:"#444"});
+      fit(text(167, top + 49 + i * 23, value, 11.5, {bold}), 510);
+    });
+
+  // Notes
+  text(71, top + 138, "IMPORTANT NOTES", 11.5, {bold:true});
+  [`This slip shows the school record on the date it was generated. It is not a certificate or proof of payment.`,
+   `It is genuine only if the QR code opens ${new URL(SITE).host} and the details there match.`]
+    .forEach((line, i) => fit(text(53, top + 159 + i * 13, line, 10.3, {italic:true, fill:"#2f4a8f"}), 638));
+
+  // Signatures and verification
+  const micro = `KANYADET PRIMARY ${ref} `.repeat(3);
+  [[71, "Class Teacher:", "Signature & Date"], [443, "School Office:", "Signature & Stamp"]].forEach(([x, who, sign]) => {
+    text(x, 984, who, 11, {bold:true});
+    text(x, 996, micro, 3.4, {fill:"#999"}).attr("textLength", x < 400 ? 250 : 195).attr("lengthAdjust", "spacingAndGlyphs");
+    text(x, 1009, sign, 9.5);
+  });
+  const image = !sample && qrData(`${SITE}?v=${key}`);
+  if(image) svg.append("image").attr("href", image).attr("x", 648).attr("y", 942).attr("width", 74).attr("height", 74);
+  box(626, 1018, 118, 13, "#fff");
+  text(685, 1027, sample ? "EXAMPLE ONLY" : ref, 7.5, {anchor:"middle", bold:true, fill:navy});
+  text(373, 1038, `Generated: ${day} | Scan the code to verify`, 9, {anchor:"middle", fill:"#888"});
+
+  if(sample) text(372, 820, "SAMPLE", 150, {anchor:"middle", bold:true, fill:"#e74c3c"}).attr("opacity", .12).attr("transform", "rotate(-28 372 640)");
+  svg.attr("aria-label", `Graduation slip for ${s.name}. ${done} of ${reqs.length} requirements cleared.`);
+}
+
+/* One ring per requirement */
+function drawOrbit(reqs){
+  const svg = d3.select("#orbit");
+  svg.selectAll("*").interrupt().remove();
+  if(!reqs.length) return;
+  const gap = Math.min(20, 90 / reqs.length), full = Math.PI * 1.75;
+  const arc = d3.arc().cornerRadius(10).startAngle(0);
+  reqs.forEach(([label, ok], i) => {
+    const outer = 142 - i * gap, shape = {innerRadius: outer - gap * .65, outerRadius: outer};
+    const end = ok ? full : full * .18;
+    svg.append("path").attr("d", arc({...shape, endAngle: full})).attr("fill", "#10254a14");
+    svg.append("path").attr("fill", ok ? "#1f9d5c" : "#d0492c")
+      .attr("d", arc({...shape, endAngle: still ? end : 0}))
+      .call(path => path.append("title").text(`${label}: ${ok ? "cleared" : "pending"}`))
+      .transition().delay(still ? 0 : i * 140).duration(still ? 0 : 1100).ease(d3.easeCubicOut)
+      .attrTween("d", () => t => arc({...shape, endAngle: end * t}));
+  });
+  svg.append("text").attr("text-anchor", "middle").attr("y", 8).attr("fill", "#10254a").attr("font-size", 30).attr("font-weight", 600)
+    .text(`${reqs.filter(r => r[1]).length}/${reqs.length}`);
+}
+
+function setStatus(tone, title, next){
+  $("status").className = "status " + tone;
+  $("verdict").textContent = title;
+  $("next").textContent = next;
+}
+
+function open(){
+  $("result").hidden = false;
+  $("loading").hidden = true;
+  $("record").hidden = true;
+}
+
+function reveal(){
+  $("verdict").focus({preventScroll: true});
+  $("result").scrollIntoView({behavior: still ? "auto" : "smooth"});
+}
+
+function message(tone, title, next){
+  open();
+  $("day").hidden = true;
+  setStatus(tone, title, next);
+  reveal();
+}
+
+function showRecord(s, key, {verifying = false, sample = false} = {}){
+  const reqs = Object.entries(s.reqs || {});
+  const known = reqs.length > 0, pass = known && reqs.every(r => r[1]);
+  open();
+  $("record").hidden = false;
+
+  if(sample) setStatus("wait", "Example result", "Made-up data to show how a result looks. This is not a school record.");
+  else if(!known) setStatus("wait", "Record found", "No requirements are recorded yet. See your class teacher.");
+  else if(verifying) setStatus(pass ? "ok" : "wait", pass ? "Verified graduate" : "Verified: clearance pending", "This is the school's record as it stands now. Compare it with the slip.");
+  else setStatus(pass ? "ok" : "wait", pass ? "Congratulations!" : "Almost there",
+    pass ? "You are on the graduates list. Carry your slip to the school office." : "You are on the list. See your class teacher about: " + reqs.filter(r => !r[1]).map(r => r[0]).join(", ") + ".");
+
+  $("reqs").replaceChildren(...reqs.map(([label, ok]) => {
+    const li = el("li");
+    li.append(el("span", label), el("span", ok ? "✓ Cleared" : "! Pending", ok ? "ok" : "no"));
+    return li;
+  }));
+  $("save").hidden = $("print").hidden = sample;
+  $("share").hidden = sample || !(navigator.canShare && navigator.canShare({files:[new File([""], "a.png", {type:"image/png"})]}));
+  showDay(sample);
+  fileName = "graduation-slip-" + (key.split("_")[0] || "sample");
+  if(window.d3){ drawSlip(s, key, reqs, sample); placePhoto(s, s.asm || (verifying ? key.split("_")[0] : $("adm").value), sample); drawOrbit(reqs); }
+  else setStatus("wait", pass ? "You are on the graduates list" : "Record found", "The slip could not be drawn. Reload the page to try again.");
+  reveal();
+  if(pass && !sample && !verifying) celebrate();
 }
 
 async function lookup(key, verifying){
-  show("Checking…", "", "", [], "");
+  const mine = ++request;
+  open();
+  $("loading").hidden = false;
+  setStatus("", "Checking…", "Looking for the record.");
+  $("go").disabled = true;
+  const abort = new AbortController(), timer = setTimeout(() => abort.abort(), 15000);
   try{
-    const res = await fetch(`${DB}/${key}.json`, {cache: "no-store"});
+    const res = await fetch(`${DB}/${key}.json`, {cache: "no-store", signal: abort.signal});
     if(!res.ok) throw new Error(res.status);
     const s = await res.json();
-    if(!s) return verifying
-      ? show("Not verified", "no", "", [], "The school has no record for this code. Do not accept the slip.")
-      : show("No record found", "no", "", [], "Check your assessment number and spelling. If both are correct, see your class teacher.");
-    const reqs = Object.entries(s.reqs || {});
-    const pass = reqs.every(r => r[1]);
-    show(pass ? "You are on the graduates list" : "Graduate, clearance pending", pass ? "ok" : "no",
-      `${s.name}, ${s.grade}`, reqs,
-      pass ? "Congratulations. Carry this slip to the school office." : "See your class teacher about the pending items.");
-    if(verifying){
-      $("verdict").textContent = pass ? "Verified: cleared graduate" : "Verified record: clearance pending";
-      $("next").textContent = "This is the school's record as it stands now. Compare it with the slip.";
-    }
-    showPlacement(s.placement);
-    stamp(key);
+    if(mine !== request) return;
+    if(s) showRecord(s, key, {verifying});
+    else if(verifying) message("no", "Not verified", "The school has no record for this code. Do not accept the slip.");
+    else message("no", "No record found", "Check your assessment number and spelling. If both are correct, see your class teacher.");
   }catch(err){
-    show("Could not check right now", "no", "", [], "Check your internet connection and try again. If it still fails, tell the school office.");
+    if(mine === request) message("no", "Could not check", "Check your internet connection and try again. If it still fails, tell the school office.");
+  }finally{
+    clearTimeout(timer);
+    if(mine === request) $("go").disabled = false;
   }
+}
+
+function valid(input, error){
+  const ok = clean(input.value) !== "";
+  input.setAttribute("aria-invalid", !ok);
+  error.hidden = ok;
+  return ok;
 }
 
 $("check").onsubmit = e => {
   e.preventDefault();
-  lookup(keyFor($("adm").value, $("name").value.trim().split(/\s+/)[0]), false);
+  const a = valid($("adm"), $("admErr")), n = valid($("name"), $("nameErr"));
+  if(!a) return $("adm").focus();
+  if(!n) return $("name").focus();
+  lookup(clean($("adm").value) + "_" + clean($("name").value.trim().split(/\s+/)[0]), false);
 };
 
-// A scanned stamp opens ?v=KEY
-const code = new URLSearchParams(location.search).get("v");
-if(code){
-  if(/^[A-Z0-9]+_[A-Z0-9]*$/.test(code)) lookup(code, true);
-  else show("Not verified", "no", "", [], "This code is not valid. Do not accept the slip.");
-}
-$("sample").onclick = () => {
-  show("Example: not yet cleared", "no", "Sample learner, Grade 9", [["Fees", true], ["Library books", true], ["Assessment", false]], "This is made-up data to show how a result looks.");
-  $("result").scrollIntoView({behavior: still ? "auto" : "smooth"});
+$("sample").onclick = () => showRecord({name:"Sample Learner", grade:"Grade 9", reqs:{"Fees":true, "Library books":true, "Assessment":false}}, "", {sample:true});
+
+$("clear").onclick = () => {
+  request++;
+  $("go").disabled = false;
+  $("check").reset();
+  for(const id of ["adm", "name"]) $(id).removeAttribute("aria-invalid");
+  $("admErr").hidden = $("nameErr").hidden = true;
+  $("result").hidden = true;
+  clearInterval(ticker);
+  $("day").hidden = true;
+  drawing++;
+  $("slip").replaceChildren();
+  $("reqs").replaceChildren();
+  $("big").removeAttribute("src");
+  history.replaceState(null, "", location.pathname);
+  scrollTo(0, 0);
+  $("adm").focus();
 };
+
 $("print").onclick = () => print();
 
-// Staff tool: open the page with ?staff. It only converts a file on this device.
-if(new URLSearchParams(location.search).has("staff")) $("staff").hidden = false;
+$("save").onclick = async () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(await slipImage());
+  a.download = fileName + ".png";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
 
-const cells = line => line.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(c => c.trim().replace(/^"|"$/g, "").replace(/""/g, '"'));
+$("share").onclick = async () => {
+  try{
+    await navigator.share({files:[new File([await slipImage()], fileName + ".png", {type:"image/png"})], title:"Graduation slip"});
+  }catch(err){ /* closed by the user */ }
+};
+
+$("calendar").onclick = () => {
+  const utc = d => d.toISOString().replace(/[-:]|\.\d{3}/g, "");
+  const text = v => String(v).replace(/([\\,;])/g, "\\$1");
+  const start = new Date(ceremony.start);
+  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Kanyadet School//Graduation//EN", "BEGIN:VEVENT",
+    "UID:graduation-" + utc(start) + "@kanyadet", "DTSTAMP:" + utc(new Date()), "DTSTART:" + utc(start), "DTEND:" + utc(new Date(+start + 3*36e5)),
+    "SUMMARY:Kanyadet Graduation Ceremony", "LOCATION:" + text(ceremony.venue || ""), "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([ics], {type:"text/calendar"}));
+  a.download = "graduation.ics";
+  a.click();
+};
+
+/* Gentle 3D tilt of the slip under the mouse */
+if(!still){
+  $("slipBox").onpointermove = e => {
+    if(e.pointerType !== "mouse") return;
+    const r = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.style.transform = `perspective(1200px) rotateY(${((e.clientX - r.left)/r.width - .5)*5}deg) rotateX(${(.5 - (e.clientY - r.top)/r.height)*4}deg)`;
+  };
+  $("slipBox").onpointerleave = e => e.currentTarget.style.transform = "";
+}
+
+sky();
+artwork();
+const params = new URLSearchParams(location.search);
+
+// A scanned stamp opens ?v=KEY
+const code = params.get("v");
+if(code){
+  if(/^[A-Z0-9]+_[A-Z0-9]+$/.test(code)) lookup(code, true);
+  else message("no", "Not verified", "This code is not valid. Do not accept the slip.");
+}
+
+// Staff tool: open the page with ?staff. It only converts a file on this device.
+if(params.has("staff")) $("staff").hidden = false;
 
 $("csv").onchange = async e => {
   const file = e.target.files[0];
   if(!file) return;
-  const [head, ...rows] = (await file.text()).replace(/^\uFEFF/, "").split(/\r?\n/).filter(l => l.trim()).map(cells);
+  if(!window.d3) return $("msg").textContent = "The page did not load fully. Reload and try again.";
+  const [head, ...rows] = d3.csvParseRows((await file.text()).replace(/^\uFEFF/, "")).map(r => r.map(c => c.trim()));
   const out = {};
   let count = 0;
   for(const [adm, name, grade, ...vals] of rows){
     if(!clean(adm || "") || !name) continue;
-    const reqs = {};
-    head.slice(3).forEach((h, i) => reqs[h.replace(/[.#$\/\[\]]/g, " ")] = /^(yes|y|cleared|done)$/i.test(vals[i] || ""));
-    for(const part of name.split(/\s+/)) if(clean(part)) out[keyFor(adm, part)] = {name, grade: grade || "", reqs};
+    const reqs = {}, placement = {};
+    head.slice(3).forEach((h, i) => {
+      const field = h.toLowerCase(), value = vals[i] || "";
+      if(["school", "pathway", "subjects", "year"].includes(field)){ if(value) placement[field] = value; }
+      else if(h) reqs[h.replace(/[.#$\/\[\]]/g, " ")] = /^(yes|y|cleared|done)$/i.test(value);
+    });
+    for(const part of name.split(/\s+/)) if(clean(part)) out[clean(adm) + "_" + clean(part)] = {asm: adm, name, grade: grade || "", reqs, placement};
     count++;
   }
   if(!count) return $("msg").textContent = "No students found. Check the column order and save as CSV.";
