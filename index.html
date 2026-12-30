@@ -15,6 +15,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/micromodal@0.4.10/dist/micromodal.min.js"></script>
@@ -1962,6 +1963,8 @@
             <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px">
               <select id="gcGrade" class="sel" aria-label="Graduation year"></select>
               <button type="button" class="btn btn-blue btn-sm" id="gcSave" disabled>Save and publish</button>
+              <button type="button" class="btn btn-outline btn-sm" id="gcBook" disabled>Booklet and certificates (PDF)</button>
+              <label><input type="checkbox" id="gcClearedOnly" checked> Certificates for cleared graduates only</label>
             </div>
             <div style="max-height:420px;overflow:auto"><table style="width:100%;border-collapse:collapse" id="gcTable"></table></div>
           </div>
@@ -4013,7 +4016,7 @@
     import { SessionManager } from './js/session-manager.js';
     import { mountHomeContacts } from './js/home-contacts-view.js?v=20261207-2';
     import { renderEnrollmentManager } from './js/enrollment-manager.js';
-    import { renderGraduates, loadGraduates } from './js/graduates-register.js?v=20261230';
+    import { renderGraduates, loadGraduates } from './js/graduates-register.js?v=20261230b';
     import { downloadReportPdf, collectFilterInfo } from './js/report-pdf.js';
     import { summarizeLearners, enrollmentRows as coreEnrollmentRows, learnerStatus, enrollmentMatchKey as coreMatchKey } from './js/enrollment-core.js';
     // import { SessionManager } from 'https://kanyadet-school-admin.web.app/js/session-manager.js';
@@ -5741,13 +5744,99 @@
     const gcClean = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     let gcSaved = {}, gcDirty = false, gcRequest = 0;
 
-    let gcList = [];
+    let gcList = [], gcYearList = [];
+
+    // Booklet: cover, roll of graduates, then one landscape certificate per graduate.
+    async function makeBooklet(){
+      if(gcDirty) return toast('Save and publish your ticks first', 'err');
+      const year = $('gcGrade').value, school = 'Kanyadet Primary & Junior School';
+      const title = n => String(n).toLowerCase().replace(/(^|[\s-])\S/g, c => c.toUpperCase());
+      const people = gcYearList.map(g => ({ name: title(g['Official Student Name'] || g.Name || ''), asm: gcClean(g['Assessment No']) })).filter(x => x.name);
+      const cleared = x => GC_ITEMS.every(i => gcSaved[x.asm]?.[i]);
+      const certs = $('gcClearedOnly').checked ? people.filter(cleared) : people;
+      // Senior school placements saved on the Admin KJSEA Results page.
+      let placed;
+      try{
+        const saved = (await get(ref(db, 'adminPortal/placements'))).val() || {};
+        placed = new Map(Object.entries(saved).map(([k, v]) => [gcClean(k), v]));
+      }catch(e){ console.warn('placements', e); return toast('Could not load school placements. Booklet not made.', 'err'); }
+      const navy = [18, 54, 94], gold = [190, 140, 40];
+      const doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', compress: true });
+      const text = (t, x, y, size, color = navy, style = 'normal', font = 'times') => {
+        doc.setFont(font, style).setFontSize(size).setTextColor(...color);
+        doc.text(t, x, y, { align: 'center' });
+      };
+      const frame = (w, h) => {
+        doc.setDrawColor(...navy).setLineWidth(4).rect(8, 8, w - 16, h - 16);
+        doc.setDrawColor(...gold).setLineWidth(1).rect(13, 13, w - 26, h - 26);
+      };
+
+      frame(210, 297);
+      text(school, 105, 80, 22, navy, 'bold');
+      text('GRADUATION BOOKLET', 105, 135, 30, gold, 'bold');
+      text(`Class of ${year}`, 105, 155, 20);
+      text(`${people.length} graduates`, 105, 250, 14);
+
+      // University-style graduation list. KJSEA wording only when the whole year comes from KJSEA results.
+      const sat = gcYearList.length > 0 && gcYearList.every(g => g.kjsea);
+      const done = sat ? `completed the Kenya Junior School Education Assessment (KJSEA) ${year}` : `completed Junior School in ${year}`;
+      const list = [...people].sort((a, b) => a.name.localeCompare(b.name));
+      doc.addPage('a4', 'landscape');
+      text(school.toUpperCase(), 148.5, 20, 15, navy, 'bold');
+      text(`GRADUATION LIST, ${year}`, 148.5, 29, 14, gold, 'bold');
+      text(doc.splitTextToSize(`The following candidates, having ${done}, are presented for graduation.`, 260), 148.5, 38, 12, navy, 'italic');
+      doc.autoTable({ startY: 46, theme: 'plain', margin: { bottom: 20 }, rowPageBreak: 'avoid',
+        head: [['S/No.', 'Name of graduand', 'Assessment No.', 'Senior school', 'Pathway and subjects']],
+        body: list.map((x, i) => {
+          const p = placed.get(x.asm) || {};
+          return [`${i + 1}.`, x.name.toUpperCase(), x.asm ? `*****${x.asm.slice(-4)}` : '', p.school || 'Not yet recorded',
+            [p.pathway, p.subjects].filter(Boolean).join(': ') || 'Not yet recorded'];
+        }),
+        styles: { font: 'times', fontSize: 10, textColor: navy, cellPadding: 1.8, overflow: 'linebreak' },
+        headStyles: { fontStyle: 'bold', lineWidth: { bottom: .5 }, lineColor: navy },
+        columnStyles: { 0: { cellWidth: 14 }, 1: { cellWidth: 65 }, 2: { cellWidth: 30 }, 3: { cellWidth: 70 } } });
+      let y = doc.lastAutoTable.finalY + 10;
+      if(y > 165){ doc.addPage('a4', 'landscape'); y = 30; }
+      text(`Total number of graduands: ${list.length}`, 148.5, y, 12, navy, 'bold');
+      doc.setDrawColor(...navy).setLineWidth(.3).line(40, y + 22, 115, y + 22).line(182, y + 22, 257, y + 22);
+      text('Head Teacher', 77.5, y + 28, 11);
+      text('Chairperson, Board of Management', 219.5, y + 28, 11);
+
+      certs.forEach(x => {
+        doc.addPage('a4', 'landscape');
+        doc.setFillColor(253, 251, 245).rect(0, 0, 297, 210, 'F');
+        frame(297, 210);
+        text(school, 148.5, 36, 20, navy, 'bold');
+        text('CERTIFICATE OF GRADUATION', 148.5, 57, 28, gold, 'bold');
+        text('This is to certify that', 148.5, 76, 14);
+        let size = 34;
+        doc.setFont('times', 'bolditalic').setFontSize(size);
+        while(size > 16 && doc.getTextWidth(x.name) > 220) doc.setFontSize(--size);
+        text(x.name, 148.5, 96, size, navy, 'bolditalic');
+        doc.setDrawColor(...gold).setLineWidth(.6).line(55, 101, 242, 101);
+        text(`has ${done}`, 148.5, 113, 14);
+        text('and is hereby graduated.', 148.5, 121, 14);
+        doc.setDrawColor(...navy).setLineWidth(.3).line(30, 170, 100, 170).line(197, 170, 267, 170);
+        text('Head teacher', 65, 177, 12);
+        text('School stamp and date', 232, 177, 12);
+        const key = gcSaved[x.asm]?.keys?.[0];
+        if(key && window.QRCode){
+          const box = document.createElement('div');
+          new window.QRCode(box, { text: `https://kanyadet-school-admin.web.app/graduation-check.html?v=${key}`, width: 240, height: 240 });
+          doc.addImage(box.querySelector('canvas').toDataURL('image/png'), 'PNG', 133.5, 138, 30, 30);
+          text('Scan to verify', 148.5, 174, 9, navy, 'normal', 'helvetica');
+        }
+      });
+
+      doc.save(`Graduation-booklet-${year}.pdf`);
+      toast(`Booklet ready with ${certs.length} certificates` + (sat ? '' : `. No KJSEA results for ${year}, so KJSEA is not mentioned`), 'ok');
+    }
 
     async function renderClearance(){
       if(gcDirty || !state.enrollmentRoot) return;   // never discard unsaved ticks
       const request = ++gcRequest, sel = $('gcGrade'), table = $('gcTable');
       $('gcLink').value = $('gcOpen').href = 'https://kanyadet-school-admin.web.app/graduation-check.html';
-      $('gcSave').disabled = true;
+      $('gcSave').disabled = $('gcBook').disabled = true;
       let grads;
       try{
         const [list, saved] = await Promise.all([loadGraduates(state.enrollmentRoot, { db, ref, get }), get(ref(db, 'graduationClearance'))]);
@@ -5758,6 +5847,7 @@
       const year = years.includes(sel.value) ? sel.value : (years[0] || '');
       sel.replaceChildren(...years.map(y => new Option(`Graduates ${y}`, y, false, y === year)));
       const inYear = grads.filter(g => String(g.graduatedYear) === year);
+      gcYearList = inYear; $('gcBook').disabled = !inYear.length;
       gcList = inYear.map(g => ({ asm: gcClean(g['Assessment No']), name: String(g['Official Student Name'] || g.Name || '').trim(), year: Number(year), grade: `Class of ${year}` }))
         .filter(l => l.asm && !l.asm.startsWith('PENDING') && l.name);
       if(!gcList.length){ table.textContent = 'No graduates with assessment numbers found.'; return; }
@@ -5771,14 +5861,20 @@
 
     async function saveClearance(){
       const year = $('gcGrade').value, byAsm = new Map(gcList.map(l => [l.asm, l])), changes = {};
-      let count = 0;
+      let count = 0, placed;
+      try{
+        const saved = (await get(ref(db, 'adminPortal/placements'))).val() || {};
+        placed = new Map(Object.entries(saved).map(([k, v]) => [gcClean(k), v]));
+      }catch(e){ console.warn('placements', e); return toast('Could not load school placements. Nothing was saved.', 'err'); }
       $('gcTable').querySelectorAll('tr[data-asm]').forEach(tr => {
         const l = byAsm.get(tr.dataset.asm);
         if(!l) return;
         const reqs = Object.fromEntries([...tr.querySelectorAll('[data-item]')].map(c => [c.dataset.item, c.checked]));
         const keys = [...new Set(l.name.split(/\s+/).map(gcClean).filter(Boolean))].map(part => `${l.asm}_${part}`);
         (gcSaved[l.asm]?.keys || []).forEach(k => { if(!keys.includes(k)) changes[`graduationList/${k}`] = null; });
-        keys.forEach(k => changes[`graduationList/${k}`] = { name: l.name, grade: l.grade, year: l.year, reqs });
+        const p = placed.get(l.asm);
+        const placement = p ? { school: p.school || '', pathway: p.pathway || '', subjects: p.subjects || '', year: p.year || '' } : null;
+        keys.forEach(k => changes[`graduationList/${k}`] = { name: l.name, grade: l.grade, year: l.year, reqs, placement });
         changes[`graduationClearance/${l.asm}`] = { ...reqs, keys };
         count++;
       });
@@ -5803,6 +5899,7 @@
     });
     $('gcGrade').addEventListener('change', () => { gcDirty = false; renderClearance(); });
     $('gcSave').addEventListener('click', saveClearance);
+    $('gcBook').addEventListener('click', makeBooklet);
     $('gcCopy').addEventListener('click', async () => {
       try{ await navigator.clipboard.writeText($('gcLink').value); toast('Link copied', 'ok'); }
       catch(e){ $('gcLink').select(); }

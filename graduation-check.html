@@ -32,6 +32,8 @@ li{display:flex;justify-content:space-between;gap:12px;padding:11px 14px;margin-
 #stamp{margin:6px 0 18px;padding:16px;border:3px double var(--gold);border-radius:14px}
 #qr{width:172px;margin:0 auto 10px;padding:10px;background:#fff}#qr img,#qr canvas{width:152px;height:152px}
 #stamp p{margin:0;font-size:.85rem;overflow-wrap:anywhere}#stamp strong{color:var(--ink)}
+#placed{margin:0 0 18px;padding:16px;text-align:left;border:1px solid var(--line);border-left:5px solid var(--gold);border-radius:10px}
+#placed p{margin:4px 0 0}#placed strong{display:block;color:var(--ink);font-size:1.15rem}
 </style>
 </head>
 <body>
@@ -54,6 +56,12 @@ li{display:flex;justify-content:space-between;gap:12px;padding:11px 14px;margin-
   <h2 id="verdict"></h2>
   <p id="who"></p>
   <ul id="reqs"></ul>
+  <div id="placed" hidden>
+    <p id="placedLabel"></p>
+    <strong id="placedSchool"></strong>
+    <p id="placedStudy"></p>
+    <p id="placedSubjects"></p>
+  </div>
   <p id="next"></p>
   <div id="stamp" hidden>
     <div id="qr"></div>
@@ -113,6 +121,7 @@ function drawRing(reqs){
 function show(title, cls, who, reqs, next){
   $("result").hidden = false;
   $("stamp").hidden = true;
+  $("placed").hidden = true;
   drawRing(reqs);
   $("verdict").textContent = title;
   $("verdict").className = cls;
@@ -127,6 +136,14 @@ function show(title, cls, who, reqs, next){
     li.append(a, b);
     return li;
   }));
+}
+
+function showPlacement(p){
+  $("placedLabel").textContent = p && p.year ? `Senior school placement, Grade 10 ${p.year}` : "Senior school placement";
+  $("placedSchool").textContent = (p && p.school) || "Not yet recorded";
+  $("placedStudy").textContent = p && p.pathway ? `Pathway: ${p.pathway}` : "";
+  $("placedSubjects").textContent = p && p.subjects ? `Subjects: ${p.subjects}` : "";
+  $("placed").hidden = false;
 }
 
 function stamp(key){
@@ -156,6 +173,7 @@ async function lookup(key, verifying){
       $("verdict").textContent = pass ? "Verified: cleared graduate" : "Verified record: clearance pending";
       $("next").textContent = "This is the school's record as it stands now. Compare it with the slip.";
     }
+    showPlacement(s.placement);
     stamp(key);
   }catch(err){
     show("Could not check right now", "no", "", [], "Check your internet connection and try again. If it still fails, tell the school office.");

@@ -143,7 +143,7 @@ function graduatesFrom(root, exams){
     const known = byNo || (named.length === 1 ? named[0] : {});
     years.add(year);
     sat.set(`${year}|${no(x.assessmentNumber) || nameKey(x.fullName)}`, { ...known, 'Official Student Name': known['Official Student Name'] || x.fullName,
-      'Assessment No': known['Assessment No'] || x.assessmentNumber, graduatedYear: year, promotedFrom: 'Grade 9' });
+      'Assessment No': known['Assessment No'] || x.assessmentNumber, graduatedYear: year, promotedFrom: 'Grade 9', kjsea: true });
   });
   const grads = [...sat.values()];
   rows.forEach(r => {
